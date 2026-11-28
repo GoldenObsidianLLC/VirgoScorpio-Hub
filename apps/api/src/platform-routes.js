@@ -476,17 +476,24 @@ async function handlePlatformRoute(ctx) {
     await siteIdFor({ req, url, body, actor, routeSiteId: siteId });
 
     if (method === 'GET') {
-      const q = await localPool.query(
-        "SELECT a.id,a.actor_id,u.display_name,a.group_id,a.activity_type,a.body,a.visibility,a.parent_id,a.metadata,a.created_at " +
-        "FROM social_activities a JOIN users u ON u.id=a.actor_id " +
-        "LEFT JOIN social_groups g ON g.id=a.group_id AND g.site_id=a.site_id " +
-        "WHERE a.site_id=$1 AND a.deleted_at IS NULL AND " +
-        communityActivityVisibilitySql('a', 'g', '$2') +
-        " AND " + communityCommentParentVisibleSql('a', '$2') + " " +
-        "ORDER BY a.created_at DESC LIMIT $3",
-        [siteId, actor.user.id, Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 30))]
-      );
-      return sendJson(res, 200, { activities: q.rows, requestId });
+      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 30));
+      const activities = await withTransaction(localPool, async client => {
+        // Activity rows and author identities can outlive the actor's site
+        // membership; revalidate on the read transaction before disclosure.
+        await assertActiveSiteMembership(client, ctx, siteId, actor.user.id);
+        const result = await client.query(
+          "SELECT a.id,a.actor_id,u.display_name,a.group_id,a.activity_type,a.body,a.visibility,a.parent_id,a.metadata,a.created_at " +
+          "FROM social_activities a JOIN users u ON u.id=a.actor_id " +
+          "LEFT JOIN social_groups g ON g.id=a.group_id AND g.site_id=a.site_id " +
+          "WHERE a.site_id=$1 AND a.deleted_at IS NULL AND " +
+          communityActivityVisibilitySql('a', 'g', '$2') +
+          " AND " + communityCommentParentVisibleSql('a', '$2') + " " +
+          "ORDER BY a.created_at DESC LIMIT $3",
+          [siteId, actor.user.id, limit]
+        );
+        return result.rows;
+      });
+      return sendJson(res, 200, { activities, requestId });
     }
 
     const text = cleanText(body.body, 10000);
