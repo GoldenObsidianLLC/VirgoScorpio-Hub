@@ -1,23 +1,24 @@
-## Historical mainline baseline before F1.72 merge — 25 November 2026 (America/Chicago)
+## Current authoritative status — 28 November 2026 America/Chicago (F1.81 merged; F1.82–F1.85 candidates verified)
 
-## Current authoritative status — 27 November 2026 (F1.74, migration inventory, F1.75, F1.76, F1.77, F1.78 and F1.79 merged)
-
-- Main: 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542. PRs #306, #307, #308, #311, #313, #316 and #319 are merged; issues #310, #312, #315 and #318 are closed as completed.
-- F1.79 / PR #319 closes the confirmed community profile-write preflight-to-write authorization gap. The profile PUT now performs its upsert inside withTransaction after transaction-time assertActiveSiteMembership using the existing site-first lock pattern; profile GET, 403 denial, 409 expected-version conflict and response shape remain unchanged.
-- Candidate PR head 890b9b99995f527900422d3a4f290244a99c4a03 passed push #46072067810 and PR-context #46072258907: Node 22/24 each passed 1,145/1,145, hosted PostgreSQL/Memgraph 204/204 with zero failures/skips, browser 9/9, CodeQL and candidate evidence consolidation passed.
-- Exact-main workflow #46072736082 passed all seven jobs on 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542. Canonical readiness artifact #15233427068 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED / NO-GO. Node 22/24 each passed 1,145/1,145 Hub tests; hosted PostgreSQL/Memgraph passed 204/204; 22/22 fresh migrations and 22/22 idempotent skips; Memgraph outage/rebuild; browser 9/9; CodeQL and signed supply-chain attestations passed.
-- F1.75 covers message writes/moderation; F1.76 covers report submission/status; F1.77 covers block creation/unblock; F1.78 covers conversation/message and notification read markers; F1.79 covers community profile writes. All reuse established site-first transaction authorization helpers.
-- Source-anchored tenant inventory: 28 families, 80 route patterns, 22 source files and 61 test references.
-- Parent issue #124 and independent reviews #14/#25 remain open. Human dependency review #23 remains PARTIAL; #24 load/restore, #26 operations/release-owner, #13 scope/provider approval, #32 governance and #234/#235/#277 scanner triage remain open.
-- Package 0.6.2 remains private/unreleased; production remains NO-GO until every required evidence gate is accepted.
+- Main remains 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; PR #326 / F1.81 is merged. Exact-main workflow #46086982574 passed 7/7 jobs including signed lockfile/SBOM attestation.
+- Mainline technical baseline: Node 22/24 each 1,148/1,148 tests; EnginEx 94/94; hosted PostgreSQL/Memgraph 207/207; 22/22 fresh and 22/22 idempotent migrations; PostgreSQL collaboration, Redis recovery, Memgraph outage/outbox and graph rebuild; browser 9/9; CodeQL; npm audit zero vulnerabilities.
+- Current exact-main readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, NOT_PRODUCTION_CERTIFIED / NO-GO. Candidate CI is not exact-main release evidence.
+- F1.82 / issue #328 / PR #329: friendship-list GET now revalidates membership inside the transaction that reads friendship rows and participant names. Pre-fix #46087361864 reproduced disclosure; post-fix #46088039996 and PR-context #46088068874 passed 208/208 hosted PostgreSQL/Memgraph tests.
+- F1.83 / issue #330 / PR #331: notification-list GET and unread count now share a transaction with active-membership revalidation. Pre-fix #46096142316 reproduced 200 disclosure while revocation was pending; post-fix #46096571899 and PR-context #46096909826 passed 208/208.
+- F1.84 / issue #332 / PR #333: block-list GET now revalidates membership before returning retained block rows and blocked-user details. Pre-fix #46097362828 reproduced blocked-user ID/name/reason disclosure; post-fix #46099827506 and PR-context #46100137036 passed 208/208.
+- F1.85 / issue #334 / PR #335: profile GET now revalidates active membership in the same transaction as the profile SELECT. Pre-fix #46102097846 reproduced disclosure of private profile fields; post-fix #46102459374 and PR-context #46102801546 passed 208/208.
+- Each F1.82–F1.85 candidate also passed Node 22/24 1,149/1,149, EnginEx 94/94, browser smoke 9/9, CodeQL and npm audit; PR-event signed attestations are skipped by design and exact-main evidence is still required after merge.
+- PRs #329, #331, #333 and #335 remain OPEN and await independent review. Current review entries are COMMENTED rather than APPROVED; zero unresolved review threads. Parent #124 and independent reviews #14/#25 remain open.
+- Tenant inventory is a maintainer navigation aid, not an independent assurance opinion. F1.82–F1.85 reuse existing transaction helpers and site-first lock order; no schema/migration, dependency/lockfile, public response-shape or SemVer change.
+- P0: #13, #14, #25, #26, #32. P1: #23, #24, #124, #234, #277. P2: #235. Package 0.6.2 remains private/unreleased; production remains NO-GO.
 
 ### Execution order
 
-1. Continue source-anchored issue #124 review on exact main 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542. F1.75–F1.79 have closed the identified message, report, block, read-marker and profile-write authorization gaps; continue reviewing remaining community and tenant-scoped workflows for preflight-to-write races, stale authorization and cross-site disclosure. Require a reproducible hosted PostgreSQL barrier before opening another bounded fix.
-2. Reuse the established withTransaction, assertActiveSiteMembership and site-first authorization helpers. Preserve site -> actor authorization -> resource/member lock ordering and cross-site snapshot assertions; avoid duplicate authorization SQL abstractions.
-3. Complete independent reviews #14/#25 and qualified human dependency/SBOM review #23 separately from maintainer testing; then #24 load/restore, #26 operations, #13 provider/scope and #32 governance.
-4. Map individual Aikido/SAST findings under #234/#235/#277 using source evidence and fresh scans.
-5. Keep package 0.6.2 private/unreleased and production NO-GO until every required gate is accepted.
+1. Obtain independent review/approval for PRs #329, #331, #333 and #335; merge sequentially under repository policy, rerunning full exact-main checks, migrations, attestations and readiness after merges.
+2. Continue source-inventory review against exact main. Open F1.86 only after deterministic hosted PostgreSQL reproduction of a concrete remaining stale-membership read.
+3. Reuse withTransaction, assertActiveSiteMembership or assertSiteCapabilityInTransaction and stable site-first lock ordering. Preserve response contracts, actor/site predicates and data minimization.
+4. Complete independent assurance #14/#25 and qualified dependency review #23; then load/restore #24, provider/scope #13, operations #26 and governance #32.
+5. Reconcile SAST/secret/autofix findings #234/#235/#277 against fresh source and scanner evidence.
 
 ### Merged - F1.71 MFA enrollment step-up reauthentication ([PR #256](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/256); main SHA de16a4275828fa6411800bbaf20c16b51186dc05)
 

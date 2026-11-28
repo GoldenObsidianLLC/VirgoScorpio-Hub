@@ -1,6 +1,66 @@
 # VirgoScorpio Hub 0.6.2 — Release Gate and Development Status Report
 
-## Current authoritative snapshot — F1.79 / PR #319 (27 November 2026; America/Chicago)
+## Current authoritative snapshot — F1.81 merged; F1.82–F1.85 candidates verified (28 November 2026; America/Chicago)
+
+### Executive decision
+
+**NO-GO — do not release, publish, tag or deploy 0.6.2.** Main is 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a, F1.81 / PR #326 is merged, and exact-main workflow #46086982574 passed 7/7 jobs. Canonical readiness remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE, readyForProduction=false, NOT_PRODUCTION_CERTIFIED. The four newer tenant-read fixes F1.82–F1.85 are individually green, but remain unmerged and independently unreviewed.
+
+### 1. Current exact-main engineering evidence
+
+| Gate | Main SHA 109c9dfe |
+|---|---|
+| Node.js 22.23.4 / 24.22.1 | 1,148/1,148 Hub tests each; zero failures/skips |
+| Vendored EnginEx | 94/94 |
+| PostgreSQL/Memgraph | 207/207; zero failures/skips |
+| Fresh / idempotent migrations | 22/22 applied; 22/22 skipped on re-entry |
+| PostgreSQL collaboration / Redis fallback | Passed |
+| Memgraph outage / outbox recovery / graph rebuild | Passed |
+| Browser Chromium smoke | 9/9; not full WCAG/screen-reader acceptance |
+| CodeQL / signed lockfile-SBOM attestation | Passed |
+| npm audit / CycloneDX | Zero vulnerabilities; 200 components / 201 dependency records |
+| Exact-main Actions | 7/7 jobs successful |
+
+Canonical exact-main readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN. PARTIALs are qualified human dependency/license review and service-less diagnostics (1 pass / 56 skips). Service-less skips are not hosted integration evidence.
+
+### 2. F1.81 merged implementation — PR #326 / issue #325
+
+PR #326 merged to main at 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a, closing issue #325. Community report-list GET now revalidates community:moderate using shared assertSiteCapabilityInTransaction inside the same PostgreSQL transaction as the report/reporter detail SELECT. Pre-fix run #46085459119 reproduced disclosure; candidate #46085853863, PR-context #46086099190 and exact-main #46086982574 passed. Query filters, ordering, limit, site predicate, 403 contract and response shape remain unchanged. No schema, dependency, response-shape or SemVer change.
+
+### 3. F1.82–F1.85 verified, unmerged community read hardening
+
+| Increment | Finding and fix | Pre-fix / green CI |
+|---|---|---|
+| F1.82 / [PR #329](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/329) / issue #328 | Friendship list could disclose retained friendship rows and participant names after site membership revocation. GET now calls shared assertActiveSiteMembership inside the friendship detail-read transaction. | #46087361864 red; #46088039996 push green; #46088068874 PR green; 208/208 hosted DB. |
+| F1.83 / [PR #331](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/331) / issue #330 | Notification list and unread count could disclose retained inbox rows while revocation was pending. Both queries now share one transaction and membership check. | #46096142316 red; #46096571899 push green; #46096909826 PR green; 208/208 hosted DB. |
+| F1.84 / [PR #333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/333) / issue #332 | Block listing could disclose blocked-user ID, display name and reason. GET now revalidates membership in the block-detail read transaction. | #46097362828 red; #46099827506 push green; #46100137036 PR green; 208/208 hosted DB. |
+| F1.85 / [PR #335](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/335) / issue #334 | Profile GET could disclose persisted profile fields/metadata after revocation. GET now revalidates membership in the same transaction as the profile SELECT. | #46102097846 red; #46102459374 push green; #46102801546 PR green; 208/208 hosted DB. |
+
+Each F1.82–F1.85 PR-context workflow also passed Node 22/24 (1,149/1,149 each), EnginEx 94/94, browser smoke 9/9 and CodeQL. npm audit reported zero vulnerabilities. PR-event signed attestations are skipped by policy; exact-main attestations must be regenerated after merge. Regression tests include active-member positive controls, serialized revocation, post-commit 403/no PII, tenant snapshots and cleanup as applicable.
+
+These are distinct branch candidates, not merged mainline changes. PRs #329, #331, #333 and #335 remain open and require independent review. Maintainer tests do not satisfy independent tenant review #14 or platform security assessment #25.
+
+### 4. Current GitHub issue and PR disposition
+
+- Merged: F1.81 / PR #326; issue #325 closed.
+- Open, CI green, awaiting independent review: F1.82 PR #329 / issue #328; F1.83 PR #331 / issue #330; F1.84 PR #333 / issue #332; F1.85 PR #335 / issue #334.
+- Recorded review state is COMMENTED only (no APPROVED reviews); unresolved review threads are currently zero.
+- Parent #124 and independent reviews #14/#25 remain open.
+- P0: #13, #14, #25, #26, #32. P1: #23, #24, #124, #234, #277. P2: #235.
+- Documentation PR #327 was closed without merge; this report refresh is a separate docs-only branch and does not alter runtime source.
+
+### 5. Recommended next development sequence
+
+1. Complete independent review and required approvals for #329, #331, #333 and #335. Merge sequentially under repository policy and run exact-main CI/attestation/readiness after each merge.
+2. Audit refreshed tenant capability inventory against exact main. Create F1.86 only if a concrete remaining stale-membership disclosure path is discovered and reproduced on hosted PostgreSQL.
+3. Reuse transaction-scoped shared authorization helpers and site-first lock ordering; retain response semantics and no-PII denial assertions.
+4. Complete independent tenant/security assessments #14/#25 and human dependency review #23, then #24 load/restore, #13 provider/scope, #26 operations and #32 governance.
+
+### 6. Compatibility and release boundary
+
+F1.82–F1.85 add no schema/migration, dependency/lockfile, external response-shape or SemVer changes. Package remains private 0.6.2 and unreleased. No release tag, publication, deployment, production-data test or promotion is authorized. Release readiness stays NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+## Historical snapshot — F1.79 / PR #319 (27 November 2026; superseded by the current snapshot above)
 
 - **Exact main:** `2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542`
 - **Exact-main workflow:** [#46072736082](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46072736082) — success, 7/7 jobs
@@ -118,7 +178,9 @@ The fourteen missing evidence categories remain those listed in release readines
 
 F1.78 is security/authorization hardening within 0.6.2. No schema, migration, dependency, lockfile, public API response-shape, package-version or SemVer change. No tag, GitHub Release, publication, production-data test, deployment or promotion is authorized.
 
-## 1. Executive decision
+## Historical report baseline — F1.79 (superseded)
+
+### 1. Executive decision
 
 At the original report baseline, main revision `4c1052988a8db57d16ca17c267ffb903907c9f69` included F1.74 / PR #306, which replaced process-local password-reset request handling with a PostgreSQL-backed durable queue. Exact-main workflow #45935558396 completed all seven jobs successfully. The later PR #307 merge and exact-main revalidation are recorded in the post-merge addendum above.
 

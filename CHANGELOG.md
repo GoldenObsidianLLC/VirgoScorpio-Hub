@@ -4,18 +4,23 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and release-gate status (27 November 2026; after F1.79 / PR #319 merge)
+### Current mainline and release-gate status (28 November 2026 America/Chicago; F1.81 merged)
 
-- Current main is 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542. F1.74 / PR #306, migration-inventory correction / PR #307, F1.75 / PR #308, F1.76 / PR #311, F1.77 / PR #313, F1.78 / PR #316 and F1.79 / PR #319 are merged. Issues #310, #312, #315 and #318 are closed as completed.
-- F1.79 / PR #319 closes the confirmed community profile preflight-to-write authorization race. PUT /api/v1/sites/:siteId/community/profile now performs its social_profiles upsert inside withTransaction after transaction-time assertActiveSiteMembership on the shared site-first lock path. Existing GET behavior, 403 tenant denial, 409 optimistic-version conflict and response payload remain unchanged. F1.78 / PR #316 continues to protect conversation/message and notification read-marker writes transactionally.
-- Exact-main workflow #46072736082 passed all 7/7 jobs on 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542. Node.js 22.23.4 and 24.22.1 each passed 1,145/1,145 Hub tests with zero skips; hosted PostgreSQL/Memgraph passed 204/204 with zero failures/skips; all 22 migrations applied fresh and 22/22 skipped idempotently; Memgraph outage and graph-rebuild probes passed; browser smoke passed 9/9; CodeQL, signed lockfile/SBOM attestations and evidence consolidation passed.
-- Canonical exact-main readiness artifact #15233427068 is source-bound to 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542. Archive SHA-256: 97dfb9d352089f2e44b5b0b40d7215966500f191dd18fff9352eb70fe6f1b445. Readiness JSON SHA-256: a50db65d67281e1886d2bdc1a0903a18901fcffbc16afeef1a05cfdea81efefc. Readiness Markdown SHA-256: 850a170384221b8f9f4b4fabad0ee5bb8c6d760e705f69de8127c236a117d2dd. CI readiness JSON SHA-256: 592236958cbed08786afcc6e2bafb1651b52308bd4ced7b58d9deff627b18d3d. CI readiness Markdown SHA-256: ea6ec0f958e9875482cdf08a5d8323f8d920d0144a1ddd85418fdd2f21228b6f. The CI snapshot was materialized during aggregation; workflow #46072736082 subsequently completed successfully 7/7. Final disposition remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED / NO-GO.
-- PARTIALs remain qualified human dependency/lockfile review and service-less integration diagnostics (1 pass / 56 skips). Those skips are not live integration evidence. CycloneDX 1.5 SBOM parity passed (200 components / 201 dependency records); signed mainline lockfile/SBOM attestations were created and verified (artifact #15234320767).
-- F1.74 / PR #306 retains the PostgreSQL-backed durable password-reset queue. PR #307 makes scripts/migration-inventory.js the shared contiguous four-digit migration inventory contract; current main has 22 migrations (0001–0022).
-- F1.75 / PR #308 revalidates active site membership for community message writes and moderation. F1.76 / PR #311 revalidates reporter membership and community:moderate capability inside report-write transactions. F1.77 / PR #313 revalidates actor/target membership and account status inside block creation and actor membership inside unblock. F1.78 / PR #316 extends the same write-boundary pattern to conversation/message and notification read markers. F1.79 / PR #319 applies it to community profile writes.
-- F1.79 candidate head 890b9b99995f527900422d3a4f290244a99c4a03 passed push #46072067810 and PR-context #46072258907 with Node 22/24, PostgreSQL/Memgraph 204/204 with zero skips, browser smoke 9/9, CodeQL and candidate evidence consolidation. Exact-main #46072736082 then passed 7/7 and regenerated source-bound readiness for the merge SHA.
-- Parent issue #124 and independent reviews #14/#25 remain open. Human dependency/license review #23 remains PARTIAL; load/restore #24, operations/release-owner approval #26, scope/provider approval #13, governance #32 and scanner triage #234/#235/#277 remain open.
-- Package 0.6.2 remains private/unreleased; no SemVer increment, tag, GitHub Release, publication, production-data test, deployment or promotion is authorized.
+- Main is 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; PR #326 merged and issue #325 closed. Exact-main workflow #46086982574 passed 7/7 jobs including signed lockfile/SBOM attestation.
+- Exact-main baseline: Node 22/24 each 1,148/1,148 tests; EnginEx 94/94; PostgreSQL/Memgraph 207/207; migrations 22/22 fresh and idempotent; browser 9/9; CodeQL; npm audit zero vulnerabilities; CycloneDX 200 components / 201 dependency records.
+- Release readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / NO-GO. Package 0.6.2 remains private/unreleased.
+- F1.81 / PR #326 merged: community report-list GET now revalidates community:moderate inside the report-detail read transaction. No schema, dependency, response-shape or SemVer change.
+
+### F1.82–F1.85 verified, unmerged maintainer hardening
+
+- F1.82 / PR #329 / issue #328: friendship-list GET revalidates active site membership inside its detail-read transaction. Pre-fix #46087361864; post-fix #46088039996 and PR-context #46088068874; PostgreSQL/Memgraph 208/208.
+- F1.83 / PR #331 / issue #330: notification-list rows and unread count share transaction-scoped membership revalidation. Pre-fix #46096142316; post-fix #46096571899 and PR-context #46096909826; 208/208.
+- F1.84 / PR #333 / issue #332: block-list GET revalidates membership before selecting retained block rows and blocked-user details. Pre-fix #46097362828; post-fix #46099827506 and PR-context #46100137036; 208/208.
+- F1.85 / PR #335 / issue #334: profile GET revalidates membership in the same transaction as the profile SELECT. Pre-fix #46102097846; post-fix #46102459374 and PR-context #46102801546; 208/208.
+- Each post-fix PR workflow passed Node 22/24 1,149/1,149 tests each, EnginEx 94/94, browser smoke 9/9 and CodeQL; npm audit reported zero vulnerabilities. PR-event signed attestations are skipped by design. These candidates are not yet part of main and do not update exact-main attestation.
+- PRs #329, #331, #333 and #335 remain open pending independent review. Independent tenant review #14 and platform assessment #25 remain separate production gates; parent #124 remains open.
+- No migration, dependency/lockfile, public response-shape or SemVer change in these candidates. No version bump, tag, release, publication, deployment or production promotion is authorized.
+
 
 ### F1.79 merged — community profile write authorization revalidation (27 November 2026; PR #319)
 
