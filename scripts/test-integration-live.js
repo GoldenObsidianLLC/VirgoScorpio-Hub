@@ -36,8 +36,10 @@ function run(label, args, env, evidenceFile) {
     cwd: root,
     env,
     encoding: 'utf8',
-    // Keep a bounded subprocess guard; the integration tests must release transactions during storage I/O.
-    timeout: 240_000,
+    // Keep a bounded subprocess guard. The hosted multi-service integration matrix has
+    // grown beyond the original four-minute ceiling; retain a finite limit while
+    // allowing the serial PostgreSQL/Memgraph/Redis suites to complete on CI runners.
+    timeout: 480_000,
     maxBuffer: 32 * 1024 * 1024,
     windowsHide: true
   });
