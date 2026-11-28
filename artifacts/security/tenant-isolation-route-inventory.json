@@ -36,7 +36,7 @@
   },
   "testTree": {
     "fileCount": 61,
-    "sha256": "80c58f290f22c7830f0f802ee3ec3eb2b4b49ac807dcd8150c83fd3b627e7560",
+    "sha256": "9d81845835ae34468770b3dedb33d5aec17996cd98167f5220fa34eb56c63205",
     "files": [
       "test/ai-queue-worker.test.js",
       "test/ai-task-queue.test.js",
@@ -1653,11 +1653,11 @@
       ],
       "tests": [
         "test/tenant-route-capabilities.test.js",
-        "test/tenant-route-capabilities.test.js"
+        "test/integration/tenant-isolation.integration.test.js"
       ],
       "coverage": {
         "level": "targeted",
-        "limits": "Denied capability is tested before tenant data access. Global/site precedence, cross-site rule visibility and cache invalidation require reviewer verification."
+        "limits": "Capability denial is covered before tenant data access; the hosted two-site role-revocation regression verifies transaction-time revalidation before site/global firewall-rule details are returned. Independent security assessment and deployment firewall-cache review remain separate."
       },
       "methods": [
         "GET",

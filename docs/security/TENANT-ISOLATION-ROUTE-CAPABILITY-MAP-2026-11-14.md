@@ -9,7 +9,7 @@ Maintainer-prepared route, capability, data-access, and regression-test navigati
 - Status: MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED.
 - Generated from the current working-tree implementation anchors and the catalog at docs/security/tenant-isolation-route-inventory.catalog.json.
 - Implementation-source digest: a10b79584415f91188b7ecebd0aa336a0740f181b10042db979730ec3abe9451 across 22 files.
-- Referenced-test digest: 80c58f290f22c7830f0f802ee3ec3eb2b4b49ac807dcd8150c83fd3b627e7560 across 61 files.
+- Referenced-test digest: 9d81845835ae34468770b3dedb33d5aec17996cd98167f5220fa34eb56c63205 across 61 files.
 - Inventory size: 28 route/flow families, 80 declared route patterns, 22 source files, and 61 test files.
 - Regenerate with npm run security:tenant-inventory; CI checks freshness with node scripts/generate-tenant-isolation-route-inventory.js --check.
 
@@ -324,8 +324,8 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Data-access boundary: firewall_rules; shared firewall cache; site_security_events
 - Side effects: Rule create/delete; Cache invalidation; Security event write
 - Source: apps/api/src/platform-routes.js (lines 833)
-- Test references: test/tenant-route-capabilities.test.js, test/tenant-route-capabilities.test.js
-- Coverage characterization: **targeted**. Denied capability is tested before tenant data access. Global/site precedence, cross-site rule visibility and cache invalidation require reviewer verification.
+- Test references: test/tenant-route-capabilities.test.js, test/integration/tenant-isolation.integration.test.js
+- Coverage characterization: **targeted**. Capability denial is covered before tenant data access; the hosted two-site role-revocation regression verifies transaction-time revalidation before site/global firewall-rule details are returned. Independent security assessment and deployment firewall-cache review remain separate.
 
 ### 20. Cloud connection configuration and provider probes
 
