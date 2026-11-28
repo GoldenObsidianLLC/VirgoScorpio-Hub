@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { createPostgresPool } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
+const { waitForDatabaseWriteLock } = require('../helpers/postgres-locks');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
@@ -34,6 +35,15 @@ test(
     delete env.VIRGOSCORPIO_HUB_API_TOKEN;
 
     const identity = createIdentityService({ pool, env });
+    let authorizeSiteInterceptor = null;
+    const apiIdentity = {
+      ...identity,
+      authorizeSite: async (...args) => {
+        const allowed = await identity.authorizeSite(...args);
+        if (authorizeSiteInterceptor) await authorizeSiteInterceptor(args, allowed);
+        return allowed;
+      },
+    };
 
     t.after(async () => {
       if (server) {
@@ -124,7 +134,7 @@ test(
     server = createApiServer({
       env,
       pool,
-      identityService: identity,
+      identityService: apiIdentity,
       logger: { error() {} },
     });
     await new Promise((resolve, reject) => {
@@ -189,6 +199,142 @@ test(
       assert.ok(payload.orders.some(item => item.id === orderB.id));
       assert.equal(payload.orders.some(item => item.id === orderA.id), false);
       assert.equal(payload.orders.some(item => item.email === orderA.email), false);
+    });
+
+    await t.test('paid membership listing revalidates memberships:manage before disclosing member and billing details', async () => {
+      const originalCapabilitiesResult = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = originalCapabilitiesResult.rows[0].capabilities;
+      const activeCapabilities = ['content:read', 'commerce:read', 'commerce:manage', 'memberships:manage'];
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(activeCapabilities)]);
+      const activeRole = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      assert.deepEqual(activeRole.rows[0].capabilities, activeCapabilities);
+
+      const siteACustomerResult = await pool.query(
+        `INSERT INTO users(email,display_name,password_hash,status)
+         VALUES($1,$2,$3,'active') RETURNING id,email`,
+        [`site-a-paid-member-${randomUUID()}@example.test`, 'Site A Paid Member', await hashPassword(password)],
+      );
+      const siteACustomer = siteACustomerResult.rows[0];
+      userIds.push(siteACustomer.id);
+
+      const planAResult = await pool.query(
+        `INSERT INTO membership_plans(site_id,slug,name,description,price_minor,currency,interval_unit,interval_count,access_rules,active)
+         VALUES($1,$2,$3,$4,1200,'USD','month',1,$5::jsonb,true) RETURNING id`,
+        [siteA, `site-a-plan-${randomUUID().slice(0, 8)}`, 'PRIVATE_SITE_A_MEMBERSHIP_PLAN', 'Site A private plan', JSON.stringify({ tier: 'private-a' })],
+      );
+      const planBResult = await pool.query(
+        `INSERT INTO membership_plans(site_id,slug,name,description,price_minor,currency,interval_unit,interval_count,access_rules,active)
+         VALUES($1,$2,$3,$4,2500,'USD','month',1,$5::jsonb,true) RETURNING id`,
+        [siteB, `site-b-plan-${randomUUID().slice(0, 8)}`, 'Site B Membership Plan Control', 'Site B private plan', JSON.stringify({ tier: 'site-b-control' })],
+      );
+      const planAId = planAResult.rows[0].id;
+      const planBId = planBResult.rows[0].id;
+
+      const membershipAResult = await pool.query(
+        `INSERT INTO paid_memberships(site_id,user_id,plan_id,status,provider,provider_customer_id,provider_subscription_id,current_period_start,current_period_end,cancel_at_period_end)
+         VALUES($1,$2,$3,'active','stripe',$4,$5,now(),now()+interval '1 month',false) RETURNING id`,
+        [siteA, siteACustomer.id, planAId, `cus_site_a_${randomUUID()}`, `sub_site_a_${randomUUID()}`],
+      );
+      const membershipBResult = await pool.query(
+        `INSERT INTO paid_memberships(site_id,user_id,plan_id,status,provider,provider_customer_id,provider_subscription_id,current_period_start,current_period_end,cancel_at_period_end)
+         VALUES($1,$2,$3,'active','stripe',$4,$5,now(),now()+interval '1 month',false) RETURNING id`,
+        [siteB, actor.id, planBId, `cus_site_b_${randomUUID()}`, `sub_site_b_${randomUUID()}`],
+      );
+      const membershipAId = membershipAResult.rows[0].id;
+      const membershipBId = membershipBResult.rows[0].id;
+
+      const membershipSnapshot = async siteId => {
+        const result = await pool.query(
+          `SELECT m.id,m.site_id,m.user_id,u.email,u.display_name,m.plan_id,p.name AS plan_name,m.status,m.provider,m.provider_customer_id,m.provider_subscription_id,m.current_period_start,m.current_period_end,m.cancel_at_period_end,m.created_at
+             FROM paid_memberships m JOIN users u ON u.id=m.user_id JOIN membership_plans p ON p.id=m.plan_id
+            WHERE m.site_id=$1 ORDER BY m.id`,
+          [siteId],
+        );
+        return result.rows;
+      };
+      const siteABefore = await membershipSnapshot(siteA);
+      const siteBBefore = await membershipSnapshot(siteB);
+
+      const activeResponse = await fetch(`${base}/api/v1/sites/${siteB}/memberships`, { headers });
+      assert.equal(activeResponse.status, 200, 'an active memberships manager must retain the membership-list positive control');
+      const activePayload = await activeResponse.json();
+      const activeMembership = activePayload.memberships.find(item => item.id === membershipBId);
+      assert.ok(activeMembership, 'the active Site B membership record must be present');
+      assert.equal(activeMembership.email, actor.email, 'authorized readers retain the existing member email field');
+      assert.equal(activeMembership.plan_name, 'Site B Membership Plan Control');
+      assert.equal(activePayload.memberships.some(item => item.id === membershipAId), false, 'Site B must not receive Site A memberships');
+      assert.equal(activePayload.memberships.some(item => item.email === siteACustomer.email), false, 'Site B must not receive Site A member email');
+
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let membershipsPromise;
+      let membershipsOutcome;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      authorizeSiteInterceptor = async (args, allowed) => {
+        if (!preflightIntercepted && allowed && args[0] === actor.id && args[1] === siteB && args[2] === 'memberships:manage') {
+          preflightIntercepted = true;
+          preflightCompleted();
+          await preflightBarrier;
+        }
+      };
+
+      try {
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        // Preserve the shared site -> role authorization lock order.
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [roleId]);
+        await revocationClient.query("UPDATE roles SET capabilities=capabilities-'memberships:manage' WHERE id=$1", [roleId]);
+
+        membershipsPromise = fetch(`${base}/api/v1/sites/${siteB}/memberships`, { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'membership-list request must pass request-time memberships:manage authorization before the revocation race');
+
+        // Resume the real handler while the independent role-revocation transaction still holds the Site B locks.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          membershipsPromise,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        membershipsOutcome = earlyOutcome || await membershipsPromise;
+
+        assert.equal(earlyOutcome, null, 'member and billing details must not be returned before memberships:manage revocation commits');
+        assert.equal(lockObserved, true, 'membership-list reads must serialize against site-scoped role-capability revocation');
+        assert.equal(membershipsOutcome.status, 403, 'a role whose memberships:manage capability was revoked must not list site memberships');
+        assert.equal(membershipsOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
+        assert.equal(Object.hasOwn(membershipsOutcome.payload, 'memberships'), false, 'the denied response must not contain a membership collection');
+        const deniedPayload = JSON.stringify(membershipsOutcome.payload);
+        for (const marker of [membershipBId, actor.email, planBId, 'Site B Membership Plan Control']) {
+          assert.equal(deniedPayload.includes(marker), false, 'the denied response must not disclose member/billing marker: ' + marker);
+        }
+        const revokedRole = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+        assert.equal(revokedRole.rows[0].capabilities.includes('memberships:manage'), false, 'the capability remains revoked until fixture cleanup');
+        assert.deepEqual(await membershipSnapshot(siteA), siteABefore, 'Site A membership and billing data must remain unchanged');
+        assert.deepEqual(await membershipSnapshot(siteB), siteBBefore, 'Site B membership and billing data must remain unchanged');
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (membershipsPromise && !membershipsOutcome) membershipsOutcome = await membershipsPromise.catch(() => null);
+        revocationClient.release();
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]).catch(() => {});
+      }
+      assert.deepEqual(await membershipSnapshot(siteA), siteABefore, 'Site A membership data must be restored after cleanup');
+      assert.deepEqual(await membershipSnapshot(siteB), siteBBefore, 'Site B membership data must be restored after capability restoration');
     });
 
     const orderAfter = await pool.query(
