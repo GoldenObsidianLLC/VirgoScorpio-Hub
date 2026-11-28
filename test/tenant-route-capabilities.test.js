@@ -261,16 +261,16 @@ test('community group listing revalidates active site membership before reading 
             assert.deepEqual(params, [SITE_A, USER_A, 'active'], 'membership validation must bind site, actor and active status');
             return { rows: [{ capabilities: ['content:read'] }] };
           }
-          if (sql.includes('FROM social_groups g WHERE g.site_id=$1')) {
+          if (sql.includes('FROM social_groups g') && sql.includes('WHERE g.site_id=$1')) {
             groupQueries.push({ sql, params });
             assert.deepEqual(params, [SITE_A, USER_A], 'group list must remain scoped to site and authenticated actor');
             assert.ok(
-              sql.includes("g.privacy='public' OR g.created_by=$2 OR EXISTS"),
+              sql.includes("g.privacy='public'") && sql.includes('g.created_by=$2') && sql.includes('gm.status=\'active\''),
               'public, creator-owned and active group-member visibility must remain intact',
             );
             assert.ok(sql.includes('member_count'), 'active group member counts must remain available');
             assert.ok(sql.includes('my_status'), 'actor membership status must remain bound to the authenticated user');
-            assert.ok(sql.includes('ORDER BY g.created_at DESC LIMIT 200'), 'group ordering and bounded result count must remain unchanged');
+            assert.ok(sql.includes('ORDER BY g.created_at DESC') && sql.includes('LIMIT 200'), 'group ordering and bounded result count must remain unchanged');
             return { rows: expectedGroups };
           }
           throw new Error('Unexpected group-list transaction query: ' + sql);
@@ -305,7 +305,7 @@ test('community group listing revalidates active site membership before reading 
 
   const siteLockIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE'));
   const membershipIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m'));
-  const groupListIndex = transactionQueries.findIndex(query => query.sql.includes('FROM social_groups g WHERE g.site_id=$1'));
+  const groupListIndex = transactionQueries.findIndex(query => query.sql.includes('FROM social_groups g') && query.sql.includes('WHERE g.site_id=$1'));
   assert.ok(
     siteLockIndex >= 0 && siteLockIndex < membershipIndex && membershipIndex < groupListIndex,
     'site and current membership locks must precede the group metadata SELECT',
