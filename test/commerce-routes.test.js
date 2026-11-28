@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { handleCommerceRoute } = require('../apps/api/src/commerce-routes');
+const { assertSiteCapabilityInTransaction } = require('../packages/community/src/workflows');
 
 const siteId = '11111111-1111-4111-8111-111111111111';
 const productId = '22222222-2222-4222-8222-222222222222';
@@ -90,6 +91,77 @@ test('product listing establishes site and capability scope before a site-filter
   assert.equal(events[1].capability, 'commerce:read');
   assert.match(events[2].sql, /FROM commerce_products WHERE site_id=\$1/);
   assert.equal(events[2].values[0], siteId);
+});
+
+test('paid membership listing revalidates memberships:manage transactionally before reading member and billing details', async () => {
+  const events = [];
+  const transactionQueries = [];
+  const memberships = [{
+    id: '44444444-4444-4444-8444-444444444444',
+    user_id: '33333333-3333-4333-8333-333333333333',
+    email: 'member@example.test',
+    display_name: 'Membership Test Member',
+    plan_id: '55555555-5555-4555-8555-555555555555',
+    plan_name: 'Premium Plan',
+    status: 'active',
+    provider: 'stripe',
+    current_period_start: '2026-11-01T00:00:00.000Z',
+    current_period_end: '2026-12-01T00:00:00.000Z',
+    cancel_at_period_end: false,
+    created_at: '2026-11-01T00:00:00.000Z'
+  }];
+  const pool = {
+    async query(sql, values) {
+      events.push({ type: 'pool-query', sql, values });
+      throw new Error('Paid membership details must be read through the capability transaction.');
+    },
+    async connect() {
+      return {
+        async query(sql, values) {
+          transactionQueries.push({ sql, values });
+          if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql.trim().toUpperCase())) return { rows: [] };
+          if (sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE')) {
+            assert.deepEqual(values, [siteId], 'site lock must be scoped to the route site');
+            return { rows: [{ id: siteId }] };
+          }
+          if (sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m')) {
+            assert.deepEqual(values, [siteId, '33333333-3333-4333-8333-333333333333', 'active']);
+            return { rows: [{ capabilities: ['memberships:manage'] }] };
+          }
+          if (sql.includes('FROM paid_memberships m JOIN users u ON u.id=m.user_id JOIN membership_plans p ON p.id=m.plan_id')) {
+            assert.deepEqual(values, [siteId], 'membership details must remain scoped to the selected site');
+            return { rows: memberships };
+          }
+          throw new Error('Unexpected membership-list transaction query: ' + sql);
+        },
+        release() {}
+      };
+    }
+  };
+  const ctx = createContext({
+    path: `/api/v1/sites/${siteId}/memberships`,
+    method: 'GET',
+    pool,
+    events
+  });
+  ctx.assertSiteCapabilityInTransaction = assertSiteCapabilityInTransaction;
+
+  assert.equal(await handleCommerceRoute(ctx), true);
+  assert.equal(ctx.res.statusCode, 200);
+  assert.deepEqual(ctx.res.payload.memberships, memberships);
+  assert.equal(ctx.res.payload.requestId, requestId);
+  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'sendJson']);
+  assert.equal(events[0].siteId, siteId);
+  assert.equal(events[1].capability, 'memberships:manage');
+  assert.equal(events.some(event => event.type === 'pool-query'), false, 'member and billing details must never be selected outside the authorization transaction');
+
+  const siteLockIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE'));
+  const capabilityIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m'));
+  const membershipsIndex = transactionQueries.findIndex(query => query.sql.includes('FROM paid_memberships m JOIN users u ON u.id=m.user_id JOIN membership_plans p ON p.id=m.plan_id'));
+  assert.ok(
+    siteLockIndex >= 0 && siteLockIndex < capabilityIndex && capabilityIndex < membershipsIndex,
+    'site and role-capability locks must precede paid-membership/member/billing detail selection',
+  );
 });
 
 test('invalid product writes are rejected before any database mutation', async () => {

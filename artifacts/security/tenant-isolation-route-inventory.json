@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 22,
-    "sha256": "a10b79584415f91188b7ecebd0aa336a0740f181b10042db979730ec3abe9451",
+    "sha256": "8de42e3e37bb736c690b5036b06f5852dbfc3a8f131ac7afb5796a2b72f3de95",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -36,7 +36,7 @@
   },
   "testTree": {
     "fileCount": 61,
-    "sha256": "d78d23f253a081a653d58a51d5d21c5494ed596bdc128447267a4f76fe26b944",
+    "sha256": "295ebdfe949998aa2a2b9a8f6784d6edb725909a655f3d4f3036e5832ced7de4",
     "files": [
       "test/ai-queue-worker.test.js",
       "test/ai-task-queue.test.js",
@@ -1279,25 +1279,25 @@
             {
               "anchor": "const products=",
               "lines": [
-                43
+                44
               ]
             },
             {
               "anchor": "const orders=",
               "lines": [
-                56
+                57
               ]
             },
             {
               "anchor": "const orderCheckout =",
               "lines": [
-                284
+                285
               ]
             },
             {
               "anchor": "const orderRefunds",
               "lines": [
-                63
+                64
               ]
             }
           ]
@@ -1354,19 +1354,19 @@
             {
               "anchor": "const planCollection=",
               "lines": [
-                501
+                502
               ]
             },
             {
               "anchor": "const membershipCheckout=",
               "lines": [
-                508
+                509
               ]
             },
             {
               "anchor": "const memberships=",
               "lines": [
-                510
+                511
               ]
             }
           ]
