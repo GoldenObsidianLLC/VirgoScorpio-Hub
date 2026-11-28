@@ -1,58 +1,56 @@
 # VirgoScorpio Hub 0.6.2 — Release Gate and Development Status Report
 
-## Current authoritative snapshot — F1.79 / PR #319 (27 November 2026; America/Chicago)
-
-- **Exact main:** `2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542`
-- **Exact-main workflow:** [#46072736082](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46072736082) — success, 7/7 jobs
-- **Canonical readiness artifact:** [#15233427068](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46072736082/artifacts/15233427068)
-- **Archive SHA-256:** `97dfb9d352089f2e44b5b0b40d7215966500f191dd18fff9352eb70fe6f1b445`
-- **Readiness JSON SHA-256:** `a50db65d67281e1886d2bdc1a0903a18901fcffbc16afeef1a05cfdea81efefc`
-- **Readiness Markdown SHA-256:** `850a170384221b8f9f4b4fabad0ee5bb8c6d760e705f69de8127c236a117d2dd`
-- **CI readiness JSON SHA-256:** `592236958cbed08786afcc6e2bafb1651b52308bd4ced7b58d9deff627b18d3d`
-- **CI readiness Markdown SHA-256:** `ea6ec0f958e9875482cdf08a5d8323f8d920d0144a1ddd85418fdd2f21228b6f`
-- **Package:** `virgoscorpio-hub@0.6.2` — private, unreleased
-- **Release decision:** **NO-GO — NOT_PRODUCTION_CERTIFIED**
-
-> Passing CI does not establish provider acceptance, product parity, independent security assurance, operational recovery, governance or release-owner approval. Do not tag, publish, deploy or promote 0.6.2.
+## Current authoritative snapshot — 28 November 2026 (America/Chicago; F1.81 on main; F1.82–F1.86 PRs verified)
 
 ### 1. Current exact-main engineering evidence
 
-| Gate | Exact-main result on 2b4d5a5 |
-|---|---|
-| Node.js 22.23.4 | 1,145/1,145 Hub tests; zero skips |
-| Node.js 24.22.1 | 1,145/1,145 Hub tests; zero skips |
-| PostgreSQL/Memgraph | 204/204 tests passed; zero failures and zero skips |
-| Fresh migrations | 22/22 applied to a disposable PostgreSQL database |
-| Idempotent migrations | 22/22 already-applied migrations skipped on second pass |
-| Memgraph outage | Live outage/replay test passed |
-| Graph rebuild | Live rebuild and idempotency probe passed |
-| F1.78 read-marker races | Message listing, conversation-read and notification membership/account revocation, atomic rollback and two-site snapshots passed |
-| F1.79 profile-write race | Real-route membership revocation barrier, unchanged profile snapshot, active-member positive control, expected-version 409 and two-site isolation passed |
-| Browser smoke | 9/9 passed; not full WCAG or screen-reader acceptance |
-| CodeQL | Passed |
-| Lockfile/SBOM attestation | Signed mainline attestations created and verified |
-| SBOM parity | 200 components / 201 dependency records |
-| Overall workflow | 7/7 jobs successful |
+Main remains `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`, after F1.81 / PR #326 merged. Exact-main workflow [#46086982574](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574) passed 7/7 jobs including signed lockfile/SBOM attestations and final evidence consolidation. Canonical readiness artifact [#15239283305](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574/artifacts/15239283305) is bound to that source SHA (archive SHA-256 `c645c8e48e73042dcf8e5905c8da76c7fc00a7c8f152f996552ed67a9ddfd13f`).
 
-Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED. PARTIALs are qualified human dependency/lockfile review and service-less diagnostics (1 pass / 56 skips); those skips are distinct from the 204/204 hosted live suite.
+Node 22/24 each passed 1,148/1,148 Hub tests; EnginEx 94/94; hosted PostgreSQL/Memgraph 207/207 with zero failures/skips; all 22 migrations applied fresh and 22/22 skipped idempotently. PostgreSQL collaboration, Redis outage/authorization fallback and recovery, Memgraph outage/outbox recovery and graph rebuild passed. Browser smoke 9/9; CodeQL; signed mainline attestation; npm audit zero vulnerabilities; CycloneDX parity 200 components / 201 dependency records.
 
-### 2. F1.79 merged implementation — PR #319 / issue #318
+**Release gate: NO-GO.** Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED. PARTIAL items are qualified human dependency/license review and service-less diagnostics (1 pass / 56 skips); hosted PostgreSQL/Memgraph is separately 207/207 with zero skips.
 
-PR [#319](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/319) merged to main at 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542; issue [#318](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/318) is closed. Final PR head was 890b9b99995f527900422d3a4f290244a99c4a03.
+### 2. Source-bound mainline evidence
 
-The confirmed finding was a request-preflight-to-profile-write authorization gap in PUT /api/v1/sites/:siteId/community/profile. The route performed request-time site-membership preflight, then wrote social_profiles through a direct pool query, outside a transaction that revalidated active account/site membership. A membership revocation could commit after preflight but before the upsert.
+- Readiness bundle #15239283305: SHA-256 `c645c8e48e73042dcf8e5905c8da76c7fc00a7c8f152f996552ed67a9ddfd13f`.
+- Readiness JSON/Markdown: `c5851944c81cdbfa500973a9c4c685f4455274d1275e51d5f4ca95aec6d85b40` / `24bcff3b5b287e0a4166bd19415b1e75c71872dea399f776ef22f932494aed45`.
+- CI evidence JSON/Markdown: `97c352ac8876c417cecb2e3c25dfe813e97498400ee8a2d91e268b2a5545155e` / `7a287542571c38bd9c217f9cf057141d5038741088bbc8afd51cb6e4676e44f0`.
+- PostgreSQL/Memgraph artifact #15239676359; live integration artifact #15239785988; signed attestations #15239552323.
+- Source revision: `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`; package version 0.6.2.
 
-Hosted PostgreSQL workflow [#46071303082](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46071303082), job 140748610119, reproduced the stale write on the pre-fix implementation: pause after successful request-time site authorization, hold the independent site-membership revocation transaction, resume the real PUT route, then commit revocation. The vulnerable handler persisted a profile row at version 1 for the revoked actor where the expected snapshot was empty. The pre-fix workflow was intentionally red because the regression detected this violation.
+### 3. F1.81 merged implementation — PR #326 / issue #325
 
-The merged implementation reuses the existing authorization helper and transaction pattern:
-- The profile upsert now runs through withTransaction.
-- The transaction invokes assertActiveSiteMembership on the transaction client before mutation, using the established site-first lock order.
-- Profile GET behavior, tenant-denial 403, optimistic-version 409 and response shape are preserved.
-- No duplicate membership SQL, schema or migration was introduced.
+PR #326 merged to main at `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`, closing #325. GET community reports revalidates `community:moderate` through shared `assertSiteCapabilityInTransaction` inside the same transaction that reads report/reporter details. Pre-fix #46085459119 reproduced stale capability disclosure; candidate #46085853863, PR-context #46086099190 and exact-main #46086982574 passed. Filters, order, limit, site predicate, 403 contract and response shape remain unchanged.
 
-Hosted regression coverage verifies the real-route preflight/revocation barrier, no profile/version/metadata side effect after revocation, Site A snapshot preservation, active-member profile-write success and the existing stale-version 409 behavior. Source-anchored tenant inventory was regenerated: 28 families, 80 route patterns, 22 source files and 61 test references.
+### 4. F1.82–F1.85 verified PR candidates — not merged to main
 
-Candidate push [#46072067810](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46072067810) and PR-context [#46072258907](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46072258907) passed Node 22/24 (1,145/1,145 each), hosted PostgreSQL/Memgraph (204/204, zero skips), browser 9/9, CodeQL and candidate evidence consolidation. Exact-main workflow #46072736082 passed 7/7 on the merge SHA.
+Each candidate has a hosted pre-fix reproduction and a green post-fix hosted workflow. These branches are not part of the exact-main evidence above; PR-event signed attestation is skipped by workflow policy. All preserve the existing API contract and avoid schema/dependency/SemVer changes.
+
+- F1.82 friendship reads: [PR #329](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/329) / issue #328. Pre-fix #46087361864; post-fix #46088039996.
+- F1.83 notification listing and unread count: [PR #331](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/331) / issue #330. Pre-fix #46096142316; post-fix #46096571899 / PR-context #46096909826.
+- F1.84 block-list reads: [PR #333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/333) / issue #332. Pre-fix #46097362828; post-fix #46099827506.
+- F1.85 profile reads: [PR #335](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/335) / issue #334. Pre-fix #46102097846; post-fix #46102459374 / PR-context #46102801546.
+
+Each post-fix suite passed 208/208 PostgreSQL/Memgraph tests with zero skips, Node 22/24 each 1,149/1,149, EnginEx 94/94, browser smoke 9/9 and CodeQL. Independent review #14 and platform assessment #25 remain outstanding.
+
+### 5. F1.86 verified implementation — PR #346 / issue #345
+
+GET `/api/v1/sites/:siteId/community/feed` performed request-time membership validation before a pool-level activity/author-detail query. Pre-fix hosted PostgreSQL barrier [#46190582527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46190582527) reproduced HTTP 200 disclosure of a member-visible activity body, actor display name and metadata while revocation was uncommitted.
+
+Fix commit `2632966b03e5ac5a5fcba19300e409ea10fe9c17` now wraps the feed SELECT in `withTransaction` and shared `assertActiveSiteMembership`. Both existing activity visibility and comment-parent visibility predicates remain unchanged. Post-fix hosted run [#46191047476](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46191047476) passed PostgreSQL/Memgraph 208/208 with zero skips, Node 22/24 each 1,149/1,149, EnginEx 94/94, browser smoke 9/9, CodeQL and candidate evidence consolidation; npm audit reported zero vulnerabilities. Local route suite 22/22, artifact verification (241 required paths / 316 JavaScript syntax checks) and generated inventory freshness (28 families / 80 routes / 22 sources / 61 tests; SHA-256 `a28cd44f49e56c59a5922d3dafeb942f134a802f8154e5bea430134ffcd88045`) passed. PR #346 is open for independent review. PR-event signed attestation is skipped by design; exact-main attestation is required after merge.
+
+### 6. GitHub disposition and remaining production blockers
+
+- Mainline: F1.81 / PR #326 merged. Open maintainer PRs #329, #331, #333, #335 and #346; these remain separate from mainline evidence.
+- Parent issue #124 remains open. P0: #13 provider/scope approval, #14 independent tenant review, #25 independent platform assessment, #26 operations/release-owner approval, #32 governance. P1: #23 human dependency/SBOM review, #24 load/restore, #124 remaining tenant isolation, #234 SAST/secret history, #277 autofix triage. P2: #235 scan freshness/coverage.
+- No version bump, tag, package publication, production-data test, deployment or production promotion.
+
+### 7. Next development and release sequence
+
+1. Complete independent review of PRs #329/#331/#333/#335/#346. Merge only after repository protection/review policy is met; re-run exact-main migrations, signed attestations and source-bound readiness after each merge.
+2. Continue issue #124 with deterministic hosted PostgreSQL barriers, active-member positive controls, denied no-PII assertions, two-site snapshots and fixture cleanup.
+3. Complete independent tenant review #14 and platform assessment #25; maintainer tests do not substitute for them.
+4. Complete #13/#23/#24/#26/#32 owner acceptance and scanner triage #234/#235/#277. Maintain NO-GO until all independent production gates are accepted.
 
 ### Historical F1.78 merged implementation — PR #316 / issue #315
 

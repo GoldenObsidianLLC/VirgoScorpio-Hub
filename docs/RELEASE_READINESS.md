@@ -1,16 +1,50 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (27 November 2026; main 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542; run #46072736082)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (28 November 2026 America/Chicago; main 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; run #46086982574)
 
-## Current exact-main readiness — 27 November 2026 (America/Chicago; post-F1.79 / PR #319 merge)
+## Current exact-main readiness — 28 November 2026 (America/Chicago; post-F1.81 / PR #326 merge)
 
-Main is 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542 after F1.74 / PR #306, migration-inventory correction / PR #307, F1.75 / PR #308, F1.76 / PR #311, F1.77 / PR #313, F1.78 / PR #316 and F1.79 / PR #319. Exact-main Actions run #46072736082 completed successfully with all seven jobs. Canonical source-bound readiness/evidence artifact #15233427068 is tied to this exact SHA; archive SHA-256 97dfb9d352089f2e44b5b0b40d7215966500f191dd18fff9352eb70fe6f1b445; readiness JSON SHA-256 a50db65d67281e1886d2bdc1a0903a18901fcffbc16afeef1a05cfdea81efefc; readiness Markdown SHA-256 850a170384221b8f9f4b4fabad0ee5bb8c6d760e705f69de8127c236a117d2dd; CI readiness JSON SHA-256 592236958cbed08786afcc6e2bafb1651b52308bd4ced7b58d9deff627b18d3d; CI readiness Markdown SHA-256 ea6ec0f958e9875482cdf08a5d8323f8d920d0144a1ddd85418fdd2f21228b6f. The CI snapshot was materialized during evidence aggregation; the GitHub workflow subsequently completed successfully 7/7.
+Main is `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a` after F1.81 / PR #326 merged. Exact-main Actions workflow [#46086982574](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574) passed all 7/7 jobs, including signed lockfile/SBOM attestation and final source-bound evidence consolidation. Canonical readiness artifact [#15239283305](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574/artifacts/15239283305) is bound to that exact revision; archive SHA-256 `c645c8e48e73042dcf8e5905c8da76c7fc00a7c8f152f996552ed67a9ddfd13f`. Readiness JSON/Markdown SHA-256: `c5851944c81cdbfa500973a9c4c685f4455274d1275e51d5f4ca95aec6d85b40` / `24bcff3b5b287e0a4166bd19415b1e75c71872dea399f776ef22f932494aed45`. CI evidence JSON/Markdown SHA-256: `97c352ac8876c417cecb2e3c25dfe813e97498400ee8a2d91e268b2a5545155e` / `7a287542571c38bd9c217f9cf057141d5038741088bbc8afd51cb6e4676e44f0`. Vendored EnginEx is pinned at `d99e021f55664f006b5e65b4a58202f9c7bc4f4b`.
 
-Node.js 22.23.4 and 24.22.1 each passed 1,145/1,145 Hub tests with zero skips. Hosted PostgreSQL/Memgraph passed 204/204 with zero failures/skips. All 22 migrations applied fresh and all 22 skipped on idempotent re-entry. The live suite includes F1.78 conversation read-marker and notification authorization cases plus F1.79 profile-write revocation, active-member positive-control, optimistic-version conflict and two-site isolation cases. Memgraph outage and graph-rebuild probes passed. Browser smoke passed 9/9; CodeQL, signed lockfile/SBOM attestations, SBOM parity and exact-source evidence consolidation passed. CycloneDX 1.5 SBOM contains 200 components and 201 dependency records.
+Exact-main CI: Node.js 22.23.4 and 24.22.1 each passed 1,148/1,148 Hub tests with zero failures/skips; EnginEx passed 94/94. Hosted PostgreSQL/Memgraph passed 207/207 with zero failures/skips. All 22 migrations applied to a fresh disposable database and all 22 skipped on idempotent re-entry; the database was dropped after verification. PostgreSQL multi-node collaboration, Redis outage/authorization fallback and recovery, Memgraph outage/outbox recovery and canonical graph rebuild passed. Browser smoke passed 9/9; CodeQL passed; npm audit reported zero vulnerabilities; signed lockfile/SBOM attestation passed. CycloneDX 1.5 parity: 200 components / 201 dependency records.
 
-Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED. Decision: NO-GO. PARTIALs remain qualified human dependency/lockfile review and service-less integration diagnostics (1 pass / 56 skips), distinct from the 204/204 hosted live integration. All fourteen independent production evidence gaps remain open.
+Readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; `readyForProduction=false`, `NOT_PRODUCTION_CERTIFIED`. Decision: **NO-GO**. PARTIAL items remain qualified human dependency/license review and service-less integration diagnostics (1 pass / 56 skips); these skips are not the hosted database suite and do not count as production validation. The fourteen independent production-evidence gaps remain open.
 
-F1.79 / PR #319 merged at this exact main SHA and closes issue #318. Hosted pre-fix workflow #46071303082 reproduced the stale profile PUT write after site membership was revoked between request-time authorization and the direct upsert. The merged route now runs the profile upsert in withTransaction after shared assertActiveSiteMembership transaction-time validation, preserving the site-first lock order, GET behavior and established 403/409 contracts. Final PR head 890b9b99995f527900422d3a4f290244a99c4a03 passed push #46072067810 and PR-context #46072258907, including 204/204 hosted PostgreSQL/Memgraph tests with zero skips. F1.78 / PR #316 continues to protect conversation/message and notification read markers. Parent issue #124 and independent reviews #14/#25 remain open.
+### Exact-main matrix — revision 109c9dfe
 
-Exact-main workflow #46072736082 completed 7/7 jobs, including signed mainline lockfile/SBOM attestations and source-bound readiness finalization. The canonical readiness artifact is bound to exact source SHA 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542; its production disposition remains NO-GO.
+| Gate | Exact-main evidence |
+|---|---|
+| Node.js 22.23.4 / 24.22.1 | 1,148/1,148 Hub tests each; zero skips |
+| Vendored EnginEx | 94/94 tests |
+| PostgreSQL/Memgraph | 207/207; zero failures/skips |
+| Fresh / idempotent migrations | 22/22 applied; 22/22 skipped on re-entry |
+| PostgreSQL collaboration / Redis fallback | Passed |
+| Memgraph outage / outbox recovery / graph rebuild | Passed |
+| Browser smoke | 9/9; not complete WCAG/screen-reader acceptance |
+| CodeQL / signed lockfile-SBOM attestation | Passed |
+| CycloneDX / npm audit | 200 components / 201 dependency records; zero audit vulnerabilities |
+| Exact-main Actions | 7/7 jobs successful |
+
+### F1.81 merged — community report-list capability revalidation (PR #326 / issue #325)
+
+PR [#326](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/326) merged to main at `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`, closing issue #325. The GET community reports handler now revalidates `community:moderate` through shared `assertSiteCapabilityInTransaction` inside the same PostgreSQL transaction that selects report/reporter details. Pre-fix hosted run #46085459119 reproduced stale capability disclosure; candidate #46085853863, PR-context #46086099190 and exact-main #46086982574 passed. Existing 403 contract, filtering, ordering, limit, site predicate and response shape are preserved. No schema/migration, dependency/lockfile, external response-shape or SemVer change.
+
+### F1.82–F1.85 verified maintainer candidates — open for independent review
+
+The following fixes are on separate PR branches, not in main or in the exact-main evidence above. Their PR CI is green; PR-event signed attestations are skipped by workflow policy, so exact-main attestations/readiness must be regenerated after any merge.
+
+| Increment | Change | PR / issue | Hosted evidence |
+|---|---|---|---|
+| F1.82 | Friendship-list GET revalidates active site membership in the transaction that reads friendship rows and participant display names. | [PR #329](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/329) / #328 | Pre-fix #46087361864; post-fix #46088039996; PostgreSQL/Memgraph 208/208, Node 22/24 each 1,149/1,149, EnginEx 94/94, browser 9/9, CodeQL. |
+| F1.83 | Notification-list GET revalidates active site membership in the transaction that reads notification rows and unread count. | [PR #331](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/331) / #330 | Pre-fix #46096142316; post-fix #46096571899 and PR-context #46096909826; PostgreSQL/Memgraph 208/208, Node 22/24 each 1,149/1,149, EnginEx 94/94, browser 9/9, CodeQL. |
+| F1.84 | Block-list GET revalidates active site membership in the transaction that reads block details. | [PR #333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/333) / #332 | Pre-fix #46097362828; post-fix #46099827506; PostgreSQL/Memgraph 208/208, Node 22/24 each 1,149/1,149, EnginEx 94/94, browser 9/9, CodeQL. |
+| F1.85 | Profile GET revalidates active site membership in the transaction that reads the persisted profile; profile PUT is unchanged. | [PR #335](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/335) / #334 | Pre-fix #46102097846; post-fix #46102459374 and PR-context #46102801546; PostgreSQL/Memgraph 208/208, Node 22/24 each 1,149/1,149, EnginEx 94/94, browser 9/9, CodeQL. |
+
+Each fix reuses existing transaction authorization helpers and site-first lock ordering. The API contracts, site/actor predicates and response shapes remain unchanged. Maintainer CI does not satisfy independent assurance #14 or #25.
+
+### F1.86 verified PR candidate — community feed read revalidation (PR #346 / issue #345)
+
+The GET community feed selected member-visible activities and author details through a pool-level query after request-time site authorization. Hosted pre-fix run [#46190582527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46190582527) reproduced HTTP 200 disclosure of the seeded Site B activity, author display name, body and metadata while membership revocation was uncommitted.
+
+Fix commit `2632966b03e5ac5a5fcba19300e409ea10fe9c17` wraps the feed SELECT in `withTransaction` and reuses `assertActiveSiteMembership` on the same transaction client. Existing activity visibility and comment-parent visibility predicates, filters, ordering, limit and response shape are preserved. Post-fix hosted workflow [#46191047476](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46191047476) passed all required jobs: PostgreSQL/Memgraph 208/208 with zero failures/skips; Node 22/24 each 1,149/1,149; EnginEx 94/94; browser smoke 9/9; CodeQL; npm audit zero vulnerabilities; candidate evidence consolidation. PR-event signed attestation is skipped by policy; exact-main attestation is required after merge. Local route suite 22/22, artifact verification 241 required paths / 316 JavaScript syntax checks, and current inventory 28 families / 80 routes / 22 source files / 61 tests (SHA-256 `a28cd44f49e56c59a5922d3dafeb942f134a802f8154e5bea430134ffcd88045`).
 
 ## Fourteen missing production-evidence gates
 
@@ -33,9 +67,19 @@ Evidence must identify the exact candidate version and full source SHA. A source
 
 ## Current GitHub disposition
 
-- F1.74 / PR #306, migration-inventory correction / PR #307 and F1.75 community authorization / [PR #308](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/308) are merged. PR #308 merged at main commit `4389d05864b0113e7198bbd86eed23d192ec224c`; its final PR-context workflow #45961729096 and push workflow #45961720288 both passed. Post-merge mainline validation is recorded in workflow #45962276960 and artifact #15180649784.
-- PR #274 is closed without merge as superseded by #306. The PR inventory for #237–#276 is 27 merged, 13 closed without merge and zero open; this is not proof that all scanner fingerprints are resolved.
-- Aikido/SAST fingerprint mapping remains open under #234, #235 and #277. Other active release/security issues include #124, #14, #23, #24, #25, #26, #13 and #32.
+- Main is `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`. PR #326 / F1.81 merged and issue #325 closed; exact-main run #46086982574 passed 7/7 jobs.
+- Open maintainer PRs: #329 (F1.82 friendship reads), #331 (F1.83 notification reads), #333 (F1.84 block reads), #335 (F1.85 profile reads), and #346 (F1.86 feed reads). All required candidate CI jobs are green. The latest review snapshot showed only COMMENTED maintainer feedback on #329/#331/#333/#335, no independent approvals; PR #346 is newly opened. None is merged to main.
+- F1.86 / issue #345: pre-fix hosted #46190582527 reproduced member-feed disclosure during a concurrent Site B membership revocation. Fix commit `2632966b03e5ac5a5fcba19300e409ea10fe9c17`; post-fix hosted #46191047476 passed PostgreSQL/Memgraph 208/208, Node 22/24 each 1,149/1,149, EnginEx 94/94, browser 9/9, CodeQL and candidate evidence consolidation. PR-event attestation was skipped by policy; exact-main attestation is pending merge.
+- Parent issue #124 and independent tenant/security reviews #14/#25 remain open.
+- P0: #13 provider/scope approval; #14 independent tenant/site review; #25 independent platform security assessment; #26 operations/release-owner approval; #32 governance/capital controls. P1: #23 qualified human dependency/SBOM review; #24 load/restore; #124 remaining tenant isolation; #234 SAST/secret-history triage; #277 autofix triage. P2: #235 scan freshness/asset coverage.
+- Package 0.6.2 remains private/unreleased. No tag, publication, deployment or production promotion is authorized. Release remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+## Recommended development sequence
+
+1. Obtain independent review and repository-policy approval on PRs #329/#331/#333/#335/#346. Merge only through protected policy; regenerate exact-main migrations, signed attestations and source-bound readiness after each merge.
+2. Continue #124 only with bounded, source-backed tenant read/write findings and deterministic hosted PostgreSQL barriers, active-member positive controls, denied no-PII assertions, two-site snapshots and fixture cleanup.
+3. Complete independent tenant review #14 and platform security assessment #25; maintainer regression tests do not substitute for these assessments.
+4. Complete #13/#23/#24/#26/#32 and fresh scanner triage #234/#235/#277. Preserve NO-GO until every production gate has independent evidence and explicit owner acceptance.
 
 ## F1.74 merged implementation
 
@@ -59,8 +103,6 @@ F1.75 is merged mainline engineering evidence for community message creation and
 ## Release policy
 
 Package 0.6.2 remains private and unreleased. No tag, GitHub Release, publication, SemVer increment, deployment or production promotion while `readyForProduction` is false. Controlled non-production preview only; live provider, independent assurance and operational acceptance remain required.
-
-## Historical exact-main readiness — 25 November 2026 (F1.71 baseline; superseded by the current snapshot above)
 
 ## Historical exact-main readiness — 25 November 2026 (F1.71 baseline; superseded by the current snapshot above)
 
