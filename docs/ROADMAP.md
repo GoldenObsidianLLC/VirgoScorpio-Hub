@@ -62,7 +62,12 @@ Community moderation revalidates active-account status, selected-site membership
 
 ### Current security and release gates
 
-Independent tenant-isolation review [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14), qualified dependency/license review [#23](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/23), and independent platform security assessment [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25) remain open. Aikido triage and fingerprint-to-fix mapping remain open in [#234](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/234), [#235](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/235) and [#277](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277); the 20 November aggregate report does not identify individual finding fingerprints. No production tag, GitHub Release, publication, SemVer bump, deployment or promotion is authorized.
+- P0: provider/scope approval [#13](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/13); independent tenant/site review [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14); independent platform security assessment [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25); operations/release-owner approval #26; governance/capital controls #32.
+- P1: qualified dependency/license/SBOM review [#23](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/23); load/restore drills #24; remaining tenant-isolation audit [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124); SAST/secret-history work [#234](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/234); autofix triage [#277](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277).
+- P2: scan freshness/asset coverage [#235](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/235). Scanner closures require current fingerprint-to-fix mapping and fresh source evidence.
+- Duplicate tenant trackers #337 and #351 are closed as duplicates of #338 and #348. The canonical implementation PRs are #339 and #349.
+- The eleven open runtime candidates listed at the top of this roadmap remain maintainer-verified but not independently approved. CI does not substitute for reviews #14/#25.
+- No production tag, GitHub Release, publication, SemVer bump, deployment or promotion is authorized.
 
 ---
 
