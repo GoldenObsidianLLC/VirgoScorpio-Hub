@@ -3413,6 +3413,100 @@ test(
       assert.deepEqual(restoredCapabilities.rows[0].capabilities, capabilitiesBefore.rows[0].capabilities, 'the role capability fixture must be restored');
     });
 
+    await t.test('community feed listing revalidates site membership before disclosing retained activities', async () => {
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      const siteBBeforeSeed = await snapshotCommunitySite(pool, siteB);
+      const activitySeed = {
+        body: 'F1.86 private member-feed body marker',
+        metadata: { privateMarker: 'F1.86 private feed metadata marker' },
+      };
+      const inserted = await pool.query(
+        `INSERT INTO social_activities(site_id,actor_id,activity_type,body,visibility,metadata)
+         VALUES($1,$2,'status',$3,'members',$4::jsonb) RETURNING id`,
+        [siteB, actorB.id, activitySeed.body, JSON.stringify(activitySeed.metadata)],
+      );
+      const activityId = inserted.rows[0].id;
+      const siteBBefore = await snapshotCommunitySite(pool, siteB);
+
+      const activeResponse = await fetch(base + '/api/v1/sites/' + siteB + '/community/feed', { headers });
+      assert.equal(activeResponse.status, 200, 'an active Site B member must retain feed-read access');
+      const activePayload = await activeResponse.json();
+      const activeActivity = activePayload.activities.find(item => item.id === activityId);
+      assert.ok(activeActivity, 'the active-member positive control must include the seeded member activity');
+      assert.equal(activeActivity.body, activitySeed.body);
+      assert.deepEqual(activeActivity.metadata, activitySeed.metadata);
+      assert.equal(activeActivity.display_name, actorB.display_name);
+
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let feedPromise;
+      let feedOutcome;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      authorizeSiteInterceptor = async args => {
+        if (!preflightIntercepted && args[0] === actorB.id && args[1] === siteB && args[2] === 'content:read') {
+          preflightIntercepted = true;
+          preflightCompleted();
+          await preflightBarrier;
+        }
+      };
+
+      try {
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, actorB.id]);
+
+        feedPromise = fetch(base + '/api/v1/sites/' + siteB + '/community/feed', { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'feed-list request must reach the successful request-time site-membership preflight');
+
+        // Resume the actual feed handler while the Site B membership deletion still holds the row lock.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          feedPromise,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        feedOutcome = earlyOutcome || await feedPromise;
+
+        assert.equal(earlyOutcome, null, 'feed activities and author details must not be returned before membership revocation commits');
+        assert.equal(lockObserved, true, 'feed listing must serialize against site-membership revocation');
+        assert.equal(feedOutcome.status, 403, 'a revoked site member must not list retained member-feed activities');
+        assert.equal(feedOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+        assert.equal(Object.hasOwn(feedOutcome.payload, 'activities'), false, 'the denied response must not include feed rows');
+        const deniedPayload = JSON.stringify(feedOutcome.payload);
+        for (const marker of [activitySeed.body, activitySeed.metadata.privateMarker, actorB.display_name, activityId]) {
+          assert.equal(deniedPayload.includes(marker), false, 'the denied response must not disclose feed marker: ' + marker);
+        }
+        assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteABefore, 'Site A activity state must remain unchanged');
+        assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'Site B activity rows and relationships must remain unchanged');
+        await assertSiteAUnchanged();
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (feedPromise && !feedOutcome) feedOutcome = await feedPromise.catch(() => null);
+        revocationClient.release();
+        await pool.query('INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [siteB, actorB.id, roleId]).catch(() => {});
+        await pool.query('DELETE FROM social_activities WHERE site_id=$1 AND id=$2', [siteB, activityId]).catch(() => {});
+      }
+
+      assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBeforeSeed, 'Site B fixture must be restored after activity cleanup');
+    });
+
     const ownMessage = await fetch(`${base}/api/v1/sites/${siteB}/community/conversations/${conversationB}/messages`, { headers });
     assert.equal(ownMessage.status, 200, 'the actor can still read a conversation belonging to site B');
     assert.match(JSON.stringify(await ownMessage.json()), /Site B message control/);
