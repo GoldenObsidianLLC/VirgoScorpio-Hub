@@ -1,6 +1,24 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Current exact-main evidence — F1.82–F1.91 merged through PR #355 (29 November 2026 America/Chicago)
+## Latest exact-main evidence — PR #357 merge / mainline 0f5fe339 (29 November 2026 America/Chicago)
+
+Current main is `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation-only PR #356 merged at `915aca5590fe9cec96d106b5609d2b7984574c85`; assessor hand-off / generated-inventory-only PR #357 merged at the current main SHA. PR #357 did not change application runtime code, schema, migrations, dependencies, lockfile, public API contracts or package version.
+
+Exact-main workflow [#46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) passed all 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, exact-main signed lockfile/SBOM attestation and CI evidence consolidation.
+
+- Node.js 22.23.4 and 24.22.1: 1,162/1,162 Hub tests and 94/94 EnginEx tests each; zero failures or skips.
+- Hosted PostgreSQL/Memgraph: 218/218, zero failures/skips/TODO; 22/22 fresh migrations and 22/22 idempotent second-pass skips; disposable database dropped.
+- Browser smoke 9/9; CodeQL passed; npm audit reported zero vulnerabilities.
+- Signed provenance and CycloneDX SBOM attestation verified `refs/heads/main`, source SHA `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`, `package-lock.json` and the generated SBOM. Lockfile SHA-256: `8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086`; SBOM SHA-256: `ca8199507eb23c4d743b436d4a5dd49354961349d50bc3db48ec3195ac5bbbea`.
+- CycloneDX 1.5 parity: 200 components / 201 dependency records; npm 11.19.1.
+- Canonical readiness artifact [#15327946629](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15327946629); signed supply-chain artifact [#15327878141](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15327878141); PostgreSQL/Memgraph evidence [#15328665263](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15328665263).
+- The consolidated readiness bundle reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less diagnostics (1 pass / 57 skips per runtime) and human dependency/license review remain PARTIAL.
+
+See [the post-merge CI and release-gate report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md) for the independent review, provider, operational and release-owner gates still outstanding.
+
+---
+
+## Runtime integration merge evidence — F1.82–F1.91 / PR #355 (runtime SHA c06d99ae; superseded as mainline tip by docs-only PRs #356/#357)
 
 Main is `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve F1.82–F1.91 PRs. Exact-main workflow [#46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7 jobs, including PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
 
@@ -55,7 +73,7 @@ Candidate suites also passed Node 22/24 (1,149/1,149 on most branches; 1,152/1,1
 Two distinct trackers use the F1.86 label (#338 document version and #345 community feed); preserve their canonical mappings and normalize future numbering rather than rewriting history. These are unmerged maintainer candidates, not independent security assurance.
 
 
-## F1.82–F1.91 merged into main — PR #355 / exact-main run #46302532491
+## Historical exact-main runtime-merge verification — PR #355 / run #46302532491
 
 Consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve original PRs at main SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. GitHub marks #329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354 as indirectly merged. Canonical issues #328, #330, #332, #334, #338, #340, #342, #344, #345, #348 and #353 are closed; duplicate trackers #337/#351 remain duplicate-closed.
 

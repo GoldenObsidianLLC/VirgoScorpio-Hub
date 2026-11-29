@@ -8,17 +8,17 @@
 
 | Field | Current source-bound value |
 |---|---|
-| Current repository `main` | `915aca5590fe9cec96d106b5609d2b7984574c85` |
+| Mainline tip at hand-off preparation | `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733` |
 | Runtime integration merge | PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca` |
-| Subsequent documentation-only main advancement | PR #356 at `915aca5590fe9cec96d106b5609d2b7984574c85` |
-| Latest exact-main CI on current `main` | [Workflow #46304589842](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46304589842) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation |
+| Documentation-only main advancements | PR #356 at `915aca5590fe9cec96d106b5609d2b7984574c85`; PR #357 at `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733` |
+| Latest exact-main CI on hand-off mainline tip | [Workflow #46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation |
 | Current runtime integration evidence | [Workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) — exact-main run on the PR #355 runtime merge SHA |
 | Canonical readiness / release decision | 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO |
 | Route inventory | `artifacts/security/tenant-isolation-route-inventory.json` — 28 route/flow families, 80 route patterns, 22 source files and 61 referenced test files |
 | Inventory source-tree digest | `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d` |
 | Inventory test-tree digest | `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e` |
 
-PR #355 merged the F1.82–F1.91 tenant-scoped read/list authorization work. PR #356 subsequently refreshed release/status documentation only; it did not add application runtime changes. The current main SHA above is the review pin to verify at engagement start. The assessor must independently fetch the repository, check out the authorized exact SHA, confirm a clean worktree and record `git rev-parse HEAD` in the signed report. Do not reuse historical SHAs or the branch-level route inventory digest as a substitute for checking the reviewed checkout.
+PR #355 merged the F1.82–F1.91 tenant-scoped read/list authorization work at runtime integration SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. PR #356 refreshed release/status documentation only; PR #357 refreshed this assessor hand-off, its scope note and generated navigation inventory only. Neither docs-only PR changed runtime application code. The mainline tip at this hand-off preparation is `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`; the assessor should independently fetch the repository, confirm the current authorized review SHA and a clean worktree, and record `git rev-parse HEAD` in the signed report. The curated inventory is pinned to source-tree digest `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d` and test-tree digest `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e`; the assessor must regenerate/verify it against the reviewed checkout rather than assume those digests remain current.
 
 The route inventory is curated maintainer navigation data, not proof that all application routes or side effects are covered and not an independent assessment. Its status remains `MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED` with `notAnIndependentAssessment=true`. The 61 test references are starting points for the assessor to validate and expand; they do not satisfy the two-tenant adversarial test acceptance criterion by themselves.
 

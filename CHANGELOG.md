@@ -4,13 +4,13 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and release-gate status (29 November 2026 America/Chicago; F1.82–F1.91 merged)
+### Current mainline and release-gate status (29 November 2026 America/Chicago; main 0f5fe339; F1.82–F1.91 merged)
 
-- Main is `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Consolidation PR #355 merged twelve PRs (#329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354); their original head commits are now reachable from main and canonical linked issues are closed.
-- Exact-main [workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7 jobs: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestations; and evidence consolidation.
-- Signed provenance and CycloneDX 1.5 attestation verified `package-lock.json` and the generated SBOM. SBOM parity is 200 components / 201 dependency records; npm audit reported zero vulnerabilities.
-- The canonical exact-source release-readiness report remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less integration diagnostics remain PARTIAL; fourteen independent/provider/product/operations evidence gates remain missing.
-- The conflict resolution between #343 and #352 retained the serialized per-file live integration runner and included firewall-specific authorization coverage. The generated tenant inventory is 28 families / 80 patterns / 22 sources / 61 tests.
+- Current main is `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. Runtime consolidation PR #355 merged twelve PRs (#329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354) at runtime SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; docs-only PR #356 and assessor hand-off/generated-inventory-only PR #357 followed.
+- Exact-main [workflow #46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) passed 7/7 jobs: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestations; and evidence consolidation.
+- Signed provenance and CycloneDX 1.5 attestation verified the main SHA, `package-lock.json` (SHA-256 `8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086`) and generated SBOM (SHA-256 `ca8199507eb23c4d743b436d4a5dd49354961349d50bc3db48ec3195ac5bbbea`). SBOM parity is 200 components / 201 dependency records; npm audit reported zero vulnerabilities.
+- The canonical exact-source readiness report remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL; fourteen independent/provider/product/operations evidence gates remain missing.
+- The generated tenant inventory is 28 families / 80 patterns / 22 sources / 61 tests and remains maintainer navigation, not independent assurance. The assessor packet remains NOT PERFORMED; issues #14 and #25 remain open.
 - No schema/migration, dependency/lockfile, public API response-shape or SemVer change. Package 0.6.2 remains private/unreleased; no tag, release, publication, deployment or production promotion is authorized. See [post-merge release-gate report](docs/reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
 
 ### F1.79 merged — community profile write authorization revalidation (27 November 2026; PR #319)
