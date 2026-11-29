@@ -26,6 +26,7 @@ test(
     let roleId = null;
     let cloudRoleId = null;
     let aiPolicyRoleId = null;
+    let firewallRoleId = null;
     let server = null;
 
     const env = {
@@ -79,6 +80,9 @@ test(
       }
       if (aiPolicyRoleId) {
         await pool.query('DELETE FROM roles WHERE id = $1', [aiPolicyRoleId]).catch(() => {});
+      }
+      if (firewallRoleId) {
+        await pool.query('DELETE FROM roles WHERE id = $1', [firewallRoleId]).catch(() => {});
       }
       await pool.end();
     });
@@ -144,6 +148,133 @@ test(
     });
     const base = `http://127.0.0.1:${server.address().port}`;
     const authHeaders = { authorization: `Bearer ${session.token}` };
+
+    await t.test('firewall-rule listing revalidates security:manage after a concurrent role capability revocation', async () => {
+      const firewallRoleResult = await pool.query(
+        'INSERT INTO roles(slug,label,capabilities) VALUES($1,$2,$3::jsonb) RETURNING id',
+        [`tenant-firewall-${randomUUID().slice(0, 10)}`, 'Tenant Firewall Manager', JSON.stringify(['security:manage'])],
+      );
+      firewallRoleId = firewallRoleResult.rows[0].id;
+
+      const firewallActorResult = await pool.query(
+        `INSERT INTO users(email,display_name,password_hash,status) VALUES($1,$2,$3,'active') RETURNING id,email`,
+        [`tenant-firewall-actor-${randomUUID()}@example.test`, 'Site B Firewall Manager', await hashPassword(password)],
+      );
+      const firewallActor = firewallActorResult.rows[0];
+      userIds.push(firewallActor.id);
+      await pool.query(
+        'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
+        [siteB, firewallActor.id, firewallRoleId],
+      );
+      const firewallSession = await identity.login({
+        email: firewallActor.email,
+        password,
+        ip: '127.0.0.1',
+        userAgent: 'tenant-firewall-capability-revocation-test',
+      });
+      assert.equal(firewallSession.mfaRequired, false);
+
+      const siteARule = `F1.89_SITE_A_PRIVATE_${randomUUID()}`;
+      const siteBRule = `F1.89_SITE_B_PRIVATE_${randomUUID()}`;
+      const siteAReason = `F1.89_SITE_A_REASON_${randomUUID()}`;
+      const siteBReason = `F1.89_SITE_B_REASON_${randomUUID()}`;
+      await pool.query(
+        `INSERT INTO firewall_rules(site_id,action,scope,pattern,reason,enabled,created_by)
+         VALUES($1,'deny','path',$2,$3,false,$4),
+               ($5,'challenge','path',$6,$7,false,$8)`,
+        [siteA, siteARule, siteAReason, authorId, siteB, siteBRule, siteBReason, firewallActor.id],
+      );
+      const firewallSnapshot = async siteId => {
+        const [rules, events] = await Promise.all([
+          pool.query(
+            'SELECT id,site_id,action,scope,pattern,reason,enabled,created_by,created_at,updated_at FROM firewall_rules WHERE site_id=$1 ORDER BY id',
+            [siteId],
+          ),
+          pool.query(
+            'SELECT id,site_id,request_id,event_type,severity,actor_id,details,created_at FROM site_security_events WHERE site_id=$1 ORDER BY id',
+            [siteId],
+          ),
+        ]);
+        return { rules: rules.rows, events: events.rows };
+      };
+      const siteABefore = await firewallSnapshot(siteA);
+      const siteBBefore = await firewallSnapshot(siteB);
+      const firewallHeaders = { authorization: `Bearer ${firewallSession.token}` };
+
+      const activeList = await fetch(`${base}/api/v1/sites/${siteB}/security/firewall-rules`, { headers: firewallHeaders });
+      assert.equal(activeList.status, 200, 'an active security manager must list Site B firewall rules');
+      const activeRules = (await activeList.json()).rules;
+      assert.ok(activeRules.some(rule => rule.pattern === siteBRule && rule.reason === siteBReason), 'the positive control must include the Site B rule');
+      assert.equal(activeRules.some(rule => rule.pattern === siteARule || rule.reason === siteAReason), false, 'Site B must not receive Site A firewall rules');
+
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let rulesRequest = null;
+      let rulesOutcome = null;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      authorizeSiteInterceptor = async (args, allowed) => {
+        if (!preflightIntercepted && args[0] === firewallActor.id && args[1] === siteB && args[2] === 'security:manage') {
+          assert.equal(allowed, true, 'the request-time security:manage check must initially succeed');
+          preflightIntercepted = true;
+          preflightCompleted();
+          await preflightBarrier;
+        }
+      };
+
+      try {
+        rulesRequest = fetch(`${base}/api/v1/sites/${siteB}/security/firewall-rules`, { headers: firewallHeaders })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'firewall-list GET must reach its successful request-time capability preflight');
+
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [firewallRoleId]);
+        await revocationClient.query("UPDATE roles SET capabilities=capabilities-'security:manage' WHERE id=$1", [firewallRoleId]);
+
+        // Resume the real handler while the role update still owns its row lock.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          rulesRequest,
+          new Promise(resolve => setTimeout(() => resolve(null), 500)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR SHARE', 5000, { relationName: 'roles' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        rulesOutcome = earlyOutcome || await rulesRequest;
+
+        assert.equal(earlyOutcome, null, 'firewall rules must not be returned before capability revocation commits');
+        assert.equal(lockObserved, true, 'firewall listing must serialize against the current role capability row');
+        assert.equal(rulesOutcome.status, 403, 'a role whose security:manage capability was revoked must be denied');
+        assert.equal(rulesOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
+        assert.equal(Object.hasOwn(rulesOutcome.payload, 'rules'), false, 'the denied response must not contain firewall rules');
+        const deniedPayload = JSON.stringify(rulesOutcome.payload);
+        for (const marker of [siteBRule, siteBReason, siteARule, siteAReason]) {
+          assert.equal(deniedPayload.includes(marker), false, 'the denied response must not disclose firewall marker ' + marker);
+        }
+        assert.deepEqual(await firewallSnapshot(siteA), siteABefore, 'Site A rules and security events must remain unchanged');
+        assert.deepEqual(await firewallSnapshot(siteB), siteBBefore, 'Site B rules and security events must remain unchanged');
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (rulesRequest && !rulesOutcome) rulesOutcome = await rulesRequest.catch(() => null);
+        revocationClient.release();
+      }
+      await pool.query('DELETE FROM firewall_rules WHERE site_id=ANY($1::uuid[]) AND pattern=ANY($2::text[])', [[siteA, siteB], [siteARule, siteBRule]]);
+      assert.deepEqual(await firewallSnapshot(siteA), { ...siteABefore, rules: siteABefore.rules.filter(rule => rule.pattern !== siteARule) });
+      assert.deepEqual(await firewallSnapshot(siteB), { ...siteBBefore, rules: siteBBefore.rules.filter(rule => rule.pattern !== siteBRule) });
+    });
 
     const ordinaryForbidden = await fetch(`${base}/api/v1/sites/${siteA}/community/feed`, {
       headers: authHeaders,

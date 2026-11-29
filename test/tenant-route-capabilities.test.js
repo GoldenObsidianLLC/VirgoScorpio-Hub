@@ -1010,3 +1010,116 @@ test('cloud connection listing revalidates cloud:manage in the same transaction 
     'site and current cloud:manage authorization locks must precede provider configuration and credential-reference reads',
   );
 });
+
+test('firewall rule listing revalidates security:manage before selecting site and global rules', async t => {
+  const authorizationCalls = [];
+  const transactionQueries = [];
+  const ruleQueries = [];
+  const identity = {
+    async authenticate(token) {
+      assert.equal(token, 'site-a-firewall-session');
+      return {
+        mode: 'session',
+        sessionToken: token,
+        sessionId: SESSION_A,
+        expiresAt: new Date(Date.now() + 60_000),
+        user: { id: USER_A, email: 'site-a-firewall@example.test', displayName: 'Site A Firewall Manager', status: 'active' },
+        memberships: [{ siteId: SITE_A }]
+      };
+    },
+    async authorizeSite(userId, siteId, capability) {
+      authorizationCalls.push({ userId, siteId, capability });
+      return userId === USER_A && siteId === SITE_A &&
+        ['content:read', 'security:manage'].includes(capability);
+    },
+    async isSessionActive() { return true; }
+  };
+  const expectedRules = [
+    {
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      site_id: SITE_A,
+      action: 'deny',
+      scope: 'path',
+      pattern: '/private/site-a',
+      reason: 'Site A firewall rule',
+      enabled: true,
+      created_by: USER_A,
+      created_at: '2026-11-27T12:00:00.000Z',
+      updated_at: '2026-11-27T12:00:00.000Z'
+    },
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      site_id: null,
+      action: 'challenge',
+      scope: 'ip',
+      pattern: '192.0.2.0/24',
+      reason: 'Global firewall rule',
+      enabled: true,
+      created_by: null,
+      created_at: '2026-11-27T11:00:00.000Z',
+      updated_at: '2026-11-27T11:00:00.000Z'
+    }
+  ];
+  const pool = {
+    async query(sql) {
+      // The process-wide firewall engine loads enabled rules independently of
+      // this site-admin route. All route-specific rule reads must use the tx.
+      if (sql.includes('FROM firewall_rules WHERE enabled=true')) return { rows: [] };
+      throw new Error('Site firewall-rule data must use the authorization transaction: ' + sql);
+    },
+    async connect() {
+      return {
+        async query(sql, params) {
+          transactionQueries.push({ sql, params });
+          if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql.trim().toUpperCase())) return { rows: [] };
+          if (sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE')) {
+            assert.deepEqual(params, [SITE_A], 'site authorization lock must use the route site');
+            return { rows: [{ id: SITE_A }] };
+          }
+          if (sql.includes('SELECT r.capabilities FROM users u')) {
+            assert.deepEqual(params, [SITE_A, USER_A, 'active'], 'transactional capability check must bind site, actor and active status');
+            return { rows: [{ capabilities: ['content:read', 'security:manage'] }] };
+          }
+          if (sql.includes('FROM firewall_rules WHERE site_id=$1 OR site_id IS NULL')) {
+            ruleQueries.push({ sql, params });
+            assert.deepEqual(params, [SITE_A], 'firewall listing must remain scoped to the site plus global rules');
+            return { rows: expectedRules };
+          }
+          throw new Error('Unexpected firewall transaction query: ' + sql);
+        },
+        release() {}
+      };
+    },
+    async end() {}
+  };
+  const server = createApiServer({
+    env: { NODE_ENV: 'test', AI_PROVIDER: 'mock', RATE_LIMIT_MAX_REQUESTS: '100' },
+    pool,
+    identityService: identity,
+    logger: { error() {} }
+  });
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    await server.virgoScorpioHub.close();
+  });
+
+  const base = 'http://127.0.0.1:' + server.address().port;
+  assert.equal((await fetch(base + '/health')).status, 200);
+  const response = await fetch(base + '/api/v1/sites/' + SITE_A + '/security/firewall-rules', {
+    headers: { authorization: 'Bearer site-a-firewall-session' }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).rules, expectedRules);
+  assert.ok(authorizationCalls.some(call => call.userId === USER_A && call.siteId === SITE_A && call.capability === 'security:manage'));
+  assert.equal(ruleQueries.length, 1);
+
+  const siteLockIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE'));
+  const capabilityIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT r.capabilities FROM users u'));
+  const rulesIndex = transactionQueries.findIndex(query => query.sql.includes('FROM firewall_rules WHERE site_id=$1 OR site_id IS NULL'));
+  assert.ok(
+    siteLockIndex >= 0 && siteLockIndex < capabilityIndex && capabilityIndex < rulesIndex,
+    'site and current security:manage locks must precede site/global firewall rule selection',
+  );
+});

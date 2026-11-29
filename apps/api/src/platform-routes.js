@@ -929,11 +929,23 @@ async function handlePlatformRoute(ctx) {
     await requireCapability(actor, siteId, 'security:manage');
 
     if (method === 'GET') {
-      const q = await localPool.query(
-        'SELECT id,site_id,action,scope,pattern,reason,enabled,created_by,created_at,updated_at FROM firewall_rules WHERE site_id=$1 OR site_id IS NULL ORDER BY created_at DESC LIMIT 500',
-        [siteId]
-      );
-      return sendJson(res, 200, { rules: q.rows, requestId });
+      const rules = await withTransaction(localPool, async client => {
+        // Security configuration remains protected through the read boundary:
+        // revalidate the role capability on the same transaction as the SELECT.
+        await assertSiteCapabilityInTransaction(
+          client,
+          ctx,
+          siteId,
+          actor.user.id,
+          'security:manage',
+        );
+        const result = await client.query(
+          'SELECT id,site_id,action,scope,pattern,reason,enabled,created_by,created_at,updated_at FROM firewall_rules WHERE site_id=$1 OR site_id IS NULL ORDER BY created_at DESC LIMIT 500',
+          [siteId]
+        );
+        return result.rows;
+      });
+      return sendJson(res, 200, { rules, requestId });
     }
 
     if (method === 'POST') {
