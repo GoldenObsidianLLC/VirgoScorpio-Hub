@@ -4,15 +4,17 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and release-gate status (29 November 2026 America/Chicago; main 5d273445; F1.82–F1.91 merged)
+### Current mainline and release-gate status (29 November 2026 America/Chicago; validated baseline 1d576793; PR #359 merged)
 
-- Current main is `5d2734458280a0f24999bd68f2a201d7fdf60f4d`. Runtime consolidation PR #355 merged twelve PRs (#329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354) at runtime SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation/inventory PRs #356–#358 followed.
-- Exact-main [workflow #46308354565](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565) passed 7/7 jobs: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestations; and evidence consolidation.
-- Signed provenance and CycloneDX 1.5 attestation verified the main SHA, `package-lock.json` (SHA-256 `8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086`) and generated SBOM (SHA-256 `ca8199507eb23c4d743b436d4a5dd49354961349d50bc3db48ec3195ac5bbbea`). SBOM parity is 200 components / 201 dependency records; npm audit reported zero vulnerabilities.
-- The canonical exact-source readiness report remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL; fourteen independent/provider/product/operations evidence gates remain missing.
-- The generated tenant inventory is 28 families / 80 patterns / 22 sources / 61 tests and remains maintainer navigation, not independent assurance. The assessor packet remains NOT PERFORMED; issues #14 and #25 remain open.
-- No schema/migration, dependency/lockfile, public API response-shape or SemVer change. Package 0.6.2 remains private/unreleased; no tag, release, publication, deployment or production promotion is authorized. See [post-merge release-gate report](docs/reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
+PR #359 merged at `1d576793e4d00037cfef9b014a97ee06771a5a42`, following runtime integration PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca` and documentation/inventory PRs #356–#358. PR #359 corrects evidence lineage and refreshes tenant inventory; it changes no runtime, schema, migration, dependency, lockfile, API contract or package version.
 
+Exact-main [workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed 7/7 jobs: Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
+
+Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL. Fourteen independent/provider/product/operations gates remain missing.
+
+All forty Aikido PRs #237–#276 are reconciled as 27 merged / 13 closed without merge / 0 open. This is PR-state reconciliation, not scanner-finding disposition; #234/#235/#277 remain open.
+
+Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized. See the [current release-gate report](docs/reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
 ### F1.79 merged — community profile write authorization revalidation (27 November 2026; PR #319)
 
 PR #319 merged to main at 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542, closing issue #318. Hosted pre-fix workflow #46071303082 reproduced a stale authorization write: after the real profile PUT completed request-time site authorization, an independent transaction revoked membership; the vulnerable direct upsert still persisted a profile row after revocation committed. The fixed route performs the upsert inside withTransaction, calls the existing assertActiveSiteMembership helper on the transaction client, and uses the shared site-first lock ordering to serialize profile mutation with membership removal. Existing profile GET behavior, tenant-denial 403, optimistic-version 409 and response shape remain unchanged. No schema/migration, dependency/lockfile, API contract or SemVer change.
@@ -293,11 +295,11 @@ The final PR head `18e9ff2be151c70feb2fa06b57f4890f4df98893` passed push workflo
 
 - Public media, library assets, and variants now return Cache-Control: private, no-store and recheck current visibility before serving bytes. S3 media objects are stored with private/no-store metadata; direct public CDN URLs are disabled, and MEDIA_CDN_PUBLIC=true fails closed until a provider-backed invalidation contract and edge-revocation tests exist. Reverse-proxy/CDN cache overrides and provider-side purging of legacy direct-CDN URLs issued before this change remain deployment review gates. This is security hardening within the unreleased 0.6.2 candidate; no release or production certification is implied.
 
-### Public asset deployment evidence contract
+### Public asset deployment evidence contrac
 
 - Add a provider-neutral, source-bound manifest and fail-closed validator covering private object origins, the `/media/` and `/library/public/` cache-bypass contract, non-cacheable `private, no-store` success and revocation probes, and legacy direct-CDN URL disposition. The validator checks manifest structure, typed evidence references, freshness, and candidate SHA only; it does not query or configure providers or certify production. This is an unreleased 0.6.2 candidate change with no dependency, runtime delivery, database, or SemVer change. The contract, template, validator, tests and documentation were merged through PR #100.
 
-### Studio collaborative editing client
+### Studio collaborative editing clien
 
 - Connect Studio to the existing F1.9–F1.11 server-authoritative, draft-only semantic-OT protocol. The opt-in client maps supported title, node, property/style and bounded text edits to typed operations, applies contiguous server-accepted operations, and recovers from gaps through canonical REST sync. Whole-document save, revision restore, JSON replacement, page/site switching and editorial workflow actions are blocked during a live session. The separate cross-instance/multi-node Playwright suite also passed **4/4** locally with two API instances and loopback Redis using an in-memory collaboration store. The 2/5/10-editor matrix recorded 153 delivery samples (p50 **1,329 ms**, p95 **2,548 ms**, p99 **2,577 ms**); the ten-editor reconnect storm after two-node loss recovered through the survivor node in **420 ms** with 240 replay deliveries. These are local correctness-harness observations, not production benchmarks or SLOs, and they do not prove PostgreSQL reconciliation. This remains limited developer-preview scope; hosted push CI run #42480014817 and PR CI run #42480292203 both passed, and PR #101 was merged to `main` at merge commit `5339de89e4c1d86d78291f348d03bfb4876b13a5`. Shared undo/redo, cursors/roster, comments, offline-first behavior, full manual browser/accessibility acceptance and production gates remain open. No new database migration, dependency, route, SemVer increment, release or deployment is included.
 
@@ -358,7 +360,7 @@ The final PR head `18e9ff2be151c70feb2fa06b57f4890f4df98893` passed push workflo
 - Harden the formal CI evidence writer with exclusive same-directory staging, descriptor-based writes, fsync, atomic replacement, and regression coverage for pre-existing files and symlinks. The structured JSON attestation is emitted only after the run/job identity, source SHA, manifest checksums, schema, and zero-skip results pass; raw GitHub Actions REST response values are validated but never serialized. This is CI evidence plumbing only and does not warrant a product version increment.
 - Pre-merge candidate notes below preserve their original run/branch context; statements that PRs #76–#80 were open or hosted validation was pending are historical and superseded by this current disposition.
 
-### Local development environment
+### Local development environmen
 
 - Require recursive EnginEx submodule checkout for first-time setup. Development bootstrap and `dev:doctor` perform the same read-only pinned-submodule check and provide recovery guidance without resetting or updating developer worktrees.
 ### Outbox producer audit - 6 November 2026

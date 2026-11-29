@@ -1,17 +1,17 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest exact-main evidence — PR #358 merge / mainline 5d273445 (29 November 2026 America/Chicago)
+## Latest validated mainline evidence — PR #359 merge / baseline 1d576793 (29 November 2026 America/Chicago)
 
-Current main is `5d2734458280a0f24999bd68f2a201d7fdf60f4d`. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation-only PR #356 merged at `915aca5590fe9cec96d106b5609d2b7984574c85`; assessor hand-off / generated-inventory PR #357 merged at `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`; inventory/security-documentation PR #358 advanced main to the current SHA. PRs #356–#358 did not change application runtime code, schema, migrations, dependencies, lockfile, public API contracts or package version.
+Validated application/mainline baseline is `1d576793e4d00037cfef9b014a97ee06771a5a42`, merged through PR #359. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PRs #356–#359 are documentation/inventory-only follow-ups and changed no runtime code, schema, migrations, dependencies, lockfile, public API contracts or package version.
 
-Exact-main workflow [#46308354565](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565) passed all 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, exact-main signed lockfile/SBOM attestation and CI evidence consolidation.
+Exact-main workflow [#46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed all 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, exact-main signed lockfile/SBOM attestation and CI evidence consolidation.
 
 - Node.js 22.23.4 and 24.22.1: 1,162/1,162 Hub tests and 94/94 EnginEx tests each; zero failures or skips.
 - Hosted PostgreSQL/Memgraph: 218/218, zero failures/skips/TODO; 22/22 fresh migrations and 22/22 idempotent second-pass skips; disposable database dropped.
 - Browser smoke 9/9; CodeQL passed; npm audit reported zero vulnerabilities.
-- Signed provenance and CycloneDX SBOM attestation verified `refs/heads/main`, source SHA `5d2734458280a0f24999bd68f2a201d7fdf60f4d`, `package-lock.json` and the generated SBOM. Lockfile SHA-256: `8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086`; SBOM SHA-256: `ca8199507eb23c4d743b436d4a5dd49354961349d50bc3db48ec3195ac5bbbea`.
+- Signed provenance and CycloneDX SBOM attestation verified `refs/heads/main`, source SHA `1d576793e4d00037cfef9b014a97ee06771a5a42`, `package-lock.json` and the generated SBOM. Lockfile SHA-256: `8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086`; SBOM SHA-256: `ca8199507eb23c4d743b436d4a5dd49354961349d50bc3db48ec3195ac5bbbea`.
 - CycloneDX 1.5 parity: 200 components / 201 dependency records; npm 11.19.1.
-- Canonical readiness artifact [#15328529922](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565/artifacts/15328529922); signed supply-chain artifact [#15329315279](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565/artifacts/15329315279); PostgreSQL/Memgraph evidence [#15328668006](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565/artifacts/15328668006).
+- Canonical readiness artifact [#15331748437](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331748437); signed supply-chain artifact [#15331577367](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331577367); PostgreSQL/Memgraph evidence [#15331867833](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331867833).
 - The consolidated readiness bundle reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less diagnostics (1 pass / 57 skips per runtime) and human dependency/license review remain PARTIAL.
 
 See [the post-merge CI and release-gate report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md) for the independent review, provider, operational and release-owner gates still outstanding.
@@ -382,7 +382,7 @@ At the F1.41 snapshot, main was `eb6fe4c8672dadd98892a62062ecf718ce9393b6`. F1.4
 
 PR #176 records zero formal review submissions and zero inline review threads. Merge and CI are maintainer/automation evidence, not independent security or legal approval. The hosted Stripe refund tests use a stub; live Stripe lifecycle remains a separate gate. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication or deployment is authorized. See the [F1.41 merged report](reports/2026-11-17-F1-41-STRIPE-REFUND-AUDIT-ATOMICITY-MERGE-REPORT.md) and the [17 November full release-gate report](reports/2026-11-17-VirgoScorpio-Hub-0.6.2-Release-Gate-Report.md).
 
- VirgoScorpio Hub Release Evidence Contract
+ VirgoScorpio Hub Release Evidence Contrac
 
 ## Historical exact-main evidence snapshot — 16 November 2026 (0.6.2, F1.40 + docs PR #173 merged; workflow #693)
 
@@ -560,7 +560,7 @@ The 0.6.2 preview scope is documented in [RELEASE-SCOPE.md](RELEASE-SCOPE.md). I
 
 VirgoScorpio Hub separates source-level checks from production evidence. A passing unit suite or a checked-in workflow is not proof that a release gate passed.
 
-## Historical mainline and application acceptance snapshot
+## Historical mainline and application acceptance snapsho
 
 Verified product-code mainline after PR #80: VirgoScorpio Hub 0.6.2 at 29a3e03997da429a1bb05964f46c22cf975a8c2e. Mainline push workflow [run #341](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/42311936630) completed successfully with all six jobs green: Node.js 22.23.4, Node.js 24.22.1, PostgreSQL/Memgraph integration, browser/editor smoke, CodeQL, and consolidated evidence.
 
@@ -601,7 +601,7 @@ The reviewed 0.6.1 mainline revision is `489325585d57fe95f961c36a597faa7065848c7
 
 The formal production gate on this exact revision remains **NO-GO** (8 PASS, 2 PARTIAL, 14 MISSING_EVIDENCE; `readyForProduction: false`). Read the [4 November 2026 full release gate report](reports/2026-11-04-VirgoScorpio-Hub-0.6.1-Release-Gate-Report.md) for evidence detail, all missing external/independent gates, supply-chain observations, and required next steps. The subsequent local 0.6.2 worktree is a separate engineering candidate; its local results do not change or supersede this mainline evidence snapshot.
 
-## Run the report
+## Run the repor
 
 ```bash
 npm run release:readiness
@@ -643,7 +643,7 @@ The aggregate CI status is not the production release decision. `readyForProduct
 
 The 0.6.2 candidate pins the CLI as `npm@11.19.1` in `package.json` and the release manifest. Both supported Node.js matrix jobs install and verify that exact CLI before `npm ci`, audit and SBOM generation. The aggregator checks the npm tool version embedded in each SBOM and compares the normalized CycloneDX component identities and dependency edges across runtimes. Timestamp and generator metadata differences are ignored; package or dependency graph differences block CI parity. This removes the prior uncontrolled npm-major variable without rewriting or filtering package inventory content.
 
-## External evidence file format
+## External evidence file forma
 
 Evidence belongs under `artifacts/evidence/` using the filenames referenced by `scripts/release-readiness.js`. Each external evidence file must be JSON with this shape:
 
