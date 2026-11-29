@@ -9,7 +9,7 @@
 
 ## Executive outcome
 
-## Latest mainline update — PR #357 and exact-main run #46306331214
+### Latest mainline update — PR #357 and exact-main run #46306331214
 
 The runtime integration remains PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Documentation-only PR #356 advanced main to `915aca5590fe9cec96d106b5609d2b7984574c85`; documentation and generated-inventory-only PR #357 then merged the assessor hand-off at current main `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. PR #357 did not change application runtime code, schema, migrations, dependencies, lockfile, API contracts or package version.
 
