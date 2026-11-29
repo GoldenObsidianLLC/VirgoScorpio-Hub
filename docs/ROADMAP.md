@@ -1,10 +1,10 @@
-## Current authoritative status — 29 November 2026 America/Chicago (F1.82–F1.91 merged; production NO-GO)
+## Current authoritative status — 29 November 2026 America/Chicago (F1.82–F1.91 merged; latest exact-main run #46306331214; production NO-GO)
 
-- Main is `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve F1.82–F1.91 PRs. The original PRs are indirectly merged; linked canonical issues are closed.
-- Exact-main [workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7: Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed SLSA/SBOM attestations; evidence consolidation.
-- The tenant route inventory is current at 28 route/flow families, 80 route patterns, 22 source files and 61 referenced tests. It remains maintainer tooling, not independent assurance.
+- Current main is `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation-only PR #356 and documentation/generated-inventory-only PR #357 advanced main without runtime changes.
+- Exact-main [workflow #46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) passed 7/7 jobs: Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed SLSA/SBOM attestations; evidence consolidation.
+- SBOM parity is 200 components / 201 dependency records. npm audit reported zero vulnerabilities. The two service-less suites remain PARTIAL at 1 pass / 57 skips per runtime; these are not conflated with the hosted 218/218 live integration result.
+- The tenant route inventory is current at 28 route/flow families, 80 route patterns, 22 source files and 61 referenced tests. It remains curated maintainer tooling, not independent assurance.
 - Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL; 14 external, independent, operational and product acceptance gates are missing.
-- The service-less subset has 1 pass / 57 skips per Node runtime and is not counted as live integration; hosted PostgreSQL/Memgraph passed 218/218 with zero skips.
 - Package 0.6.2 remains private/unreleased. No SemVer change, tag, publication, deployment or production promotion is authorized. See [current release readiness](RELEASE_READINESS.md), [source-bound evidence](RELEASE-EVIDENCE.md) and the [post-merge report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
 
 ### Next engineering priorities

@@ -2,16 +2,33 @@
 
 **Report date:** 29 November 2026 (America/Chicago)
 **Repository:** `GoldenObsidianLLC/VirgoScorpio-Hub`
-**Main SHA:** `c06d99ae1fc1bc4584be98b650f0119c400f62ca`
+**Latest main SHA:** `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`
 **Consolidation PR:** [#355 — F1.82–F1.91 tenant-read authorization hardening](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355)
-**Exact-main workflow:** [#46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491)
+**Latest exact-main workflow:** [#46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214)
 **Package:** `virgoscorpio-hub@0.6.2` (`private: true`; unreleased)
 
 ## Executive outcome
 
+### Latest mainline update — PR #357 and exact-main run #46306331214
+
+The runtime integration remains PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Documentation-only PR #356 advanced main to `915aca5590fe9cec96d106b5609d2b7984574c85`; documentation and generated-inventory-only PR #357 then merged the assessor hand-off at current main `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. PR #357 did not change application runtime code, schema, migrations, dependencies, lockfile, API contracts or package version.
+
+Exact-main workflow [#46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) completed **7/7 jobs successfully** on `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`, including exact-source CI evidence consolidation and signed lockfile/SBOM attestations. Source-bound artifacts: readiness bundle [#15327946629](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15327946629), signed supply-chain attestations [#15327878141](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15327878141), live PostgreSQL/Memgraph evidence [#15328665263](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15328665263), browser smoke evidence [#15328405939](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15328405939), and CodeQL evidence [#15327891857](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15327891857).
+
+- Node.js 22.23.4 and 24.22.1 each passed 1,162/1,162 Hub tests and 94/94 EnginEx tests; zero failures or skips. Both npm audit scopes reported zero vulnerabilities.
+- Hosted PostgreSQL/Memgraph integration passed 218/218 with zero failures, skips or TODOs. The disposable fresh-database producer applied 22/22 migrations, verified 22/22 idempotent second-pass skips and dropped the disposable database.
+- Browser editor/accessibility smoke passed 9/9. CodeQL passed. Exact-main signed provenance/SBOM attestation passed.
+- The service-less diagnostic subsets remain PARTIAL (1 pass / 57 skips per runtime); they are not counted as live integration. The separately hosted database suite passed 218/218 with zero skips.
+- CycloneDX 1.5 parity: 200 components / 201 dependency records; npm 11.19.1. Verified subjects include `package-lock.json` (SHA-256 `8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086`) and the generated SBOM (SHA-256 `ca8199507eb23c4d743b436d4a5dd49354961349d50bc3db48ec3195ac5bbbea`).
+- The consolidated exact-source readiness report is 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED`. CI evidence is PASS; production certification remains NO-GO.
+
+This refresh supersedes the earlier current-main SHA in the original PR #355 report header; the runtime implementation evidence and conflict-resolution record below remain pinned to PR #355.
+
+---
+
 **The twelve PRs are merged into `main`, and exact-main CI passed all 7/7 jobs, including signed supply-chain attestations. Production remains NO-GO / NOT_PRODUCTION_CERTIFIED.**
 
-PR #355 merged normally on 29 November 2026 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. GitHub records all twelve included PRs as indirectly merged. Their canonical linked issues are closed. No direct push to protected main or ruleset bypass was used.
+PR #355 merged normally on 29 November 2026 at runtime integration SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Documentation-only PR #356 then advanced main to `915aca5590fe9cec96d106b5609d2b7984574c85`; documentation/generated-inventory-only PR #357 then advanced main to `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. PR #357 did not change application runtime code. GitHub records all twelve included feature PRs as indirectly merged and their canonical linked issues as closed. No direct push to protected main or ruleset bypass was used.
 
 The merge incorporated F1.82 friendship listing (#329), F1.83 notifications/unread count (#331), F1.84 block listing (#333), F1.85 community profile GET (#335), F1.86 document-version metadata (#339), F1.87 commerce orders (#341), F1.88 cloud connections (#343), community feed listing (#346), F1.89 firewall rules (#352), F1.90 community groups (#349), F1.91 paid memberships (#354), and the canonical 0.6.2 documentation refresh (#350).
 
@@ -58,7 +75,7 @@ Both Node runtimes used npm 11.19.1 and produced matching normalized CycloneDX i
 | Signed supply-chain attestations | [15326552744](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491/artifacts/15326552744) |
 | PostgreSQL/Memgraph evidence | [15326289084](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491/artifacts/15326289084) |
 
-The attestation verification summary identifies `refs/heads/main` and source revision `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Verified subjects are `package-lock.json` (SHA-256 `8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086`) and the CycloneDX SBOM (SHA-256 `6db3c4a42cd60b101e0d13a5ab73bfffcb4e1b82c49c8e6209eafb746757a2a8`). The SBOM attestation predicate matches the generated file.
+The latest attestation verification summary identifies `refs/heads/main` and source revision `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. Verified subjects are `package-lock.json` (SHA-256 `8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086`) and the CycloneDX SBOM (SHA-256 `ca8199507eb23c4d743b436d4a5dd49354961349d50bc3db48ec3195ac5bbbea`). The SBOM attestation predicate matches the generated file.
 
 ## Integration decisions preserved
 
@@ -70,7 +87,7 @@ The common authorization invariant remains: request-time capability checks are p
 
 ## Current production release gate — NO-GO
 
-The exact-source canonical readiness artifact for main SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca` reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, with `readyForProduction=false` and `releaseClassification=NOT_PRODUCTION_CERTIFIED`.
+The latest consolidated exact-source readiness artifact for main SHA `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733` (workflow #46306331214) reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, with `readyForProduction=false` and `releaseClassification=NOT_PRODUCTION_CERTIFIED`.
 
 The PARTIAL items are the human dependency/license review and the service-less integration diagnostics. Signed provenance/SBOM attestation verifies artifact subjects and build provenance; it does not provide qualified human license or security acceptance.
 

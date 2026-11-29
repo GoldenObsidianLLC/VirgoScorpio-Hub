@@ -4,20 +4,24 @@
 
 **Formal gate:** [Issue #14 — Independent tenant/site isolation and authorization review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14)
 **Candidate:** `0.6.2`, private/unreleased developer preview
-**Current main (11 November 2026):** `253ef3a987d7151828cdc971f95f0faaf64a7f36` (documentation-only PR #122 merge)
-**Latest exact-mainline evidence:** [Workflow #541](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/43076849834) passed all seven jobs on exact main SHA `253ef3a987d7151828cdc971f95f0faaf64a7f36`, including signed provenance/SBOM verification, both Node matrices, live DB/browser/graph-recovery qualification, CodeQL, and evidence aggregation. This is maintainer CI evidence only, not an independent assessment.
+- **Current main at matrix-refresh preparation (29 November 2026):** `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733` (documentation/generated-inventory PR #357). The assessor must independently fetch `main`, verify a clean checkout and record the exact full SHA at engagement start; this preparation SHA is not a substitute for that check.
+- **Runtime integration baseline:** PR #355 merged F1.82–F1.91 runtime work at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PR #356/#357 are documentation or generated-inventory advances only.
+- **Latest exact-main CI:** [Workflow #46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) passed 7/7 jobs on current main: Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation. Hosted DB/Memgraph passed 218/218 with zero failures/skips/TODO; 22/22 migrations applied fresh and 22/22 idempotent second-pass skips; browser smoke 9/9. Maintainer/automation evidence only; not independent acceptance.
+- **Canonical readiness:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. Service-less diagnostics remain PARTIAL (1 pass / 57 skips per Node runtime), separate from hosted live DB tests.
+- **Current route inventory:** 28 families (24 HTTP / 4 non-HTTP), 80 route patterns, 22 source files and 61 test references. Source-tree SHA-256 `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d`; test-tree SHA-256 `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e`. Status `MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED`; `notAnIndependentAssessment=true`. This is a curated index, not complete discovery or evidence of passing isolation tests.
+- **Funding boundary:** see §9. Issue #32 records no approved reserve or authority for paid assessors/vendors.
 **Companion:** [Release blocker triage](../reports/RELEASE-BLOCKER-TRIAGE-2026-11-10.md)
 **Formal evidence destination after independent completion:** `artifacts/evidence/tenant-isolation-review.json`
 
 ## 1. Purpose and evidence boundary
 
-The generated [10 November route/capability inventory](TENANT-ISOLATION-ROUTE-CAPABILITY-MAP-2026-11-10.md) declares 27 flow families, 78 route patterns, 21 implementation/source files and 41 test references. The catalog is curated maintainer metadata. It is a navigation and drift-detection aid, not proof of complete route discovery, correct authorization, or passing tests.
+The generated [current route/capability inventory](TENANT-ISOLATION-ROUTE-CAPABILITY-MAP-2026-11-14.md), refreshed through PR #357, declares 28 route/flow families (24 HTTP and 4 non-HTTP), 80 route patterns, 22 source files and 61 test references. Its JSON source is `../../artifacts/security/tenant-isolation-route-inventory.json`. The catalog/map are curated maintainer aids, not proof of complete route discovery, correct authorization or passing tests.
 
 PR #116 merged a focused two-site same-slug custom-content-type registry/record regression. Workflow #517 passed the live test. This is targeted maintainer regression evidence only. It does not satisfy independent review issue #14 or broader independent security issue #25.
 
 Historical 10 November PR #118 coverage: the cloud-connection regression merged at main SHA c7653bb433ae8b363925d13babf239e64b2b5125. Workflow #522 passed all six jobs on that historical merge. Targeted tenant maintainer regressions remain test evidence, not independent findings.
 
-The latest current-main baseline is PR #122 documentation-only merge SHA `253ef3a987d7151828cdc971f95f0faaf64a7f36`. PR #120 corrected the attestation verification flag conflict and CodeQL alert #38 in SBOM command construction; mainline workflow #533 verified signed provenance and the SBOM attestation on the earlier 85ca5ea baseline, and alert #38 is fixed. PR #121 corrected the hosted-runner apt/DNS dependency in Playwright installation and is merged; exact-main workflow #541 passed all seven jobs on the current SHA, including browser and downstream DB/graph-recovery qualification and exact-main signing. The original mainline #532/#533 apt/DNS failures remain historical evidence for the pre-fix state. PR #122 changes documentation only and does not change tenant-isolation implementation. This CI work does not constitute independent acceptance. Issue #14 remains OPEN / NOT PERFORMED and issue #25 remains open. Any independent reviewer must use the authorized exact current-main SHA and independently discover coverage beyond this maintainer matrix.
+Historical pre-F1.82–F1.91 maintainer notes: PRs #120/#121/#122 corrected earlier supply-chain and hosted-runner issues. Their workflows/SHAs remain repository history but are superseded as current-main evidence by workflow #46306331214 on `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. Targeted regressions remain maintainer/automation evidence only. Issue #14 remains OPEN / NOT PERFORMED; issue #25 remains open. Reviewers must independently discover coverage beyond this matrix and use the then-current authorized exact-main SHA.
 
 ## 2. Independence and safe execution
 
@@ -27,37 +31,38 @@ The reviewer must check out the intended target, run `git rev-parse HEAD`, and r
 
 ## 3. Declared route and flow families
 
-| # | Family | Independent review focus |
-|---:|---|---|
-| 1 | Health, readiness, metrics, static/admin surfaces | Diagnostics exposure, authentication boundaries, proxy/cache behavior |
-| 2 | Authentication, MFA, recovery, federation, sessions | Token audience/state, revocation, cross-site invitation and callback handling |
-| 3 | Site directory and creation | Enumeration, bootstrap authority, owner transfer, concurrent ownership |
-| 4 | Membership and invitations | Role changes, last-owner rules, reuse/replay, revocation and notification side effects |
-| 5 | Site configuration | Design systems, reusable components, templates, taxonomy, relationships, menus, AI policy, graph/cache/outbox effects |
-| 6 | Custom content types and records | Same-slug definitions, list/detail/search/count, create/update/deactivate/delete, foreign IDs and versions |
-| 7 | Pages, drafts, revisions and workflow | Ownership, publish/approve/restore, concurrency, version history and export |
-| 8 | Collaboration sync and operations | Replay, reconnect, sequence ordering, membership revocation and cross-instance state |
-| 9 | AI generation and tasks | Context selection, task cursor/payload binding, policy, provider gates, quotas and cancellation |
-| 10 | Media upload and read | Site ownership, object keys, upload replacement, deletion and byte isolation |
-| 11 | Library assets and versions | Downloads, variants, optimize, malware/quarantine, cleanup and legacy references |
-| 12 | Public search/catalog/pages | Public-vs-private publication policy, counts, cache keys and invalidation |
-| 13 | Public media/library variants | CDN/proxy rules, private URL revocation, provider IAM and all object variants |
-| 14 | Commerce/products/orders/checkout/refunds | Idempotency, stock reservation, payment callbacks, refund, ambiguity and tenant scope |
-| 15 | Membership plans/subscriptions | Site-bound plan selection, callbacks, entitlement transition and cancellation |
-| 16 | Community profiles/groups/feed/friends | Privacy, membership visibility, group comments, profile and feed filtering |
-| 17 | Community conversations/messages/blocks/reports/moderation/notifications | Participant authorization, fanout, abuse transitions and side effects |
-| 18 | Plugins | Install/configuration/lifecycle, manifest trust, runner isolation and invocation boundaries |
-| 19 | Firewall rules | Global/site precedence, rule management and cache invalidation |
-| 20 | Cloud connections | Site-scoped list, credential reference, provider test, disable, health mutation, egress and SSRF controls |
-| 21 | Mega menus | Same-slug isolation, optimistic concurrency, render/cache consumers |
-| 22 | Stripe webhook callbacks | Signature, tenant metadata binding, duplicate/replay delivery and idempotency |
-| 23 | Presence/realtime/SSE/WebSocket | Upgrade authorization, selector conflict, lease, heartbeat, reconnect and subscription revocation |
-| 24 | PostgreSQL outbox/workers | Envelope validation, tenant routing, retry/replay, teardown and consumer coverage |
-| 25 | Memgraph projection/rebuild | Site-scoped graph IDs, forged/stale events, deletion, replay and canonical rebuild |
-| 26 | Redis relay | Site channel separation, hostile service payloads, ACL/failover and stale subscriptions |
-| 27 | Library object reconciliation CLI | Traversal, remote orphan detection, retention, races, backup/restore and destructive apply |
+| # | Inventory ID | Maintainer-declared family | Declared route patterns | Declared capabilities / control | Maintainer coverage label |
+|---:|---|---|---|---|---|
+| 1 | `health-and-static` | Health, readiness, metrics and static application surfaces | `GET /health`<br>`GET /ready`<br>`GET /metrics`<br>`GET /platform`<br>`GET /admin`<br>`GET /assets/**` | Operational access policy (deployment-specific) | `targeted` |
+| 2 | `authentication-and-session` | Authentication, MFA, password recovery, federation and sessions | `/api/v1/auth/**` | Account/session lifecycle policy<br>Site association for invitation acceptance | `targeted` |
+| 3 | `site-directory` | Site discovery and site creation | `/api/v1/sites` | Site membership/ownership policy<br>Developer-token restriction for site creation | `targeted` |
+| 4 | `site-membership-administration` | Site membership administration and invitations | `/api/v1/sites/{siteId}/members`<br>`/api/v1/sites/{siteId}/members/{userId}`<br>`/api/v1/sites/{siteId}/invitations` | site:manage | `targeted-selector-reconciliation-two-site-membership-and-invitation-lifecycle-with-atomic-audit` |
+| 5 | `site-content-configuration` | Design system, reusable components, templates, taxonomy, relationships, menus and AI policy | `/api/v1/sites/{siteId}/design-system`<br>`/api/v1/sites/{siteId}/reusable-components/**`<br>`/api/v1/sites/{siteId}/templates/**`<br>`/api/v1/sites/{siteId}/terms/**`<br>`/api/v1/sites/{siteId}/relationships/**`<br>`/api/v1/sites/{siteId}/menus/**`<br>`/api/v1/sites/{siteId}/ai-policy` | content:read<br>content:edit<br>site:manage | `path-header-query-and-write-body-selector-reconciliation-transactional-mutation-audit-atomicity-and-two-site-identifier-boundaries-f1-30-to-f1-40-merged` |
+| 6 | `content-type-registry-and-records` | Custom content-type registry and records | `/api/v1/content-types`<br>`/api/v1/content-types/{slug}/records`<br>`/api/v1/content-types/{slug}/records/{recordId}` | site:manage<br>content:create<br>content:read<br>content:read:own<br>content:edit<br>content:edit:own | `targeted-two-site-same-slug-registry-and-record-isolation-f1.25-concurrency-and-role-denial-merged-main` |
+| 7 | `pages-revisions-and-workflow` | Pages, drafts, revisions, restore and editorial workflow | `/api/v1/pages`<br>`/api/v1/pages/drafts`<br>`/api/v1/pages/{pageId}`<br>`/api/v1/pages/{pageId}/revisions`<br>`/api/v1/pages/{pageId}/restore/{version}`<br>`/api/v1/pages/{pageId}/{action}`<br>`/api/v1/content/{contentId}/{action}` | content:read<br>content:read:own<br>content:edit<br>content:edit:own<br>content:submit<br>content:approve<br>content:publish<br>content:archive | `targeted-two-site-plus-authenticated-revision-restore-audit-rollback-retry` |
+| 8 | `collaboration-rest` | Durable collaboration operations and synchronization | `/api/v1/pages/{pageId}/collaboration/operations`<br>`/api/v1/pages/{pageId}/collaboration/sync` | content:edit<br>content:edit:own | `targeted-two-site-and-unit` |
+| 9 | `ai-generation-and-tasks` | AI generation, governance and task history | `/api/v1/ai/**` | ai:use<br>site:manage (AI policy management) | `targeted` |
+| 10 | `authenticated-media` | Authenticated media listing and upload | `/api/v1/media`<br>`/api/v1/media/uploads` | media:manage | `targeted` |
+| 11 | `authenticated-library` | Site-scoped library assets, versions, downloads and optimization | `/api/v1/sites/{siteId}/library/items`<br>`/api/v1/sites/{siteId}/library/items/{assetId}`<br>`/api/v1/sites/{siteId}/library/items/{assetId}/versions`<br>`/api/v1/sites/{siteId}/library/items/{assetId}/download`<br>`/api/v1/sites/{siteId}/library/items/{assetId}/optimize` | library:manage | `targeted-two-site-and-unit` |
+| 12 | `public-content-search-and-catalog` | Public pages, search, product catalogs and membership-plan catalogs | `/public/{siteSlug}/pages/{slug}`<br>`/api/v1/public/{siteSlug}/search`<br>`/api/v1/public/{siteSlug}/products`<br>`/api/v1/public/{siteSlug}/membership-plans`<br>`/api/v1/public/sites/{siteId}/products/**`<br>`/api/v1/public/sites/{siteId}/membership-plans` | Public publication/visibility policy | `targeted-public-catalog-search-query-loop` |
+| 13 | `public-media-and-library-assets` | Public media, library assets and public variants | `/media/{assetId}`<br>`/library/public/{assetId}`<br>`/library/public/{assetId}/variants/{variantKey}` | Public asset publication flag and active/quarantine state | `targeted-two-site-revocation-and-no-store` |
+| 14 | `commerce-products-orders-checkout` | Commerce products, orders, checkout, idempotency and refunds | `/api/v1/sites/{siteId}/products/**`<br>`/api/v1/sites/{siteId}/commerce/orders/**`<br>`/api/v1/sites/{siteId}/commerce/checkout`<br>`/api/v1/sites/{siteId}/commerce/orders/{orderId}/refunds` | commerce:read<br>commerce:manage | `targeted-two-site` |
+| 15 | `membership-plans-and-subscriptions` | Membership plans, subscription checkout and public plan access | `/api/v1/sites/{siteId}/memberships/**`<br>`/api/v1/public/sites/{siteId}/membership-plans`<br>`/api/v1/public/{siteSlug}/membership-plans` | memberships:manage | `targeted` |
+| 16 | `community-profiles-groups-feed` | Community profiles, groups, feed and friendships | `/api/v1/sites/{siteId}/community/profile`<br>`/api/v1/sites/{siteId}/community/groups/**`<br>`/api/v1/sites/{siteId}/community/feed`<br>`/api/v1/sites/{siteId}/community/friends/**` | Site membership<br>content:create<br>community:moderate (group member administration) | `targeted-two-site-group-privacy-comment-parent-join-idempotency-state-and-side-effect-isolation` |
+| 17 | `community-conversations-moderation-notifications` | Community conversations, messages, blocks, reports, moderation and notifications | `/api/v1/sites/{siteId}/community/conversations/**`<br>`/api/v1/sites/{siteId}/community/blocks/**`<br>`/api/v1/sites/{siteId}/community/reports/**`<br>`/api/v1/sites/{siteId}/community/notifications/**`<br>`/api/v1/sites/{siteId}/community/moderation/**` | Site membership<br>community:moderate | `targeted-two-site-active-recipient-direct-message-and-friendship-no-side-effects` |
+| 18 | `plugin-registry-and-lifecycle` | Plugin registry, approvals, security review, activation and invocation | `/api/v1/plugins`<br>`/api/v1/plugins/register`<br>`/api/v1/plugins/{pluginId}/{action}` | plugins:read<br>plugins:manage | `targeted-two-site-lifecycle` |
+| 19 | `firewall-rules` | Site firewall rules and shared policy cache | `/api/v1/sites/{siteId}/security/firewall-rules`<br>`/api/v1/sites/{siteId}/security/firewall-rules/{ruleId}` | security:manage | `targeted` |
+| 20 | `cloud-connections` | Cloud connection configuration and provider probes | `/api/v1/sites/{siteId}/cloud/connections`<br>`/api/v1/sites/{siteId}/cloud/connections/{connectionId}/{test\|disable}` | cloud:manage | `targeted` |
+| 21 | `mega-menus` | Mega-menu configuration | `/api/v1/sites/{siteId}/mega-menus`<br>`/api/v1/sites/{siteId}/mega-menus/{slug}` | content:read<br>site:manage | `targeted-two-site-plus-transactional-audit-rollback` |
+| 22 | `navigation-menus` | Site navigation-menu configuration | `/api/v1/sites/{siteId}/menus`<br>`/api/v1/sites/{siteId}/menus/{slug}` | content:read<br>site:manage | `targeted-two-site-same-slug-crud-plus-audit-no-side-effects` |
+| 23 | `stripe-webhook` | Stripe billing webhook | `/api/v1/billing/stripe/webhook` | Valid timestamped Stripe signature<br>Event ID idempotency<br>Order or membership metadata binding | `targeted-provider-double` |
+| 24 | `presence-and-realtime` | Presence HTTP, SSE, realtime events and WebSocket | `/api/v1/sites/{siteId}/presence`<br>`/api/v1/sites/{siteId}/presence/heartbeat`<br>`/api/v1/sites/{siteId}/realtime/events`<br>`/api/v1/sites/{siteId}/realtime/ws (upgrade)` | Realtime capability policy<br>content:edit/content:edit:own for document collaboration | `targeted-tenant-selector-and-cross-node-redis-pubsub-resubscription-hosted-validated` |
+| 25 | `postgres-outbox-and-workers` | PostgreSQL outbox, delivery and worker execution | — (non-HTTP flow) | Worker identity and registered consumer subscription<br>Site-private/public/internal envelope classification | `targeted-integration` |
+| 26 | `graph-projection-and-rebuild` | Memgraph projection and graph rebuild | — (non-HTTP flow) | Worker/maintenance authorization and deployment controls | `targeted-integration` |
+| 27 | `redis-realtime-relay` | Redis presence and cross-instance realtime relay | — (non-HTTP flow) | Redis service credentials and adapter configuration | `targeted-cross-instance-pubsub-reconnect-and-resubscription-hosted-main-validated` |
+| 28 | `library-object-reconciliation` | Local library object reconciliation and storage adapters | `CLI: npm run reconcile:library` | Local filesystem and PostgreSQL operator permissions<br>Explicit --apply required for deletion | `targeted-local-filesystem` |
 
-This table mirrors the current maintainer inventory only. It is not a substitute for independent route and method discovery.
+This table is generated from the current maintainer inventory. Its coverage labels and test references are not independent findings, route discovery or a pass. The reviewer must independently enumerate registrations, methods, middleware, workers, scheduled jobs, webhooks, callbacks, CLIs, storage operations and realtime entry points, then validate and expand this map.
 
 ## 4. Cross-cutting adversarial dimensions
 
@@ -84,19 +89,36 @@ For every denied cross-site request, check all applicable invariants—not only 
 - Error bodies, headers and logs disclose no foreign names, labels, content, credentials, provider config or secret reference beyond the established not-found/forbidden contract.
 - Positive controls prove the legitimate Site B actor can still perform the authorized action within Site B.
 
-## 6. Cloud-connection priority walkthrough
+## 6. Cloud-connection route family — current maintainer evidence and remaining gaps
 
-Mainline source uses `siteIdFor`, requires `cloud:manage`, and scopes the cloud connection list, test lookup, and disable update with both `site_id` and connection ID. The local maintainer follow-up extends `test/integration/tenant-isolation.integration.test.js` with:
+The current inventory family `cloud-connections` declares `GET /api/v1/sites/{siteId}/cloud/connections` and `/api/v1/sites/{siteId}/cloud/connections/{connectionId}/{test|disable}`. It records authenticated-session access, path-site resolution through `siteIdFor`, and `cloud:manage` capability enforcement. The inventory links `apps/api/src/platform-routes.js` and these tests: `test/release-hardening.test.js`, `test/security-boundaries.test.js`, `test/tenant-route-capabilities.test.js` and `test/integration/tenant-isolation.integration.test.js`.
 
-1. A Site B-only actor whose role grants only `cloud:manage`.
-2. Site A and Site B synthetic cloud connection records with deliberately unresolved `vault://` credential references; no external provider is contacted.
-3. Site B list isolation; foreign Site A `/test` and `/disable` IDs return the existing non-disclosing 404.
-4. Header, query, body and duplicate-query selector mismatch rejection, with both tenant rows compared before/after.
-5. Positive Site B `/test` and `/disable` controls.
+The inventory's maintainer coverage note records live PostgreSQL checks for Site A/B listing isolation, non-disclosing 404s for foreign-site test/disable identifiers, selector-mismatch rejection with unchanged row state, and Site B positive controls. Deliberately unresolved `vault://` references are used so the test does not call an external provider. These are targeted maintainer/automation results, not independent assessment.
 
-This is unmerged maintainer work and its live assertions remain unexecuted until an approved disposable PostgreSQL environment is supplied. It does not verify real vault integration, provider IAM, real object-store lifecycle, egress/SSRF policy, or live provider acceptance. The independent reviewer should challenge the assumptions and independently design/execute tests.
+**Still outside that targeted proof:** real secret-manager resolution, provider-generated credentials, production provider IAM and lifecycle, egress/SSRF enforcement, provider health side effects, network failures, cross-provider behavior, concurrent connection disable/test and independent route discovery. The reviewer must challenge and independently re-execute or redesign the cases in an authorized isolated environment. Do not contact a provider, resolve real secrets or test production as part of this packet.
 
-## 7. Independent reviewer result worksheet
+## 7. F1.82–F1.91 tenant-scoped read/list additions to challenge
+
+PR #355 consolidated the following runtime work into main at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Exact-main runtime workflow #46302532491 passed its automated gates; current mainline workflow #46306331214 also passed after documentation/inventory-only advances. This evidence establishes what maintainers merged and exercised in CI; it does not establish independent review acceptance.
+
+| PR | Feature increment | Assessor focus beyond the happy-path list/read |
+|---:|---|---|
+| #329 | Friendship listing | Participant and site scoping, blocked relationships, cursor/count consistency, revoked membership and privacy defaults. |
+| #331 | Notification listing and unread count | Recipient identity, site binding, unread counts under concurrent read/mark-read, deleted/revoked actors and no cross-user fanout leakage. |
+| #333 | Block listing | Actor-owned list, bilateral visibility policy, blocked-user enumeration and hidden relationship metadata. |
+| #335 | Community profile GET | Self/other profile visibility, private fields, site membership, blocked/reported users and public-vs-member response shape. |
+| #339 | Document-version metadata GET | Parent document authorization, version IDs from another site, metadata/body distinction, retention and download side effects. |
+| #341 | Commerce order listing | Site/order/customer binding, admin-versus-customer access, pagination/count parity, refunds and payment state visibility. |
+| #343 | Cloud connection listing | `cloud:manage`, site and connection composite scope, foreign identifiers, provider/secret resolution ordering and test/disable lifecycle. |
+| #346 | Community feed listing | Feed visibility, membership/privacy/blocks/moderation filters, cursor stability, counts and cached/stale content. |
+| #349 | Community group listing | Public/private/hidden groups, membership enumeration, deleted/suspended groups and cross-site slug/ID collisions. |
+| #352 | Firewall rules | Site/global precedence, global-row visibility, rule management capability, revoked roles and shared-cache invalidation. |
+| #354 | Paid membership listing | Site/plan/subscription/customer binding, entitlement transitions, private plans, cancellation and webhook/replay state. |
+| #350 | Canonical 0.6.2 release documentation | Documentation-only; no new tenant runtime route. Verify release/status claims remain fail-closed rather than treating documentation as implementation evidence. |
+
+For every family, test at least two synthetic tenants with overlapping slugs/IDs where meaningful; owner/admin/manager/editor/member and site-B-only principals; anonymous, expired/revoked and stale sessions; mismatched path/header/query/body selectors; list/search/count/detail and pagination; foreign and nonexistent identifiers; same-tenant positive controls; and permission revocation between preflight and protected query. Extend beyond list/read into create/update/delete, async jobs, events, notifications, graph/cache effects, storage bytes and realtime whenever the family has those effects. Record both tenants' database rows, outbox/events, audit rows, provider invocations, cache/graph/realtime state, response body/headers and logs before/after denial. The reviewer—not this maintainer table—owns the final coverage map and test selection.
+
+## 8. Independent reviewer result worksheet
 
 Record, at minimum:
 
@@ -108,3 +130,8 @@ Record, at minimum:
 - Explicit limitations, untested areas, assumptions, evidence hashes and final conclusion.
 
 Only the independent reviewer/authorized gate owner can create or accept `artifacts/evidence/tenant-isolation-review.json`. Do not populate it from maintainer-authored tests, maps or summaries. Keep issue #14 and #25 open until their own independent acceptance criteria are satisfied. Production remains **NO-GO / NOT_PRODUCTION_CERTIFIED**.
+
+
+## 9. Funding and engagement boundary
+
+Issue #32 is an explicit funding boundary: no approved reserve or authority exists for paid assessors/vendors. This matrix is not authority for a paid engagement, contract, purchase, expenditure or unpaid productive work. No assessor engagement is implied. Any paid engagement requires a separately funded transaction and required owner/governing-authority approval.

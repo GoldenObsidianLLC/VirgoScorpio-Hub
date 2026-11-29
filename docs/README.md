@@ -2,12 +2,12 @@
 
 ## Current status and repository assurance — 29 November 2026
 
-- **Current main:** `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve F1.82–F1.91 PRs; original PRs are indirectly merged and canonical issues are closed.
-- **Exact-main CI:** [workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7, including Node 22/24, PostgreSQL/Memgraph (218/218, zero skips), 22/22 fresh/idempotent migrations, browser smoke, CodeQL, signed supply-chain attestations and evidence consolidation.
-- **Current readiness:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Independent security/tenant review, provider acceptance, human dependency review, load/recovery and operations approval remain open.
-- **Current report:** [29 November post-merge CI and release-gate report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md) records the merge, exact-source workflow, signed attestations, all remaining gates and next steps.
-- **Historical pre-merge report:** [PR integration and release-gate snapshot](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-PR-Integration-and-Release-Gate-Report.md) records branch-level reconciliation before #355 merged; it is not the current source status.
-- Independent tenant review #14, qualified dependency/license review #23 and independent platform security assessment #25 remain open. CI and maintainer tests are not substitutes for independent assurance.
+- **Current main:** `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. Runtime consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve F1.82–F1.91 PRs; documentation-only PRs #356 and #357 followed.
+- **Exact-main CI:** [workflow #46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) passed 7/7, including Node 22/24 (1,162/1,162 Hub and 94/94 EnginEx tests each), PostgreSQL/Memgraph (218/218, zero skips), 22/22 fresh/idempotent migrations, browser smoke 9/9, CodeQL, signed supply-chain attestations and evidence consolidation.
+- **Current readiness:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **Current report:** [29 November post-merge CI and release-gate report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md) records the latest main SHA, signed attestations, exact-source evidence and remaining gates.
+- **Historical pre-merge report:** [PR integration and release-gate snapshot](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-PR-Integration-and-Release-Gate-Report.md) records the branch-level reconciliation before #355 merged.
+- **Assessor hand-off:** [tenant/site isolation assessment brief](assessors/TENANT-ISOLATION-ASSESSMENT-BRIEF.md) remains explicitly maintainer-prepared and NOT PERFORMED; GitHub issues #14 and #25 remain open.
 - Package 0.6.2 remains private/unreleased. No release tag, publication, production deployment or promotion is authorized.
 
 ## Start here

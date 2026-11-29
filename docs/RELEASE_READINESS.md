@@ -1,12 +1,15 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (29 November 2026 America/Chicago; exact main c06d99ae1fc1bc4584be98b650f0119c400f62ca; run #46302532491)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (29 November 2026 America/Chicago; exact main 0f5fe3394430f2f5c6d9c0a0b6b002302ed63733; run #46306331214)
 
-## Current exact-main status — PR #355 merged (29 November 2026 America/Chicago)
+## Current exact-main status — PRs #355–#357 merged (29 November 2026 America/Chicago)
 
-Main is `c06d99ae1fc1bc4584be98b650f0119c400f62ca` after consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355), which merged all twelve F1.82–F1.91 PRs. Exact-main [workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7 jobs: Node 22/24 (1,162/1,162 Hub tests and 94/94 EnginEx tests each), PostgreSQL/Memgraph (218/218, zero skips), 22/22 fresh/idempotent migrations, browser smoke 9/9, CodeQL, signed lockfile/SBOM attestations and evidence consolidation. Canonical readiness artifact #15326507905 and attestation artifact #15326552744 are tied to this SHA.
+Current main is `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`, the documentation/generated-inventory-only merge of PR #357. Runtime integration PR #355 remains pinned to `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; intervening PR #356 and PR #357 changed documentation and generated assessor navigation only.
 
-**Production remains NO-GO / NOT_PRODUCTION_CERTIFIED:** readiness is 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. The PARTIAL gates are human dependency/license review and service-less integration diagnostics (1 pass / 57 skips per runtime). The hosted live-database result is separately 218/218 with zero skips. See [the post-merge report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
+Exact-main [workflow #46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) completed 7/7 jobs on the current main SHA, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestations and final CI evidence consolidation. Node 22/24 each passed 1,162/1,162 Hub tests and 94/94 EnginEx tests; PostgreSQL/Memgraph passed 218/218 with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass skips; browser smoke 9/9; npm audit zero vulnerabilities; CycloneDX parity 200 components / 201 dependency records. Canonical readiness artifact [#15327946629](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15327946629); signed supply-chain artifact [#15327878141](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214/artifacts/15327878141).
 
-All twelve included PRs are merged and their canonical linked issues are closed. Independent tenant review #14, independent security assessment #25, qualified dependency/license review #23, load/restore #24, provider/operations approvals #13/#26, governance #32 and scanner follow-ups #234/#235/#277 remain separate work. A successful CI run and cryptographic attestation do not replace independent human acceptance.
+**Production remains NO-GO / NOT_PRODUCTION_CERTIFIED:** the consolidated exact-source readiness bundle reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and `readyForProduction=false`. Human dependency/license review and service-less integration diagnostics remain PARTIAL (1 pass / 57 skips per Node runtime); the hosted live-database result is separately 218/218 with zero skips. See [the post-merge report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
+
+All twelve F1.82–F1.91 PRs remain merged through PR #355. Their canonical linked issues are closed. Independent tenant review #14, independent security assessment #25, qualified dependency/license review #23, load/restore #24, provider/operations approvals #13/#26, governance #32 and scanner follow-ups #234/#235/#277 remain separate work. The assessor hand-off refresh in PR #357 does not constitute the assessment itself. CI and signed attestations do not replace independent human acceptance.
+
 
 ---
 
@@ -67,7 +70,7 @@ Evidence must identify the exact candidate version and full source SHA. A source
 4. Continue the tenant-read audit only after the queue is stabilized. Require deterministic hosted pre-fix reproduction, active-member positive control, denied no-PII response, stable two-site snapshots and cleanup before opening further scope.
 5. Complete independent assurance #14/#25 and qualified dependency review #23; then load/restore #24, provider/scope #13, operations #26, governance #32 and scanner triage #234/#235/#277.
 
-## F1.82–F1.91 verified candidate work — NOT yet part of main
+## Historical pre-merge F1.82–F1.91 candidate evidence — now merged through PR #355
 
 These are separately tested maintainer candidates based on main 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a. Green branch CI does not change main, combine branches into one release candidate, or update mainline signed attestations/readiness. Every runtime PR remains open for independent review.
 
