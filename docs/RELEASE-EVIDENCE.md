@@ -40,6 +40,14 @@ Candidate suites also passed Node 22/24 (1,149/1,149 on most branches; 1,152/1,1
 Two distinct trackers use the F1.86 label (#338 document version and #345 community feed); preserve their canonical mappings and normalize future numbering rather than rewriting history. These are unmerged maintainer candidates, not independent security assurance.
 
 
+## Consolidated F1.82–F1.91 integration candidate — 29 November 2026
+
+All eleven runtime PRs (#329, #331, #333, #335, #339, #341, #343, #346, #349, #352 and #354) plus documentation PR #350 have been merged locally into `integration/pr-sweep-2026-11-29`, candidate HEAD `5514667891f26186e0e481527993d7b6f5695cf8`. Each original PR head is an ancestor of this candidate branch. GitHub main remains `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`; the candidate has not yet been pushed or merged.
+
+Local combined validation on Node.js 26.12.1: `scripts/verify.js` passed (241 required paths; 319 JavaScript files syntax-checked); top-level unit tests passed 1,159/1,162 with zero failures, three Windows-conditional skips and zero TODO; tenant-isolation inventory generation/check passed (28 families, 80 route patterns, 22 source files, 61 test files; source digest `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d`).
+
+The combined candidate's hosted PostgreSQL/Memgraph/Redis, browser, CodeQL and evidence-consolidation jobs have not yet run. Individual PR branches separately passed their hosted checks (208/208 PostgreSQL/Memgraph on post-fix candidate suites), but that evidence does not prove the combined merge branch. The consolidation PR must pass the full seven-context ruleset before the merge. A new exact-main workflow and signed attestation are required after merge. The current production readiness remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE / NO-GO; no version/tag/publication/deployment change is authorized.
+
 ### F1.74 merged evidence — PR #306 (26 November 2026 America/Chicago)
 
 ### F1.75 merged evidence — community message membership revalidation (27 November 2026; PR #308 merged)

@@ -15,7 +15,7 @@ Exact-main technical evidence:
 
 Canonical release readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN. readyForProduction=false; NOT_PRODUCTION_CERTIFIED; decision: NO-GO. PARTIAL gates remain qualified human dependency/license review and service-less diagnostics (1 pass / 56 skips); these service-less skips are distinct from the 207/207 hosted integration result.
 
-Important source boundary: F1.82–F1.91 are separately verified, unmerged runtime PR candidates. Their green branch CI does not change main SHA 109c9dfe, combine branches into a release candidate, or update exact-main attestations/readiness. Exact-main evidence remains F1.81 until runtime PRs merge and the full mainline release workflow is rerun.
+Important source boundary: exact-main evidence remains bound to F1.81 / main SHA `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`. F1.82–F1.91 runtime PRs and docs PR #350 are locally integrated in `integration/pr-sweep-2026-11-29` at candidate HEAD `5514667891f26186e0e481527993d7b6f5695cf8`; all twelve PR head commits are ancestors of that branch. The branch is not yet a GitHub mainline change. Local artifact verification and top-level tests pass (1,159/1,162, zero failures, three Windows-conditional skips), and the generated tenant inventory freshness check passes. Combined hosted PostgreSQL/Memgraph integration, browser/CodeQL/evidence jobs and post-merge signed mainline attestation remain pending. Do not change the exact-main snapshot, call the candidate merged, or claim production readiness until the protected consolidation PR and a new exact-main workflow complete.
 
 
 ## Fourteen missing production-evidence gates

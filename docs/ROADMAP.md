@@ -1,4 +1,4 @@
-## Current authoritative status — 28 November 2026 America/Chicago (F1.81 merged; F1.82–F1.91 candidates verified)
+## Current authoritative status — 29 November 2026 America/Chicago (F1.81 on main; F1.82–F1.91 locally integrated candidate pending hosted validation)
 
 - Main remains 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; F1.81 / PR #326 is the latest merged runtime change. Exact-main workflow #46086982574 passed 7/7 jobs, including signed lockfile/SBOM attestation.
 - Exact-main baseline: Node 22/24 each 1,148/1,148; EnginEx 94/94; hosted PostgreSQL/Memgraph 207/207; 22/22 fresh/idempotent migrations; browser 9/9; CodeQL; npm audit zero vulnerabilities; CycloneDX 200 components / 201 dependencies.
@@ -6,17 +6,17 @@
 - F1.82–F1.85: friendship (#329), notifications (#331), blocks (#333), profile GET (#335). Their deterministic pre-fix PostgreSQL reproductions and green post-fix push/PR runs passed 208/208 hosted DB each.
 - F1.86–F1.91: document version (#339), commerce orders (#341), cloud connections (#343), community feed (#346), firewall rules (#352), community groups (#349) and paid memberships (#354). Per-branch evidence is recorded in RELEASE-EVIDENCE.md. F1.88 pre-fix remains unconfirmed because attempts timed out before target execution; corrected post-fix evidence passed 208/208 over 39 serialized files.
 - The F1.86 issue label is used twice for distinct paths (content version #338 and community feed #345). Preserve tracker mappings; normalize future sequence labels rather than rewrite historical titles.
-- All eleven runtime PRs remain open. No APPROVED independent review is recorded; maintainer COMMENTED reviews and CI do not satisfy #14/#25.
+- The eleven runtime PRs and docs PR #350 remain open on GitHub; their head commits are integrated locally in `integration/pr-sweep-2026-11-29` (HEAD `5514667891f26186e0e481527993d7b6f5695cf8`). Local artifact verification, unit tests and tenant inventory freshness pass; combined hosted integration and umbrella-PR checks are still pending. No APPROVED independent review is recorded; maintainer COMMENTED reviews and CI do not satisfy #14/#25.
 - Duplicate issues: #337 → #338 and #351 → #348. Canonical PRs are #339 and #349. Docs PR #350 is canonical through F1.91; #336/#347 are superseded.
 - Candidates reuse shared transaction authorization helpers and site-first locks. No schema/migration, dependency/lockfile, external response shape or SemVer changes. Package 0.6.2 remains private/unreleased; production remains NO-GO.
 
 ### Execution order
 
-1. Pause new increments and obtain independent review of PRs #329, #331, #333, #335, #339, #341, #343, #346, #349, #352 and #354.
-2. Close confirmed duplicate trackers #337/#351; retain canonical #338/#348 and linked PRs #339/#349.
-3. Merge accepted runtime PRs sequentially. Rebase remaining branches and regenerate exact-main CI, migrations, signed attestations and readiness after each merge.
-4. Resume tenant-read inventory review only with deterministic hosted pre-fix reproduction, positive control, denial/no-PII assertions and unchanged two-site snapshots.
-5. Complete #14/#25/#23/#24/#13/#26/#32 and scanner work #234/#235/#277 independently of maintainer tests.
+1. Complete local documentation and generated-inventory review on `integration/pr-sweep-2026-11-29`; preserve main's exact-SHA baseline and the private 0.6.2 release boundary.
+2. Push the integration branch and open one protected consolidation PR to `main`. All twelve original PR head commits are ancestors of the candidate branch; after the umbrella PR's seven required contexts pass, merge normally and verify GitHub records the original PRs as indirectly merged.
+3. Require the combined serialized PostgreSQL/Memgraph suite, both Node matrices, browser smoke, CodeQL and evidence consolidation to pass on the combined PR head. PR-event signed attestation remains skipped by policy; obtain a new exact-main signed attestation and readiness bundle after merge.
+4. Normalize any future F1 sequence labels without rewriting historical tracker titles. Keep duplicate trackers #337/#351 closed and canonical issues #338/#348 intact.
+5. Pause additional runtime increments while completing #14/#25/#23/#24/#13/#26/#32 and scanner work #234/#235/#277. Resume tenant-read audit only with deterministic hosted pre-fix reproduction, positive control, denied no-PII response, two-site snapshots and cleanup.
 
 ### Merged - F1.71 MFA enrollment step-up reauthentication ([PR #256](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/256); main SHA de16a4275828fa6411800bbaf20c16b51186dc05)
 
