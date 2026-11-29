@@ -1,6 +1,61 @@
 # VirgoScorpio Hub 0.6.2 — Release Gate and Development Status Report
 
-## Current authoritative snapshot — F1.79 / PR #319 (27 November 2026; America/Chicago)
+## Current authoritative snapshot — F1.81 merged; F1.82–F1.91 candidates verified (28 November 2026; America/Chicago)
+
+### Executive decision
+
+**NO-GO — do not release, publish, tag or deploy 0.6.2.** Main remains 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a. F1.81 / PR #326 is the latest merged runtime increment; exact-main workflow #46086982574 passed 7/7 jobs, including signed lockfile/SBOM attestation. Readiness remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE, readyForProduction=false, NOT_PRODUCTION_CERTIFIED. F1.82–F1.91 are individually verified candidates, not merged mainline code, and independent review is still required.
+
+### 1. Current exact-main engineering evidence
+
+| Gate | Main SHA 109c9dfe |
+|---|---|
+| Node.js 22.23.4 / 24.22.1 | 1,148/1,148 Hub tests each; zero failures/skips |
+| Vendored EnginEx | 94/94 |
+| PostgreSQL/Memgraph | 207/207; zero failures/skips |
+| Fresh / idempotent migrations | 22/22 applied; 22/22 skipped on re-entry |
+| PostgreSQL collaboration / Redis fallback | Passed |
+| Memgraph outage / outbox recovery / graph rebuild | Passed |
+| Browser Chromium smoke | 9/9; not full WCAG/screen-reader acceptance |
+| CodeQL / signed lockfile-SBOM attestation | Passed |
+| npm audit / CycloneDX | Zero vulnerabilities; 200 components / 201 dependency records |
+| Exact-main Actions | 7/7 jobs successful |
+
+Canonical readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN. PARTIALs are qualified human dependency/license review and service-less diagnostics (1 pass / 56 skips); service-less skips are not hosted integration evidence.
+
+### 2. F1.81 merged implementation — PR #326 / issue #325
+
+PR #326 merged to main at 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a. GET community reports revalidates community:moderate through shared assertSiteCapabilityInTransaction inside the same PostgreSQL transaction as the report/reporter detail SELECT. Pre-fix #46085459119 reproduced disclosure; candidate #46085853863, PR-context #46086099190 and exact-main #46086982574 passed. Existing filters, order, limit, site predicate, 403 contract and response shape remain unchanged.
+
+### 3. F1.82–F1.91 verified, unmerged maintainer hardening
+
+See the full per-issue, per-PR, pre-fix and post-fix evidence matrix in [RELEASE-EVIDENCE.md](../RELEASE-EVIDENCE.md). The eleven separately validated read paths are friendship list (#329), notification list/unread count (#331), block list (#333), profile GET (#335), content version (#339), commerce orders (#341), cloud connections (#343), community feed (#346), firewall rules (#352), community groups (#349) and paid memberships (#354). Hosted post-fix PostgreSQL/Memgraph suites passed 208/208; Node 22/24, EnginEx 94/94, browser smoke 9/9, CodeQL and npm audit passed.
+
+F1.88 cloud-connections pre-fix evidence is UNCONFIRMED: earlier attempts timed out before the target test. Corrected push/PR workflows passed the target test and 208/208 aggregate across 39 serialized integration files. Do not claim an observed pre-fix leak. Two tracker titles use the F1.86 label (#338 content version and #345 community feed); preserve their canonical issue/PR mappings and normalize future numbering.
+
+These branches remain separate, unmerged maintainer candidates. PR-event signed attestations are skipped by policy; exact-main attestations and readiness must be regenerated after merge. No APPROVED independent reviews are recorded.
+
+### 4. Current GitHub issue and PR disposition
+
+- Latest merged runtime increment: F1.81 / PR #326; issue #325 closed.
+- Open runtime PRs with green applicable CI: #329, #331, #333, #335, #339, #341, #343, #346, #349, #352 and #354. No APPROVED independent review is recorded.
+- Duplicate trackers #337 → #338 and #351 → #348. Canonical implementation PRs are #339 and #349.
+- Docs PR #350 is canonical through F1.91; #336/#347 are superseded. PR #327 was closed without merge.
+- Parent #124 and independent reviews #14/#25 remain open. P0 #13/#14/#25/#26/#32; P1 #23/#24/#124/#234/#277; P2 #235.
+
+### 5. Recommended next development sequence
+
+1. Reconcile the eleven-PR runtime review queue; obtain independent approval before merging accepted changes sequentially.
+2. Close confirmed duplicate trackers #337 and #351 while retaining #338/#348 and canonical PRs #339/#349.
+3. After each approved merge, rebase remaining candidates and rerun exact-main CI, migrations, signed attestations and readiness.
+4. Resume tenant-read audit only with deterministic hosted reproduction, active-member positive control, denied no-PII response, two-site snapshots and cleanup.
+5. Complete independent assurance #14/#25, dependency review #23, load/restore #24, provider/scope #13, operations #26, governance #32 and scanner triage #234/#235/#277.
+
+### 6. Compatibility and release boundary
+
+F1.82–F1.91 candidates introduce no schema/migration, dependency/lockfile, public response-shape or SemVer change. Package 0.6.2 remains private and unreleased. No version bump, tag, publication, production-data test, deployment or promotion is authorized. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+## Historical snapshot — F1.79 / PR #319 (27 November 2026; superseded by the current snapshot above)
 
 - **Exact main:** `2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542`
 - **Exact-main workflow:** [#46072736082](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46072736082) — success, 7/7 jobs
@@ -118,7 +173,9 @@ The fourteen missing evidence categories remain those listed in release readines
 
 F1.78 is security/authorization hardening within 0.6.2. No schema, migration, dependency, lockfile, public API response-shape, package-version or SemVer change. No tag, GitHub Release, publication, production-data test, deployment or promotion is authorized.
 
-## 1. Executive decision
+## Historical report baseline — F1.79 (superseded)
+
+### 1. Executive decision
 
 At the original report baseline, main revision `4c1052988a8db57d16ca17c267ffb903907c9f69` included F1.74 / PR #306, which replaced process-local password-reset request handling with a PostgreSQL-backed durable queue. Exact-main workflow #45935558396 completed all seven jobs successfully. The later PR #307 merge and exact-main revalidation are recorded in the post-merge addendum above.
 

@@ -16,6 +16,7 @@ const {
   isFreshMigrationEvidence,
   parseGitPorcelainStatus,
   parseTapSummary,
+  parseTapSummaryTotals,
 } = require('../scripts/release-readiness-validation');
 
 function git(cwd, args) {
@@ -96,6 +97,56 @@ test('TAP summary parser reports each counter and leaves absent counters unknown
   assert.equal(parseTapSummary('# tests 2\n').pass, null);
   assert.deepEqual(parseTapSummary(['ℹ tests 22', 'ℹ pass 21', 'ℹ fail 1', 'ℹ cancelled 0', 'ℹ skipped 0', 'ℹ todo 0'].join('\n')),
     { tests: 22, pass: 21, fail: 1, cancelled: 0, skipped: 0, todo: 0 });
+});
+
+test('TAP aggregate parser sums complete per-file summaries and rejects incomplete transcripts', () => {
+  const combined = [
+    '===== test/integration/first.integration.test.js =====',
+    'TAP version 13',
+    '# tests 9',
+    '# pass 9',
+    '# fail 0',
+    '# cancelled 0',
+    '# skipped 0',
+    '# todo 0',
+    '',
+    '===== test/integration/second.integration.test.js =====',
+    'TAP version 13',
+    'ℹ tests 13',
+    'ℹ pass 12',
+    'ℹ fail 0',
+    'ℹ cancelled 0',
+    'ℹ skipped 1',
+    'ℹ todo 0',
+  ].join('\n');
+  assert.deepEqual(parseTapSummaryTotals(combined), {
+    summaryCount: 2,
+    tests: 22,
+    pass: 21,
+    fail: 0,
+    cancelled: 0,
+    skipped: 1,
+    todo: 0,
+  });
+  assert.deepEqual(parseTapSummaryTotals([
+    'TAP version 13',
+    '# tests 4',
+    '# pass 4',
+    '# fail 0',
+    '# cancelled 0',
+    '# skipped 0',
+    '# todo 0',
+  ].join('\n')), {
+    summaryCount: 1,
+    tests: 4,
+    pass: 4,
+    fail: 0,
+    cancelled: 0,
+    skipped: 0,
+    todo: 0,
+  });
+  assert.equal(parseTapSummaryTotals('# tests 2\n# pass 2\n'), null);
+  assert.equal(parseTapSummaryTotals('no TAP summary'), null);
 });
 
 test('only exact, enumerated generated outputs are non-blocking', () => {

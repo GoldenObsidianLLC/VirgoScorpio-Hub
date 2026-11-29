@@ -1005,6 +1005,108 @@ test(
       await assertSiteAUnchanged();
     });
 
+    await t.test('community group listing revalidates site membership before disclosing private group metadata', async () => {
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      const siteBBefore = await snapshotCommunitySite(pool, siteB);
+      const groupRowBefore = await pool.query(
+        'SELECT id,site_id,slug,name,description,privacy,created_by,created_at FROM social_groups WHERE site_id=$1 AND id=$2',
+        [siteB, privateGroupB],
+      );
+      const membershipRowsBefore = await pool.query(
+        'SELECT group_id,user_id,role,status,created_at FROM social_group_memberships WHERE group_id=$1 ORDER BY user_id',
+        [privateGroupB],
+      );
+      assert.equal(groupRowBefore.rowCount, 1);
+
+      const activeResponse = await fetch(`${base}/api/v1/sites/${siteB}/community/groups`, { headers });
+      assert.equal(activeResponse.status, 200, 'an active Site B member must retain group-list access');
+      const activePayload = await activeResponse.json();
+      const activePrivateGroup = activePayload.groups.find(group => group.id === privateGroupB);
+      assert.ok(activePrivateGroup, 'the active-member positive control must include its private group');
+      assert.equal(activePrivateGroup.privacy, 'private');
+      assert.equal(activePrivateGroup.name, 'Site B Private Group Control');
+      assert.equal(activePrivateGroup.member_count, 1, 'member_count must continue counting active group members');
+      assert.equal(activePrivateGroup.my_status, 'active', 'my_status must remain bound to the authenticated actor');
+
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let groupsRequest;
+      let groupsOutcome;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      authorizeSiteInterceptor = async args => {
+        if (!preflightIntercepted && args[0] === actorB.id && args[1] === siteB && args[2] === 'content:read') {
+          preflightIntercepted = true;
+          preflightCompleted();
+          await preflightBarrier;
+        }
+      };
+
+      try {
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, actorB.id]);
+
+        groupsRequest = fetch(`${base}/api/v1/sites/${siteB}/community/groups`, { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'group-list request must reach the successful request-time site-membership preflight');
+
+        // Resume the real group-list handler while the Site B revocation still holds the site row lock.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          groupsRequest,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        groupsOutcome = earlyOutcome || await groupsRequest;
+
+        assert.equal(earlyOutcome, null, 'group rows and membership metadata must not be returned before site-membership revocation commits');
+        assert.equal(lockObserved, true, 'group listing must serialize against site-membership revocation');
+        assert.equal(groupsOutcome.status, 403, 'a revoked Site B member must not list retained groups');
+        assert.equal(groupsOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+        assert.equal(Object.hasOwn(groupsOutcome.payload, 'groups'), false, 'the denied response must not include a group list');
+        const deniedPayload = JSON.stringify(groupsOutcome.payload);
+        for (const marker of [privateGroupB, 'Site B Private Group Control', 'member_count', 'my_status']) {
+          assert.equal(deniedPayload.includes(marker), false, 'the denied response must not disclose private-group marker: ' + marker);
+        }
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (groupsRequest && !groupsOutcome) groupsOutcome = await groupsRequest.catch(() => null);
+        revocationClient.release();
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [siteB, actorB.id, roleId],
+        ).catch(() => {});
+      }
+
+      assert.deepEqual(await pool.query(
+        'SELECT id,site_id,slug,name,description,privacy,created_by,created_at FROM social_groups WHERE site_id=$1 AND id=$2',
+        [siteB, privateGroupB],
+      ), groupRowBefore, 'private group storage must remain unchanged');
+      assert.deepEqual(await pool.query(
+        'SELECT group_id,user_id,role,status,created_at FROM social_group_memberships WHERE group_id=$1 ORDER BY user_id',
+        [privateGroupB],
+      ), membershipRowsBefore, 'group membership rows must remain unchanged');
+      assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteABefore, 'Site A community state must remain unchanged');
+      assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'Site B community state must be restored');
+      await assertSiteAUnchanged();
+    });
+
     await t.test('group member reads revalidate community:moderate after a concurrent role change', async () => {
       let testRoleId = null;
       let revocationClient = null;
@@ -2461,6 +2563,104 @@ test(
       assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBStateAfterRequest);
     });
 
+    await t.test('friendship listings revalidate site membership after a concurrent revocation', async () => {
+      let friendTarget = null;
+      let friendshipCreated = false;
+      let siteBBefore = null;
+      let revocationClient = null;
+      let revocationOpen = false;
+      let friendshipRequest = null;
+      let friendshipOutcome = null;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      siteBBefore = await snapshotCommunitySite(pool, siteB);
+
+      try {
+        friendTarget = await createUser('Site B Friendship List Race Target');
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
+          [siteB, friendTarget.id, roleId],
+        );
+        await pool.query(
+          "INSERT INTO social_friendships(site_id,requester_id,addressee_id,status) VALUES($1,$2,$3,'accepted')",
+          [siteB, actorB.id, friendTarget.id],
+        );
+        friendshipCreated = true;
+        const activeMember = await fetch(base + '/api/v1/sites/' + siteB + '/community/friends', { headers });
+        assert.equal(activeMember.status, 200, 'an active site member retains friendship-list access');
+        const activePayload = await activeMember.json();
+        assert.ok(
+          activePayload.friendships.some(friendship => friendship.requester_id === actorB.id && friendship.addressee_id === friendTarget.id),
+          'the active-member control must include the Site B friendship',
+        );
+
+        authorizeSiteInterceptor = async args => {
+          if (!preflightIntercepted && args[0] === actorB.id && args[1] === siteB && args[2] === 'content:read') {
+            preflightIntercepted = true;
+            preflightCompleted();
+            await preflightBarrier;
+          }
+        };
+
+        friendshipRequest = fetch(base + '/api/v1/sites/' + siteB + '/community/friends', { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'friendship-list request must complete its request-time site-membership preflight');
+
+        // Revoke Site B membership only after the actual route preflight has succeeded.
+        revocationClient = await pool.connect();
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, actorB.id]);
+
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          friendshipRequest,
+          new Promise(resolve => setTimeout(() => resolve(null), 500)),
+        ]);
+        assert.equal(earlyOutcome, null, 'friendship details must not be returned while site-membership revocation is uncommitted');
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        friendshipOutcome = earlyOutcome || await friendshipRequest;
+
+        assert.equal(lockObserved, true, 'friendship listing must serialize against site membership revocation');
+        assert.equal(friendshipOutcome.status, 403, 'a revoked site member must not list retained friendship rows');
+        assert.equal(friendshipOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+        assert.equal(Object.hasOwn(friendshipOutcome.payload, 'friendships'), false, 'the denied response must not include friendship records');
+        assert.equal(JSON.stringify(friendshipOutcome.payload).includes(friendTarget.email), false, 'the denied response must not disclose participant email');
+        assert.equal(JSON.stringify(friendshipOutcome.payload).includes(friendTarget.display_name), false, 'the denied response must not disclose participant display names');
+        await assertSiteAUnchanged();
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (friendshipRequest && !friendshipOutcome) friendshipOutcome = await friendshipRequest.catch(() => null);
+        if (revocationClient) revocationClient.release();
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [siteB, actorB.id, roleId],
+        ).catch(() => {});
+        if (friendshipCreated) await pool.query('DELETE FROM social_friendships WHERE site_id=$1 AND requester_id=$2 AND addressee_id=$3', [siteB, actorB.id, friendTarget.id]).catch(() => {});
+        if (friendTarget) await pool.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, friendTarget.id]).catch(() => {});
+      }
+
+      await assertSiteAUnchanged();
+      assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'friendship and community rows must be unchanged after cleanup');
+      if (friendTarget) await pool.query('DELETE FROM users WHERE id=$1', [friendTarget.id]);
+    });
+
     await t.test('friendship create preserves an existing blocked state on conflict', async () => {
       const blockedRecipient = await createUser('Site B Blocked Friendship Recipient');
       const siteAStateBeforeBlockedRetry = await snapshotCommunitySite(pool, siteA);
@@ -2502,6 +2702,108 @@ test(
 
       assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteAStateBeforeBlockedRetry);
       assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBStateBeforeBlockedRetry);
+    });
+
+    await t.test('block listings revalidate site membership before disclosing retained block details', async () => {
+      let blockedTarget = null;
+      let blockCreated = false;
+      let revocationClient = null;
+      let revocationOpen = false;
+      let blocksRequest = null;
+      let blocksOutcome = null;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      const siteBBefore = await snapshotCommunitySite(pool, siteB);
+
+      try {
+        blockedTarget = await createUser('Site B Block List Target');
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
+          [siteB, blockedTarget.id, roleId],
+        );
+        await pool.query(
+          'INSERT INTO social_blocks(site_id,blocker_id,blocked_id,reason) VALUES($1,$2,$3,$4)',
+          [siteB, actorB.id, blockedTarget.id, 'F1.84 private block reason marker'],
+        );
+        blockCreated = true;
+
+        const activeList = await fetch(base + '/api/v1/sites/' + siteB + '/community/blocks', { headers });
+        assert.equal(activeList.status, 200, 'an active site member must retain block-list access');
+        const activePayload = await activeList.json();
+        const expectedBlock = activePayload.blocks.find(block => block.user_id === blockedTarget.id);
+        assert.ok(expectedBlock, 'the active-member control must include the Site B block');
+        assert.equal(expectedBlock.display_name, blockedTarget.display_name);
+        assert.equal(expectedBlock.reason, 'F1.84 private block reason marker');
+
+        authorizeSiteInterceptor = async args => {
+          if (!preflightIntercepted && args[0] === actorB.id && args[1] === siteB && args[2] === 'content:read') {
+            preflightIntercepted = true;
+            preflightCompleted();
+            await preflightBarrier;
+          }
+        };
+
+        blocksRequest = fetch(base + '/api/v1/sites/' + siteB + '/community/blocks', { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'block-list request must reach the successful request-time site-membership preflight');
+
+        // Revoke Site B membership only after the real route has passed request-time authorization.
+        revocationClient = await pool.connect();
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, actorB.id]);
+
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          blocksRequest,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        blocksOutcome = earlyOutcome || await blocksRequest;
+
+        assert.equal(earlyOutcome, null, 'block rows and blocked-user details must not be returned before membership revocation commits');
+        assert.equal(lockObserved, true, 'block listing must serialize against site membership revocation');
+        assert.equal(blocksOutcome.status, 403, 'a revoked site member must not list retained block rows');
+        assert.equal(blocksOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+        assert.equal(Object.hasOwn(blocksOutcome.payload, 'blocks'), false, 'the denied response must not include block records');
+        const deniedPayload = JSON.stringify(blocksOutcome.payload);
+        assert.equal(deniedPayload.includes(blockedTarget.id), false, 'the denied response must not disclose blocked-user IDs');
+        assert.equal(deniedPayload.includes(blockedTarget.display_name), false, 'the denied response must not disclose blocked-user display names');
+        assert.equal(deniedPayload.includes('F1.84 private block reason marker'), false, 'the denied response must not disclose block reasons');
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (blocksRequest && !blocksOutcome) blocksOutcome = await blocksRequest.catch(() => null);
+        if (revocationClient) revocationClient.release();
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [siteB, actorB.id, roleId],
+        ).catch(() => {});
+        if (blockCreated && blockedTarget) {
+          await pool.query('DELETE FROM social_blocks WHERE site_id=$1 AND blocker_id=$2 AND blocked_id=$3', [siteB, actorB.id, blockedTarget.id]).catch(() => {});
+        }
+        if (blockedTarget) await pool.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, blockedTarget.id]).catch(() => {});
+      }
+
+      await assertSiteAUnchanged();
+      assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteABefore, 'Site A community state must remain unchanged');
+      assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'Site B block and community state must be restored');
+      if (blockedTarget) await pool.query('DELETE FROM users WHERE id=$1', [blockedTarget.id]);
     });
 
     await t.test('foreign report target and review IDs cannot reveal or change site A reports', async () => {
@@ -2666,6 +2968,90 @@ test(
       await assertSiteAUnchanged();
     });
 
+    await t.test('notification listing revalidates site membership before disclosing retained notifications', async () => {
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let notificationPromise;
+      let notificationOutcome;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      const siteBBefore = await snapshotCommunitySite(pool, siteB);
+
+      try {
+        const activeInbox = await fetch(base + '/api/v1/sites/' + siteB + '/community/notifications', { headers });
+        assert.equal(activeInbox.status, 200, 'an active site member must retain notification-list access');
+        const activePayload = await activeInbox.json();
+        assert.ok(activePayload.notifications.some(item => item.id === notificationB), 'the active-member control must include the Site B notification');
+        const expectedUnread = await pool.query(
+          'SELECT count(*)::int AS count FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND read_at IS NULL',
+          [siteB, actorB.id],
+        );
+        assert.equal(activePayload.unreadCount, expectedUnread.rows[0].count, 'active unread-count semantics remain unchanged');
+
+        authorizeSiteInterceptor = async args => {
+          if (!preflightIntercepted && args[0] === actorB.id && args[1] === siteB && args[2] === 'content:read') {
+            preflightIntercepted = true;
+            preflightCompleted();
+            await preflightBarrier;
+          }
+        };
+
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, actorB.id]);
+
+        notificationPromise = fetch(base + '/api/v1/sites/' + siteB + '/community/notifications', { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'notification-list request must reach the successful request-time site authorization preflight');
+
+        // Resume the actual handler while the membership-deletion transaction still holds the Site B row lock.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          notificationPromise,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        notificationOutcome = earlyOutcome;
+        assert.equal(earlyOutcome, null, 'notification rows and unread metadata must not be returned before membership revocation commits');
+        const lockObserved = await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        notificationOutcome = await notificationPromise;
+
+        assert.equal(lockObserved, true, 'notification listing must serialize against site membership revocation');
+        assert.equal(notificationOutcome.status, 403, 'a revoked site member must not list retained notifications');
+        assert.equal(notificationOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+        assert.equal(Object.hasOwn(notificationOutcome.payload, 'notifications'), false, 'the denied response must not include notification rows');
+        assert.equal(Object.hasOwn(notificationOutcome.payload, 'unreadCount'), false, 'the denied response must not disclose unread metadata');
+        const deniedPayload = JSON.stringify(notificationOutcome.payload);
+        assert.equal(deniedPayload.includes(notificationB), false, 'the denied response must not disclose notification identifiers');
+        assert.equal(deniedPayload.includes(messageB), false, 'the denied response must not disclose notification payload identifiers');
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (notificationPromise && !notificationOutcome) notificationOutcome = await notificationPromise.catch(() => null);
+        revocationClient.release();
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [siteB, actorB.id, roleId],
+        ).catch(() => {});
+      }
+
+      assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteABefore, 'Site A notification and community state must remain unchanged');
+      assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'Site B notification and community state must remain unchanged after restoration');
+      await assertSiteAUnchanged();
+    });
+
     await t.test('conversation listing revalidates site membership before disclosing retained conversation rows', async () => {
       const revocationClient = await pool.connect();
       let revocationOpen = false;
@@ -2730,6 +3116,123 @@ test(
         await pool.query('INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [siteB, actorB.id, roleId]).catch(() => {});
       }
     });
+    await t.test('community profile listing revalidates site membership before disclosing profile fields', async () => {
+      const profileBefore = await pool.query(
+        'SELECT display_name,bio,avatar_asset_id,website_url,visibility,metadata,version,updated_at FROM social_profiles WHERE site_id=$1 AND user_id=$2',
+        [siteB, actorB.id],
+      );
+      assert.equal(profileBefore.rowCount, 0, 'the fixture user must not already have a profile');
+      const profileSeed = {
+        displayName: 'F1.85 Private Profile Display Marker',
+        bio: 'F1.85 private profile biography marker',
+        websiteUrl: 'https://f1-85-private-profile.example.test',
+        visibility: 'members',
+        metadata: { privateMarker: 'F1.85 private profile metadata marker' },
+      };
+      await pool.query(
+        `INSERT INTO social_profiles(site_id,user_id,display_name,bio,website_url,visibility,metadata)
+         VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)`,
+        [siteB, actorB.id, profileSeed.displayName, profileSeed.bio, profileSeed.websiteUrl, profileSeed.visibility, JSON.stringify(profileSeed.metadata)],
+      );
+      const seededProfile = await pool.query(
+        'SELECT display_name,bio,avatar_asset_id,website_url,visibility,metadata,version,updated_at FROM social_profiles WHERE site_id=$1 AND user_id=$2',
+        [siteB, actorB.id],
+      );
+      assert.equal(seededProfile.rowCount, 1);
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      const siteBBefore = await snapshotCommunitySite(pool, siteB);
+
+      const activeResponse = await fetch(`${base}/api/v1/sites/${siteB}/community/profile`, { headers });
+      assert.equal(activeResponse.status, 200, 'an active site member must retain profile-read access');
+      const activePayload = await activeResponse.json();
+      assert.equal(activePayload.profile.display_name, profileSeed.displayName);
+      assert.equal(activePayload.profile.bio, profileSeed.bio);
+      assert.equal(activePayload.profile.website_url, profileSeed.websiteUrl);
+      assert.deepEqual(activePayload.profile.metadata, profileSeed.metadata);
+
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let profilePromise;
+      let profileOutcome;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      authorizeSiteInterceptor = async args => {
+        if (!preflightIntercepted && args[0] === actorB.id && args[1] === siteB && args[2] === 'content:read') {
+          preflightIntercepted = true;
+          preflightCompleted();
+          await preflightBarrier;
+        }
+      };
+
+      try {
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query(
+          'DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2',
+          [siteB, actorB.id],
+        );
+
+        profilePromise = fetch(`${base}/api/v1/sites/${siteB}/community/profile`, { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'profile GET must reach the successful request-time site-membership preflight');
+
+        // Resume the real handler while membership deletion still owns the Site B row lock.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          profilePromise,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        profileOutcome = earlyOutcome || await profilePromise;
+
+        assert.equal(earlyOutcome, null, 'profile fields must not be returned before membership revocation commits');
+        assert.equal(lockObserved, true, 'profile listing must serialize against site-membership revocation');
+        assert.equal(profileOutcome.status, 403, 'a revoked site member must not read retained profile fields');
+        assert.equal(profileOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+        assert.equal(Object.hasOwn(profileOutcome.payload, 'profile'), false, 'the denied response must not contain a profile object');
+        const deniedPayload = JSON.stringify(profileOutcome.payload);
+        for (const marker of [profileSeed.displayName, profileSeed.bio, profileSeed.websiteUrl, 'F1.85 private profile metadata marker']) {
+          assert.equal(deniedPayload.includes(marker), false, 'the denied response must not disclose profile marker: ' + marker);
+        }
+        const profileAfter = await pool.query(
+          'SELECT display_name,bio,avatar_asset_id,website_url,visibility,metadata,version,updated_at FROM social_profiles WHERE site_id=$1 AND user_id=$2',
+          [siteB, actorB.id],
+        );
+        assert.deepEqual(profileAfter.rows, seededProfile.rows, 'profile storage must remain unchanged during the denied read');
+        assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteABefore, 'Site A profile/community state must remain unchanged');
+        assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'Site B profile/community state must remain unchanged');
+        await assertSiteAUnchanged();
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (profilePromise && !profileOutcome) profileOutcome = await profilePromise.catch(() => null);
+        revocationClient.release();
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [siteB, actorB.id, roleId],
+        ).catch(() => {});
+        await pool.query('DELETE FROM social_profiles WHERE site_id=$1 AND user_id=$2', [siteB, actorB.id]).catch(() => {});
+      }
+
+      const absentResponse = await fetch(`${base}/api/v1/sites/${siteB}/community/profile`, { headers });
+      assert.equal(absentResponse.status, 200);
+      assert.equal((await absentResponse.json()).profile, null, 'an active member without a profile must still receive profile:null');
+    });
+
     await t.test('community profile mutation waits for site-member revocation and revalidates access', async () => {
       const profileBefore = await pool.query(
         'SELECT display_name,bio,avatar_asset_id,website_url,visibility,metadata,version FROM social_profiles WHERE site_id=$1 AND user_id=$2',
@@ -2876,6 +3379,234 @@ test(
         display_name: activeProfileInput.displayName,
         version: 1,
       }]);
+    });
+
+    await t.test('document version reads revalidate content:read after a concurrent role-capability change', async () => {
+      const contentId = randomUUID();
+      const documentId = randomUUID();
+      const revisionSnapshot = {
+        documentId,
+        title: 'F1.86 private document revision marker',
+        body: { marker: 'F1.86 private revision metadata' },
+      };
+      await pool.query(
+        `INSERT INTO content_items
+          (id,site_id,content_type,slug,locale,title,status,body,created_by,updated_by)
+         VALUES($1,$2,'page',$3,'en',$4,'draft',$5::jsonb,$6,$6)`,
+        [contentId, siteB, 'f1-86-document-version-' + randomUUID().slice(0, 8), 'F1.86 private document version', JSON.stringify({ documentId, marker: 'F1.86 private document payload marker' }), actorB.id],
+      );
+      await pool.query(
+        `INSERT INTO content_revisions(content_id,version,snapshot,author_id,change_summary)
+         VALUES($1,1,$2::jsonb,$3,$4)`,
+        [contentId, JSON.stringify(revisionSnapshot), actorB.id, 'F1.86 private revision marker'],
+      );
+      const contentBefore = await pool.query(
+        'SELECT id,site_id,content_type,slug,locale,title,status,schema_version,version,body,created_by,updated_by,published_at,updated_at FROM content_items WHERE site_id=$1 AND id=$2',
+        [siteB, contentId],
+      );
+      const revisionsBefore = await pool.query(
+        'SELECT content_id,version,snapshot,author_id,change_summary FROM content_revisions WHERE content_id=$1 ORDER BY version',
+        [contentId],
+      );
+      const capabilitiesBefore = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      assert.equal(contentBefore.rowCount, 1);
+      assert.equal(revisionsBefore.rowCount, 1);
+      assert.ok(capabilitiesBefore.rows[0].capabilities.includes('content:read'));
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      const siteBBefore = await snapshotCommunitySite(pool, siteB);
+
+      const route = `${base}/api/v1/sites/${siteB}/content/${contentId}/version`;
+      const activeResponse = await fetch(route, { headers });
+      assert.equal(activeResponse.status, 200, 'an active content:read member must retain document-version access');
+      const activePayload = await activeResponse.json();
+      assert.equal(activePayload.contentId, contentId);
+      assert.equal(activePayload.documentId, documentId);
+      assert.equal(activePayload.version, contentBefore.rows[0].version);
+      assert.equal(activePayload.revisionCount, 1);
+      assert.equal(activePayload.latestRevisionVersion, 1);
+
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let versionPromise;
+      let versionOutcome;
+      let preflightCompleted;
+      let resumePreflight;
+      let contentReadChecks = 0;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      authorizeSiteInterceptor = async (args, allowed) => {
+        if (args[0] !== actorB.id || args[1] !== siteB || args[2] !== 'content:read') return;
+        contentReadChecks += 1;
+        // siteIdFor membership preflight is the first check; the route capability
+        // check is the second. Pause only after the real route capability passed.
+        if (contentReadChecks === 2 && allowed) {
+          preflightCompleted();
+          await preflightBarrier;
+        }
+      };
+
+      try {
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [roleId]);
+        await revocationClient.query(
+          `UPDATE roles SET capabilities=capabilities-'content:read' WHERE id=$1`,
+          [roleId],
+        );
+
+        versionPromise = fetch(route, { headers }).then(async response => ({
+          status: response.status,
+          payload: await response.json(),
+        }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'document-version request must pass both request-time content:read checks before revocation');
+
+        // Resume the actual handler while the independent role-capability update
+        // still owns the role row's exclusive lock.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          versionPromise,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR SHARE', 5000, { relationName: 'roles' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        versionOutcome = earlyOutcome || await versionPromise;
+
+        assert.equal(earlyOutcome, null, 'document-version metadata must not be returned before content:read revocation commits');
+        assert.equal(lockObserved, true, 'document-version read must serialize against the role-capability change');
+        assert.equal(versionOutcome.status, 403, 'a member whose content:read capability was revoked must not read version metadata');
+        assert.equal(versionOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
+        for (const field of ['documentId', 'contentId', 'version', 'schemaVersion', 'status', 'revisionCount', 'latestRevisionVersion']) {
+          assert.equal(Object.hasOwn(versionOutcome.payload, field), false, 'denied response must not disclose document-version field: ' + field);
+        }
+        const contentAfter = await pool.query(
+          'SELECT id,site_id,content_type,slug,locale,title,status,schema_version,version,body,created_by,updated_by,published_at,updated_at FROM content_items WHERE site_id=$1 AND id=$2',
+          [siteB, contentId],
+        );
+        const revisionsAfter = await pool.query(
+          'SELECT content_id,version,snapshot,author_id,change_summary FROM content_revisions WHERE content_id=$1 ORDER BY version',
+          [contentId],
+        );
+        assert.deepEqual(contentAfter.rows, contentBefore.rows, 'content item must remain unchanged by the denied read');
+        assert.deepEqual(revisionsAfter.rows, revisionsBefore.rows, 'revision data must remain unchanged by the denied read');
+        const capabilitiesAfterRevoke = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+        assert.equal(capabilitiesAfterRevoke.rows[0].capabilities.includes('content:read'), false, 'the role remains revoked until cleanup');
+        assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteABefore, 'Site A community state must remain unchanged');
+        assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'Site B community state must remain unchanged');
+        await assertSiteAUnchanged();
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (versionPromise && !versionOutcome) versionOutcome = await versionPromise.catch(() => null);
+        revocationClient.release();
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(capabilitiesBefore.rows[0].capabilities)]).catch(() => {});
+        await pool.query('DELETE FROM content_items WHERE site_id=$1 AND id=$2', [siteB, contentId]).catch(() => {});
+      }
+
+      const restoredCapabilities = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      assert.deepEqual(restoredCapabilities.rows[0].capabilities, capabilitiesBefore.rows[0].capabilities, 'the role capability fixture must be restored');
+    });
+
+    await t.test('community feed listing revalidates site membership before disclosing retained activities', async () => {
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      const siteBBeforeSeed = await snapshotCommunitySite(pool, siteB);
+      const activitySeed = {
+        body: 'F1.86 private member-feed body marker',
+        metadata: { privateMarker: 'F1.86 private feed metadata marker' },
+      };
+      const inserted = await pool.query(
+        `INSERT INTO social_activities(site_id,actor_id,activity_type,body,visibility,metadata)
+         VALUES($1,$2,'status',$3,'members',$4::jsonb) RETURNING id`,
+        [siteB, actorB.id, activitySeed.body, JSON.stringify(activitySeed.metadata)],
+      );
+      const activityId = inserted.rows[0].id;
+      const siteBBefore = await snapshotCommunitySite(pool, siteB);
+
+      const activeResponse = await fetch(base + '/api/v1/sites/' + siteB + '/community/feed', { headers });
+      assert.equal(activeResponse.status, 200, 'an active Site B member must retain feed-read access');
+      const activePayload = await activeResponse.json();
+      const activeActivity = activePayload.activities.find(item => item.id === activityId);
+      assert.ok(activeActivity, 'the active-member positive control must include the seeded member activity');
+      assert.equal(activeActivity.body, activitySeed.body);
+      assert.deepEqual(activeActivity.metadata, activitySeed.metadata);
+      assert.equal(activeActivity.display_name, actorB.display_name);
+
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let feedPromise;
+      let feedOutcome;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      authorizeSiteInterceptor = async args => {
+        if (!preflightIntercepted && args[0] === actorB.id && args[1] === siteB && args[2] === 'content:read') {
+          preflightIntercepted = true;
+          preflightCompleted();
+          await preflightBarrier;
+        }
+      };
+
+      try {
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, actorB.id]);
+
+        feedPromise = fetch(base + '/api/v1/sites/' + siteB + '/community/feed', { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'feed-list request must reach the successful request-time site-membership preflight');
+
+        // Resume the actual feed handler while the Site B membership deletion still holds the row lock.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          feedPromise,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        feedOutcome = earlyOutcome || await feedPromise;
+
+        assert.equal(earlyOutcome, null, 'feed activities and author details must not be returned before membership revocation commits');
+        assert.equal(lockObserved, true, 'feed listing must serialize against site-membership revocation');
+        assert.equal(feedOutcome.status, 403, 'a revoked site member must not list retained member-feed activities');
+        assert.equal(feedOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+        assert.equal(Object.hasOwn(feedOutcome.payload, 'activities'), false, 'the denied response must not include feed rows');
+        const deniedPayload = JSON.stringify(feedOutcome.payload);
+        for (const marker of [activitySeed.body, activitySeed.metadata.privateMarker, actorB.display_name, activityId]) {
+          assert.equal(deniedPayload.includes(marker), false, 'the denied response must not disclose feed marker: ' + marker);
+        }
+        assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteABefore, 'Site A activity state must remain unchanged');
+        assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'Site B activity rows and relationships must remain unchanged');
+        await assertSiteAUnchanged();
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (feedPromise && !feedOutcome) feedOutcome = await feedPromise.catch(() => null);
+        revocationClient.release();
+        await pool.query('INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [siteB, actorB.id, roleId]).catch(() => {});
+        await pool.query('DELETE FROM social_activities WHERE site_id=$1 AND id=$2', [siteB, activityId]).catch(() => {});
+      }
+
+      assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBeforeSeed, 'Site B fixture must be restored after activity cleanup');
     });
 
     const ownMessage = await fetch(`${base}/api/v1/sites/${siteB}/community/conversations/${conversationB}/messages`, { headers });

@@ -1128,11 +1128,11 @@
       ],
       "tests": [
         "test/tenant-route-capabilities.test.js",
-        "test/tenant-route-capabilities.test.js"
+        "test/integration/tenant-isolation.integration.test.js"
       ],
       "coverage": {
         "level": "targeted",
-        "limits": "Denied capability is tested before tenant data access. Global/site precedence, cross-site rule visibility and cache invalidation require reviewer verification."
+        "limits": "Capability denial is covered before tenant data access; the hosted two-site role-revocation regression verifies transaction-time revalidation before site/global firewall-rule details are returned. Independent security assessment and deployment firewall-cache review remain separate."
       },
       "methods": [
         "GET",

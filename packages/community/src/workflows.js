@@ -286,13 +286,19 @@ async function createMessage(ctx, siteId, conversationId, body) {
 async function handleBlocks(ctx, siteId, targetId, method) {
   const actorId = ctx.actor.user.id;
   if (method === 'GET' && !targetId) {
-    const result = await ctx.localPool.query(
-      `SELECT b.blocked_id AS user_id,u.display_name,b.reason,b.created_at
-         FROM social_blocks b JOIN users u ON u.id=b.blocked_id
-        WHERE b.site_id=$1 AND b.blocker_id=$2 ORDER BY b.created_at DESC LIMIT 500`,
-      [siteId, actorId]
-    );
-    return ctx.sendJson(ctx.res, 200, { blocks: result.rows, requestId: ctx.requestId });
+    const blocks = await withTransaction(ctx.localPool, async client => {
+      // Block records can outlive the actor's site membership. Revalidate the
+      // actor on the same transaction client before returning blocked-user details.
+      await assertActiveSiteMembership(client, ctx, siteId, actorId);
+      const result = await client.query(
+        `SELECT b.blocked_id AS user_id,u.display_name,b.reason,b.created_at
+           FROM social_blocks b JOIN users u ON u.id=b.blocked_id
+          WHERE b.site_id=$1 AND b.blocker_id=$2 ORDER BY b.created_at DESC LIMIT 500`,
+        [siteId, actorId]
+      );
+      return result.rows;
+    });
+    return ctx.sendJson(ctx.res, 200, { blocks, requestId: ctx.requestId });
   }
   if (method === 'POST' && !targetId) {
     const body = await ctx.readJson(ctx.req, Math.min(ctx.maxBody || 64_000, 16_000));
@@ -486,13 +492,26 @@ async function handleModeration(ctx, siteId) {
 async function handleNotifications(ctx, siteId, notificationId, action, method) {
   const userId = ctx.actor.user.id;
   if (method === 'GET' && !notificationId) {
-    const result = await ctx.localPool.query(
-      `SELECT id,notification_type,payload,read_at,created_at FROM social_notifications
-        WHERE site_id=$1 AND user_id=$2 ORDER BY created_at DESC LIMIT $3`,
-      [siteId, userId, Math.min(100, Math.max(1, Number(ctx.url.searchParams.get('limit')) || 50))]
-    );
-    const unread = await ctx.localPool.query('SELECT count(*)::int AS count FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND read_at IS NULL', [siteId, userId]);
-    return ctx.sendJson(ctx.res, 200, { notifications: result.rows, unreadCount: Number(unread.rows[0]?.count || 0), requestId: ctx.requestId });
+    const limit = Math.min(100, Math.max(1, Number(ctx.url.searchParams.get('limit')) || 50));
+    const inbox = await withTransaction(ctx.localPool, async client => {
+      // Revalidate the actor in the same transaction as both inbox reads so
+      // committed site-membership revocation prevents notification disclosure.
+      await assertActiveSiteMembership(client, ctx, siteId, userId);
+      const result = await client.query(
+        `SELECT id,notification_type,payload,read_at,created_at FROM social_notifications
+          WHERE site_id=$1 AND user_id=$2 ORDER BY created_at DESC LIMIT $3`,
+        [siteId, userId, limit]
+      );
+      const unread = await client.query(
+        'SELECT count(*)::int AS count FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND read_at IS NULL',
+        [siteId, userId]
+      );
+      return {
+        notifications: result.rows,
+        unreadCount: Number(unread.rows[0]?.count || 0),
+      };
+    });
+    return ctx.sendJson(ctx.res, 200, { ...inbox, requestId: ctx.requestId });
   }
   if (method === 'POST' && action === 'read-all' && !notificationId) {
     const result = await withTransaction(ctx.localPool, async client => {

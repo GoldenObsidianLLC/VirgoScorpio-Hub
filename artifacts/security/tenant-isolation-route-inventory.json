@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 22,
-    "sha256": "a10b79584415f91188b7ecebd0aa336a0740f181b10042db979730ec3abe9451",
+    "sha256": "ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -36,7 +36,7 @@
   },
   "testTree": {
     "fileCount": 61,
-    "sha256": "80c58f290f22c7830f0f802ee3ec3eb2b4b49ac807dcd8150c83fd3b627e7560",
+    "sha256": "e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e",
     "files": [
       "test/ai-queue-worker.test.js",
       "test/ai-task-queue.test.js",
@@ -1279,25 +1279,25 @@
             {
               "anchor": "const products=",
               "lines": [
-                43
+                44
               ]
             },
             {
               "anchor": "const orders=",
               "lines": [
-                56
+                57
               ]
             },
             {
               "anchor": "const orderCheckout =",
               "lines": [
-                284
+                298
               ]
             },
             {
               "anchor": "const orderRefunds",
               "lines": [
-                63
+                77
               ]
             }
           ]
@@ -1354,19 +1354,19 @@
             {
               "anchor": "const planCollection=",
               "lines": [
-                501
+                515
               ]
             },
             {
               "anchor": "const membershipCheckout=",
               "lines": [
-                508
+                522
               ]
             },
             {
               "anchor": "const memberships=",
               "lines": [
-                510
+                524
               ]
             }
           ]
@@ -1434,25 +1434,25 @@
             {
               "anchor": "const communityProfile",
               "lines": [
-                228
+                266
               ]
             },
             {
               "anchor": "const groups=",
               "lines": [
-                304
+                348
               ]
             },
             {
               "anchor": "const feed=",
               "lines": [
-                469
+                539
               ]
             },
             {
               "anchor": "const friendRequest=",
               "lines": [
-                714
+                791
               ]
             }
           ]
@@ -1516,7 +1516,7 @@
             {
               "anchor": "async function handleCommunityWorkflowRoute(",
               "lines": [
-                522
+                541
               ]
             }
           ]
@@ -1527,7 +1527,7 @@
             {
               "anchor": "const friendRequest=",
               "lines": [
-                714
+                791
               ]
             }
           ]
@@ -1645,7 +1645,7 @@
             {
               "anchor": "const firewallCollection",
               "lines": [
-                833
+                922
               ]
             }
           ]
@@ -1653,11 +1653,11 @@
       ],
       "tests": [
         "test/tenant-route-capabilities.test.js",
-        "test/tenant-route-capabilities.test.js"
+        "test/integration/tenant-isolation.integration.test.js"
       ],
       "coverage": {
         "level": "targeted",
-        "limits": "Denied capability is tested before tenant data access. Global/site precedence, cross-site rule visibility and cache invalidation require reviewer verification."
+        "limits": "Capability denial is covered before tenant data access; the hosted two-site role-revocation regression verifies transaction-time revalidation before site/global firewall-rule details are returned. Independent security assessment and deployment firewall-cache review remain separate."
       },
       "methods": [
         "GET",
@@ -1694,7 +1694,7 @@
             {
               "anchor": "const cloudConnections",
               "lines": [
-                901
+                1002
               ]
             }
           ]
@@ -1742,7 +1742,7 @@
             {
               "anchor": "const megaMenus",
               "lines": [
-                1148
+                1256
               ]
             },
             {
@@ -1750,8 +1750,8 @@
               "lines": [
                 177,
                 194,
-                1200,
-                1233
+                1308,
+                1341
               ]
             }
           ]

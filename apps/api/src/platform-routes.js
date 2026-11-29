@@ -207,7 +207,7 @@ async function handlePlatformRoute(ctx) {
   if (communityWorkflowHandled) return true;
   const commerceHandled = await handleCommerceRoute({
     req, res, url, actor, siteIdFor, requireCapability, readJson, sendJson, fail,
-    requestId, localPool, env, identity, maxBody
+    requestId, localPool, env, identity, maxBody, assertSiteCapabilityInTransaction
   });
   if (commerceHandled) return true;
   const pathName=url.pathname; const method=req.method;
@@ -223,7 +223,45 @@ async function handlePlatformRoute(ctx) {
   if (libraryHandled) return true;
 
   const docVersion=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/content\/([0-9a-f-]{36})\/version$/i);
-  if(method==='GET'&&docVersion){if(!localPool)throw fail(503,'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED','Document version controls require PostgreSQL.');const siteId=docVersion[1];await siteIdFor({ req, url, body: {}, actor, routeSiteId: siteId });await requireCapability(actor,siteId,'content:read');const row=await localPool.query('SELECT id,site_id,content_type,slug,locale,title,status,schema_version,version,body,published_at,updated_at FROM content_items WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL',[siteId,docVersion[2]]);if(!row.rows[0])throw fail(404,'ERR_VIRGOSCORPIO_HUB_CONTENT_NOT_FOUND','Content was not found.');const revisionCount=await localPool.query('SELECT count(*)::integer AS count,max(version)::integer AS latest_version FROM content_revisions WHERE content_id=$1',[docVersion[2]]);const item=row.rows[0];return sendJson(res,200,{documentId:item.body?.documentId||item.id,contentId:item.id,version:item.version,schemaVersion:item.schema_version,status:item.status,publishedAt:item.published_at,updatedAt:item.updated_at,revisionCount:revisionCount.rows[0].count,latestRevisionVersion:revisionCount.rows[0].latest_version,requestId});}
+  if (method === 'GET' && docVersion) {
+    if (!localPool) {
+      throw fail(503, 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', 'Document version controls require PostgreSQL.');
+    }
+    const siteId = docVersion[1];
+    await siteIdFor({ req, url, body: {}, actor, routeSiteId: siteId });
+    await requireCapability(actor, siteId, 'content:read');
+
+    // Request-time authorization is a preflight only. Revalidate the current
+    // role capability in the same transaction as both version metadata reads.
+    const versionMetadata = await withTransaction(localPool, async client => {
+      await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'content:read');
+      const row = await client.query(
+        'SELECT id,site_id,content_type,slug,locale,title,status,schema_version,version,body,published_at,updated_at FROM content_items WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL',
+        [siteId, docVersion[2]],
+      );
+      if (!row.rows[0]) {
+        throw fail(404, 'ERR_VIRGOSCORPIO_HUB_CONTENT_NOT_FOUND', 'Content was not found.');
+      }
+      const revisionCount = await client.query(
+        'SELECT count(*)::integer AS count,max(version)::integer AS latest_version FROM content_revisions WHERE content_id=$1',
+        [docVersion[2]],
+      );
+      return { item: row.rows[0], revisionCount: revisionCount.rows[0] };
+    });
+    const { item, revisionCount } = versionMetadata;
+    return sendJson(res, 200, {
+      documentId: item.body?.documentId || item.id,
+      contentId: item.id,
+      version: item.version,
+      schemaVersion: item.schema_version,
+      status: item.status,
+      publishedAt: item.published_at,
+      updatedAt: item.updated_at,
+      revisionCount: revisionCount.count,
+      latestRevisionVersion: revisionCount.latest_version,
+      requestId,
+    });
+  }
 
   const communityProfile=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/community\/profile$/i);
   if (communityProfile && ['GET', 'PUT'].includes(method)) {
@@ -241,11 +279,17 @@ async function handlePlatformRoute(ctx) {
     await siteIdFor({ req, url, body, actor, routeSiteId: siteId });
 
     if (method === 'GET') {
-      const result = await localPool.query(
-        'SELECT display_name,bio,avatar_asset_id,website_url,visibility,metadata,version,updated_at FROM social_profiles WHERE site_id=$1 AND user_id=$2',
-        [siteId, actor.user.id],
-      );
-      return sendJson(res, 200, { profile: result.rows[0] || null, requestId });
+      const profile = await withTransaction(localPool, async client => {
+        // Revalidate membership on the same transaction as this persisted profile
+        // read; request-time site resolution alone is not durable read authority.
+        await assertActiveSiteMembership(client, ctx, siteId, actor.user.id);
+        const result = await client.query(
+          'SELECT display_name,bio,avatar_asset_id,website_url,visibility,metadata,version,updated_at FROM social_profiles WHERE site_id=$1 AND user_id=$2',
+          [siteId, actor.user.id],
+        );
+        return result.rows[0] || null;
+      });
+      return sendJson(res, 200, { profile, requestId });
     }
 
     const validation = validateProfile(body);
@@ -309,7 +353,33 @@ async function handlePlatformRoute(ctx) {
       (groups[2] && groups[3] === 'members' && method === 'GET')
     )
   ) {if(!localPool||!actor.user.id)throw fail(503,'ERR_VIRGOSCORPIO_HUB_COMMUNITY_DISABLED','Community groups require PostgreSQL and a signed-in user.');const siteId=groups[1],body=method==='POST'?await readJson(req,Math.min(maxBody,32_000)):{};await siteIdFor({ req, url, body, actor, routeSiteId: siteId });
-    if(!groups[2]&&method==='GET'){const q=await localPool.query(`SELECT g.id,g.slug,g.name,g.description,g.privacy,g.created_by,g.created_at,(SELECT count(*)::int FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.status='active') member_count,(SELECT status FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.user_id=$2) my_status FROM social_groups g WHERE g.site_id=$1 AND (g.privacy='public' OR g.created_by=$2 OR EXISTS(SELECT 1 FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.user_id=$2 AND gm.status='active')) ORDER BY g.created_at DESC LIMIT 200`,[siteId,actor.user.id]);return sendJson(res,200,{groups:q.rows,requestId});}
+    if (!groups[2] && method === 'GET') {
+      const listedGroups = await withTransaction(localPool, async client => {
+        // Group records can remain after site membership revocation. Revalidate
+        // the actor on the same transaction that returns group and member metadata.
+        await assertActiveSiteMembership(client, ctx, siteId, actor.user.id);
+        const result = await client.query(
+          `SELECT g.id,g.slug,g.name,g.description,g.privacy,g.created_by,g.created_at,
+                  (SELECT count(*)::int FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.status='active') member_count,
+                  (SELECT status FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.user_id=$2) my_status
+             FROM social_groups g
+            WHERE g.site_id=$1
+              AND (
+                g.privacy='public'
+                OR g.created_by=$2
+                OR EXISTS(
+                  SELECT 1 FROM social_group_memberships gm
+                   WHERE gm.group_id=g.id AND gm.user_id=$2 AND gm.status='active'
+                )
+              )
+            ORDER BY g.created_at DESC
+            LIMIT 200`,
+          [siteId, actor.user.id],
+        );
+        return result.rows;
+      });
+      return sendJson(res, 200, { groups: listedGroups, requestId });
+    }
     if (!groups[2] && method === 'POST') {
       await requireCapability(actor, siteId, 'content:create');
       const validation = validateGroup(body);
@@ -476,17 +546,24 @@ async function handlePlatformRoute(ctx) {
     await siteIdFor({ req, url, body, actor, routeSiteId: siteId });
 
     if (method === 'GET') {
-      const q = await localPool.query(
-        "SELECT a.id,a.actor_id,u.display_name,a.group_id,a.activity_type,a.body,a.visibility,a.parent_id,a.metadata,a.created_at " +
-        "FROM social_activities a JOIN users u ON u.id=a.actor_id " +
-        "LEFT JOIN social_groups g ON g.id=a.group_id AND g.site_id=a.site_id " +
-        "WHERE a.site_id=$1 AND a.deleted_at IS NULL AND " +
-        communityActivityVisibilitySql('a', 'g', '$2') +
-        " AND " + communityCommentParentVisibleSql('a', '$2') + " " +
-        "ORDER BY a.created_at DESC LIMIT $3",
-        [siteId, actor.user.id, Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 30))]
-      );
-      return sendJson(res, 200, { activities: q.rows, requestId });
+      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 30));
+      const activities = await withTransaction(localPool, async client => {
+        // Activity rows and author identities can outlive the actor's site
+        // membership; revalidate on the read transaction before disclosure.
+        await assertActiveSiteMembership(client, ctx, siteId, actor.user.id);
+        const result = await client.query(
+          "SELECT a.id,a.actor_id,u.display_name,a.group_id,a.activity_type,a.body,a.visibility,a.parent_id,a.metadata,a.created_at " +
+          "FROM social_activities a JOIN users u ON u.id=a.actor_id " +
+          "LEFT JOIN social_groups g ON g.id=a.group_id AND g.site_id=a.site_id " +
+          "WHERE a.site_id=$1 AND a.deleted_at IS NULL AND " +
+          communityActivityVisibilitySql('a', 'g', '$2') +
+          " AND " + communityCommentParentVisibleSql('a', '$2') + " " +
+          "ORDER BY a.created_at DESC LIMIT $3",
+          [siteId, actor.user.id, limit]
+        );
+        return result.rows;
+      });
+      return sendJson(res, 200, { activities, requestId });
     }
 
     const text = cleanText(body.body, 10000);
@@ -712,7 +789,19 @@ async function handlePlatformRoute(ctx) {
   }
 
   const friendRequest=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/community\/friends(?:\/([0-9a-f-]{36}))?$/i);
-  if(friendRequest&&['GET','POST','PUT','DELETE'].includes(method)){if(!localPool||!actor.user.id)throw fail(503,'ERR_VIRGOSCORPIO_HUB_COMMUNITY_DISABLED','Friendships require PostgreSQL and a signed-in user.');const siteId=friendRequest[1],target=friendRequest[2];await siteIdFor({ req, url, body: {}, actor, routeSiteId: siteId });if(method==='GET'){const q=await localPool.query(`SELECT f.requester_id,f.addressee_id,f.status,f.created_at,u1.display_name AS requester_name,u2.display_name AS addressee_name FROM social_friendships f JOIN users u1 ON u1.id=f.requester_id JOIN users u2 ON u2.id=f.addressee_id WHERE f.site_id=$1 AND (f.requester_id=$2 OR f.addressee_id=$2) ORDER BY f.created_at DESC LIMIT 200`,[siteId,actor.user.id]);return sendJson(res,200,{friendships:q.rows,requestId});}if(!target||!validUuid(target)||target===actor.user.id)throw fail(400,'ERR_VIRGOSCORPIO_HUB_FRIEND_INVALID','A different valid user ID is required.');if(method==='POST'){
+  if(friendRequest&&['GET','POST','PUT','DELETE'].includes(method)){if(!localPool||!actor.user.id)throw fail(503,'ERR_VIRGOSCORPIO_HUB_COMMUNITY_DISABLED','Friendships require PostgreSQL and a signed-in user.');const siteId=friendRequest[1],target=friendRequest[2];await siteIdFor({ req, url, body: {}, actor, routeSiteId: siteId });if (method === 'GET') {
+      const friendships = await withTransaction(localPool, async client => {
+        // Revalidate membership in the same transaction as the detail read
+        // so a committed site-membership revocation wins the race.
+        await assertActiveSiteMembership(client, ctx, siteId, actor.user.id);
+        const result = await client.query(
+          "SELECT f.requester_id,f.addressee_id,f.status,f.created_at,u1.display_name AS requester_name,u2.display_name AS addressee_name FROM social_friendships f JOIN users u1 ON u1.id=f.requester_id JOIN users u2 ON u2.id=f.addressee_id WHERE f.site_id=$1 AND (f.requester_id=$2 OR f.addressee_id=$2) ORDER BY f.created_at DESC LIMIT 200",
+          [siteId, actor.user.id],
+        );
+        return result.rows;
+      });
+      return sendJson(res, 200, { friendships, requestId });
+    }if(!target||!validUuid(target)||target===actor.user.id)throw fail(400,'ERR_VIRGOSCORPIO_HUB_FRIEND_INVALID','A different valid user ID is required.');if(method==='POST'){
       const member=await localPool.query('SELECT 1 FROM site_memberships sm JOIN users u ON u.id=sm.user_id WHERE sm.site_id=$1 AND sm.user_id=$2 AND u.status=$3 LIMIT 1',[siteId,target,'active']);
       if(!member.rows[0])throw fail(404,'ERR_VIRGOSCORPIO_HUB_COMMUNITY_USER_NOT_FOUND','User is not a member of this site.');
       const q=await localPool.query(`WITH participant_users AS MATERIALIZED (
@@ -840,11 +929,23 @@ async function handlePlatformRoute(ctx) {
     await requireCapability(actor, siteId, 'security:manage');
 
     if (method === 'GET') {
-      const q = await localPool.query(
-        'SELECT id,site_id,action,scope,pattern,reason,enabled,created_by,created_at,updated_at FROM firewall_rules WHERE site_id=$1 OR site_id IS NULL ORDER BY created_at DESC LIMIT 500',
-        [siteId]
-      );
-      return sendJson(res, 200, { rules: q.rows, requestId });
+      const rules = await withTransaction(localPool, async client => {
+        // Security configuration remains protected through the read boundary:
+        // revalidate the role capability on the same transaction as the SELECT.
+        await assertSiteCapabilityInTransaction(
+          client,
+          ctx,
+          siteId,
+          actor.user.id,
+          'security:manage',
+        );
+        const result = await client.query(
+          'SELECT id,site_id,action,scope,pattern,reason,enabled,created_by,created_at,updated_at FROM firewall_rules WHERE site_id=$1 OR site_id IS NULL ORDER BY created_at DESC LIMIT 500',
+          [siteId]
+        );
+        return result.rows;
+      });
+      return sendJson(res, 200, { rules, requestId });
     }
 
     if (method === 'POST') {
@@ -917,12 +1018,19 @@ async function handlePlatformRoute(ctx) {
     if (method === 'POST') requireCloudConnectionAudit(identity, fail);
 
     if (!cloudConnections[2] && method === 'GET') {
-      const q = await localPool.query(
-        'SELECT id,site_id,provider,name,config,credential_reference,status,last_health_check_at,created_at,updated_at FROM cloud_connections WHERE site_id=$1 ORDER BY created_at DESC',
-        [siteId],
-      );
+      const connections = await withTransaction(localPool, async client => {
+        // Cloud connection metadata includes provider configuration and secret
+        // references. Revalidate cloud:manage under the shared site-first lock
+        // order on the same client as the persisted provider-configuration read.
+        await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'cloud:manage');
+        const q = await client.query(
+          'SELECT id,site_id,provider,name,config,credential_reference,status,last_health_check_at,created_at,updated_at FROM cloud_connections WHERE site_id=$1 ORDER BY created_at DESC',
+          [siteId],
+        );
+        return q.rows;
+      });
       return sendJson(res, 200, {
-        connections: q.rows,
+        connections,
         availableProviders: ['aws-s3', 's3-compatible', 'google-cloud-storage', 'azure-blob', 'cloudflare-r2', 'minio'],
         requestId,
       });
