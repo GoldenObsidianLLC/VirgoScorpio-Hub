@@ -1,6 +1,17 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (28 November 2026 America/Chicago; exact main 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; run #46086982574)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (29 November 2026 America/Chicago; exact main c06d99ae1fc1bc4584be98b650f0119c400f62ca; run #46302532491)
 
-## Current exact-main readiness — F1.81 / PR #326 merged
+## Current exact-main status — PR #355 merged (29 November 2026 America/Chicago)
+
+Main is `c06d99ae1fc1bc4584be98b650f0119c400f62ca` after consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355), which merged all twelve F1.82–F1.91 PRs. Exact-main [workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7 jobs: Node 22/24 (1,162/1,162 Hub tests and 94/94 EnginEx tests each), PostgreSQL/Memgraph (218/218, zero skips), 22/22 fresh/idempotent migrations, browser smoke 9/9, CodeQL, signed lockfile/SBOM attestations and evidence consolidation. Canonical readiness artifact #15326507905 and attestation artifact #15326552744 are tied to this SHA.
+
+**Production remains NO-GO / NOT_PRODUCTION_CERTIFIED:** readiness is 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. The PARTIAL gates are human dependency/license review and service-less integration diagnostics (1 pass / 57 skips per runtime). The hosted live-database result is separately 218/218 with zero skips. See [the post-merge report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
+
+All twelve included PRs are merged and their canonical linked issues are closed. Independent tenant review #14, independent security assessment #25, qualified dependency/license review #23, load/restore #24, provider/operations approvals #13/#26, governance #32 and scanner follow-ups #234/#235/#277 remain separate work. A successful CI run and cryptographic attestation do not replace independent human acceptance.
+
+---
+
+
+## Historical exact-main readiness — F1.81 / PR #326 (28 November 2026; superseded)
 
 The current production baseline is main at 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a. F1.81 / PR #326 merged and closed issue #325. Exact-main workflow [#46086982574](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574) passed 7/7 jobs, including signed lockfile/SBOM attestation and evidence consolidation. Canonical readiness bundle [#15239283305](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574/artifacts/15239283305) is source-bound to that SHA; archive SHA-256 c645c8e48e73042dcf8e5905c8da76c7fc00a7c8f152f996552ed67a9ddfd13f.
 
@@ -37,7 +48,7 @@ Important source boundary: exact-main evidence remains bound to F1.81 / main SHA
 
 Evidence must identify the exact candidate version and full source SHA. A source change invalidates source-bound evidence and requires regeneration. Internal inventories and CI do not substitute for independent reviews.
 
-## Current GitHub disposition
+## Historical pre-merge GitHub disposition (superseded by PR #355)
 
 - Main remains 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; F1.81 / [PR #326](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/326) is merged and issue #325 is closed. Exact-main evidence remains run #46086982574 and artifact #15239283305.
 - Open runtime candidates with green applicable push/PR CI: F1.82 #329 / #328 (friendship list); F1.83 #331 / #330 (notification list/unread count); F1.84 #333 / #332 (block list); F1.85 #335 / #334 (profile GET); F1.86 #339 / #338 (document version) and #346 / #345 (community feed); F1.87 #341 / #340 (commerce orders); F1.88 #343 / #342 (cloud connections); F1.89 #352 / #344 (firewall rules); F1.90 #349 / #348 (community groups); F1.91 #354 / #353 (paid memberships).
@@ -48,7 +59,7 @@ Evidence must identify the exact candidate version and full source SHA. A source
 - P0: #13 provider/scope approval; #14 independent tenant/site review; #25 independent platform security assessment; #26 operations/release-owner approval; #32 governance. P1: #23 qualified dependency/SBOM review; #24 load/restore; #124 remaining tenant isolation; #234 SAST/secret history; #277 autofix triage. P2: #235 scan freshness/coverage.
 - Package 0.6.2 remains private and unreleased. No tag, publication, deployment or production promotion is authorized.
 
-## Recommended development sequence
+## Historical recommended development sequence (superseded 29 November 2026)
 
 1. Pause new F1.x runtime branches while the eleven-PR candidate queue is reconciled. Obtain genuine independent reviews and policy-compliant approvals; merge accepted PRs sequentially, never as an unreviewed bulk stack.
 2. Close confirmed duplicate trackers #337 → #338 and #351 → #348, retaining canonical implementation PRs #339 and #349.

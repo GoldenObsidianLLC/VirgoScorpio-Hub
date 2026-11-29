@@ -1,22 +1,21 @@
-## Current authoritative status — 29 November 2026 America/Chicago (F1.81 on main; F1.82–F1.91 combined push CI passed; umbrella PR pending)
+## Current authoritative status — 29 November 2026 America/Chicago (F1.82–F1.91 merged; production NO-GO)
 
-- Main remains 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; F1.81 / PR #326 is the latest merged runtime change. Exact-main workflow #46086982574 passed 7/7 jobs, including signed lockfile/SBOM attestation.
-- Exact-main baseline: Node 22/24 each 1,148/1,148; EnginEx 94/94; hosted PostgreSQL/Memgraph 207/207; 22/22 fresh/idempotent migrations; browser 9/9; CodeQL; npm audit zero vulnerabilities; CycloneDX 200 components / 201 dependencies.
-- Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Candidate CI is not exact-main evidence.
-- F1.82–F1.85: friendship (#329), notifications (#331), blocks (#333), profile GET (#335). Their deterministic pre-fix PostgreSQL reproductions and green post-fix push/PR runs passed 208/208 hosted DB each.
-- F1.86–F1.91: document version (#339), commerce orders (#341), cloud connections (#343), community feed (#346), firewall rules (#352), community groups (#349) and paid memberships (#354). Per-branch evidence is recorded in RELEASE-EVIDENCE.md. F1.88 pre-fix remains unconfirmed because attempts timed out before target execution; corrected post-fix evidence passed 208/208 over 39 serialized files.
-- The F1.86 issue label is used twice for distinct paths (content version #338 and community feed #345). Preserve tracker mappings; normalize future sequence labels rather than rewrite historical titles.
-- The eleven runtime PRs and docs PR #350 remain open on GitHub; their head commits are integrated in `integration/pr-sweep-2026-11-29`, pushed to origin at HEAD `426e16b86116fee55391b99090af6054b7029422`. Combined push workflow #46296332932 passed both Node matrices, hosted PostgreSQL/Memgraph integration, browser smoke, CodeQL and candidate evidence consolidation; branch-event SBOM attestation was skipped by policy. The connected GitHub PR-create request returned HTTP 403, so authenticated GitHub CLI access is pending before the umbrella PR can be opened. Local artifact verification, unit tests and tenant inventory freshness pass. No APPROVED independent review is recorded; maintainer COMMENTED reviews and CI do not satisfy #14/#25.
-- Duplicate issues: #337 → #338 and #351 → #348. Canonical PRs are #339 and #349. Docs PR #350 is canonical through F1.91; #336/#347 are superseded.
-- Candidates reuse shared transaction authorization helpers and site-first locks. No schema/migration, dependency/lockfile, external response shape or SemVer changes. Package 0.6.2 remains private/unreleased; production remains NO-GO.
+- Main is `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve F1.82–F1.91 PRs. The original PRs are indirectly merged; linked canonical issues are closed.
+- Exact-main [workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7: Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed SLSA/SBOM attestations; evidence consolidation.
+- The tenant route inventory is current at 28 route/flow families, 80 route patterns, 22 source files and 61 referenced tests. It remains maintainer tooling, not independent assurance.
+- Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL; 14 external, independent, operational and product acceptance gates are missing.
+- The service-less subset has 1 pass / 57 skips per Node runtime and is not counted as live integration; hosted PostgreSQL/Memgraph passed 218/218 with zero skips.
+- Package 0.6.2 remains private/unreleased. No SemVer change, tag, publication, deployment or production promotion is authorized. See [current release readiness](RELEASE_READINESS.md), [source-bound evidence](RELEASE-EVIDENCE.md) and the [post-merge report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
 
-### Execution order
+### Next engineering priorities
 
-1. The combined runtime candidate is pushed at `integration/pr-sweep-2026-11-29` HEAD `426e16b86116fee55391b99090af6054b7029422`; local docs and generated inventory are synchronized. Preserve main's exact-SHA baseline and the private 0.6.2 release boundary.
-2. Create the protected consolidation PR to `main` using authenticated GitHub CLI access (the connected GitHub PR-create endpoint returned HTTP 403). All twelve original PR head commits are ancestors of the branch. Once the umbrella PR's seven required contexts, including PR-context GHAS CodeQL, pass, merge normally and verify GitHub records the original PRs as indirectly merged.
-3. The combined push workflow #46296332932 passed both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL and candidate evidence consolidation. PR-context GHAS status and the exact-main signed attestation/readiness bundle remain pending; PR-event SBOM attestation is skipped by policy.
-4. Normalize any future F1 sequence labels without rewriting historical tracker titles. Keep duplicate trackers #337/#351 closed and canonical issues #338/#348 intact.
-5. Pause additional runtime increments while completing #14/#25/#23/#24/#13/#26/#32 and scanner work #234/#235/#277. Resume tenant-read audit only with deterministic hosted pre-fix reproduction, positive control, denied no-PII response, two-site snapshots and cleanup.
+1. Secure independent tenant/site review #14 and broader platform security assessment #25.
+2. Complete qualified human dependency/license review #23 using the verified lockfile, SBOM and signed provenance.
+3. Execute load/soak, fault injection, backup/restore and recovery drills #24.
+4. Finalize scope/provider approval #13, operations/runbooks/release ownership #26 and governance controls #32.
+5. Continue scanner-fingerprint triage #234/#235/#277 with source-bound evidence and explicit dispositions. Keep feature development secondary to these gates.
+
+### Historical pre-merge integration candidate snapshot — F1.82–F1.91 (superseded by PR #355)
 
 ### Merged - F1.71 MFA enrollment step-up reauthentication ([PR #256](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/256); main SHA de16a4275828fa6411800bbaf20c16b51186dc05)
 

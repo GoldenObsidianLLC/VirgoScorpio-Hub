@@ -1,6 +1,21 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Current exact-main evidence — F1.81 / PR #326 merged (28 November 2026 America/Chicago)
+## Current exact-main evidence — F1.82–F1.91 merged through PR #355 (29 November 2026 America/Chicago)
+
+Main is `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve F1.82–F1.91 PRs. Exact-main workflow [#46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7 jobs, including PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
+
+- Node.js 22.23.4 and 24.22.1: 1,162/1,162 Hub tests and 94/94 EnginEx tests each; zero failures or skips.
+- Hosted PostgreSQL/Memgraph: 218/218, zero failures/skips/TODO; 22/22 fresh migrations and 22/22 idempotent second-pass skips; disposable database dropped.
+- PostgreSQL collaboration, Redis outage/authorization fallback and recovery, Memgraph outage/outbox recovery, and canonical graph rebuild passed. Browser smoke 9/9; CodeQL passed; npm audit reported zero vulnerabilities.
+- Signed SLSA provenance and CycloneDX SBOM attestation verified the main SHA and both `package-lock.json` and the generated SBOM. SBOM parity: 200 components / 201 dependency records; npm 11.19.1.
+- Canonical readiness artifact [#15326507905](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491/artifacts/15326507905); signed supply-chain artifact [#15326552744](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491/artifacts/15326552744).
+- Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less diagnostics (1 pass / 57 skips per runtime) and human dependency/license review remain PARTIAL.
+
+The exact-source report and detailed evidence are in [the post-merge release-gate report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md). The historic F1.81 evidence and pre-merge per-PR rows below are retained as dated historical evidence, not current mainline status.
+
+---
+
+## Historical exact-main evidence — F1.81 / PR #326 (28 November 2026; superseded by PR #355)
 
 Main is 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a. Exact-main workflow [#46086982574](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574) passed 7/7 jobs, including signed dependency-lockfile/SBOM attestation and evidence consolidation. Canonical readiness artifact [#15239283305](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574/artifacts/15239283305), archive SHA-256 c645c8e48e73042dcf8e5905c8da76c7fc00a7c8f152f996552ed67a9ddfd13f, is bound to the exact main SHA.
 
@@ -17,7 +32,7 @@ Source-bound main artifacts:
 - Signed supply-chain attestations [#15239552323](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46086982574/artifacts/15239552323), SHA-256 ed4290ec1812664c3341b480736e3fc7d1b9bbc9ce673d367702386bdc5412f4.
 - Exact source SHA: 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; package version 0.6.2.
 
-## F1.82–F1.91 verified candidate evidence — NOT yet part of main
+## Historical pre-merge per-PR evidence for F1.82–F1.91 (individual branch runs; all now merged)
 
 These are separate branch validations, not mainline release certification. Each row identifies its own pre-fix outcome and post-fix push/PR-context checks.
 
@@ -40,13 +55,17 @@ Candidate suites also passed Node 22/24 (1,149/1,149 on most branches; 1,152/1,1
 Two distinct trackers use the F1.86 label (#338 document version and #345 community feed); preserve their canonical mappings and normalize future numbering rather than rewriting history. These are unmerged maintainer candidates, not independent security assurance.
 
 
-## Consolidated F1.82–F1.91 integration candidate — 29 November 2026
+## F1.82–F1.91 merged into main — PR #355 / exact-main run #46302532491
 
-All eleven runtime PRs (#329, #331, #333, #335, #339, #341, #343, #346, #349, #352 and #354) plus documentation PR #350 have been integrated into `integration/pr-sweep-2026-11-29`, pushed to origin at `a8893ad21a5fcb24116377aa57154611b2d3d0bc`. Each original PR head is an ancestor of this candidate branch. GitHub main remains `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`; no consolidation PR exists yet because the connected GitHub PR-create endpoint returned HTTP 403. Authenticated GitHub CLI access is pending.
+Consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve original PRs at main SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. GitHub marks #329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354 as indirectly merged. Canonical issues #328, #330, #332, #334, #338, #340, #342, #344, #345, #348 and #353 are closed; duplicate trackers #337/#351 remain duplicate-closed.
 
-Local combined validation on Node.js 26.12.1: `scripts/verify.js` passed (241 required paths; 319 JavaScript files syntax-checked); top-level unit tests passed 1,159/1,162 with zero failures, three Windows-conditional skips and zero TODO; tenant-isolation inventory generation/check passed (28 families, 80 route patterns, 22 source files, 61 test files; source digest `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d`).
+Exact-main [workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed all 7/7 jobs on the merge commit: Node 22/24 each 1,162/1,162 Hub tests and 94/94 EnginEx tests, PostgreSQL/Memgraph 218/218 with zero skips, 22/22 fresh and idempotent migrations, browser smoke 9/9, CodeQL, signed supply-chain attestations and evidence consolidation. Canonical readiness artifact #15326507905 and signed supply-chain artifact #15326552744 are source-bound to this main SHA.
 
-Combined push workflow [#46296332932](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46296332932) completed successfully on candidate HEAD `426e16b86116fee55391b99090af6054b7029422`: Node 22, Node 24, hosted PostgreSQL/Memgraph integration, browser smoke, CodeQL and candidate evidence consolidation all succeeded. Branch-event lockfile/SBOM attestation was skipped by policy. Earlier push run #46295984679 was superseded/cancelled by this later push. The umbrella PR must still pass its seven strict required contexts, including PR-context GHAS CodeQL. A new exact-main workflow and signed attestation are required after merge. The current production readiness remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE / NO-GO; no version/tag/publication/deployment change is authorized.
+Conflict resolution retained #343's serialized per-file integration runner and cloud-authorization-first ordering while importing #352's distinct firewall route/test coverage. The regenerated tenant inventory contains 28 families / 80 route patterns / 22 source files / 61 test references. These are maintainer engineering records, not independent security assurance.
+
+Current readiness is 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. See [post-merge CI and release-gate report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md). Package 0.6.2 remains private/unreleased; no tag, publication or deployment is authorized.
+
+---
 
 ### F1.74 merged evidence — PR #306 (26 November 2026 America/Chicago)
 

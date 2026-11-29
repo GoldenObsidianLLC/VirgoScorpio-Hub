@@ -4,24 +4,14 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and release-gate status (29 November 2026 America/Chicago; F1.81 remains main; F1.82–F1.91 integrated in local candidate)
+### Current mainline and release-gate status (29 November 2026 America/Chicago; F1.82–F1.91 merged)
 
-- Main remains 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; F1.81 / PR #326 is the latest merged runtime increment. Exact-main workflow #46086982574 passed 7/7 jobs including signed lockfile/SBOM attestation.
-- Exact-main baseline: Node 22/24 each 1,148/1,148; EnginEx 94/94; PostgreSQL/Memgraph 207/207; 22/22 fresh/idempotent migrations; browser 9/9; CodeQL; npm audit zero vulnerabilities; CycloneDX 200 components / 201 dependency records.
-- Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / NO-GO. Package 0.6.2 remains private/unreleased.
-- F1.81 / PR #326 merged: report-list GET revalidates community:moderate inside the report-detail transaction. No schema, dependency, response shape or SemVer change.
-
-### F1.82–F1.91 integrated — combined push CI passed; umbrella PR pending access (29 November 2026)
-
-- Runtime scopes: F1.82 #329/#328 friendship list; F1.83 #331/#330 notifications/unread count; F1.84 #333/#332 block list; F1.85 #335/#334 profile GET; F1.86 #339/#338 document-version metadata; F1.87 #341/#340 commerce orders; F1.88 #343/#342 cloud connections; community feed #346/#345 (historical duplicate F1.86 label); F1.89 #352/#344 firewall rules; F1.90 #349/#348 group list; F1.91 #354/#353 paid-membership listing. Canonical release documentation is PR #350.
-- All twelve PR head commits are ancestors of `integration/pr-sweep-2026-11-29`, pushed to origin at HEAD `426e16b86116fee55391b99090af6054b7029422`. Combined push workflow #46296332932 passed Node 22/24, hosted PostgreSQL/Memgraph integration, browser smoke, CodeQL and evidence consolidation; PR-event SBOM attestation was skipped by policy. The original PRs remain open because no umbrella PR exists yet: the connected GitHub PR-create endpoint returned HTTP 403. Authenticated GitHub CLI access is pending. Main remains `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a` until the protected consolidation PR passes its PR-context checks and merges.
-- Conflict reconciliation retains #343's bounded serialized per-file live-integration runner and cloud-first ordering, while importing #352's distinct firewall route/test coverage and omitting the competing shared-timeout runner. Shared tenant route tests were reconciled additively. The generated tenant inventory was regenerated for the final combined source tree.
-- Local combined validation: artifact verification passed (241 required paths; 319 JavaScript files syntax-checked); unit suite 1,159/1,162 passed, zero failures and three Windows-conditional skips; tenant inventory current at 28 families / 80 route patterns / 22 source files / 61 test files. Final combined push workflow #46296332932 succeeded on HEAD `426e16b`: both Node matrices, hosted PostgreSQL/Memgraph integration, browser smoke, CodeQL and evidence consolidation passed; branch-event SBOM attestation was skipped by policy. Umbrella PR-context GHAS CodeQL and exact-main signed attestation remain pending.
-- Each separate PR head had all seven required CI contexts green; each had maintainer COMMENTED review(s), no APPROVED reviews and zero review threads. PR-event attestation is skipped by policy. These facts do not constitute independent assurance.
-- F1.88 pre-fix leak remains unconfirmed because earlier attempts timed out before target execution. Corrected post-fix hosted validation passed 208/208 across 39 serialized files; no pre-fix leak is claimed.
-- Duplicate trackers #337/#351 are closed as duplicates of canonical #338/#348. PRs #339 and #349 remain canonical implementations; PR #350 is the canonical release docs refresh, with #336/#347 superseded.
-- No schema/migration, dependency/lockfile, public API response-shape or SemVer change is identified. Package 0.6.2 remains private/unreleased; no tag, release, publication, deployment or production promotion is authorized.
-
+- Main is `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. Consolidation PR #355 merged twelve PRs (#329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354); their original head commits are now reachable from main and canonical linked issues are closed.
+- Exact-main [workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) passed 7/7 jobs: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestations; and evidence consolidation.
+- Signed provenance and CycloneDX 1.5 attestation verified `package-lock.json` and the generated SBOM. SBOM parity is 200 components / 201 dependency records; npm audit reported zero vulnerabilities.
+- The canonical exact-source release-readiness report remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less integration diagnostics remain PARTIAL; fourteen independent/provider/product/operations evidence gates remain missing.
+- The conflict resolution between #343 and #352 retained the serialized per-file live integration runner and included firewall-specific authorization coverage. The generated tenant inventory is 28 families / 80 patterns / 22 sources / 61 tests.
+- No schema/migration, dependency/lockfile, public API response-shape or SemVer change. Package 0.6.2 remains private/unreleased; no tag, release, publication, deployment or production promotion is authorized. See [post-merge release-gate report](docs/reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
 
 ### F1.79 merged — community profile write authorization revalidation (27 November 2026; PR #319)
 
