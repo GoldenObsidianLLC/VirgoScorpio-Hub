@@ -2,7 +2,7 @@
 
 ## Latest exact-main evidence — PR #358 merge / mainline 5d273445 (29 November 2026 America/Chicago)
 
-Current main is `5d2734458280a0f24999bd68f2a201d7fdf60f4d`. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation-only PR #356 merged at `915aca5590fe9cec96d106b5609d2b7984574c85`; assessor hand-off / generated-inventory-only PR #357 merged at the current main SHA. PR #358 did not change application runtime code, schema, migrations, dependencies, lockfile, public API contracts or package version.
+Current main is `5d2734458280a0f24999bd68f2a201d7fdf60f4d`. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation-only PR #356 merged at `915aca5590fe9cec96d106b5609d2b7984574c85`; assessor hand-off / generated-inventory PR #357 merged at `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`; inventory/security-documentation PR #358 advanced main to the current SHA. PRs #356–#358 did not change application runtime code, schema, migrations, dependencies, lockfile, public API contracts or package version.
 
 Exact-main workflow [#46308354565](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565) passed all 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, exact-main signed lockfile/SBOM attestation and CI evidence consolidation.
 
