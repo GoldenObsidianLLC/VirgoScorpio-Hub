@@ -4,21 +4,21 @@
 
 ## Current review hand-off — 29 November 2026 (supersedes earlier baseline notes below)
 
-**Assessment status: NOT PERFORMED.** GitHub issue [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) remains OPEN. This is still a maintainer-prepared assessor packet; no independent reviewer has completed or accepted the review, and no review evidence may be marked as passing.
+**Assessment status: NOT PERFORMED.** GitHub issue [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) remains OPEN. This is a maintainer-prepared assessor packet; no independent reviewer has completed or accepted the review, and no review evidence may be marked as passing.
 
 | Field | Current source-bound value |
 |---|---|
-| Mainline tip at hand-off preparation | `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733` |
+| Mainline tip at hand-off preparation | `5d2734458280a0f24999bd68f2a201d7fdf60f4d` |
 | Runtime integration merge | PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca` |
-| Documentation-only main advancements | PR #356 at `915aca5590fe9cec96d106b5609d2b7984574c85`; PR #357 at `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733` |
-| Latest exact-main CI on hand-off mainline tip | [Workflow #46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation |
+| Documentation/inventory main advancements | PR #356 at `915aca5590fe9cec96d106b5609d2b7984574c85`; PR #357 at `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`; PR #358 at `5d2734458280a0f24999bd68f2a201d7fdf60f4d` |
+| Latest exact-main CI on hand-off mainline tip | [Workflow #46308354565](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation |
 | Current runtime integration evidence | [Workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) — exact-main run on the PR #355 runtime merge SHA |
 | Canonical readiness / release decision | 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO |
 | Route inventory | `artifacts/security/tenant-isolation-route-inventory.json` — 28 route/flow families, 80 route patterns, 22 source files and 61 referenced test files |
 | Inventory source-tree digest | `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d` |
 | Inventory test-tree digest | `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e` |
 
-PR #355 merged the F1.82–F1.91 tenant-scoped read/list authorization work at runtime integration SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. PR #356 refreshed release/status documentation only; PR #357 refreshed this assessor hand-off, its scope note and generated navigation inventory only. Neither docs-only PR changed runtime application code. The mainline tip at this hand-off preparation is `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`; the assessor should independently fetch the repository, confirm the current authorized review SHA and a clean worktree, and record `git rev-parse HEAD` in the signed report. The curated inventory is pinned to source-tree digest `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d` and test-tree digest `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e`; the assessor must regenerate/verify it against the reviewed checkout rather than assume those digests remain current.
+PR #355 merged the F1.82–F1.91 tenant-scoped read/list authorization work at runtime integration SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. PR #356 refreshed release/status documentation only; PR #357 and #358 refreshed this assessor hand-off, its scope note and generated navigation inventory only. Neither docs-only PR changed runtime application code. The mainline tip at this hand-off preparation is `5d2734458280a0f24999bd68f2a201d7fdf60f4d`; the assessor should independently fetch the repository, confirm the current authorized review SHA and a clean worktree, and record `git rev-parse HEAD` in the signed report. The curated inventory is pinned to source-tree digest `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d` and test-tree digest `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e`; the assessor must regenerate/verify it against the reviewed checkout rather than assume those digests remain current.
 
 The route inventory is curated maintainer navigation data, not proof that all application routes or side effects are covered and not an independent assessment. Its status remains `MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED` with `notAnIndependentAssessment=true`. The 61 test references are starting points for the assessor to validate and expand; they do not satisfy the two-tenant adversarial test acceptance criterion by themselves.
 
