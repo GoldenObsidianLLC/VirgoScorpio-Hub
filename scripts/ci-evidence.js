@@ -12,6 +12,7 @@ const {
   hasSuccessfulPlaywrightSummary,
   isFreshMigrationEvidence,
   parseTapSummary,
+  parseTapSummaryTotals,
 } = require('./release-readiness-validation');
 
 const WORKFLOW_FILE = '.github/workflows/ci.yml';
@@ -506,8 +507,8 @@ function validateJobEvidence(jobConfig, directory, expected, apiJob) {
             live.passed !== live.tests || live.failed !== 0 || live.cancelled !== 0 || live.skipped !== 0 || live.todo !== 0) {
           errors.push('Dedicated live integration JSON does not prove a positive, zero-skip successful test run.');
         }
-        const tap = parseTapSummary(readEvidenceFile(directory, 'artifacts/evidence/integration-tests.tap.log').toString('utf8'));
-        if (tap.tests !== live.tests || tap.pass !== live.passed || tap.fail !== 0 ||
+        const tap = parseTapSummaryTotals(readEvidenceFile(directory, 'artifacts/evidence/integration-tests.tap.log').toString('utf8'));
+        if (!tap || tap.summaryCount < 1 || tap.tests !== live.tests || tap.pass !== live.passed || tap.fail !== 0 ||
             tap.cancelled !== 0 || tap.skipped !== 0 || tap.todo !== 0) {
           errors.push('Dedicated live integration TAP summary is missing, inconsistent, or contains skips/failures.');
         }

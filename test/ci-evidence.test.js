@@ -128,7 +128,25 @@ function createFixtures(t, { npmVersion = EXPECTED_NPM_VERSION } = {}) {
     if (file.endsWith('integration-live.json')) write(root, file, live);
     else if (file.endsWith('fresh-migrations.json')) write(root, file, migrations);
     else if (file.endsWith('integration-tests.tap.log')) {
-      write(root, file, ['TAP version 13', '# tests 22', '# pass 22', '# fail 0', '# cancelled 0', '# skipped 0', '# todo 0'].join('\n'));
+      write(root, file, [
+        '===== test/integration/first.integration.test.js =====',
+        'TAP version 13',
+        '# tests 9',
+        '# pass 9',
+        '# fail 0',
+        '# cancelled 0',
+        '# skipped 0',
+        '# todo 0',
+        '',
+        '===== test/integration/second.integration.test.js =====',
+        'TAP version 13',
+        '# tests 13',
+        '# pass 13',
+        '# fail 0',
+        '# cancelled 0',
+        '# skipped 0',
+        '# todo 0',
+      ].join('\n'));
     } else if (file.endsWith('memgraph-outage-live.log')) write(root, file, 'REAL MEMGRAPH OUTAGE RESULT: PASS\n');
     else if (file.endsWith('graph-rebuild-live.log')) write(root, file, 'GRAPH REBUILD LIVE RESULT: PASS\n');
     else write(root, file, 'PASS\n');
@@ -289,7 +307,7 @@ test('materializes the formal PostgreSQL/Memgraph release evidence from checksum
   assert.ok(!evidence.artifacts.includes('artifacts/evidence/integration-tests.tap.log'));
   const retainedLiveTap = path.join(root, ...liveTapPath.split('/'));
   write(root, 'artifacts/evidence/integration-tests.tap.log', 'service-less integration log');
-  assert.match(fs.readFileSync(retainedLiveTap, 'utf8'), /# tests 22/);
+  assert.match(fs.readFileSync(retainedLiveTap, 'utf8'), /# tests 9[\s\S]*# tests 13/);
   const manifestPath = path.join(root, 'artifacts', 'evidence', 'postgres-memgraph-ci-manifest.json');
   const manifestSha256 = crypto.createHash('sha256').update(fs.readFileSync(manifestPath)).digest('hex');
   assert.equal(stored.ciEvidence.manifestSha256, manifestSha256);

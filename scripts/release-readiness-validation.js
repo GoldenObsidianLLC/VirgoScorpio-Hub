@@ -100,6 +100,48 @@ function parseTapSummary(output) {
     todo: get('todo'),
   };
 }
+/**
+ * Aggregate complete Node.js TAP summaries from a serialized multi-file run.
+ * The live integration runner emits one complete TAP transcript per file;
+ * parseTapSummary intentionally reads a single transcript and retains only
+ * the final file's counters. This parser rejects incomplete/overlapping
+ * summaries instead of silently under-counting the full integration run.
+ */
+function parseTapSummaryTotals(output) {
+  const names = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
+  const summaries = [];
+  let current = null;
+
+  for (const line of String(output || '').split(/\r?\n/)) {
+    const match = line.trim().match(/^(#|ℹ)\s+(tests|pass|fail|cancelled|skipped|todo)\s+([0-9]+)$/u);
+    if (!match) continue;
+
+    const key = match[2];
+    const value = Number(match[3]);
+    if (!Number.isSafeInteger(value)) return null;
+    if (key === 'tests') {
+      if (current !== null) return null;
+      current = { tests: value };
+    } else {
+      if (current === null || Object.hasOwn(current, key)) return null;
+      current[key] = value;
+    }
+
+    if (names.every(name => Object.hasOwn(current, name))) {
+      summaries.push(current);
+      current = null;
+    }
+  }
+
+  if (current !== null || summaries.length === 0) return null;
+  return {
+    summaryCount: summaries.length,
+    ...Object.fromEntries(names.map(name => [
+      name,
+      summaries.reduce((total, summary) => total + summary[name], 0),
+    ])),
+  };
+}
 
 function parseGitPorcelainStatus(output) {
   const fields = String(output || '').split('\0');
@@ -177,4 +219,5 @@ module.exports = {
   isFreshMigrationEvidence,
   parseGitPorcelainStatus,
   parseTapSummary,
+  parseTapSummaryTotals,
 };
