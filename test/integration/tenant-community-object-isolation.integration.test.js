@@ -1005,6 +1005,108 @@ test(
       await assertSiteAUnchanged();
     });
 
+    await t.test('community group listing revalidates site membership before disclosing private group metadata', async () => {
+      const siteABefore = await snapshotCommunitySite(pool, siteA);
+      const siteBBefore = await snapshotCommunitySite(pool, siteB);
+      const groupRowBefore = await pool.query(
+        'SELECT id,site_id,slug,name,description,privacy,created_by,created_at FROM social_groups WHERE site_id=$1 AND id=$2',
+        [siteB, privateGroupB],
+      );
+      const membershipRowsBefore = await pool.query(
+        'SELECT group_id,user_id,role,status,created_at FROM social_group_memberships WHERE group_id=$1 ORDER BY user_id',
+        [privateGroupB],
+      );
+      assert.equal(groupRowBefore.rowCount, 1);
+
+      const activeResponse = await fetch(`${base}/api/v1/sites/${siteB}/community/groups`, { headers });
+      assert.equal(activeResponse.status, 200, 'an active Site B member must retain group-list access');
+      const activePayload = await activeResponse.json();
+      const activePrivateGroup = activePayload.groups.find(group => group.id === privateGroupB);
+      assert.ok(activePrivateGroup, 'the active-member positive control must include its private group');
+      assert.equal(activePrivateGroup.privacy, 'private');
+      assert.equal(activePrivateGroup.name, 'Site B Private Group Control');
+      assert.equal(activePrivateGroup.member_count, 1, 'member_count must continue counting active group members');
+      assert.equal(activePrivateGroup.my_status, 'active', 'my_status must remain bound to the authenticated actor');
+
+      const revocationClient = await pool.connect();
+      let revocationOpen = false;
+      let groupsRequest;
+      let groupsOutcome;
+      let preflightCompleted;
+      let resumePreflight;
+      let preflightIntercepted = false;
+      const preflight = new Promise(resolve => { preflightCompleted = resolve; });
+      const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
+      authorizeSiteInterceptor = async args => {
+        if (!preflightIntercepted && args[0] === actorB.id && args[1] === siteB && args[2] === 'content:read') {
+          preflightIntercepted = true;
+          preflightCompleted();
+          await preflightBarrier;
+        }
+      };
+
+      try {
+        await revocationClient.query('BEGIN');
+        revocationOpen = true;
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+        await revocationClient.query('DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2', [siteB, actorB.id]);
+
+        groupsRequest = fetch(`${base}/api/v1/sites/${siteB}/community/groups`, { headers })
+          .then(async response => ({ status: response.status, payload: await response.json() }));
+        const preflightObserved = await Promise.race([
+          preflight.then(() => true),
+          new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        ]);
+        assert.equal(preflightObserved, true, 'group-list request must reach the successful request-time site-membership preflight');
+
+        // Resume the real group-list handler while the Site B revocation still holds the site row lock.
+        resumePreflight();
+        const earlyOutcome = await Promise.race([
+          groupsRequest,
+          new Promise(resolve => setTimeout(() => resolve(null), 100)),
+        ]);
+        const lockObserved = earlyOutcome
+          ? false
+          : await waitForDatabaseWriteLock(revocationClient, 'FOR KEY SHARE', 5000, { relationName: 'sites' });
+
+        await revocationClient.query('COMMIT');
+        revocationOpen = false;
+        groupsOutcome = earlyOutcome || await groupsRequest;
+
+        assert.equal(earlyOutcome, null, 'group rows and membership metadata must not be returned before site-membership revocation commits');
+        assert.equal(lockObserved, true, 'group listing must serialize against site-membership revocation');
+        assert.equal(groupsOutcome.status, 403, 'a revoked Site B member must not list retained groups');
+        assert.equal(groupsOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+        assert.equal(Object.hasOwn(groupsOutcome.payload, 'groups'), false, 'the denied response must not include a group list');
+        const deniedPayload = JSON.stringify(groupsOutcome.payload);
+        for (const marker of [privateGroupB, 'Site B Private Group Control', 'member_count', 'my_status']) {
+          assert.equal(deniedPayload.includes(marker), false, 'the denied response must not disclose private-group marker: ' + marker);
+        }
+      } finally {
+        resumePreflight();
+        authorizeSiteInterceptor = null;
+        if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+        if (groupsRequest && !groupsOutcome) groupsOutcome = await groupsRequest.catch(() => null);
+        revocationClient.release();
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [siteB, actorB.id, roleId],
+        ).catch(() => {});
+      }
+
+      assert.deepEqual(await pool.query(
+        'SELECT id,site_id,slug,name,description,privacy,created_by,created_at FROM social_groups WHERE site_id=$1 AND id=$2',
+        [siteB, privateGroupB],
+      ), groupRowBefore, 'private group storage must remain unchanged');
+      assert.deepEqual(await pool.query(
+        'SELECT group_id,user_id,role,status,created_at FROM social_group_memberships WHERE group_id=$1 ORDER BY user_id',
+        [privateGroupB],
+      ), membershipRowsBefore, 'group membership rows must remain unchanged');
+      assert.deepEqual(await snapshotCommunitySite(pool, siteA), siteABefore, 'Site A community state must remain unchanged');
+      assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBefore, 'Site B community state must be restored');
+      await assertSiteAUnchanged();
+    });
+
     await t.test('group member reads revalidate community:moderate after a concurrent role change', async () => {
       let testRoleId = null;
       let revocationClient = null;

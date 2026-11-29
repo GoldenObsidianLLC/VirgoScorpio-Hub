@@ -806,3 +806,105 @@ test('community feed listing revalidates active site membership before reading a
     'site and current membership locks must precede the feed detail SELECT',
   );
 });
+
+test('community group listing revalidates active site membership before reading group metadata', async t => {
+  const authorizationCalls = [];
+  const transactionQueries = [];
+  const groupQueries = [];
+  const identity = {
+    async authenticate(token) {
+      assert.equal(token, 'site-a-group-list-session');
+      return {
+        mode: 'session',
+        sessionToken: token,
+        sessionId: SESSION_A,
+        expiresAt: new Date(Date.now() + 60_000),
+        user: { id: USER_A, email: 'site-a-group-list@example.test', displayName: 'Site A Group Owner', status: 'active' },
+        memberships: [{ siteId: SITE_A }]
+      };
+    },
+    async authorizeSite(userId, siteId, capability) {
+      authorizationCalls.push({ userId, siteId, capability });
+      return userId === USER_A && siteId === SITE_A && capability === 'content:read';
+    },
+    async isSessionActive() { return true; }
+  };
+  const expectedGroups = [{
+    id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    slug: 'private-group-control',
+    name: 'Site A Private Group',
+    description: 'Private group fixture',
+    privacy: 'private',
+    created_by: USER_A,
+    created_at: '2026-11-27T12:00:00.000Z',
+    member_count: 1,
+    my_status: 'active'
+  }];
+  const pool = {
+    async query(sql) {
+      if (sql.includes('FROM firewall_rules WHERE enabled=true')) return { rows: [] };
+      throw new Error('Group-list data must use the membership-authorization transaction: ' + sql);
+    },
+    async connect() {
+      return {
+        async query(sql, params) {
+          transactionQueries.push({ sql, params });
+          if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql.trim().toUpperCase())) return { rows: [] };
+          if (sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE')) {
+            assert.deepEqual(params, [SITE_A], 'site lock must be bound to the route site');
+            return { rows: [{ id: SITE_A }] };
+          }
+          if (sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m')) {
+            assert.deepEqual(params, [SITE_A, USER_A, 'active'], 'membership validation must bind site, actor and active status');
+            return { rows: [{ capabilities: ['content:read'] }] };
+          }
+          if (sql.includes('FROM social_groups g') && sql.includes('WHERE g.site_id=$1')) {
+            groupQueries.push({ sql, params });
+            assert.deepEqual(params, [SITE_A, USER_A], 'group list must remain scoped to site and authenticated actor');
+            assert.ok(
+              sql.includes("g.privacy='public'") && sql.includes('g.created_by=$2') && sql.includes('gm.status=\'active\''),
+              'public, creator-owned and active group-member visibility must remain intact',
+            );
+            assert.ok(sql.includes('member_count'), 'active group member counts must remain available');
+            assert.ok(sql.includes('my_status'), 'actor membership status must remain bound to the authenticated user');
+            assert.ok(sql.includes('ORDER BY g.created_at DESC') && sql.includes('LIMIT 200'), 'group ordering and bounded result count must remain unchanged');
+            return { rows: expectedGroups };
+          }
+          throw new Error('Unexpected group-list transaction query: ' + sql);
+        },
+        release() {}
+      };
+    },
+    async end() {}
+  };
+  const server = createApiServer({
+    env: { NODE_ENV: 'test', AI_PROVIDER: 'mock', RATE_LIMIT_MAX_REQUESTS: '100' },
+    pool,
+    identityService: identity,
+    logger: { error() {} }
+  });
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    await server.virgoScorpioHub.close();
+  });
+
+  const base = 'http://127.0.0.1:' + server.address().port;
+  assert.equal((await fetch(base + '/health')).status, 200);
+  const response = await fetch(base + '/api/v1/sites/' + SITE_A + '/community/groups', {
+    headers: { authorization: 'Bearer site-a-group-list-session' }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).groups, expectedGroups);
+  assert.ok(authorizationCalls.some(call => call.userId === USER_A && call.siteId === SITE_A && call.capability === 'content:read'));
+  assert.equal(groupQueries.length, 1);
+
+  const siteLockIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE'));
+  const membershipIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m'));
+  const groupListIndex = transactionQueries.findIndex(query => query.sql.includes('FROM social_groups g') && query.sql.includes('WHERE g.site_id=$1'));
+  assert.ok(
+    siteLockIndex >= 0 && siteLockIndex < membershipIndex && membershipIndex < groupListIndex,
+    'site and current membership locks must precede the group metadata SELECT',
+  );
+});

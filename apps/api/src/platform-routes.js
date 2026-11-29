@@ -353,7 +353,33 @@ async function handlePlatformRoute(ctx) {
       (groups[2] && groups[3] === 'members' && method === 'GET')
     )
   ) {if(!localPool||!actor.user.id)throw fail(503,'ERR_VIRGOSCORPIO_HUB_COMMUNITY_DISABLED','Community groups require PostgreSQL and a signed-in user.');const siteId=groups[1],body=method==='POST'?await readJson(req,Math.min(maxBody,32_000)):{};await siteIdFor({ req, url, body, actor, routeSiteId: siteId });
-    if(!groups[2]&&method==='GET'){const q=await localPool.query(`SELECT g.id,g.slug,g.name,g.description,g.privacy,g.created_by,g.created_at,(SELECT count(*)::int FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.status='active') member_count,(SELECT status FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.user_id=$2) my_status FROM social_groups g WHERE g.site_id=$1 AND (g.privacy='public' OR g.created_by=$2 OR EXISTS(SELECT 1 FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.user_id=$2 AND gm.status='active')) ORDER BY g.created_at DESC LIMIT 200`,[siteId,actor.user.id]);return sendJson(res,200,{groups:q.rows,requestId});}
+    if (!groups[2] && method === 'GET') {
+      const listedGroups = await withTransaction(localPool, async client => {
+        // Group records can remain after site membership revocation. Revalidate
+        // the actor on the same transaction that returns group and member metadata.
+        await assertActiveSiteMembership(client, ctx, siteId, actor.user.id);
+        const result = await client.query(
+          `SELECT g.id,g.slug,g.name,g.description,g.privacy,g.created_by,g.created_at,
+                  (SELECT count(*)::int FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.status='active') member_count,
+                  (SELECT status FROM social_group_memberships gm WHERE gm.group_id=g.id AND gm.user_id=$2) my_status
+             FROM social_groups g
+            WHERE g.site_id=$1
+              AND (
+                g.privacy='public'
+                OR g.created_by=$2
+                OR EXISTS(
+                  SELECT 1 FROM social_group_memberships gm
+                   WHERE gm.group_id=g.id AND gm.user_id=$2 AND gm.status='active'
+                )
+              )
+            ORDER BY g.created_at DESC
+            LIMIT 200`,
+          [siteId, actor.user.id],
+        );
+        return result.rows;
+      });
+      return sendJson(res, 200, { groups: listedGroups, requestId });
+    }
     if (!groups[2] && method === 'POST') {
       await requireCapability(actor, siteId, 'content:create');
       const validation = validateGroup(body);
