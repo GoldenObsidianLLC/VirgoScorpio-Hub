@@ -8,7 +8,7 @@
 
 **Local integration branch:** `integration/pr-sweep-2026-11-29`
 
-**Initial pushed candidate revision:** `a8893ad21a5fcb24116377aa57154611b2d3d0bc`
+**Latest pushed candidate HEAD:** `426e16b86116fee55391b99090af6054b7029422` (runtime integration base `a8893ad21a5fcb24116377aa57154611b2d3d0bc`)
 
 **Package:** `virgoscorpio-hub@0.6.2` (`private: true`; unreleased)
 
@@ -16,7 +16,7 @@
 
 **Production decision remains NO-GO. Do not tag, publish, deploy, promote, or certify 0.6.2.**
 
-All twelve currently open PR heads (#329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354) have been integrated into a separate local candidate branch. The original feature PR head commits are all verified ancestors of that branch. The candidate branch has been pushed to `origin/integration/pr-sweep-2026-11-29` at revision `a8893ad21a5fcb24116377aa57154611b2d3d0bc` and tracks that remote branch. No umbrella PR exists yet: the GitHub pull-request creation endpoint rejected the connected integration request with HTTP 403 (Resource not accessible by integration). Authenticated GitHub CLI access is needed to open the protected consolidation PR. The integration is still not part of GitHub `main` and must pass the combined hosted checks before merge.
+All twelve currently open PR heads (#329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354) have been integrated into a separate local candidate branch. The original feature PR head commits are all verified ancestors of that branch. The candidate branch has been pushed to `origin/integration/pr-sweep-2026-11-29`; latest pushed HEAD is `426e16b86116fee55391b99090af6054b7029422`. Combined push workflow [#46296332932](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46296332932) completed successfully on that exact HEAD: Node 22, Node 24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL and candidate evidence consolidation all succeeded; branch-event lockfile/SBOM attestation was skipped by policy. Earlier run #46295984679 was superseded/cancelled by the later push. No umbrella PR exists yet: the GitHub pull-request creation endpoint rejected the connected integration request with HTTP 403 (Resource not accessible by integration). Authenticated GitHub CLI access is needed to open the protected consolidation PR. The integration is still not part of GitHub `main`; the umbrella PR's required PR-context checks (including GHAS CodeQL) and protected merge remain outstanding.
 
 The original local checkout and its pre-existing user changes were not modified by worktree-based integration. The candidate was built in a dedicated Git worktree at `.worktrees/pr-reconcile-2026-11-29`.
 
@@ -130,7 +130,7 @@ Validation was performed in the isolated worktree with Node.js 26.12.1 and the p
 
 The three skipped unit cases are platform-conditional Windows filesystem semantics (open-file rename and `O_NOFOLLOW` availability); they are not test failures.
 
-**Not yet run on the combined candidate:** the hosted PostgreSQL/Memgraph/Redis integration workflow, fresh/idempotent migration workflow, browser smoke, CodeQL and consolidated candidate evidence. Each individual PR has successful hosted branch evidence, generally 208/208 PostgreSQL/Memgraph tests; this does not prove that the combined branch passes those jobs. The umbrella PR checks must execute the combined code and runner before merge.
+**Combined candidate push validation:** workflow [#46296332932](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46296332932), on latest pushed candidate HEAD `426e16b86116fee55391b99090af6054b7029422`, completed successfully. Node 22, Node 24, hosted PostgreSQL/Memgraph integration, browser smoke, CodeQL and candidate evidence consolidation all succeeded; the branch-event lockfile/SBOM attestation job was skipped by policy. This is direct hosted validation of the combined candidate push, not exact-main certification. Earlier push run #46295984679 was superseded/cancelled by the later docs push. No PR-context GHAS CodeQL has run because the umbrella PR has not yet been created. Mainline signed attestation and source-bound readiness remain post-merge requirements.
 
 The combined candidate verifier explicitly does not validate database migrations, Memgraph Cypher, live provider calls or production security. Those remain separate checks/gates.
 
