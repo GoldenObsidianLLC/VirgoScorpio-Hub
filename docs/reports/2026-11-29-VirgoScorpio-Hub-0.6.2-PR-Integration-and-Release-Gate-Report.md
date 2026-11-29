@@ -8,7 +8,7 @@
 
 **Local integration branch:** `integration/pr-sweep-2026-11-29`
 
-**Local integration HEAD:** `5514667891f26186e0e481527993d7b6f5695cf8`
+**Initial pushed candidate revision:** `a8893ad21a5fcb24116377aa57154611b2d3d0bc`
 
 **Package:** `virgoscorpio-hub@0.6.2` (`private: true`; unreleased)
 
@@ -16,7 +16,7 @@
 
 **Production decision remains NO-GO. Do not tag, publish, deploy, promote, or certify 0.6.2.**
 
-All twelve currently open PR heads (#329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354) have been integrated into a separate local candidate branch. The original feature PR head commits are all verified ancestors of that branch. The integration is not yet part of GitHub `main`: the candidate branch still needs to be pushed, opened as a consolidation PR, and validated by the required hosted checks before merge.
+All twelve currently open PR heads (#329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354) have been integrated into a separate local candidate branch. The original feature PR head commits are all verified ancestors of that branch. The candidate branch has been pushed to `origin/integration/pr-sweep-2026-11-29` at revision `a8893ad21a5fcb24116377aa57154611b2d3d0bc` and tracks that remote branch. No umbrella PR exists yet: the GitHub pull-request creation endpoint rejected the connected integration request with HTTP 403 (Resource not accessible by integration). Authenticated GitHub CLI access is needed to open the protected consolidation PR. The integration is still not part of GitHub `main` and must pass the combined hosted checks before merge.
 
 The original local checkout and its pre-existing user changes were not modified by worktree-based integration. The candidate was built in a dedicated Git worktree at `.worktrees/pr-reconcile-2026-11-29`.
 
@@ -148,8 +148,8 @@ The two distinct feature areas historically share an F1.86 sequence label (#338 
 
 The integration is intentionally staged as one candidate branch rather than attempting twelve successive strict-base merges. All twelve original PR head commits are ancestors of the candidate branch. GitHub documents that a PR can be marked as merged when commits from its head branch become reachable from the base branch through another merge (an indirect merge). The intended route is therefore:
 
-1. Commit the regenerated tenant inventory, this reconciliation report and the consistent documentation index/status updates to `integration/pr-sweep-2026-11-29`.
-2. Push that integration branch to origin and create one normal consolidation PR targeting `main`. The PR must explicitly list the original PRs and the #343/#352 runner consolidation.
+1. The regenerated inventory, reconciliation report and coordinated changelog/readiness/roadmap/docs-index updates are committed on `integration/pr-sweep-2026-11-29` in commit `a8893ad21a5fcb24116377aa57154611b2d3d0bc`.
+2. The branch has been pushed to origin and tracks `origin/integration/pr-sweep-2026-11-29`. The connected GitHub integration returned HTTP 403 when asked to create the pull request. Once GitHub CLI permission is locally allowlisted and `gh auth status` is confirmed, create one normal consolidation PR targeting `main`; list the original PRs and the #343/#352 runner decision in its body.
 3. Require all seven strict GitHub contexts to pass on the *combined candidate head*, especially serialized hosted PostgreSQL/Memgraph integration. Do not rely solely on the separate per-PR green workflows.
 4. Merge the consolidation PR using an allowed normal merge method only after required contexts pass and the resulting branch is mergeable. Do not force-push, bypass rulesets or push directly to protected `main`.
 5. Verify GitHub marks original PRs #329, #331, #333, #335, #339, #341, #343, #346, #349, #350, #352 and #354 as merged indirectly. Confirm the original linked issues are closed where appropriate; do not close #338/#348 merely because duplicate issues are closed.

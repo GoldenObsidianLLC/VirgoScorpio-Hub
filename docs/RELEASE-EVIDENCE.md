@@ -42,7 +42,7 @@ Two distinct trackers use the F1.86 label (#338 document version and #345 commun
 
 ## Consolidated F1.82–F1.91 integration candidate — 29 November 2026
 
-All eleven runtime PRs (#329, #331, #333, #335, #339, #341, #343, #346, #349, #352 and #354) plus documentation PR #350 have been merged locally into `integration/pr-sweep-2026-11-29`, candidate HEAD `5514667891f26186e0e481527993d7b6f5695cf8`. Each original PR head is an ancestor of this candidate branch. GitHub main remains `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`; the candidate has not yet been pushed or merged.
+All eleven runtime PRs (#329, #331, #333, #335, #339, #341, #343, #346, #349, #352 and #354) plus documentation PR #350 have been integrated into `integration/pr-sweep-2026-11-29`, pushed to origin at `a8893ad21a5fcb24116377aa57154611b2d3d0bc`. Each original PR head is an ancestor of this candidate branch. GitHub main remains `109c9dfe146ec3261c394d5b4a6e27c7ce64a90a`; no consolidation PR exists yet because the connected GitHub PR-create endpoint returned HTTP 403. Authenticated GitHub CLI access is pending.
 
 Local combined validation on Node.js 26.12.1: `scripts/verify.js` passed (241 required paths; 319 JavaScript files syntax-checked); top-level unit tests passed 1,159/1,162 with zero failures, three Windows-conditional skips and zero TODO; tenant-isolation inventory generation/check passed (28 families, 80 route patterns, 22 source files, 61 test files; source digest `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d`).
 
