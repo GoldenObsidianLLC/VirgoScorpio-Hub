@@ -2,13 +2,38 @@
 
 **Purpose:** commission and guide the independent application-security review tracked by [GitHub issue #14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14).
 
+## Current review hand-off — 29 November 2026 (supersedes earlier baseline notes below)
+
+**Assessment status: NOT PERFORMED.** GitHub issue [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) remains OPEN. This is still a maintainer-prepared assessor packet; no independent reviewer has completed or accepted the review, and no review evidence may be marked as passing.
+
+| Field | Current source-bound value |
+|---|---|
+| Current repository `main` | `915aca5590fe9cec96d106b5609d2b7984574c85` |
+| Runtime integration merge | PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca` |
+| Subsequent documentation-only main advancement | PR #356 at `915aca5590fe9cec96d106b5609d2b7984574c85` |
+| Latest exact-main CI on current `main` | [Workflow #46304589842](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46304589842) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation |
+| Current runtime integration evidence | [Workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) — exact-main run on the PR #355 runtime merge SHA |
+| Canonical readiness / release decision | 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO |
+| Route inventory | `artifacts/security/tenant-isolation-route-inventory.json` — 28 route/flow families, 80 route patterns, 22 source files and 61 referenced test files |
+| Inventory source-tree digest | `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d` |
+| Inventory test-tree digest | `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e` |
+
+PR #355 merged the F1.82–F1.91 tenant-scoped read/list authorization work. PR #356 subsequently refreshed release/status documentation only; it did not add application runtime changes. The current main SHA above is the review pin to verify at engagement start. The assessor must independently fetch the repository, check out the authorized exact SHA, confirm a clean worktree and record `git rev-parse HEAD` in the signed report. Do not reuse historical SHAs or the branch-level route inventory digest as a substitute for checking the reviewed checkout.
+
+The route inventory is curated maintainer navigation data, not proof that all application routes or side effects are covered and not an independent assessment. Its status remains `MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED` with `notAnIndependentAssessment=true`. The 61 test references are starting points for the assessor to validate and expand; they do not satisfy the two-tenant adversarial test acceptance criterion by themselves.
+
+**Funding and engagement boundary:** issue [#32](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/32) records that the company has no approved reserve or authority for paid assessors, vendors or other spend. The current governance proposal permits consideration of no-cost market discovery and non-binding quote requests only; it is not spending approval. This packet does not authorize a paid engagement, a contract, a purchase, or unpaid productive work. A paid assessor engagement requires a separately funded transaction and the necessary owner/governing-authority approval. No assessor outreach or commitment is implied by this update.
+
+The 0.6.2 package remains private and unreleased. Automated CI success and signed build attestations do not replace reviewer independence, an assessor-owned method/findings report, retest evidence, or an authorized release decision.
+
+
 > **Status: ASSESSOR PACKET ONLY â€” NO REVIEW HAS BEEN PERFORMED.** This document is a hand-off aid. It is not a security assessment, a pass, a waiver, or certification evidence. The reviewer must be independent of the implementation team and must record their own methods, results, findings, and limitations.
 
 ## 1. Candidate and boundaries
 
-> **Current repository mainline check (18 November 2026 America/Chicago):** `main` is `c07c10763f0660c3d0d60b755de0429211f75b14` after documentation-only PR #209. The latest exact-main runtime CI and readiness evidence remains bound to F1.52 source/merge SHA `ccd454c0fa8bc49a91526756819af451c1a390d2`: workflow #765 passed 7/7 jobs, including Node.js 22/24, 143/143 live PostgreSQL/Memgraph/Redis tests, 18/18 fresh and idempotent migrations, browser smoke 9/9, CodeQL, signed provenance/SBOM, and exact-source evidence consolidation. PR #209 head `4cac29ddf86c76725a548c615c51c4b3801cdbe6` passed all six applicable PR jobs in workflow #767; the mainline-only attestation job was skipped by design. No exact-main readiness run is claimed for the later documentation-only main SHA. F1.53 / issue #210 is an OPEN maintainer candidate, not merged and not an independent review pin. At engagement start, the authorized assessor and project owner must agree the reviewed SHA, checkout it cleanly and record that exact revision in the signed report.
+> **Historical repository mainline check (18 November 2026 America/Chicago; superseded by the current review hand-off above):** `main` is `c07c10763f0660c3d0d60b755de0429211f75b14` after documentation-only PR #209. The latest exact-main runtime CI and readiness evidence remains bound to F1.52 source/merge SHA `ccd454c0fa8bc49a91526756819af451c1a390d2`: workflow #765 passed 7/7 jobs, including Node.js 22/24, 143/143 live PostgreSQL/Memgraph/Redis tests, 18/18 fresh and idempotent migrations, browser smoke 9/9, CodeQL, signed provenance/SBOM, and exact-source evidence consolidation. PR #209 head `4cac29ddf86c76725a548c615c51c4b3801cdbe6` passed all six applicable PR jobs in workflow #767; the mainline-only attestation job was skipped by design. No exact-main readiness run is claimed for the later documentation-only main SHA. F1.53 / issue #210 is an OPEN maintainer candidate, not merged and not an independent review pin. At engagement start, the authorized assessor and project owner must agree the reviewed SHA, checkout it cleanly and record that exact revision in the signed report.
 
-> **Current repository mainline check (18 November 2026 America/Chicago):** `main` is `c07c10763f0660c3d0d60b755de0429211f75b14` after documentation-only PR #209. The latest exact-main runtime CI and readiness evidence remains bound to F1.52 source/merge SHA `ccd454c0fa8bc49a91526756819af451c1a390d2`: workflow #765 passed 7/7 jobs, including Node.js 22/24, 143/143 live PostgreSQL/Memgraph/Redis tests, 18/18 fresh and idempotent migrations, browser smoke 9/9, CodeQL, signed provenance/SBOM, and exact-source evidence consolidation. PR #209 head `4cac29ddf86c76725a548c615c51c4b3801cdbe6` passed all six applicable PR jobs in workflow #767; the mainline-only attestation job was skipped by design. No exact-main readiness run is claimed for the later documentation-only main SHA. F1.53 / issue #210 is an OPEN maintainer candidate, not merged and not an independent review pin. At engagement start, the authorized assessor and project owner must agree the reviewed SHA, checkout it cleanly and record that exact revision in the signed report.
+> **Historical repository mainline check (18 November 2026 America/Chicago; superseded by the current review hand-off above):** `main` is `c07c10763f0660c3d0d60b755de0429211f75b14` after documentation-only PR #209. The latest exact-main runtime CI and readiness evidence remains bound to F1.52 source/merge SHA `ccd454c0fa8bc49a91526756819af451c1a390d2`: workflow #765 passed 7/7 jobs, including Node.js 22/24, 143/143 live PostgreSQL/Memgraph/Redis tests, 18/18 fresh and idempotent migrations, browser smoke 9/9, CodeQL, signed provenance/SBOM, and exact-source evidence consolidation. PR #209 head `4cac29ddf86c76725a548c615c51c4b3801cdbe6` passed all six applicable PR jobs in workflow #767; the mainline-only attestation job was skipped by design. No exact-main readiness run is claimed for the later documentation-only main SHA. F1.53 / issue #210 is an OPEN maintainer candidate, not merged and not an independent review pin. At engagement start, the authorized assessor and project owner must agree the reviewed SHA, checkout it cleanly and record that exact revision in the signed report.
 
 | Field | Value |
 |---|---|
@@ -280,7 +305,7 @@ The PR #91 candidate based on mainline 58b6b9707f9d63a08f55b15b0f0ee2489bdf3ef5 
 
 This adds targeted route regression coverage only. Concurrent stale-update behavior, cache/consumer invalidation and other presentation variants remain separate review items. Issues #14 and #25 remain open, no formal security evidence is created, and production remains NO-GO / NOT_PRODUCTION_CERTIFIED.
 
-## 14. Current 0.6.2 independent-review hand-off - 14 November 2026
+## 14. Historical 0.6.2 independent-review hand-off — 14 November 2026 (superseded)
 
 **Candidate:** VirgoScorpio Hub 0.6.2, private and unreleased developer preview. **Production status:** NO-GO / NOT_PRODUCTION_CERTIFIED.
 
@@ -309,7 +334,7 @@ This adds targeted route regression coverage only. Concurrent stale-update behav
 
 Other outstanding release gates remain #13 (authorized release-scope approval), #23 (human dependency/SBOM/license review), #24 (load/backup/restore), #26 (operations/rollback/release approval) and #32 (governance). Package 0.6.2 remains private/unreleased. No SemVer bump, tag, publication or deployment is authorized.
 
-## 15. Current 0.6.2 independent-review hand-off — 15 November 2026
+## 15. Historical 0.6.2 independent-review hand-off — 15 November 2026 (superseded)
 
 **Exact current main:** `212df05a2c2af5b222eb6a06a798f2ce5ba6cabc`. F1.37 page-draft save/audit atomicity merged through [PR #163](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/163) from implementation commit `058d26605b4984ed7455b5ebd4f70e24e8b9b494`. Exact-main [workflow #667](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/43774335902) passed all seven jobs: Node 22/24 each 626/626 Hub and 94/94 EnginEx; PostgreSQL/Memgraph 102/102 with zero skips including the content.draft_saved rollback/retry regression; 18 fresh plus 18 idempotent migration checks; Playwright 9/9; CodeQL; signed mainline attestations and exact-source evidence consolidation. This is maintainer/automation evidence only. GitHub records no formal review submission or inline review threads for PR #163.
 
@@ -319,7 +344,7 @@ Other outstanding release gates remain #13 (authorized release-scope approval), 
 
 **Formal evidence boundary:** Do not populate `artifacts/evidence/tenant-isolation-review.json` or `artifacts/evidence/independent-security-review.json` from maintainer-authored tests, CI or maps. The assessor owns methodology, route discovery, execution, findings, conclusions and acceptance. No review gate is waived; production remains NO-GO / NOT_PRODUCTION_CERTIFIED.
 
-## 15. Current hand-off update - 18 November 2026
+## Historical hand-off update — 18 November 2026 (superseded by the current review hand-off above)
 
 No independent reviewer is assigned and no independent review result exists. Issue #14 remains OPEN / NOT PERFORMED; platform security review #25 remains OPEN / NOT PERFORMED. F1.51 runtime PR #205 merged at main a95b6dc4acbb3adcb64cfec8d05ec0831d9adb9a. Exact-main workflow #44342489370 passed all seven jobs on that revision: Node 22/24, live PostgreSQL/Memgraph/Redis (143/143, zero skips), 18 fresh and 18 idempotent migrations, browser smoke 9/9, CodeQL, signed provenance/SBOM attestations and exact-source evidence consolidation. The canonical readiness artifact #14445280897 confirms CI evidence PASS while final release readiness remains NOT_PRODUCTION_CERTIFIED: 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE.
 
