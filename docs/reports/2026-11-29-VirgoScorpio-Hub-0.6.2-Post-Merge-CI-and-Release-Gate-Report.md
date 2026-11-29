@@ -1,18 +1,18 @@
-# VirgoScorpio Hub 0.6.2 — Current Release-Gate and Development Continuation Report
+# VirgoScorpio Hub 0.6.2 — Current Release-Gate and Development Continuation Repor
 
 **Report date:** 29 November 2026 (America/Chicago)
 **Repository:** `GoldenObsidianLLC/VirgoScorpio-Hub`
-**Current `main`:** `5d2734458280a0f24999bd68f2a201d7fdf60f4d`
-**Latest merge:** [PR #358](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/358) (documentation/security-inventory refresh)
-**Exact-main workflow:** [#46308354565](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565) — **7/7 jobs successful**
+**Validated application/mainline baseline:** `1d576793e4d00037cfef9b014a97ee06771a5a42`
+**Latest merge:** [PR #359](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/359) — `1d576793e4d00037cfef9b014a97ee06771a5a42` (documentation/inventory-only)
+**Exact-main workflow:** [#46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) — **7/7 jobs successful**
 **Package:** `virgoscorpio-hub@0.6.2` (`private: true`; unreleased)
 **Release decision:** **NO-GO — NOT_PRODUCTION_CERTIFIED**
 
 ## 1. Executive decision
 
-The protected mainline is synchronized through PRs #355–#358. PR #355 integrated the F1.82–F1.91 runtime/read-surface hardening; #356–#358 subsequently reconciled release documentation, assessor navigation, and the generated tenant-isolation inventory. PR #358 advanced `main` to `5d2734458280a0f24999bd68f2a201d7fdf60f4d` without a runtime, schema, migration, dependency, lockfile, public API, or package-version change.
+PR #359 is merged. It corrected the latest release-evidence PR lineage and refreshed the generated tenant-isolation inventory. Together with PRs #356–#358, it is documentation/inventory-only and introduces no runtime, schema, migration, dependency, lockfile, API response-contract or package-version change. Runtime integration PR #355 remains the application/runtime baseline at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`.
 
-The exact-current-main workflow [#46308354565](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565) completed **7/7 jobs successfully**. The exact-source canonical readiness artifact [#15328529922](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565/artifacts/15328529922) is bound to the current main SHA and reports:
+The exact-main push workflow [#46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) completed **7/7 jobs successfully** on `1d576793e4d00037cfef9b014a97ee06771a5a42`. Its canonical source-bound readiness artifact [#15331748437](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331748437) reports:
 
 | Readiness classification | Count |
 |---|---:|
@@ -22,32 +22,33 @@ The exact-current-main workflow [#46308354565](https://github.com/GoldenObsidian
 | MISSING_EVIDENCE | 14 |
 | NOT_RUN | 0 |
 
-`readyForProduction=false`; `releaseClassification=NOT_PRODUCTION_CERTIFIED`. CI is green, but production is not authorized. This report is not a waiver, risk acceptance, deployment approval, publication authority, or release-owner sign-off.
+`readyForProduction=false`; `releaseClassification=NOT_PRODUCTION_CERTIFIED`. CI and signed provenance are green, but production is not authorized. This report is not a waiver, risk acceptance, deployment approval, publication authority, or release-owner sign-off.
 
 ## 2. Exact-main CI evidence
 
-All results below are from the exact-main push workflow on `5d2734458280a0f24999bd68f2a201d7fdf60f4d`, not a candidate branch or an earlier merge SHA.
+All results below are bound to application/mainline baseline `1d576793e4d00037cfef9b014a97ee06771a5a42` and exact-main workflow [#46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998), not a candidate branch or earlier runtime commit.
 
 | Required job | Result | Evidence |
 |---|---|---|
 | Node.js 22.23.4 unit/security/dependency checks | PASS | 1,162/1,162 Hub tests; 94/94 EnginEx tests; zero failures/skips |
 | Node.js 24.22.1 unit/security/dependency checks | PASS | 1,162/1,162 Hub tests; 94/94 EnginEx tests; zero failures/skips |
-| Hosted PostgreSQL/Memgraph integration | PASS | 218/218; zero failures, skips, or TODOs |
+| Hosted PostgreSQL/Memgraph integration | PASS | 218/218; zero failures, skips or TODOs |
 | Browser/editor/accessibility smoke | PASS | 9/9 |
 | CodeQL security analysis | PASS | Exact-main job successful |
 | Lockfile/SBOM supply-chain attestation | PASS | Exact-main attestation job successful |
 | CI evidence consolidation | PASS | Exact-main job successful |
 
-Database and dependency evidence:
+Database, dependency and artifact evidence:
 
-- The hosted producer applied **22/22 migrations** to a fresh disposable PostgreSQL database, then verified **22/22 idempotent second-pass skips**. The disposable database was dropped after validation.
-- The hosted PostgreSQL/Memgraph count is separate from the service-less diagnostic subset. The latter remains PARTIAL at **1 pass / 57 conditional skips per Node runtime**; it is not counted as live integration.
+- The hosted PostgreSQL/Memgraph producer applied **22/22 migrations** to a fresh disposable PostgreSQL database and verified **22/22 idempotent second-pass skips**. The disposable database was dropped after validation.
+- Hosted PostgreSQL/Memgraph integration passed 218/218 with zero skips. This is distinct from the service-less diagnostic subset, which remains PARTIAL at 1 pass / 57 conditional skips per Node runtime.
 - Both dependency-audit scopes reported zero vulnerabilities. CycloneDX 1.5 parity was **200 components / 201 dependency records**.
-- Exact-source readiness artifact archive SHA-256: `478806bb29927c1faa76b93ff677e51773a1b7608dca63285f703180f23ef9bf`. Embedded `release-readiness.json` SHA-256: `39bad650082b8a4a1c740bb1b9aa3bd5ced4bc8ab3e5e9ed00151fd46fd1b009`.
-- Signed supply-chain artifact [#15329315279](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565/artifacts/15329315279), archive digest `sha256:9ff7239e7343bb2e6ff85c7540eb3827a8c12d8c490599776140f0004c64b1a6`.
-- Supporting current-run evidence: PostgreSQL/Memgraph [#15328668006](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565/artifacts/15328668006), browser/accessibility [#15328862165](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565/artifacts/15328862165), and CodeQL [#15329042049](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565/artifacts/15329042049).
+- Exact-source readiness artifact [#15331748437](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331748437), archive digest `sha256:c6fd6c91fcb68fc857d59dbba37d1475682d70e6945e2818ad3720b05d6f86db`.
+- Signed supply-chain artifact [#15331577367](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331577367), archive digest `sha256:b8274840c4339838d91c9fef907b093cc8275c935dcd5b76542eaf401cffd825`.
+- PostgreSQL/Memgraph evidence [#15331867833](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331867833), archive digest `sha256:33df8fed39f7187492847ba1c1452838a2985067ef4f9a7388c566fec8e0c018`; producer manifest SHA-256 `1c098f4bee7d1795ac45836947228cbee27c3545be9839c79a71e4f9551377af`.
+- Browser/accessibility evidence [#15331693175](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331693175), archive digest `sha256:f7dbd8629d61807647451dc2dadfff0d00b18c67b4a52956ce509273d91aebaa`; CodeQL evidence [#15331912458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998/artifacts/15331912458), archive digest `sha256:06c8dfe6c432f8e3f6034a0cbaacf38bfc996877b03a0b3f255cadd2331dfdc8`.
 
-The 7/7 pipeline validates this exact source snapshot and its automated checks. It does not turn either PARTIAL or any of the fourteen missing production-evidence gates into PASS.
+The 7/7 workflow validates this exact source snapshot and its automated checks. It does not turn either PARTIAL or any of the fourteen missing production-evidence gates into PASS.
 
 ## 3. Consolidated release blockers
 
@@ -73,7 +74,7 @@ The two PARTIAL gates remain: **(a)** qualified human dependency/license review,
 ## 4. Mainline and pull-request reconciliation
 
 - PR [#355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged the F1.82–F1.91 integration set: friendship and notification lists, block/profile reads, content-version metadata, commerce orders, cloud connections, community feed/groups, firewall rules, and paid-membership reads.
-- PRs [#356](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/356), [#357](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/357), and [#358](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/358) advanced documentation and assessor/inventory navigation. The latest mainline tip is the PR #358 merge SHA listed above.
+- PRs [#356](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/356), [#357](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/357), and [#358](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/358), followed by [#359](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/359), advanced documentation, assessor/inventory navigation and release-evidence provenance only. The validated application/mainline baseline is the PR #359 merge SHA listed above; PR #359 is documentation/inventory-only.
 - The former runtime PR queue is cleared; the current repository-state query returned no open pull requests. The open issue backlog is not thereby closed.
 - PR [#299](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/299) (F1.69 direct-conversation participant revalidation) **merged on 25 November 2026** at merge commit `9d60df85a3c160f54c27b822d72053fe3dd38d4f`, closing issue #298. The route-inventory catalog's former statement that #299 remained a draft was stale and is corrected in this documentation update.
 - Duplicate trackers #337 and #351 remain duplicate-closed against their canonical issues. The prior cloud-connection/firewall branch conflict was reconciled before PR #355; the retained integration runner is serialized and evidence-preserving.
@@ -100,7 +101,7 @@ No assessor/vendor engagement, contract, purchase, or paid work is authorized by
 
 A current repository REST sweep of all forty Aikido proposals #237–#276 found 27 merged (#237, #239, #240, #242, #243, #245, #248, #249, #250, #251, #252, #253, #254, #256, #257, #258, #260, #261, #262, #263, #264, #265, #266, #267, #269, #270, #275) and 13 closed without merge (#238, #241, #244, #246, #247, #255, #259, #268, #271, #272, #273, #274, #276); zero remain open. This is PR-state reconciliation only. A merged or closed proposal is not a verified scanner finding disposition until its exact finding fingerprint, rule/CWE, affected source, fixing commit, regression and post-fix scan are mapped; #234/#277 remain open.
 
-## 6. Next engineering step — bounded community lifecycle audit
+## 6. Next engineering step — bounded community lifecycle audi
 
 The current source review continued the #124 instruction to trace authorization and side effects through the final transaction, rather than create another runtime increment by assumption.
 
@@ -129,7 +130,7 @@ This is a maintainer source review, not independent assurance. It does not close
 
 ## 8. Compatibility and release boundary
 
-Current package metadata is `0.6.2`, `private: true`, with Node.js engine requirement `>=22.23.4`. PRs #356–#358 are documentation/inventory-only. This evidence refresh introduces no runtime code, schema/migration, dependency, lockfile, API response contract, or package-version change.
+Current package metadata is `0.6.2`, `private: true`, with Node.js engine requirement `>=22.23.4`. PRs #356–#359 are documentation/inventory-only. This evidence refresh introduces no runtime code, schema/migration, dependency, lockfile, API response contract, or package-version change.
 
 **No SemVer increment is warranted.** Do not create a version tag or GitHub Release, publish the package, deploy, promote to production, run production-data tests, or claim certification from the green CI result. Package 0.6.2 remains private and unreleased.
 
@@ -137,4 +138,4 @@ Current package metadata is `0.6.2`, `private: true`, with Node.js engine requir
 
 ## Historical boundary
 
-Earlier 29 November snapshots in the linked release documentation remain historical evidence for their own source SHAs. The current authoritative mainline evidence is workflow #46308354565 on `5d2734458280a0f24999bd68f2a201d7fdf60f4d`; do not reuse an older artifact as if it were generated for this SHA.
+Earlier 29 November snapshots in the linked release documentation remain historical evidence for their own source SHAs. The latest validated application/mainline evidence is workflow #46315551998 on `1d576793e4d00037cfef9b014a97ee06771a5a42`; workflow #46308354565 remains historical evidence for its own SHA `5d2734458280a0f24999bd68f2a201d7fdf60f4d`. Do not reuse an older artifact as if it were generated for the newer baseline.

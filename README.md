@@ -16,11 +16,11 @@
 
 </div>
 
-> **Project status — 29 November 2026 (America/Chicago; current main SHA `5d2734458280a0f24999bd68f2a201d7fdf60f4d`; exact-main workflow #46308354565):** Runtime integration PR #355 merged all twelve F1.82–F1.91 PRs at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation-only PR #356, assessor/inventory PR #357 and security-inventory PR #358 followed, ending at the current main SHA. Exact-main CI passed 7/7 jobs: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 218/218 with zero skips; 22/22 migrations passed fresh and idempotent execution; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestations; and evidence consolidation. The generated tenant route inventory covers 28 families, 80 route patterns, 22 source files and 61 referenced tests; this is maintainer navigation, not independent assessment. Canonical readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Independent tenant review #14, dependency/license review #23, platform security assessment #25, load/restore #24, provider/scope #13 and operations/release approval #26 remain open. Governance issue #32 does not authorize assessor/vendor spend. The assessor hand-off is NOT PERFORMED. Package 0.6.2 remains private/unreleased. No release tag, GitHub Release, package publication or production deployment is authorized. See [current release readiness](docs/RELEASE_READINESS.md), [source-bound evidence](docs/RELEASE-EVIDENCE.md) and the [post-merge report](docs/reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
+> **Project status — 29 November 2026 (America/Chicago; validated application/mainline baseline `1d576793e4d00037cfef9b014a97ee06771a5a42`; exact-main workflow #46315551998):** PR #359 merged the release-evidence lineage and generated tenant-inventory reconciliation; it is documentation/inventory-only and introduces no runtime, schema, migration, dependency, lockfile, API-contract or package-version change. Runtime integration PR #355 merged F1.82–F1.91 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; docs/inventory PRs #356–#359 followed. Exact-main CI [workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed 7/7 jobs: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed lockfile/SBOM provenance; evidence consolidation. Tenant inventory covers 28 families, 80 patterns, 22 source files and 61 test references; it remains maintainer navigation, not independent assurance. Readiness: 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Reviews #14/#25, dependency/license review #23, load/restore #24, provider/scope #13, operations #26, governance #32 and scanner mapping #234/#235/#277 remain open. No assessor/vendor spend is authorized. Package 0.6.2 remains private/unreleased; no tag, publication or production deployment is authorized. See [release readiness](docs/RELEASE_READINESS.md), [source-bound evidence](docs/RELEASE-EVIDENCE.md) and the [post-merge report](docs/reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
 
 > **F1.74 password-reset hardening:** Reset requests are durably enqueued before generic HTTP 202, with PostgreSQL-backed cooldown/capacity coordination, atomic token-digest/outbox/queue completion, bounded retries and stale recovery, expiry validation, terminal payload cleanup, queue telemetry and a separately supervised mail worker. See the [F1.74 implementation and security report](docs/reports/2026-11-26-VirgoScorpio-Hub-0.6.2-Post-F1.74-Merge-Report.md) and [password-reset queue threat model](docs/security/F1.74-PASSWORD-RESET-QUEUE-THREAT-MODEL.md).
 > **PR and scanner disposition:** PR #274 was closed without merge as superseded by #306. The PR inventory for #237–#276 is 27 merged, 13 closed without merge and zero open. This is a PR disposition count, not a scanner-fingerprint closure claim: Aikido/SAST evidence mapping remains open under issues #234, #235 and #277. Independent tenant review #14, qualified dependency/license review #23 and platform security assessment #25 remain separate gates.
-> **Current release-gate report:** [27 November 2026 release-gate and development report](docs/reports/2026-11-27-VirgoScorpio-Hub-0.6.2-Release-Gate-Report.md) records F1.79 / PR #319 merged at 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542, exact-main workflow #46072736082, canonical artifact #15233427068 and the continuing 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE production NO-GO.
+> **Historical release-gate report (27 November 2026):** [27 November 2026 release-gate and development report](docs/reports/2026-11-27-VirgoScorpio-Hub-0.6.2-Release-Gate-Report.md) records F1.79 / PR #319 merged at 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542, exact-main workflow #46072736082, canonical artifact #15233427068 and the continuing 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE production NO-GO.
 > **Migration-inventory correction — PR #307 merged:** [PR #307](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/307) merged to `main` at `5eb906efdd3413cfd8851506f6863daa8afa0dfc`. The reusable four-digit contiguous inventory is shared by static readiness, the actual migration executor and fresh-migration evidence generation. The current exact-main report at `4389d05` confirms 22 contiguous migrations, 22/22 fresh applications and 22/22 idempotent skips. Historical pre-merge artifacts remain source-bound to their original revisions.
 > **F1.75 community authorization — PR #308 merged:** [PR #308](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/308) merged at main commit `4389d05864b0113e7198bbd86eed23d192ec224c`. It revalidates active site membership inside the community-message transaction before message/notification writes and reuses the site-first helper for moderation. The final PR-context and push runs passed on head `18e9ff2`; exact-main workflow [#45962276960](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/45962276960) then passed 203/203 live PostgreSQL/Memgraph tests with zero skips, including the membership-revocation race. Scope remains limited to messaging and moderation; parent issue #124 and independent assessments #14/#25 remain open. See the [F1.75 threat model](docs/security/F1.75-COMMUNITY-MESSAGE-MEMBERSHIP-REVOCATION-THREAT-MODEL.md) and [merged implementation report](docs/reports/2026-11-27-VirgoScorpio-Hub-0.6.2-F1.75-Community-Message-Membership-Revocation.md).
 > **F1.76 community report authorization — PR #311 merged:** Report submission now revalidates active reporter membership and report-status writes revalidate current community:moderate capability inside their transactions. Issue #310 is closed. See the [F1.76 implementation report](docs/reports/2026-11-27-VirgoScorpio-Hub-0.6.2-Community-Report-Authorization-Revocation.md).
@@ -119,7 +119,7 @@ See [Architecture and data flow](docs/ARCHITECTURE.md) for component responsibil
 
 The authoritative dependency declarations and exact scripts are `package.json`, the lockfile, the code under `apps/` and `packages/`, and `.github/workflows/ci.yml`.
 
-## Quick start
+## Quick star
 
 ### Prerequisites
 
@@ -131,7 +131,7 @@ The authoritative dependency declarations and exact scripts are `package.json`, 
 ### Install and run the baseline checks
 
 ```powershell
-git clone --recurse-submodules https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub.git
+git clone --recurse-submodules https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub.gi
 Set-Location VirgoScorpio-Hub
 npm ci
 
@@ -151,7 +151,7 @@ For an existing checkout, inspect `git submodule status --recursive` first. Init
 
 ```powershell
 # Vendored rendering/runtime test suite
-npm --prefix vendor/enginex test
+npm --prefix vendor/enginex tes
 
 # Browser/editor smoke tests (install the configured Chrome browser channel first)
 npm run test:e2e -- --workers=1
@@ -159,8 +159,8 @@ npm run test:e2e -- --workers=1
 # Live PostgreSQL + Memgraph integration suite
 npm run test:integration:live
 
-# Dependency audit
-npm audit
+# Dependency audi
+npm audi
 npm audit --omit=dev
 ```
 

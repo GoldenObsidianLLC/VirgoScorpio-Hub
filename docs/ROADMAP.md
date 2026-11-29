@@ -1,7 +1,7 @@
-## Current authoritative status — 29 November 2026 America/Chicago (F1.82–F1.91 merged; latest exact-main run #46308354565; production NO-GO)
+## Current authoritative status — 29 November 2026 America/Chicago (validated application baseline `1d576793e4d00037cfef9b014a97ee06771a5a42`; PR #359 merged; exact-main run #46315551998; production NO-GO)
 
-- Current main is `5d2734458280a0f24999bd68f2a201d7fdf60f4d`. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation/inventory PRs #356–#358 advanced main without runtime changes.
-- Exact-main [workflow #46308354565](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46308354565) passed 7/7 jobs: Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed SLSA/SBOM attestations; evidence consolidation.
+- Current main is `1d576793e4d00037cfef9b014a97ee06771a5a42`. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; documentation/inventory PRs #356–#359 advanced main without runtime changes.
+- Exact-main [workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed 7/7 jobs: Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed SLSA/SBOM attestations; evidence consolidation.
 - SBOM parity is 200 components / 201 dependency records. npm audit reported zero vulnerabilities. The two service-less suites remain PARTIAL at 1 pass / 57 skips per runtime; these are not conflated with the hosted 218/218 live integration result.
 - The tenant route inventory is current at 28 route/flow families, 80 route patterns, 22 source files and 61 referenced tests. It remains curated maintainer tooling, not independent assurance.
 - Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL; 14 external, independent, operational and product acceptance gates are missing.
@@ -14,6 +14,7 @@
 3. Execute load/soak, fault injection, backup/restore and recovery drills #24.
 4. Finalize scope/provider approval #13, operations/runbooks/release ownership #26 and governance controls #32.
 5. Continue scanner-fingerprint triage #234/#235/#277 with source-bound evidence and explicit dispositions. Keep feature development secondary to these gates.
+6. Confirm the intended community conversation membership-removal/rejoin notification-retention contract under #124, then add the two-site PostgreSQL regression; do not change runtime behavior until the contract is confirmed and a defect is reproducible.
 
 ### Historical pre-merge integration candidate snapshot — F1.82–F1.91 (superseded by PR #355)
 
