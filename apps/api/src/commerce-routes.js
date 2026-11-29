@@ -522,7 +522,23 @@ async function handleCommerceRoute(ctx) {
   const membershipCheckout=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/memberships\/checkout$/i);
   if(method==='POST'&&membershipCheckout){if(!localPool)throw fail(503,'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED','Membership checkout requires PostgreSQL.');if(!actor.user.id)throw fail(401,'ERR_VIRGOSCORPIO_HUB_UNAUTHORIZED','A user account is required for membership checkout.');const siteId=membershipCheckout[1],body=await readJson(req,Math.min(maxBody,32_000));await siteIdFor({ req, url, body, actor, routeSiteId: siteId });const q=await localPool.query('SELECT * FROM membership_plans WHERE site_id=$1 AND id=$2 AND active=true',[siteId,body.planId]);const plan=q.rows[0];if(!plan)throw fail(404,'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_PLAN_NOT_FOUND','Membership plan not found.');const mode=plan.interval_unit==='one_time'?'payment':'subscription';const checkout=await createStripeCheckoutSession({secretKey:env.STRIPE_SECRET_KEY,mode,lineItems:[{currency:plan.currency,unitAmount:Number(plan.price_minor),quantity:1,name:plan.name,description:plan.description,interval:mode==='subscription'?plan.interval_unit:undefined,intervalCount:plan.interval_count}],successUrl:env.STRIPE_CHECKOUT_SUCCESS_URL,cancelUrl:env.STRIPE_CHECKOUT_CANCEL_URL,customerEmail:actor.user.email,metadata:{site_id:siteId,membership_plan_id:plan.id,user_id:actor.user.id,purchase_type:'membership'},subscriptionMetadata:{site_id:siteId,membership_plan_id:plan.id,user_id:actor.user.id,purchase_type:'membership'},idempotencyKey:`vsh_mem_${siteId}_${actor.user.id}_${plan.id}_${randomUUID()}`});const saved=await localPool.query('INSERT INTO paid_memberships(site_id,user_id,plan_id,status,provider,provider_customer_id,provider_subscription_id) VALUES($1,$2,$3,\'pending\',\'stripe\',$4,$5) RETURNING id,status,plan_id,provider_subscription_id',[siteId,actor.user.id,plan.id,checkout.customerId,checkout.subscriptionId]);return sendJson(res,201,{membership:saved.rows[0],checkoutUrl:checkout.url,requestId});}
   const memberships=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/memberships$/i);
-  if(method==='GET'&&memberships){if(!localPool)throw fail(503,'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED','Memberships require PostgreSQL.');const siteId=memberships[1];await siteIdFor({ req, url, body: {}, actor, routeSiteId: siteId });await requireCapability(actor,siteId,'memberships:manage');const result=await localPool.query('SELECT m.id,m.user_id,u.email,u.display_name,m.plan_id,p.name AS plan_name,m.status,m.provider,m.current_period_start,m.current_period_end,m.cancel_at_period_end,m.created_at FROM paid_memberships m JOIN users u ON u.id=m.user_id JOIN membership_plans p ON p.id=m.plan_id WHERE m.site_id=$1 ORDER BY m.created_at DESC LIMIT 500',[siteId]);return sendJson(res,200,{memberships:result.rows,requestId});}
+  if (method === 'GET' && memberships) {
+    if (!localPool) throw fail(503, 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', 'Memberships require PostgreSQL.');
+    const siteId = memberships[1];
+    await siteIdFor({ req, url, body: {}, actor, routeSiteId: siteId });
+    await requireCapability(actor, siteId, 'memberships:manage');
+    // The request-time capability check is a preflight only. Revalidate it
+    // inside the same transaction that selects member and billing details.
+    const membershipRows = await withTransaction(localPool, async client => {
+      await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'memberships:manage');
+      const result = await client.query(
+        'SELECT m.id,m.user_id,u.email,u.display_name,m.plan_id,p.name AS plan_name,m.status,m.provider,m.current_period_start,m.current_period_end,m.cancel_at_period_end,m.created_at FROM paid_memberships m JOIN users u ON u.id=m.user_id JOIN membership_plans p ON p.id=m.plan_id WHERE m.site_id=$1 ORDER BY m.created_at DESC LIMIT 500',
+        [siteId],
+      );
+      return result.rows;
+    });
+    return sendJson(res, 200, { memberships: membershipRows, requestId });
+  }
   return false;
 }
 
