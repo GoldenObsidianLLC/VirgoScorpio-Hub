@@ -4,22 +4,22 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and release-gate status (28 November 2026 America/Chicago; F1.81 merged)
+### Current mainline and release-gate status (28 November 2026 America/Chicago; F1.81 merged; candidate work through F1.91)
 
-- Main is 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; PR #326 merged and issue #325 closed. Exact-main workflow #46086982574 passed 7/7 jobs including signed lockfile/SBOM attestation.
-- Exact-main baseline: Node 22/24 each 1,148/1,148 tests; EnginEx 94/94; PostgreSQL/Memgraph 207/207; migrations 22/22 fresh and idempotent; browser 9/9; CodeQL; npm audit zero vulnerabilities; CycloneDX 200 components / 201 dependency records.
-- Release readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / NO-GO. Package 0.6.2 remains private/unreleased.
-- F1.81 / PR #326 merged: community report-list GET now revalidates community:moderate inside the report-detail read transaction. No schema, dependency, response-shape or SemVer change.
+- Main remains 109c9dfe146ec3261c394d5b4a6e27c7ce64a90a; F1.81 / PR #326 is the latest merged runtime increment. Exact-main workflow #46086982574 passed 7/7 jobs including signed lockfile/SBOM attestation.
+- Exact-main baseline: Node 22/24 each 1,148/1,148; EnginEx 94/94; PostgreSQL/Memgraph 207/207; 22/22 fresh/idempotent migrations; browser 9/9; CodeQL; npm audit zero vulnerabilities; CycloneDX 200 components / 201 dependency records.
+- Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / NO-GO. Package 0.6.2 remains private/unreleased.
+- F1.81 / PR #326 merged: report-list GET revalidates community:moderate inside the report-detail transaction. No schema, dependency, response shape or SemVer change.
 
-### F1.82–F1.85 verified, unmerged maintainer hardening
+### F1.82–F1.91 verified, unmerged maintainer hardening
 
-- F1.82 / PR #329 / issue #328: friendship-list GET revalidates active site membership inside its detail-read transaction. Pre-fix #46087361864; post-fix #46088039996 and PR-context #46088068874; PostgreSQL/Memgraph 208/208.
-- F1.83 / PR #331 / issue #330: notification-list rows and unread count share transaction-scoped membership revalidation. Pre-fix #46096142316; post-fix #46096571899 and PR-context #46096909826; 208/208.
-- F1.84 / PR #333 / issue #332: block-list GET revalidates membership before selecting retained block rows and blocked-user details. Pre-fix #46097362828; post-fix #46099827506 and PR-context #46100137036; 208/208.
-- F1.85 / PR #335 / issue #334: profile GET revalidates membership in the same transaction as the profile SELECT. Pre-fix #46102097846; post-fix #46102459374 and PR-context #46102801546; 208/208.
-- Each post-fix PR workflow passed Node 22/24 1,149/1,149 tests each, EnginEx 94/94, browser smoke 9/9 and CodeQL; npm audit reported zero vulnerabilities. PR-event signed attestations are skipped by design. These candidates are not yet part of main and do not update exact-main attestation.
-- PRs #329, #331, #333 and #335 remain open pending independent review. Independent tenant review #14 and platform assessment #25 remain separate production gates; parent #124 remains open.
-- No migration, dependency/lockfile, public response-shape or SemVer change in these candidates. No version bump, tag, release, publication, deployment or production promotion is authorized.
+- F1.82 #329/#328 friendship list; F1.83 #331/#330 notifications/unread count; F1.84 #333/#332 block list; F1.85 #335/#334 profile GET.
+- F1.86 #339/#338 document-version metadata; F1.87 #341/#340 commerce orders; F1.88 #343/#342 cloud connections; F1.86 (second issue label) #346/#345 community feed; F1.89 #352/#344 firewall rules; F1.90 #349/#348 group list; F1.91 #354/#353 paid-membership listing.
+- Candidate pre-fix/post-fix workflows and hosted integration outcomes are recorded in RELEASE-EVIDENCE.md. All post-fix candidate suites passed 208/208 hosted PostgreSQL/Memgraph; Node 22/24, EnginEx 94/94, browser 9/9, CodeQL and npm audit passed.
+- F1.88 pre-fix leak is not confirmed: earlier attempts timed out before target execution. Corrected live TAP aggregation and target post-fix verification passed 208/208 across 39 serialized files.
+- All runtime PRs remain open. No APPROVED independent review is recorded; PR-event signed attestations are skipped by policy, and exact-main attestation remains required after merge.
+- Duplicate trackers #337/#351 map to #338/#348. PR #350 is canonical; #336/#347 are superseded.
+- No candidate schema/migration, dependency/lockfile, public API response shape or SemVer change. No tag, release, publication, deployment or production promotion is authorized.
 
 
 ### F1.79 merged — community profile write authorization revalidation (27 November 2026; PR #319)
