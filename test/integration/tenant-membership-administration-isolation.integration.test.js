@@ -304,6 +304,72 @@ test(
       assert.deepEqual(audit.rows[0].details, {});
     });
 
+    await t.test('site creation cannot commit after its only existing site-owner membership is revoked', async () => {
+      const suffix = randomUUID().replace(/-/g, '');
+      const siteSlug = 'tenant-create-revoke-' + suffix.slice(0, 12);
+      const requestId = 'site-create-revoke-' + suffix.slice(0, 20);
+      const revocationClient = await pool.connect();
+      let createSettled = false;
+      let lockWaiterCount = 0;
+      let createOutcomePromise;
+
+      try {
+        await revocationClient.query('BEGIN');
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteA]);
+        await revocationClient.query(
+          'DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2 RETURNING user_id',
+          [siteA, actorA.id],
+        );
+
+        createOutcomePromise = identity.createSite({
+          actorId: actorA.id,
+          slug: siteSlug,
+          name: 'Revoked Owner Must Not Create Site',
+          requestId,
+        }).then(
+          site => {
+            if (site?.id) siteIds.push(site.id);
+            return { site };
+          },
+          error => ({ error }),
+        ).finally(() => {
+          createSettled = true;
+        });
+
+        const deadline = Date.now() + 5_000;
+        while (Date.now() < deadline && !createSettled) {
+          const waiting = await pool.query("SELECT count(*)::integer AS count FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE 'SELECT m.site_id FROM site_memberships m JOIN roles r%' AND query ILIKE '%FOR SHARE OF m, r, u%'");
+          lockWaiterCount = waiting.rows[0].count;
+          if (lockWaiterCount > 0) break;
+          await new Promise(resolve => setTimeout(resolve, 25));
+        }
+
+        await revocationClient.query('COMMIT');
+        const outcome = await createOutcomePromise;
+
+        assert.ok(lockWaiterCount > 0, 'site creation must wait for the in-flight owner-membership deletion');
+        assert.ok(outcome.error, 'site creation must be rejected after the last qualifying owner membership is removed');
+        assert.equal(outcome.error.statusCode, 403);
+        assert.equal(outcome.error.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
+
+        const [createdSite, createdMembership, createdAudit] = await Promise.all([
+          pool.query('SELECT id FROM sites WHERE slug=$1', [siteSlug]),
+          pool.query("SELECT m.user_id FROM site_memberships m JOIN sites s ON s.id=m.site_id WHERE s.slug=$1", [siteSlug]),
+          pool.query("SELECT id FROM audit_events WHERE action='site.created' AND request_id=$1", [requestId]),
+        ]);
+        assert.equal(createdSite.rowCount, 0, 'revoked site creation must leave no site row');
+        assert.equal(createdMembership.rowCount, 0, 'revoked site creation must leave no owner membership');
+        assert.equal(createdAudit.rowCount, 0, 'revoked site creation must leave no audit side effect');
+      } finally {
+        await revocationClient.query('ROLLBACK').catch(() => {});
+        revocationClient.release();
+        await pool.query(
+          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT (site_id,user_id) DO NOTHING',
+          [siteA, actorA.id, roleIds.get('site-owner')],
+        ).catch(() => {});
+      }
+    });
+
     await t.test('site design-system update rolls back when its correlated audit insert fails', async () => {
       const suffix = randomUUID().replace(/-/g, '');
       const requestId = 'design-system-audit-' + suffix.slice(0, 24);
