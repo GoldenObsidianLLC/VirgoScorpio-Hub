@@ -14,7 +14,7 @@
 3. Execute load/soak, fault injection, backup/restore and recovery drills #24.
 4. Finalize scope/provider approval #13, operations/runbooks/release ownership #26 and governance controls #32.
 5. Continue scanner-fingerprint triage #234/#235/#277 with source-bound evidence and explicit dispositions. Keep feature development secondary to these gates.
-6. The preserve-and-restore conversation contract is approved under #124: site removal revokes access only while membership is absent; conversation membership, history and message notifications remain; re-adding restores access. A focused two-site PostgreSQL regression now covers the lifecycle. Keep runtime behavior unchanged unless hosted regression evidence disproves the approved contract.
+6. The preserve-and-restore conversation contract is approved under #124: site removal revokes access only while membership is absent; conversation membership, history and message notifications remain; re-adding restores access. The PR #361 two-site PostgreSQL regression also verifies that a pre-removal notification keeps its original `read_at`, notification-read mutation is denied during the membership gap, and a notification created during absence remains unread after rejoin. The expanded assertions require a new hosted PostgreSQL run with zero skips; earlier #46341158569/#46341164758 evidence is historical to the original test version. Keep runtime behavior unchanged unless the current hosted regression disproves the approved contract.
 
 ### Historical pre-merge integration candidate snapshot — F1.82–F1.91 (superseded by PR #355)
 

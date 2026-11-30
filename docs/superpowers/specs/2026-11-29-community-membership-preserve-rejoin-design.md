@@ -14,7 +14,9 @@ Make the approved lifecycle of site membership and community conversation partic
 
 - Prove, against real PostgreSQL, that a non-left direct-conversation participant remains a message-notification recipient while temporarily absent from the site.
 - Prove that the absent user cannot read the site's conversations, messages, or notification inbox during the membership gap.
-- Prove that re-adding the user restores access to the same conversation, messages, and persisted notification.
+- Prove that a notification marked read before removal keeps its original `read_at` timestamp after rejoin, while a message notification created during absence remains unread.
+- Prove that the absent user cannot invoke the notification-read endpoint during the membership gap.
+- Prove that re-adding the user restores access to the same conversation, messages, and persisted notifications.
 - Prove that unrelated Site B membership, conversation, message, participant, and notification state remains unchanged.
 - Document the policy alongside the existing F1.75 authorization invariants and current development/release status.
 
@@ -31,8 +33,9 @@ Make the approved lifecycle of site membership and community conversation partic
 2. Site-member removal revokes access to that site. Existing conversation-member rows remain unchanged.
 3. Messages created by an authorized sender continue to produce `community.message.new` notification rows for each non-left conversation participant, even if a recipient is temporarily not a site member.
 4. While the recipient has no active site membership, conversation, message, and notification inbox reads fail closed through the existing site-membership authorization.
-5. Re-adding the user restores access to the retained conversation membership, message history, and unread/read notification rows created during the absence.
-6. The policy is site-scoped. It must not change any other site's state.
+5. Re-adding the user restores access to the retained conversation membership, message history, and all persisted notifications. A notification read before removal retains its original `read_at`; a notification created during absence remains unread until explicitly read after rejoin.
+6. While membership is absent, the notification-read endpoint rejects attempts to change a retained notification's read state.
+7. The policy is site-scoped. It must not change any other site's state.
 
 ## Approaches considered
 

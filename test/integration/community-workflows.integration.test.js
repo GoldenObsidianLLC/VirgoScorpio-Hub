@@ -967,6 +967,44 @@ test(
     assert.equal(conversationAResponse.statusCode, 201);
     const conversationA = conversationAResponse.payload.conversation.id;
 
+    const baselineMessage = await invoke({
+      pool,
+      siteId: siteA,
+      user: alice,
+      method: 'POST',
+      pathname: '/api/v1/sites/' + siteA + '/community/conversations/' + conversationA + '/messages',
+      body: { body: 'Created before the recipient is temporarily off-site.' },
+    });
+    assert.equal(baselineMessage.statusCode, 201);
+    const baselineMessageId = baselineMessage.payload.message.id;
+    const baselineMessageNotification = await pool.query(
+      "SELECT id,read_at FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND notification_type='community.message.new' AND payload->>'messageId'=$3",
+      [siteA, bob.id, baselineMessageId],
+    );
+    assert.equal(baselineMessageNotification.rowCount, 1);
+    const baselineNotificationId = baselineMessageNotification.rows[0].id;
+    assert.equal(baselineMessageNotification.rows[0].read_at, null);
+
+    const markBaselineNotificationRead = await invoke({
+      pool,
+      siteId: siteA,
+      user: bob,
+      method: 'POST',
+      pathname: '/api/v1/sites/' + siteA + '/community/notifications/' + baselineNotificationId + '/read',
+    });
+    assert.equal(markBaselineNotificationRead.statusCode, 200);
+    assert.equal(markBaselineNotificationRead.payload.notification.id, baselineNotificationId);
+    assert.ok(markBaselineNotificationRead.payload.notification.read_at);
+    const baselineReadAt = new Date(markBaselineNotificationRead.payload.notification.read_at);
+    assert.ok(Number.isFinite(baselineReadAt.getTime()), 'the baseline notification must have a valid read timestamp');
+
+    const persistedReadBaseline = await pool.query(
+      'SELECT read_at FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND id=$3',
+      [siteA, bob.id, baselineNotificationId],
+    );
+    assert.equal(persistedReadBaseline.rowCount, 1);
+    assert.equal(persistedReadBaseline.rows[0].read_at.toISOString(), baselineReadAt.toISOString());
+
     const conversationBResponse = await invoke({
       pool,
       siteId: siteB,
@@ -1079,6 +1117,28 @@ test(
       );
     }
 
+    await assert.rejects(
+      invoke({
+        pool,
+        siteId: siteA,
+        user: bob,
+        method: 'POST',
+        pathname: '/api/v1/sites/' + siteA + '/community/notifications/' + baselineNotificationId + '/read',
+      }),
+      error => error.statusCode === 403 && error.code === 'ERR_VIRGOSCORPIO_HUB_SITE_ACCESS',
+      'a removed member must not mark a retained notification as read while site access is absent',
+    );
+    const unchangedReadBaseline = await pool.query(
+      'SELECT read_at FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND id=$3',
+      [siteA, bob.id, baselineNotificationId],
+    );
+    assert.equal(unchangedReadBaseline.rowCount, 1);
+    assert.equal(
+      unchangedReadBaseline.rows[0].read_at.toISOString(),
+      baselineReadAt.toISOString(),
+      'the previously-read notification timestamp must remain unchanged during the membership gap',
+    );
+
     const siteBWhileAbsent = await invoke({
       pool,
       siteId: siteB,
@@ -1143,6 +1203,16 @@ test(
       pathname: '/api/v1/sites/' + siteA + '/community/notifications',
     });
     assert.equal(restoredInbox.statusCode, 200);
+    const restoredReadNotification = restoredInbox.payload.notifications.find(
+      notification => notification.id === baselineNotificationId,
+    );
+    assert.ok(restoredReadNotification, 'rejoining must restore access to the previously-read notification');
+    assert.equal(
+      new Date(restoredReadNotification.read_at).toISOString(),
+      baselineReadAt.toISOString(),
+      'the previously-read notification must retain its original read timestamp after rejoin',
+    );
+
     const restoredNotification = restoredInbox.payload.notifications.find(notification => notification.id === notificationId);
     assert.ok(restoredNotification, 'rejoining must restore access to the exact notification created during absence');
     assert.equal(restoredNotification.notification_type, 'community.message.new');

@@ -25,7 +25,7 @@
 2. **Access denial while absent:** Site A conversation, message, and notification inbox reads are denied, despite retained conversation membership and persisted notifications.
 3. **Rejoin restoration:** the same conversation-member row, message, and notification remain available after site membership is restored; no duplicate history or replacement notification is created.
 4. **Cross-site isolation:** Site B memberships, conversations, participants, messages, and notifications match the exact pre-scenario snapshot.
-5. **Read-state preservation:** notification/read markers are not mutated while the recipient is absent; the retained notification is still unread on rejoin until the user explicitly reads it.
+5. **Read-state preservation:** a notification read before removal retains its original `read_at` timestamp; attempts to mark it read while absent are denied; a message notification created during absence remains unread after rejoin.
 
 ---
 
@@ -52,7 +52,7 @@ Capture a stable Site B snapshot of `site_memberships`, `social_conversations`, 
 
 While absent, assert Site A conversation-list, message-list, and notification-inbox reads reject with the existing `ERR_VIRGOSCORPIO_HUB_SITE_ACCESS` / 403 preflight result. Assert the user's Site B conversation-list positive control still succeeds. Re-add the Site A membership; assert the original conversation and message are readable and the exact persisted notification is present and still unread. Compare the Site B snapshot byte-for-byte/deep-equal with its initial ordered result.
 
-Use a unique slug/email per test and register cleanup with `t.after`. Do not make runtime edits.
+Before removal, create a Site A message notification for Bob and mark it read through the existing notification-read route. Record its persisted `read_at`; while Bob is absent, assert the same read route is denied and the timestamp is unchanged. After re-add, assert the original timestamp is preserved while the message notification created during absence remains unread. Use a unique slug/email per test and register cleanup with `t.after`. Do not make runtime edits.
 
 - [x] **Step 2: Run the focused integration test to establish current behavior**
 

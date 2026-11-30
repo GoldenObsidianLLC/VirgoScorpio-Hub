@@ -46,7 +46,9 @@ A dedicated test was added to `test/integration/community-workflows.integration.
 It uses the real identity-service member removal/re-add operations and the existing API-context/invoke test helpers. It establishes direct conversations in Site A and Site B, snapshots Site B, removes the Site A recipient, creates a message while they are absent, and asserts:
 
 - the non-left conversation-member record remains with its original join time and read marker;
-- exactly one `community.message.new` notification is persisted for the absent recipient and references the new message;
+- a Site A message notification marked read before removal retains its exact original `read_at` timestamp;
+- attempts to mark that retained notification as read while site membership is absent are denied;
+- exactly one `community.message.new` notification is persisted for the absent recipient and references the new message; it remains unread after rejoin;
 - Site A conversation, message, and notification inbox reads are denied while the recipient is absent;
 - the recipient retains Site B conversation access;
 - after re-add, the original Site A conversation, message, and exact persisted unread notification are accessible again;
@@ -56,17 +58,17 @@ It uses the real identity-service member removal/re-add operations and the exist
 
 - `node --check test/integration/community-workflows.integration.test.js`: **PASS**.
 - `node scripts/verify.js`: **PASS** — 241 required paths verified and 319 JavaScript files syntax-checked.
-- `node --test --test-concurrency=1 test/*.test.js`: **1,162 tests; 1,159 passed; 0 failed; 3 platform-specific skips** (106,485.8 ms).
+- `node --test --test-concurrency=1 test/*.test.js`: **1,162 tests; 1,159 passed; 0 failed; 3 platform-specific skips** on Node.js 26.12.1 (97,107.7 ms; follow-up run after the additional assertions).
 - `node --test --test-concurrency=1 test/community-workflows.test.js`: **21/21 passed**.
 - The regression asserts that the original conversation-member row's `joined_at`, `left_at`, and `last_read_at` remain unchanged after rejoin.
 - `node --test --test-concurrency=1 test/integration/community-workflows.integration.test.js`: **2 database-backed tests skipped by the file's existing live-PostgreSQL opt-in guard**; 0 failures. This is not a live database pass.
 - `node scripts/generate-tenant-isolation-route-inventory.js` completed and `node scripts/generate-tenant-isolation-route-inventory.js --check` passed — 28 families, 80 route patterns, 22 source files and 61 referenced test files.
-- Relative Markdown link validation: **202 links across 10 changed Markdown files; 0 broken targets**.
+- Original PR validation checked **202 links across 10 changed Markdown files; 0 broken targets**. The 30 November follow-up rechecked **81 relative links across the seven currently changed Markdown files; 0 broken targets**.
 - `git diff --check`: **PASS**.
 - The `npm` executable was blocked by the connected computer's local command policy (`COMMAND_NOT_ALLOWED`). The underlying verification and unit-test commands from `npm run check` were executed directly with `node`; no permission settings were changed.
 - Local `DATABASE_URL`, `TEST_DATABASE_URL`, and `VIRGOSCORPIO_HUB_RUN_POSTGRES_INTEGRATION=true` are not configured in this environment. The live integration file is therefore skipped locally; no local live-database pass is claimed.
 - Corrected code-bearing candidate commit: `0755885aa1a33df9862695314b6dec5c4ac82508`. The first hosted candidate run identified a fixture-only issue (spaces in generated e-mail local-parts); the fixture now normalizes labels to lowercase alphanumeric/hyphen local-parts. No runtime behavior changed.
-- Exact-head push workflow [#46341158569](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46341158569) and PR-context workflow [#46341164758](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46341164758) both passed all applicable jobs on that code-bearing SHA. The PostgreSQL/Memgraph job ran **219 tests across 39 serialized files with zero skips**. In `community-workflows.integration.test.js`, both tests passed (2/2, zero skips), including the new preserve/rejoin regression. The test output explicitly records `ok 2 - site membership removal preserves conversation history and message notifications until rejoin`.
+- Historical exact-head push workflow [#46341158569](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46341158569) and PR-context workflow [#46341164758](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46341164758) passed all applicable jobs on the original code-bearing SHA `0755885aa1a33df9862695314b6dec5c4ac82508`. That run executed the original preserve/rejoin assertions (2/2 community tests; 219/219 PostgreSQL/Memgraph tests, zero skips). The current follow-up additionally exercises pre-existing read-state preservation and denial of notification-read mutation during the membership gap; its new exact-head CI result must be recorded separately and must not be attributed to those historical runs.
 - Both Node 22.23.4 and Node 24.22.1 unit/security/dependency jobs passed; Node 22 reported 1,162/1,162 tests with zero skips. Browser/editor/accessibility smoke, CodeQL, and candidate evidence consolidation passed. Branch/PR dependency-lockfile/SBOM attestation was skipped as designed for non-mainline events; this is not mainline attestation evidence.
 - The base mainline's exact-source workflow [#46317875132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46317875132) remains the separate 7/7 evidence for docs-only main PR #360. The application/readiness evidence for PR #359 remains bound to [#46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998).
 
