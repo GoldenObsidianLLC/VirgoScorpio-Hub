@@ -1,4 +1,4 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (29 November 2026 America/Chicago; current docs-only main `c162bb9d930987d960d222c2f19eaa5b71445cfa`; application evidence baseline `1d576793e4d00037cfef9b014a97ee06771a5a42); latest exact-main run #46317875132)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (29 November 2026 America/Chicago; current docs-only main `c162bb9d930987d960d222c2f19eaa5b71445cfa`; application evidence baseline `1d576793e4d00037cfef9b014a97ee06771a5a42`; latest exact-main run #46317875132)
 
 ## Current repository mainline — PR #360 docs-only merge; application readiness remains bound to PR #359
 
