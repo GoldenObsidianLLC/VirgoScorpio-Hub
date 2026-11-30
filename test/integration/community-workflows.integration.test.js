@@ -927,7 +927,8 @@ test(
     assert.ok(roles.get('editor'), 'the editor role must be seeded');
 
     async function createUser(label) {
-      const email = 'membership-preserve-' + label.toLowerCase() + '-' + randomUUID() + '@example.test';
+      const emailLocalPart = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const email = 'membership-preserve-' + emailLocalPart + '-' + randomUUID() + '@example.test';
       const result = await pool.query(
         "INSERT INTO users(email,display_name,status) VALUES($1,$2,'active') RETURNING id,email,display_name",
         [email, label],
