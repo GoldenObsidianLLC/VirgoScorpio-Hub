@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { createPostgresPool } = require('../../packages/db/src/postgres-store');
+const { createIdentityService } = require('../../packages/auth/src/service');
 const { handlePlatformRoute } = require('../../apps/api/src/platform-routes');
 
 const enabled = Boolean(process.env.DATABASE_URL && process.env.VIRGOSCORPIO_HUB_RUN_POSTGRES_INTEGRATION === 'true');
@@ -884,3 +885,345 @@ test('community direct messages, blocks, reports, notifications, and moderation 
   );
   assert.equal(unchangedModerationAudit.rows[0].count, 1);
 });
+
+test(
+  'site membership removal preserves conversation history and message notifications until rejoin',
+  { skip: !enabled },
+  async t => {
+    const pool = createPostgresPool({ ...process.env, DATABASE_POOL_MAX: '8' });
+    const siteIds = [];
+    const userIds = [];
+
+    t.after(async () => {
+      if (siteIds.length) {
+        await pool.query('DELETE FROM sites WHERE id=ANY($1::uuid[])', [siteIds]).catch(() => {});
+      }
+      if (userIds.length) {
+        await pool.query('DELETE FROM auth_sessions WHERE user_id=ANY($1::uuid[])', [userIds]).catch(() => {});
+        await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [userIds]).catch(() => {});
+      }
+      await pool.end();
+    });
+
+    const siteAResult = await pool.query(
+      'INSERT INTO sites(slug,name) VALUES($1,$2) RETURNING id',
+      ['membership-preserve-a-' + randomUUID().slice(0, 10), 'Membership Preserve Site A'],
+    );
+    const siteA = siteAResult.rows[0].id;
+    siteIds.push(siteA);
+
+    const siteBResult = await pool.query(
+      'INSERT INTO sites(slug,name) VALUES($1,$2) RETURNING id',
+      ['membership-preserve-b-' + randomUUID().slice(0, 10), 'Membership Preserve Site B'],
+    );
+    const siteB = siteBResult.rows[0].id;
+    siteIds.push(siteB);
+
+    const rolesResult = await pool.query(
+      "SELECT id,slug FROM roles WHERE slug IN ('site-owner','editor')",
+    );
+    const roles = new Map(rolesResult.rows.map(role => [role.slug, role.id]));
+    assert.ok(roles.get('site-owner'), 'the site-owner role must be seeded');
+    assert.ok(roles.get('editor'), 'the editor role must be seeded');
+
+    async function createUser(label) {
+      const emailLocalPart = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const email = 'membership-preserve-' + emailLocalPart + '-' + randomUUID() + '@example.test';
+      const result = await pool.query(
+        "INSERT INTO users(email,display_name,status) VALUES($1,$2,'active') RETURNING id,email,display_name",
+        [email, label],
+      );
+      userIds.push(result.rows[0].id);
+      return {
+        id: result.rows[0].id,
+        email: result.rows[0].email,
+        displayName: result.rows[0].display_name,
+      };
+    }
+
+    const owner = await createUser('Site Owner');
+    const alice = await createUser('Conversation Sender');
+    const bob = await createUser('Conversation Recipient');
+
+    await pool.query(
+      'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3),($1,$4,$5),($1,$6,$5),($7,$2,$3),($7,$4,$5),($7,$6,$5)',
+      [siteA, owner.id, roles.get('site-owner'), alice.id, roles.get('editor'), bob.id, siteB],
+    );
+
+    const identity = createIdentityService({
+      pool,
+      env: { ...process.env, NODE_ENV: 'test' },
+      onAuthorizationChange: async () => {},
+    });
+
+    const conversationAResponse = await invoke({
+      pool,
+      siteId: siteA,
+      user: alice,
+      method: 'POST',
+      pathname: '/api/v1/sites/' + siteA + '/community/conversations',
+      body: { recipientId: bob.id },
+    });
+    assert.equal(conversationAResponse.statusCode, 201);
+    const conversationA = conversationAResponse.payload.conversation.id;
+
+    const baselineMessage = await invoke({
+      pool,
+      siteId: siteA,
+      user: alice,
+      method: 'POST',
+      pathname: '/api/v1/sites/' + siteA + '/community/conversations/' + conversationA + '/messages',
+      body: { body: 'Created before the recipient is temporarily off-site.' },
+    });
+    assert.equal(baselineMessage.statusCode, 201);
+    const baselineMessageId = baselineMessage.payload.message.id;
+    const baselineMessageNotification = await pool.query(
+      "SELECT id,read_at FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND notification_type='community.message.new' AND payload->>'messageId'=$3",
+      [siteA, bob.id, baselineMessageId],
+    );
+    assert.equal(baselineMessageNotification.rowCount, 1);
+    const baselineNotificationId = baselineMessageNotification.rows[0].id;
+    assert.equal(baselineMessageNotification.rows[0].read_at, null);
+
+    const markBaselineNotificationRead = await invoke({
+      pool,
+      siteId: siteA,
+      user: bob,
+      method: 'POST',
+      pathname: '/api/v1/sites/' + siteA + '/community/notifications/' + baselineNotificationId + '/read',
+    });
+    assert.equal(markBaselineNotificationRead.statusCode, 200);
+    assert.equal(markBaselineNotificationRead.payload.notification.id, baselineNotificationId);
+    assert.ok(markBaselineNotificationRead.payload.notification.read_at);
+    const baselineReadAt = new Date(markBaselineNotificationRead.payload.notification.read_at);
+    assert.ok(Number.isFinite(baselineReadAt.getTime()), 'the baseline notification must have a valid read timestamp');
+
+    const persistedReadBaseline = await pool.query(
+      'SELECT read_at FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND id=$3',
+      [siteA, bob.id, baselineNotificationId],
+    );
+    assert.equal(persistedReadBaseline.rowCount, 1);
+    assert.equal(persistedReadBaseline.rows[0].read_at.toISOString(), baselineReadAt.toISOString());
+
+    const conversationBResponse = await invoke({
+      pool,
+      siteId: siteB,
+      user: alice,
+      method: 'POST',
+      pathname: '/api/v1/sites/' + siteB + '/community/conversations',
+      body: { recipientId: bob.id },
+    });
+    assert.equal(conversationBResponse.statusCode, 201);
+    const conversationB = conversationBResponse.payload.conversation.id;
+
+    const siteBMessage = await invoke({
+      pool,
+      siteId: siteB,
+      user: alice,
+      method: 'POST',
+      pathname: '/api/v1/sites/' + siteB + '/community/conversations/' + conversationB + '/messages',
+      body: { body: 'Site B positive-control message.' },
+    });
+    assert.equal(siteBMessage.statusCode, 201);
+
+    async function snapshotSite(siteId) {
+      const queries = {
+        memberships: [
+          'SELECT site_id,user_id,role_id,created_at FROM site_memberships WHERE site_id=$1 ORDER BY user_id,role_id',
+        ],
+        conversations: [
+          'SELECT id,site_id,conversation_type,group_id,created_by,created_at,updated_at FROM social_conversations WHERE site_id=$1 ORDER BY id',
+        ],
+        conversationMembers: [
+          'SELECT conversation_id,site_id,user_id,joined_at,left_at,last_read_at FROM social_conversation_members WHERE site_id=$1 ORDER BY conversation_id,user_id',
+        ],
+        messages: [
+          'SELECT id,site_id,conversation_id,sender_id,body,status,created_at,updated_at,deleted_at FROM social_messages WHERE site_id=$1 ORDER BY id',
+        ],
+        notifications: [
+          'SELECT id,site_id,user_id,notification_type,payload,read_at,created_at FROM social_notifications WHERE site_id=$1 ORDER BY id',
+        ],
+        auditEvents: [
+          'SELECT id,site_id,actor_id,action,target_type,target_id,result,request_id,details,created_at FROM audit_events WHERE site_id=$1 ORDER BY id',
+        ],
+      };
+      const snapshot = {};
+      for (const [name, [sql]] of Object.entries(queries)) {
+        snapshot[name] = (await pool.query(sql, [siteId])).rows;
+      }
+      return snapshot;
+    }
+
+    const siteBSnapshotBefore = await snapshotSite(siteB);
+    const originalConversationMember = await pool.query(
+      'SELECT joined_at,left_at,last_read_at FROM social_conversation_members WHERE site_id=$1 AND conversation_id=$2 AND user_id=$3',
+      [siteA, conversationA, bob.id],
+    );
+    assert.equal(originalConversationMember.rowCount, 1);
+    assert.equal(originalConversationMember.rows[0].left_at, null);
+
+    await identity.removeMember({ siteId: siteA, userId: bob.id, actorId: owner.id });
+    const removedSiteMembership = await pool.query(
+      'SELECT user_id FROM site_memberships WHERE site_id=$1 AND user_id=$2',
+      [siteA, bob.id],
+    );
+    assert.equal(removedSiteMembership.rowCount, 0);
+
+    const messageDuringAbsence = await invoke({
+      pool,
+      siteId: siteA,
+      user: alice,
+      method: 'POST',
+      pathname: '/api/v1/sites/' + siteA + '/community/conversations/' + conversationA + '/messages',
+      body: { body: 'Created while the recipient is temporarily off-site.' },
+    });
+    assert.equal(messageDuringAbsence.statusCode, 201);
+    const messageId = messageDuringAbsence.payload.message.id;
+
+    const preservedParticipant = await pool.query(
+      'SELECT joined_at,left_at,last_read_at FROM social_conversation_members WHERE site_id=$1 AND conversation_id=$2 AND user_id=$3',
+      [siteA, conversationA, bob.id],
+    );
+    assert.equal(preservedParticipant.rowCount, 1);
+    assert.equal(preservedParticipant.rows[0].joined_at.toISOString(), originalConversationMember.rows[0].joined_at.toISOString());
+    assert.equal(preservedParticipant.rows[0].left_at, null);
+    assert.equal(
+      preservedParticipant.rows[0].last_read_at?.toISOString() ?? null,
+      originalConversationMember.rows[0].last_read_at?.toISOString() ?? null,
+    );
+
+    const persistedMessageNotifications = await pool.query(
+      "SELECT id,user_id,notification_type,payload,read_at FROM social_notifications WHERE site_id=$1 AND notification_type='community.message.new' AND payload->>'messageId'=$2 ORDER BY user_id",
+      [siteA, messageId],
+    );
+    assert.deepEqual(
+      persistedMessageNotifications.rows.map(row => row.user_id),
+      [bob.id],
+      'the non-left recipient must receive exactly one persisted message notification while site membership is absent',
+    );
+    const notificationId = persistedMessageNotifications.rows[0].id;
+    assert.equal(persistedMessageNotifications.rows[0].payload.conversationId, conversationA);
+    assert.equal(persistedMessageNotifications.rows[0].read_at, null);
+
+    for (const pathname of [
+      '/api/v1/sites/' + siteA + '/community/conversations',
+      '/api/v1/sites/' + siteA + '/community/conversations/' + conversationA + '/messages',
+      '/api/v1/sites/' + siteA + '/community/notifications',
+    ]) {
+      await assert.rejects(
+        invoke({ pool, siteId: siteA, user: bob, method: 'GET', pathname }),
+        error => error.statusCode === 403 && error.code === 'ERR_VIRGOSCORPIO_HUB_SITE_ACCESS',
+        'site access must remain denied while the site membership is absent: ' + pathname,
+      );
+    }
+
+    await assert.rejects(
+      invoke({
+        pool,
+        siteId: siteA,
+        user: bob,
+        method: 'POST',
+        pathname: '/api/v1/sites/' + siteA + '/community/notifications/' + baselineNotificationId + '/read',
+      }),
+      error => error.statusCode === 403 && error.code === 'ERR_VIRGOSCORPIO_HUB_SITE_ACCESS',
+      'a removed member must not mark a retained notification as read while site access is absent',
+    );
+    const unchangedReadBaseline = await pool.query(
+      'SELECT read_at FROM social_notifications WHERE site_id=$1 AND user_id=$2 AND id=$3',
+      [siteA, bob.id, baselineNotificationId],
+    );
+    assert.equal(unchangedReadBaseline.rowCount, 1);
+    assert.equal(
+      unchangedReadBaseline.rows[0].read_at.toISOString(),
+      baselineReadAt.toISOString(),
+      'the previously-read notification timestamp must remain unchanged during the membership gap',
+    );
+
+    const siteBWhileAbsent = await invoke({
+      pool,
+      siteId: siteB,
+      user: bob,
+      method: 'GET',
+      pathname: '/api/v1/sites/' + siteB + '/community/conversations',
+    });
+    assert.equal(siteBWhileAbsent.statusCode, 200);
+    assert.ok(
+      siteBWhileAbsent.payload.conversations.some(conversation => conversation.id === conversationB),
+      'the same user must retain independent Site B conversation access',
+    );
+
+    await identity.addMember({
+      siteId: siteA,
+      email: bob.email,
+      roleSlug: 'editor',
+      actorId: owner.id,
+    });
+
+    const restoredConversations = await invoke({
+      pool,
+      siteId: siteA,
+      user: bob,
+      method: 'GET',
+      pathname: '/api/v1/sites/' + siteA + '/community/conversations',
+    });
+    assert.equal(restoredConversations.statusCode, 200);
+    assert.ok(restoredConversations.payload.conversations.some(conversation => conversation.id === conversationA));
+
+    const rejoinedConversationMember = await pool.query(
+      'SELECT joined_at,left_at,last_read_at FROM social_conversation_members WHERE site_id=$1 AND conversation_id=$2 AND user_id=$3',
+      [siteA, conversationA, bob.id],
+    );
+    assert.equal(rejoinedConversationMember.rowCount, 1);
+    assert.equal(rejoinedConversationMember.rows[0].joined_at.toISOString(), originalConversationMember.rows[0].joined_at.toISOString());
+    assert.equal(rejoinedConversationMember.rows[0].left_at, null, 'site rejoin must restore the original non-left conversation participant');
+    assert.equal(
+      rejoinedConversationMember.rows[0].last_read_at?.toISOString() ?? null,
+      originalConversationMember.rows[0].last_read_at?.toISOString() ?? null,
+      'the membership gap must not advance or reset the original conversation read marker',
+    );
+
+    const restoredMessages = await invoke({
+      pool,
+      siteId: siteA,
+      user: bob,
+      method: 'GET',
+      pathname: '/api/v1/sites/' + siteA + '/community/conversations/' + conversationA + '/messages',
+    });
+    assert.equal(restoredMessages.statusCode, 200);
+    assert.ok(
+      restoredMessages.payload.messages.some(message => message.id === messageId && message.body === 'Created while the recipient is temporarily off-site.'),
+      'rejoining must restore access to the original message created during absence',
+    );
+
+    const restoredInbox = await invoke({
+      pool,
+      siteId: siteA,
+      user: bob,
+      method: 'GET',
+      pathname: '/api/v1/sites/' + siteA + '/community/notifications',
+    });
+    assert.equal(restoredInbox.statusCode, 200);
+    const restoredReadNotification = restoredInbox.payload.notifications.find(
+      notification => notification.id === baselineNotificationId,
+    );
+    assert.ok(restoredReadNotification, 'rejoining must restore access to the previously-read notification');
+    assert.equal(
+      new Date(restoredReadNotification.read_at).toISOString(),
+      baselineReadAt.toISOString(),
+      'the previously-read notification must retain its original read timestamp after rejoin',
+    );
+
+    const restoredNotification = restoredInbox.payload.notifications.find(notification => notification.id === notificationId);
+    assert.ok(restoredNotification, 'rejoining must restore access to the exact notification created during absence');
+    assert.equal(restoredNotification.notification_type, 'community.message.new');
+    assert.equal(restoredNotification.payload.messageId, messageId);
+    assert.equal(restoredNotification.payload.conversationId, conversationA);
+    assert.equal(restoredNotification.read_at, null, 'the retained notification remains unread until explicitly read');
+
+    assert.deepEqual(
+      await snapshotSite(siteB),
+      siteBSnapshotBefore,
+      'the Site A membership lifecycle must not mutate Site B memberships, conversations, messages, notifications, or audit history',
+    );
+  },
+);
