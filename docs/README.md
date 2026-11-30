@@ -1,13 +1,14 @@
 # VirgoScorpio Hub Documentation
 
-## Current status and repository assurance — 29 November 2026
+## Current status and repository assurance — 30 November 2026
 
-- **Current main:** `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`. Runtime consolidation [PR #355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/355) merged all twelve F1.82–F1.91 PRs; documentation-only PRs #356 and #357 followed.
-- **Exact-main CI:** [workflow #46306331214](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46306331214) passed 7/7, including Node 22/24 (1,162/1,162 Hub and 94/94 EnginEx tests each), PostgreSQL/Memgraph (218/218, zero skips), 22/22 fresh/idempotent migrations, browser smoke 9/9, CodeQL, signed supply-chain attestations and evidence consolidation.
+- **Current GitHub main:** `c162bb9d930987d960d222c2f19eaa5b71445cfa`, merged through documentation-only PR #360. The runtime integration merge remains PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`.
+- **Latest exact-main CI:** [workflow #46317875132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46317875132) passed 7/7 jobs on the current docs-only main commit, including Node 22/24, PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
+- **Validated application/readiness baseline:** PR #359 at `1d576793e4d00037cfef9b014a97ee06771a5a42`; its exact-main [workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed 7/7 on that source, including hosted PostgreSQL/Memgraph 218/218 with zero skips and both Node matrices. Keep this application evidence source-bound to PR #359; #46317875132 is the later docs-only-main CI run.
 - **Current readiness:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
-- **Current report:** [29 November post-merge CI and release-gate report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md) records the latest main SHA, signed attestations, exact-source evidence and remaining gates.
-- **Historical pre-merge report:** [PR integration and release-gate snapshot](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-PR-Integration-and-Release-Gate-Report.md) records the branch-level reconciliation before #355 merged.
-- **Assessor hand-off:** [tenant/site isolation assessment brief](assessors/TENANT-ISOLATION-ASSESSMENT-BRIEF.md) remains explicitly maintainer-prepared and NOT PERFORMED; GitHub issues #14 and #25 remain open.
+- **Current report:** [29 November post-merge CI and release-gate report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md) records the application baseline, docs-only main progression, evidence lineage and remaining gates.
+- **Assessor hand-off refresh:** [30 November source-bound hand-off report](reports/2026-11-30-VirgoScorpio-Hub-Tenant-Isolation-Assessor-Handoff-Refresh.md) reconciles the assessment brief and engagement-preparation documents with current main and exact-source CI provenance.
+- **Independent assurance:** tenant/site review #14 and broader platform assessment #25 remain OPEN / NOT PERFORMED. The [tenant-isolation assessment brief](assessors/TENANT-ISOLATION-ASSESSMENT-BRIEF.md) and [assessor engagement preparation](assessors/INDEPENDENT-REVIEWER-ENGAGEMENT.md) are hand-off/procurement-preparation materials only, not completed reviews or authorization to engage a reviewer. Issue #32 remains the governing funding/authority gate; no assessor contact, paid engagement, or productive unpaid work is authorized.
 - Package 0.6.2 remains private/unreleased. No release tag, publication, production deployment or promotion is authorized.
 
 ## Start here
@@ -21,6 +22,7 @@
 | Review current exact-SHA CI evidence and production disposition | [Release Evidence](RELEASE-EVIDENCE.md) |
 | Review the historical 0.6.2 gate and mainline CI snapshot as of 9 November | [0.6.2 Release Gate Report â€” 9 November 2026](reports/2026-11-09-VirgoScorpio-Hub-0.6.2-Release-Gate-Report.md) |
 | Review the current F1.20 merge and tenant-isolation pre-review continuation | [Tenant-Isolation and Release Continuation â€” 10 November 2026](reports/2026-11-10-TENANT-ISOLATION-PRE-REVIEW.md) |
+| Prepare the independent tenant/site assessment hand-off (preparation only; no assessment or engagement is authorized) | [Current assessment brief](assessors/TENANT-ISOLATION-ASSESSMENT-BRIEF.md), [engagement preparation](assessors/INDEPENDENT-REVIEWER-ENGAGEMENT.md), and [30 November hand-off refresh](reports/2026-11-30-VirgoScorpio-Hub-Tenant-Isolation-Assessor-Handoff-Refresh.md) |
 | Review the previous mainline production release gate | [0.6.1 Release Gate Report â€” 4 November 2026](reports/2026-11-04-VirgoScorpio-Hub-0.6.1-Release-Gate-Report.md) |
 | Review repository-wide reuse patterns, refactoring changes, and optimization priorities | [Codebase Optimization Review â€” 4 November 2026](CODEBASE-OPTIMIZATION-REVIEW-2026-11-04.md) |
 | Understand the project mission and human-AI symbiosis vision | [VirgoScorpio Hub Manifesto](../VIRGOSCORPIO-HUB-MANIFESTO.md) |
