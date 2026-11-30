@@ -1,57 +1,62 @@
 # Tenant-isolation assessor hand-off refresh — 30 November 2026
 
-**Status:** maintainer documentation refresh only. No independent assessment has been performed, no reviewer has been retained, and no assessment evidence has been created.
+**Status:** maintainer documentation refresh only. PR #361 has merged into current `main`; no independent assessment has been performed, no reviewer has been retained, and no assessment evidence has been created.
 
 ## Purpose and outcome
 
-Refresh the two existing independent-assessor hand-off documents to the exact repository status as of 30 November 2026, make the documentation index consistent, and preserve the distinction between current mainline CI, validated application evidence, and unmerged candidate work.
+Reconcile the source-of-truth documentation and independent-assessor hand-off packet to the exact current mainline after PR #361 merged. Preserve historical evidence lineage and distinguish exact-main CI from independent security review and release acceptance.
 
-This change does not perform or represent an independent security review. It does not contact a vendor or reviewer, authorize outreach, authorize paid or unpaid productive work, create a contract, or create spending authority.
+This documentation work does not perform or represent an independent security review. It does not contact a vendor or reviewer, authorize outreach, authorize paid or productive unpaid work, create a contract or create spending authority.
 
 ## Source and evidence lineage
 
 | Evidence | Revision / result | Boundary |
 |---|---|---|
-| Current GitHub `main` | `c162bb9d930987d960d222c2f19eaa5b71445cfa`, merged via docs-only PR #360 | Current mainline source pointer |
-| Latest exact-main CI | [Workflow #46317875132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46317875132), 7/7 jobs successful | Ran on current docs-only main; includes Node 22/24, PostgreSQL/Memgraph, browser, CodeQL, signed lockfile/SBOM attestation, and evidence consolidation |
-| Validated application/readiness baseline | PR #359, SHA `1d576793e4d00037cfef9b014a97ee06771a5a42`; [workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998), 7/7 jobs successful | Application and live-database totals remain source-bound to this revision |
-| Hosted database result on the application baseline | PostgreSQL/Memgraph 218/218, zero skips; 22/22 fresh and 22/22 idempotent migrations | Do not attribute these application-test totals to the later docs-only main commit |
-| Runtime integration merge | PR #355, SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca` | F1.82–F1.91 tenant-scoped read/list changes |
-| Unmerged community candidate | PR #361 remains OPEN / UNMERGED at `093735a108cd91b2043478965c8eea1e8b94f355` | Not in current main; excluded from the mainline review baseline unless the authorized reviewer and owner explicitly expand scope |
+| Current GitHub `main` | `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through PR #361 | Current source pointer; PR #361 is test/documentation/inventory only |
+| Latest exact-main CI | [Workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471), 7/7 jobs successful | Node 22/24, PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation |
+| Hosted database result on current main | PostgreSQL/Memgraph 219/219 across 39 serialized files, zero skips; 22/22 fresh and 22/22 idempotent migrations | Includes expanded PR #361 community preserve/read-state regression |
+| Node/browser results | Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx tests; browser smoke 9/9 | Exact-main workflow #46478449471 |
+| Canonical readiness | Artifact [#15405988873](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405988873) | 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO |
+| Runtime integration merge | PR #355, `c06d99ae1fc1bc4584be98b650f0119c400f62ca` | F1.82–F1.91 runtime integration; historical runtime baseline |
+| Community preserve/rejoin regression | PR #361 merged at `2b02a06416a4ac538639ab11aeeac99e27259337`; code-bearing head `6279d5a203ec4852ab776cc21828716bb5e84c66` | Test/documentation/inventory only; no runtime change or independent assurance |
 
-PRs #356–#360 are documentation/inventory-only successors to the validated application baseline. PR #360 is the current main merge. This refresh keeps the current docs-only main pointer distinct from the application baseline and runtime integration merge. It also records PR #361 separately so that a reviewer does not mistake an unmerged maintainer candidate for mainline code.
+Both full and production npm audit scopes reported zero vulnerabilities. CycloneDX 1.5 contains 200 components / 201 dependency records. Signed lockfile/SBOM attestation passed on main. PR #359 application baseline SHA `1d576793e4d00037cfef9b014a97ee06771a5a42` and workflow #46315551998 remain historical source-specific evidence. Do not attribute historical artifact totals to another SHA.
 
 ## Maintainer inventory
 
-The current mainline inventory remains generated by `scripts/generate-tenant-isolation-route-inventory.js` and is retained at `artifacts/security/tenant-isolation-route-inventory.json`.
+Current generated inventory: `artifacts/security/tenant-isolation-route-inventory.json`; generator: `scripts/generate-tenant-isolation-route-inventory.js`.
 
 - 28 route/flow families
 - 80 route patterns
 - 22 implementation source files
 - 61 referenced test files
 - Source-tree SHA-256: `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d`
-- Test-tree SHA-256: `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e`
+- Test-tree SHA-256: `bc11c56a023aeb4f948c904175872c839f4740b7674504a29c349d47cd3611a4`
 
-This is curated maintainer navigation metadata. It is not an independent route enumeration, proof of exhaustive coverage, a security finding disposition, or reviewer evidence. A future reviewer must independently enumerate the in-scope surface and regenerate/verify the inventory against the exact clean checkout they actually review.
+This is curated maintainer navigation metadata. It is not an independent route enumeration, proof of exhaustive coverage, security finding disposition or reviewer evidence. A future reviewer must independently enumerate the in-scope surface and regenerate/verify the inventory against the exact clean checkout they actually review.
 
 ## Gate and authorization boundary
 
 - Issue [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14), independent tenant/site isolation review: OPEN / NOT PERFORMED.
 - Issue [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25), independent platform security assessment: OPEN / NOT PERFORMED.
-- Issue [#32](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/32), funding and governance: OPEN. The company has no approved reserve or transaction-specific authority for assessor/vendor spending or productive unpaid work. The proposed governance resolution is a draft and has not been adopted; the requested no-cost market-discovery / non-binding-quote authorization is not recorded as approved.
+- Issue [#23](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/23), qualified dependency/license review: OPEN / PARTIAL.
+- Issue [#32](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/32), funding and governance: OPEN. No approved reserve or transaction-specific authority exists for assessor/vendor spending or productive unpaid work. The proposed governance resolution is a draft; no-cost market-discovery/non-binding-quote authorization is not recorded as approved.
 
-Accordingly, this documentation work does not initiate outreach, quote requests, an assessment, or reviewer engagement. No one should begin assessment work or receive access on the assumption that this hand-off is an authorization. Any later engagement requires the approvals, funding, scope, conflict checks, statement of work, and rules of engagement described in the existing engagement brief and governance issue.
+This documentation work does not initiate outreach, quote requests, an assessment or reviewer engagement. No one should begin assessment work or receive access on the assumption that this hand-off is authorization. Any later engagement requires appropriate approvals, funding, scope, conflict checks, statement of work and rules of engagement.
 
-Do not create or populate `artifacts/evidence/tenant-isolation-review.json`, mark either independent gate passed, or close #14/#25 based on maintainer documentation, source tracing, inventory generation, or CI. At a future authorized start, the reviewer and project owner must explicitly select the commit, branch, environment and exclusions, and the reviewer must record the exact clean SHA they actually assessed.
+Do not create or populate `artifacts/evidence/tenant-isolation-review.json`, mark either independent gate passed, or close #14/#25 based on maintainer documentation, source tracing, inventory generation or CI. At a future authorized start, the reviewer and project owner must explicitly select the commit, branch, environment and exclusions; the reviewer must record the exact clean SHA actually assessed.
 
 ## Documentation updated
 
-- `docs/assessors/TENANT-ISOLATION-ASSESSMENT-BRIEF.md`: current main, CI, application-baseline provenance, inventory digests, open PR #361 exclusion, and independent-review/funding boundaries.
-- `docs/assessors/INDEPENDENT-REVIEWER-ENGAGEMENT.md`: latest mainline and application-baseline evidence; future assessment pin remains to be confirmed at an authorized engagement start.
-- `docs/README.md`: current status, evidence lineage, assessor packet links, and this refresh report.
+- `README.md` and `docs/README.md`: current main and exact-main evidence pointers.
+- `CHANGELOG.md`: post-merge current status; prior 29 November snapshot retained as historical.
+- `docs/ROADMAP.md`: current engineering/release status and next work under #124.
+- `docs/RELEASE_READINESS.md` and `docs/RELEASE-EVIDENCE.md`: exact-source post-merge results, signed attestation and current readiness decision.
+- Assessor brief and engagement preparation: current source pin, CI, inventory digests and no-outreach/no-spend boundaries.
+- This report and the release-gate reconciliation report: refreshed source/evidence lineage and authorization controls.
 
-The roadmap, generated inventory, release-readiness report, changelog, runtime source, tests, schemas, migrations, dependency manifests, lockfile and API contracts are intentionally unchanged. This avoids overlap with PR #361 and does not alter architecture or implementation behavior.
+No runtime source, tests, schemas, migrations, dependencies, lockfile, generated inventory or public API contracts are changed by this documentation follow-up. PR #361 supplies the separately merged test-only change.
 
 ## Release and SemVer
 
-Package `0.6.2` remains private and unreleased. No package-version or SemVer change, tag, publication, deployment, production promotion, or production-readiness claim is introduced. Current readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, with `readyForProduction=false`; production remains NO-GO / NOT_PRODUCTION_CERTIFIED.
+Package `0.6.2` remains private and unreleased. No package-version/SemVer change, tag, publication, deployment, production promotion or production-readiness claim is introduced. Current readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, with `readyForProduction=false`; production remains NO-GO / NOT_PRODUCTION_CERTIFIED.

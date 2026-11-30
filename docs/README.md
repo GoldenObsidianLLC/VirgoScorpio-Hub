@@ -2,14 +2,15 @@
 
 ## Current status and repository assurance — 30 November 2026
 
-- **Current GitHub main:** `c162bb9d930987d960d222c2f19eaa5b71445cfa`, merged through documentation-only PR #360. The runtime integration merge remains PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`.
-- **Latest exact-main CI:** [workflow #46317875132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46317875132) passed 7/7 jobs on the current docs-only main commit, including Node 22/24, PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
-- **Validated application/readiness baseline:** PR #359 at `1d576793e4d00037cfef9b014a97ee06771a5a42`; its exact-main [workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed 7/7 on that source, including hosted PostgreSQL/Memgraph 218/218 with zero skips and both Node matrices. Keep this application evidence source-bound to PR #359; #46317875132 is the later docs-only-main CI run.
-- **Current readiness:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
-- **Current full release-gate report:** [30 November 0.6.2 release-gate and PR reconciliation report](reports/2026-11-30-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Reconciliation-Report.md) records exact-source CI/readiness evidence, open PRs, governance blockers and the next engineering sequence. The [29 November post-merge report](reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md) remains the dated PR #359 predecessor report.
-- **Assessor hand-off refresh:** [30 November source-bound hand-off report](reports/2026-11-30-VirgoScorpio-Hub-Tenant-Isolation-Assessor-Handoff-Refresh.md) reconciles the assessment brief and engagement-preparation documents with current main and exact-source CI provenance.
-- **Independent assurance:** tenant/site review #14 and broader platform assessment #25 remain OPEN / NOT PERFORMED. The [tenant-isolation assessment brief](assessors/TENANT-ISOLATION-ASSESSMENT-BRIEF.md) and [assessor engagement preparation](assessors/INDEPENDENT-REVIEWER-ENGAGEMENT.md) are hand-off/procurement-preparation materials only, not completed reviews or authorization to engage a reviewer. Issue #32 remains the governing funding/authority gate; no assessor contact, paid engagement, or productive unpaid work is authorized.
-- Package 0.6.2 remains private/unreleased. No release tag, publication, production deployment or promotion is authorized.
+- **Current GitHub main:** `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through test/documentation/inventory PR #361. Runtime integration PR #355 remains at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PR #361 introduces no runtime change.
+- **Latest exact-main CI:** [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471) passed 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
+- **Exact-source results:** Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 219/219 across 39 files with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; npm audit zero vulnerabilities.
+- **Canonical readiness:** artifact [#15405988873](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405988873) is bound to `2b02a06416a4ac538639ab11aeeac99e27259337`; 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Readiness JSON SHA-256: `28162a94211f292af2f5c50c5c0114f77aede08e95a599ce9d37c035198041fd`.
+- **Current release-gate report:** [30 November 0.6.2 release-gate and PR reconciliation report](reports/2026-11-30-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Reconciliation-Report.md).
+- **Assessor hand-off:** [30 November source-bound hand-off report](reports/2026-11-30-VirgoScorpio-Hub-Tenant-Isolation-Assessor-Handoff-Refresh.md) and the [assessment brief](assessors/TENANT-ISOLATION-ASSESSMENT-BRIEF.md) distinguish mainline evidence from independent review, which remains NOT PERFORMED.
+- **Independent assurance:** tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL. Issue #32 remains the funding/authority gate; no assessor contact, paid engagement or productive unpaid work is authorized.
+- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
 
 ## Start here
 

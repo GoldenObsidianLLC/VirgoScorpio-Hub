@@ -1,5 +1,26 @@
 # VirgoScorpio Hub 0.6.2 — Release-Gate and PR Reconciliation Report
 
+## Current mainline supplement — 30 November 2026 (supersedes the historical pre-merge snapshot below)
+
+**Current GitHub main:** `2b02a06416a4ac538639ab11aeeac99e27259337` (PR #361 merged).
+**Exact-main CI:** [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471), all 7/7 jobs passed on the exact merge SHA.
+**Canonical readiness:** [artifact #15405988873](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405988873), bound to that SHA; readiness JSON SHA-256 `28162a94211f292af2f5c50c5c0114f77aede08e95a599ce9d37c035198041fd`.
+
+PR #361 merged the community membership preserve-and-rejoin/read-state regression and related documentation/inventory updates. It is test/documentation/inventory only and adds no runtime, route, schema, migration, dependency, lockfile, public API or package-version change.
+
+Exact-main validation: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 219/219 across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestation; evidence consolidation. Both npm audit scopes reported zero vulnerabilities; CycloneDX 1.5 has 200 components / 201 dependency records.
+
+Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. The two PARTIAL gates remain human dependency/license review and service-less diagnostics (1 pass / 57 conditional skips per Node runtime). The hosted database result is separately 219/219 with zero skips.
+
+The fourteen missing obligations remain: independent tenant/site review #14; identity-provider E2E; malware/legacy asset quarantine; cloud storage provider acceptance; Stripe lifecycle; full browser/accessibility sign-off; commerce parity; community parity; plugin/container isolation; qualified dependency/security review #23; resilience/recovery #24; independent platform security #25; operations/release authorization #13/#26; production observability.
+
+PR #361 is MERGED. PR #362 remains OPEN and documentation-only, based on current main. The branch head and required PR checks are tracked by the live [PR #362 status](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/362); require successful exact-head checks before merge. A PR-event skip of the mainline-only attestation job is expected and does not replace exact-main attestation. #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #32 remains the funding/authority prerequisite. No assessor/vendor outreach, quotes, spending, paid work or productive unpaid work are authorized.
+
+Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+> The remainder of this file is retained as a **historical pre-PR #361 merge snapshot** for traceability. Its references to PR #361 as open/unmerged, the former current-main SHA, earlier artifact IDs or earlier PR status are superseded by this supplement and must not be interpreted as current state.
+
+---
 **Report date:** 30 November 2026 (America/Chicago)
 **Repository:** `GoldenObsidianLLC/VirgoScorpio-Hub`
 **Current GitHub main at report snapshot:** `c162bb9d930987d960d222c2f19eaa5b71445cfa` (documentation-only PR #360)

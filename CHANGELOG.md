@@ -4,7 +4,19 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and release-gate status (29 November 2026 America/Chicago; current main PR #360; validated application baseline PR #359)
+### Current mainline and release-gate status (30 November 2026 America/Chicago; PR #361 merged)
+
+Current GitHub main is `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through PR #361. PR #361 adds the approved community membership preserve-and-restore/read-state regression and reconciles related documentation/inventory; it changes no runtime behavior, schema, migrations, dependencies, lockfile, API contract or package version. Runtime integration PR #355 remains at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`.
+
+Exact-main [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471) passed all 7/7 jobs on the merge SHA: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 219/219 across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestation; evidence consolidation. Both npm audit scopes reported zero vulnerabilities; CycloneDX 1.5 parity is 200 components / 201 dependency records.
+
+The exact-source readiness artifact [#15405988873](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405988873) is bound to `2b02a06416a4ac538639ab11aeeac99e27259337` (readiness JSON SHA-256 `28162a94211f292af2f5c50c5c0114f77aede08e95a599ce9d37c035198041fd`) and reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL (1 pass / 57 conditional skips per Node runtime); fourteen independent/provider/product/operations obligations remain missing.
+
+PR #361 merged at `2b02a06416a4ac538639ab11aeeac99e27259337`. Exact-head PR workflow [#46471060256](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46471060256) passed the seven required PR checks; exact-main workflow #46478449471 added successful mainline attestation and readiness finalization. Local PostgreSQL remains unavailable on the Windows workstation; hosted 219/219 zero-skip database evidence is the source-bound live integration result.
+
+Package 0.6.2 remains private/unreleased. No SemVer increment, release tag, publication, deployment or production promotion is authorized.
+
+### Historical mainline and release-gate snapshot (29 November 2026 America/Chicago; PR #360; superseded by PR #361 merge)
 
 Current GitHub main is `c162bb9d930987d960d222c2f19eaa5b71445cfa`, merged through documentation-only PR #360. The validated application/runtime baseline remains PR #359 at `1d576793e4d00037cfef9b014a97ee06771a5a42`; runtime integration PR #355 is at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. PRs #356–#360 are documentation/inventory-only and introduced no runtime, schema, migration, dependency, lockfile, API contract or package-version change.
 
