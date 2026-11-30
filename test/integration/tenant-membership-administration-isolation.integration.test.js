@@ -308,6 +308,17 @@ test(
       const suffix = randomUUID().replace(/-/g, '');
       const siteSlug = 'tenant-create-revoke-' + suffix.slice(0, 12);
       const requestId = 'site-create-revoke-' + suffix.slice(0, 20);
+      const revocationActor = await createUser('Site Creation Revocation Actor');
+      const sourceSite = await pool.query(
+        'INSERT INTO sites(slug,name) VALUES($1,$2) RETURNING id',
+        ['tenant-create-revoke-source-' + suffix.slice(0, 12), 'Site Creation Revocation Source'],
+      );
+      const revocationSiteId = sourceSite.rows[0].id;
+      siteIds.push(revocationSiteId);
+      await pool.query(
+        'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
+        [revocationSiteId, revocationActor.id, roleIds.get('site-owner')],
+      );
       const revocationClient = await pool.connect();
       let createSettled = false;
       let lockWaiterCount = 0;
@@ -315,14 +326,14 @@ test(
 
       try {
         await revocationClient.query('BEGIN');
-        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteA]);
+        await revocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [revocationSiteId]);
         await revocationClient.query(
           'DELETE FROM site_memberships WHERE site_id=$1 AND user_id=$2 RETURNING user_id',
-          [siteA, actorA.id],
+          [revocationSiteId, revocationActor.id],
         );
 
         createOutcomePromise = identity.createSite({
-          actorId: actorA.id,
+          actorId: revocationActor.id,
           slug: siteSlug,
           name: 'Revoked Owner Must Not Create Site',
           requestId,
@@ -363,10 +374,9 @@ test(
       } finally {
         await revocationClient.query('ROLLBACK').catch(() => {});
         revocationClient.release();
-        await pool.query(
-          'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3) ON CONFLICT (site_id,user_id) DO NOTHING',
-          [siteA, actorA.id, roleIds.get('site-owner')],
-        ).catch(() => {});
+        // The revocation actor and source site are isolated fixtures tracked by the outer cleanup.
+        // Resolve any in-flight site creation before the parent fixture starts deleting rows.
+        if (createOutcomePromise) await createOutcomePromise;
       }
     });
 

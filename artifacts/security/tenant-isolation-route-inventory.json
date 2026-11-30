@@ -36,7 +36,7 @@
   },
   "testTree": {
     "fileCount": 61,
-    "sha256": "9a0aaaed9b47cc452b700b3244f21420e28c8bd19c7a4a13fab743988234e92b",
+    "sha256": "5313f16aec411cff4b08c094fb0d030e29563f9c15952bf93d6da794ab804723",
     "files": [
       "test/ai-queue-worker.test.js",
       "test/ai-task-queue.test.js",
