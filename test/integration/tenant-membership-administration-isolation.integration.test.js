@@ -319,6 +319,13 @@ test(
         'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
         [revocationSiteId, revocationActor.id, roleIds.get('site-owner')],
       );
+      const actorGrant = await pool.query(
+        "SELECT m.site_id,u.status,r.slug,r.capabilities FROM site_memberships m JOIN roles r ON r.id=m.role_id JOIN users u ON u.id=m.user_id WHERE m.site_id=$1 AND m.user_id=$2",
+        [revocationSiteId, revocationActor.id],
+      );
+      assert.equal(actorGrant.rowCount, 1, 'the race actor must have one source-site membership');
+      assert.equal(actorGrant.rows[0].status, 'active');
+      assert.ok(actorGrant.rows[0].capabilities.includes('site:manage'), 'the source membership must qualify as a site manager');
       const revocationClient = await pool.connect();
       let createSettled = false;
       let lockWaiterCount = 0;
@@ -349,7 +356,7 @@ test(
 
         const deadline = Date.now() + 5_000;
         while (Date.now() < deadline && !createSettled) {
-          const waiting = await pool.query("SELECT count(*)::integer AS count FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE 'SELECT m.site_id FROM site_memberships m JOIN roles r%' AND query ILIKE '%FOR SHARE OF m, r, u%'");
+          const waiting = await pool.query("SELECT count(*)::integer AS count FROM pg_stat_activity WHERE datname=current_database() AND pid <> pg_backend_pid() AND wait_event_type='Lock' AND query ILIKE '%site_memberships%' AND query ILIKE '%FOR SHARE%'");
           lockWaiterCount = waiting.rows[0].count;
           if (lockWaiterCount > 0) break;
           await new Promise(resolve => setTimeout(resolve, 25));
@@ -358,7 +365,14 @@ test(
         await revocationClient.query('COMMIT');
         const outcome = await createOutcomePromise;
 
-        assert.ok(lockWaiterCount > 0, 'site creation must wait for the in-flight owner-membership deletion');
+        assert.ok(
+          lockWaiterCount > 0,
+          'site creation must wait for the in-flight owner-membership deletion; ' + JSON.stringify({
+            actorGrant: actorGrant.rows[0],
+            outcome: outcome.error ? { statusCode: outcome.error.statusCode, code: outcome.error.code, message: outcome.error.message } : outcome.site,
+            createSettled,
+          }),
+        );
         assert.ok(outcome.error, 'site creation must be rejected after the last qualifying owner membership is removed');
         assert.equal(outcome.error.statusCode, 403);
         assert.equal(outcome.error.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
