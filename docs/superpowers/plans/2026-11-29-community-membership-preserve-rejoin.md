@@ -87,7 +87,9 @@ Run:
 
 Expected: all executable local checks exit 0. Clearly record that live PostgreSQL has not been exercised locally when the opt-in environment is absent. Do not count a skipped database test as a live pass; require hosted PostgreSQL CI to execute the new test with zero skips.
 
-- [ ] **Step 6: Commit, push, and open a review PR**
+Hosted verification completed on code-bearing commit `0755885aa1a33df9862695314b6dec5c4ac82508`: push workflow #46341158569 and PR workflow #46341164758 passed all applicable jobs. The PostgreSQL/Memgraph job passed 219/219 tests across 39 serialized files with zero skips; the community workflow file passed 2/2, including the preserve/rejoin regression. Node 22/24, browser/accessibility, CodeQL and evidence consolidation passed. Branch/PR dependency attestation was skipped by design.
+
+- [x] **Step 6: Commit, push, and open a review PR**
 
 Create one focused commit containing the regression and associated documentation. Push branch `test/community-membership-preserve-rejoin-2026-11-29` and open a PR titled `test(community): preserve conversations across site membership rejoin`. In the PR body, explain the approved contract, list validation and the local database limitation, state that runtime behavior is unchanged, and include `Part of #124` rather than a closing keyword because #124 remains the wider hardening parent. Leave the PR open for review; do not merge without the repository's required independent review.
 
