@@ -1,10 +1,12 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest validated mainline evidence — PR #359 merge / baseline 1d576793 (29 November 2026 America/Chicago)
+## Latest source-bound application evidence — PR #359 baseline 1d576793; current docs-only main — PR #360 (29 November 2026 America/Chicago)
 
-Validated application/mainline baseline is `1d576793e4d00037cfef9b014a97ee06771a5a42`, merged through PR #359. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PRs #356–#359 are documentation/inventory-only follow-ups and changed no runtime code, schema, migrations, dependencies, lockfile, public API contracts or package version.
+Current GitHub main is `c162bb9d930987d960d222c2f19eaa5b71445cfa`, merged through documentation-only PR #360. Exact-main workflow [#46317875132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46317875132) passed all 7/7 jobs on that docs-only main source.
 
-Exact-main workflow [#46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed all 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, exact-main signed lockfile/SBOM attestation and CI evidence consolidation.
+The validated application/readiness evidence remains bound to PR #359 at `1d576793e4d00037cfef9b014a97ee06771a5a42`. Runtime integration PR #355 merged at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PRs #356–#360 are documentation/inventory-only follow-ups and changed no runtime code, schema, migrations, dependencies, lockfile, public API contracts or package version.
+
+Exact-main application workflow [#46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed all 7/7 jobs on the PR #359 application baseline, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, exact-main signed lockfile/SBOM attestation and CI evidence consolidation.
 
 - Node.js 22.23.4 and 24.22.1: 1,162/1,162 Hub tests and 94/94 EnginEx tests each; zero failures or skips.
 - Hosted PostgreSQL/Memgraph: 218/218, zero failures/skips/TODO; 22/22 fresh migrations and 22/22 idempotent second-pass skips; disposable database dropped.

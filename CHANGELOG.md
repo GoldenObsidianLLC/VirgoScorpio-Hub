@@ -4,15 +4,19 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and release-gate status (29 November 2026 America/Chicago; validated baseline 1d576793; PR #359 merged)
+### Current mainline and release-gate status (29 November 2026 America/Chicago; current main PR #360; validated application baseline PR #359)
 
-PR #359 merged at `1d576793e4d00037cfef9b014a97ee06771a5a42`, following runtime integration PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca` and documentation/inventory PRs #356–#358. PR #359 corrects evidence lineage and refreshes tenant inventory; it changes no runtime, schema, migration, dependency, lockfile, API contract or package version.
+Current GitHub main is `c162bb9d930987d960d222c2f19eaa5b71445cfa`, merged through documentation-only PR #360. The validated application/runtime baseline remains PR #359 at `1d576793e4d00037cfef9b014a97ee06771a5a42`; runtime integration PR #355 is at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. PRs #356–#360 are documentation/inventory-only and introduced no runtime, schema, migration, dependency, lockfile, API contract or package-version change.
 
-Exact-main [workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) passed 7/7 jobs: Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
+Exact-main [workflow #46317875132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46317875132) passed 7/7 jobs on current docs-only main #360. Application-level test and release-readiness detail remains source-bound to PR #359 and exact-main [workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998): Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 218/218 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
 
-Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL. Fourteen independent/provider/product/operations gates remain missing.
+Readiness evidence bound to PR #359 remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Human dependency/license review and service-less diagnostics remain PARTIAL. Fourteen independent/provider/product/operations gates remain missing.
 
 All forty Aikido PRs #237–#276 are reconciled as 27 merged / 13 closed without merge / 0 open. This is PR-state reconciliation, not scanner-finding disposition; #234/#235/#277 remain open.
+
+### Community membership preserve-and-restore contract approved (29 November 2026; parent issue #124)
+
+The approved behavior treats site membership and conversation participation as separate lifecycles. Site removal revokes access while the membership is absent but preserves the non-left conversation-member row, message history, and message notifications created during the absence. Re-adding the member restores access to the same conversations, messages, and persisted notifications. A focused two-site PostgreSQL regression was added to `test/integration/community-workflows.integration.test.js`; it verifies access denial while absent and unchanged Site B state. Local PostgreSQL is not configured in this environment, so the live integration test is locally skipped and requires hosted PostgreSQL CI execution with zero skips. No runtime/schema/API change is proposed or required by the observed implementation.
 
 Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized. See the [current release-gate report](docs/reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
 ### F1.79 merged — community profile write authorization revalidation (27 November 2026; PR #319)
