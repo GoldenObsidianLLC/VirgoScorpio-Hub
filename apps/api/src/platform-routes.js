@@ -1270,11 +1270,15 @@ async function handlePlatformRoute(ctx) {
     await requireCapability(actor, siteId, method === 'GET' ? 'content:read' : 'site:manage');
 
     if (!megaMenus[2] && method === 'GET') {
-      const result = await localPool.query(
-        "SELECT id,slug,name,version,items,presentation,created_at,updated_at FROM navigation_menus WHERE site_id=$1 AND presentation->>'megaMenu'='true' ORDER BY name",
-        [siteId],
-      );
-      return sendJson(res, 200, { menus: result.rows, requestId });
+      const menus = await withTransaction(localPool, async client => {
+        await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'content:read');
+        const result = await client.query(
+          "SELECT id,slug,name,version,items,presentation,created_at,updated_at FROM navigation_menus WHERE site_id=$1 AND presentation->>'megaMenu'='true' ORDER BY name",
+          [siteId],
+        );
+        return result.rows;
+      });
+      return sendJson(res, 200, { menus, requestId });
     }
 
     const isCreate = !megaMenus[2] && method === 'POST';

@@ -1,15 +1,13 @@
 # VirgoScorpio Hub Documentation
 
-## Current mainline and maintenance status — 1 December 2026 America/Chicago (PR #364 merged)
+## Current mainline and maintenance status — 1 December 2026 America/Chicago (PR #365 merged)
 
-- **Current GitHub main:** `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9`, merged through documentation-only PR #364. The latest runtime-bearing baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`; PR #364 changes no runtime, tests, schema, migrations, dependencies, lockfile, API contract or package version.
-- **Exact-main CI:** [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed 7/7 jobs on the exact current main SHA.
-- **Node results:** Node 22.23.4 and 24.22.1 each passed 1,164/1,164 Hub and 94/94 EnginEx tests with zero failures/skips; hosted PostgreSQL/Memgraph passed 220/220 live integration tests with zero skips across 39 serialized files.
-- **Other checks:** 22/22 fresh migration applications and 22/22 idempotent second-pass checks; browser/editor/accessibility smoke 9/9; CodeQL, both npm audit scopes, signed lockfile/SBOM attestation and evidence consolidation passed.
-- **Canonical readiness:** [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) is bound to current main; 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
-- **Partial gates:** qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 conditional skips per Node runtime). Hosted 220/220 live integration remains a separate zero-skip result.
-- **Assurance:** independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate gates.
-- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+- **Current GitHub main:** `61c3e2c3c7c695ceb1fc1ce7e77a598065fc81c6`, following maintenance-only PR #365. The latest runtime-bearing baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`.
+- **Exact-main CI:** [workflow #46579147207](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46579147207) completed successfully; all 7/7 jobs passed.
+- **Canonical readiness:** the latest accepted artifact [#15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) remains source-bound to the preceding runtime mainline and reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. PR #365 is maintenance-only and does not change this disposition.
+- **Issue #124 candidate:** bounded transaction-time capability revalidation is prepared on `security/f1-read-path-review-2026-12-01`; 56 focused tests pass and the full local suite passes 1,162/1,165 with zero failures and three conditional skips. Live PostgreSQL race coverage requires hosted exact-head validation because no local integration database is configured.
+- **Assurance:** #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. #13, #24, #26, #32 and #234/#235/#277 remain separate obligations.
+- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment, or production promotion is authorized.
 
 ## Historical status snapshot — PR #361 (30 November 2026; superseded by PR #363)
 
@@ -32,6 +30,7 @@
 | Understand the platform layout, API composition, renderer boundary, authentication, and commerce route seams | [Architecture](ARCHITECTURE.md) |
 | Migrate templates from EnginEx 6.x to 7.0.0 after legacy JavaScript execution removal | [EnginEx 7.0.0 Migration Guide](ENGINEX-7-MIGRATION.md) |
 | Review current exact-SHA CI evidence and production disposition | [Release Evidence](RELEASE-EVIDENCE.md) |
+| Review the 1 December tenant read-path authorization continuation under issue #124 | [Tenant read-path authorization review](reports/2026-12-01-VirgoScorpio-Hub-Tenant-Read-Authorization-Review.md) |
 | Review the current 0.6.2 release decision, source-bound CI, open PRs and production blockers | [30 November 2026 release-gate and PR reconciliation report](reports/2026-11-30-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Reconciliation-Report.md) |
 | Review the historical 0.6.2 gate and mainline CI snapshot as of 9 November | [0.6.2 Release Gate Report â€” 9 November 2026](reports/2026-11-09-VirgoScorpio-Hub-0.6.2-Release-Gate-Report.md) |
 | Review the current F1.20 merge and tenant-isolation pre-review continuation | [Tenant-Isolation and Release Continuation â€” 10 November 2026](reports/2026-11-10-TENANT-ISOLATION-PRE-REVIEW.md) |

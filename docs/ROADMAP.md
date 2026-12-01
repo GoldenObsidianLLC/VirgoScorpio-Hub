@@ -1,21 +1,20 @@
-## Current authoritative status — 1 December 2026 America/Chicago (main 5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9; PR #364 docs-only; runtime baseline PR #363; exact-main run #46566127998; production NO-GO)
+## Current authoritative status — 1 December 2026 America/Chicago (main 61c3e2c3c7c695ceb1fc1ce7e77a598065fc81c6; PR #365 merged; production NO-GO)
 
-- Current GitHub main is `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9` after documentation-only PR #364; the latest runtime-bearing baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`.
-- Exact-main [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed 7/7 jobs on the exact main SHA. Node 22/24 each passed 1,164/1,164 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 220/220 live tests with zero skips; browser smoke 9/9; CodeQL scanned 319 JavaScript and 2 HTML files; both npm audit scopes reported zero vulnerabilities; signed lockfile/SBOM attestation and evidence consolidation passed.
-- Current readiness [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
-- The two PARTIAL gates remain qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 conditional skips per Node runtime). The separate hosted PostgreSQL/Memgraph suite passed 220/220 with zero skips.
-- PR #364 changes documentation and local cleanup policy only. It does not change the runtime authorization baseline or package version.
-- Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32 and #234/#235/#277 remain separate gates.
-- The current local worktree audit found no linked worktree meeting the 45-day retirement threshold. Local cleanup tooling and rules are documented in [WORKTREE-MAINTENANCE.md](WORKTREE-MAINTENANCE.md); no branches or active worktrees were removed.
-- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+- Current GitHub main is `61c3e2c3c7c695ceb1fc1ce7e77a598065fc81c6` following maintenance-only PR #365. The latest runtime-bearing mainline baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`.
+- Exact-main [workflow #46579147207](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46579147207) completed successfully with all 7/7 jobs: Node 22.23.4 and 24.22.1, PostgreSQL/Memgraph, browser/accessibility smoke, CodeQL, lockfile/SBOM attestation, and evidence consolidation.
+- PR #365 adds conservative local worktree/cache maintenance tooling and documentation only; it does not change runtime code, tests, schema, migrations, dependencies, lockfile, API contract, or package version.
+- The latest accepted canonical readiness artifact remains [#15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458), source-bound to the preceding mainline run #46566127998. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and `readyForProduction=false`. PR #365 is maintenance-only and does not satisfy any missing release gate.
+- Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32, and #234/#235/#277 remain separate obligations. Issue #124 remains OPEN for maintainer-led tenant-isolation hardening.
+- The current unmerged issue #124 candidate on `security/f1-read-path-review-2026-12-01` revalidates membership and role capabilities in the same transaction as 10 site-scoped configuration/catalog read families. Local focused checks pass 56/56; the full local Node suite passes 1,162/1,165 with zero failures and three conditional skips. Its PostgreSQL concurrency regressions require exact-head hosted CI because the workstation has no configured integration database.
+- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment, or production promotion is authorized.
 
 ### Next engineering priorities
 
-1. Continue the bounded, source-anchored authorization/read-path review under issue #124. PR #363's site-creation/revocation race is fixed and covered by unit plus hosted two-connection PostgreSQL regressions.
-2. Verify the intended site-create capability contract before changing code: generic manager checks accept wildcard capability, while `createSite` requires explicit `site:manage`; the seeded site-owner role grants `site:manage` explicitly. Treat this as policy clarification, not a confirmed defect.
-3. Do not open F1.92 or add another authorization abstraction without a concrete reproduced invariant. Reuse the existing transaction and site-first lock patterns.
-4. Keep #14/#25 independent and NOT PERFORMED until authorized assessor-owned methods, findings and retests exist; keep #23 open until qualified human dependency/license review is accepted.
-5. Continue scanner fingerprint/freshness mapping under #234/#235/#277. Keep #24, #13 and #26 under their appropriate owners/approvals; #32 remains the funding/governance prerequisite.
+1. Finish the open PR review/CI/merge cycle for the bounded issue #124 read-path candidate; preserve its maintainer-only assurance boundary and keep issue #124 open.
+2. Continue the remaining read-path audit at the library service boundary: trace `libraryStore.list`, `get`, `history`, and `getBufferById`. Design a validated transaction/queryable seam only after confirming query ownership, tenant predicates, storage authorization, and download/stream semantics.
+3. Add deterministic tests that prove the site and `library:manage` authorization locks precede metadata and bytes reads, including concurrent revocation; keep public-library delivery separately scoped.
+4. Keep #14/#25 independent and NOT PERFORMED until authorized assessor-owned methods, findings, and retests exist; keep #23 open until qualified human dependency/license review is accepted.
+5. Continue scanner fingerprint/freshness mapping under #234/#235/#277. Keep #24, #13, and #26 under their appropriate owners/approvals; #32 remains the funding/governance prerequisite.
 
 ## Historical authoritative status — PR #361 merge (superseded by PR #363)
 

@@ -203,7 +203,8 @@ test(
     await t.test('two-site listings and ID-addressed mutations do not cross the site boundary', async () => {
       const listingRequestId = nextRequestId('site-a-list');
       const listing = await request(sessionA, siteA, 'GET', null, undefined, listingRequestId);
-      assert.equal(listing.status, 200);
+      const listingError = listing.status === 200 ? null : await listing.clone().json().catch(error => ({ parseError: error.message }));
+      assert.equal(listing.status, 200, `Reusable-component listing failed: ${JSON.stringify(listingError)}`);
       const listedComponents = (await listing.json()).components;
       assert.deepEqual(listedComponents.map(component => component.id), [siteAComponent.id]);
       assert.equal(JSON.stringify(listedComponents).includes(siteBComponent.id), false);

@@ -11,6 +11,7 @@ const { withTransaction } = require('../../../packages/db/src/transaction');
 const { parseAIContextContentIds, buildAIPageContext, MAX_AI_CONTEXT_CHARS } = require('../../../packages/ai/src/context-assembler');
 const { createAITaskStore } = require('../../../packages/db/src/ai-task-store');
 const { createIdentityService } = require('../../../packages/auth/src/service');
+const { assertSiteCapabilityInTransaction } = require('../../../packages/community/src/workflows');
 const { createAuthRouteHandlers } = require('./auth-routes');
 const { handleSiteMembershipRoute } = require('./site-membership-routes');
 const { createContentTypeRouteHandler } = require('./content-type-routes');
@@ -1342,6 +1343,8 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       const auth = await authenticate(req);
       if (!auth) return sendJson(res, 401, { error: 'Authentication required.', code: 'ERR_VIRGOSCORPIO_HUB_UNAUTHORIZED', requestId });
       const actor = { ...auth, isDeveloper: auth.mode === 'development-token' };
+      // Server-level routes need the minimal context consumed by transactional authorization.
+      const transactionAuthorizationContext = { actor, fail };
 
       // Validate path/header/query context without changing each route family's
       // established capability authorization or forbidden-response contract.
@@ -1454,8 +1457,15 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         if (!localPool) return sendJson(res, 503, { error: 'Design systems require PostgreSQL.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const siteId = designSystemMatch[1]; await reconcileRouteSiteContext(siteId); await requireCapability(actor, siteId, req.method === 'GET' ? 'content:read' : 'site:manage');
         if (req.method === 'GET') {
-          const result = await localPool.query('SELECT version,tokens,updated_at FROM site_design_systems WHERE site_id=$1', [siteId]);
-          return sendJson(res, 200, { designSystem: result.rows[0] || { version: 0, tokens: {} }, requestId });
+          const designSystem = await withTransaction(localPool, async client => {
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
+            const result = await client.query(
+              'SELECT version,tokens,updated_at FROM site_design_systems WHERE site_id=$1',
+              [siteId],
+            );
+            return result.rows[0] || null;
+          });
+          return sendJson(res, 200, { designSystem: designSystem || { version: 0, tokens: {} }, requestId });
         }
         const body = await readJson(req, Math.min(maxBody, 64_000)); await reconcileRouteSiteContext(siteId, body); const validation = validateDesignTokens(body.tokens || {});
         if (!validation.valid) throw fail(422, 'ERR_VIRGOSCORPIO_HUB_DESIGN_TOKENS_INVALID', 'Design tokens failed validation.', validation.errors);
@@ -1493,8 +1503,15 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
           }, { queryable });
         };
         if (req.method === 'GET') {
-          const result = await localPool.query('SELECT id,slug,name,version,document,created_at,updated_at FROM reusable_components WHERE site_id=$1 ORDER BY name', [siteId]);
-          return sendJson(res, 200, { components: result.rows, requestId });
+          const components = await withTransaction(localPool, async client => {
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
+            const result = await client.query(
+              'SELECT id,slug,name,version,document,created_at,updated_at FROM reusable_components WHERE site_id=$1 ORDER BY name',
+              [siteId],
+            );
+            return result.rows;
+          });
+          return sendJson(res, 200, { components, requestId });
         }
         if (req.method === 'DELETE') {
           const deleted = await withTransaction(localPool, async client => {
@@ -1534,7 +1551,17 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       if ((templateCollectionMatch && ['GET','POST'].includes(req.method)) || (templateItemMatch && ['PUT','DELETE'].includes(req.method))) {
         if (!localPool) return sendJson(res, 503, { error: 'Site templates require PostgreSQL.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const siteId = templateCollectionMatch?.[1] || templateItemMatch[1]; await reconcileRouteSiteContext(siteId); await requireCapability(actor, siteId, req.method === 'GET' ? 'content:read' : 'site:manage');
-        if (req.method === 'GET') { const result = await localPool.query('SELECT id,slug,name,template_type,version,active,document,created_at,updated_at FROM site_templates WHERE site_id=$1 ORDER BY template_type,name', [siteId]); return sendJson(res, 200, { templates: result.rows, requestId }); }
+        if (req.method === 'GET') {
+          const templates = await withTransaction(localPool, async client => {
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
+            const result = await client.query(
+              'SELECT id,slug,name,template_type,version,active,document,created_at,updated_at FROM site_templates WHERE site_id=$1 ORDER BY template_type,name',
+              [siteId],
+            );
+            return result.rows;
+          });
+          return sendJson(res, 200, { templates, requestId });
+        }
         if (req.method === 'DELETE') { const deleted = await localPool.query('DELETE FROM site_templates WHERE site_id=$1 AND id=$2 AND active=false RETURNING id', [siteId, templateItemMatch[2]]); if (!deleted.rows[0]) throw fail(409, 'ERR_VIRGOSCORPIO_HUB_TEMPLATE_ACTIVE_OR_MISSING', 'Only an inactive template can be deleted.'); return sendJson(res, 200, { deleted: true, requestId }); }
         const body = await readJson(req, Math.min(maxBody, 1_000_000)); await reconcileRouteSiteContext(siteId, body); const validation = validatePageDocument(body.document);
         if (!validation.valid) throw fail(422, 'ERR_VIRGOSCORPIO_HUB_INVALID_DOCUMENT', 'Template document failed validation.', validation.errors);
@@ -1568,8 +1595,15 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
           const taxonomy = url.searchParams.get('taxonomy');
           if (taxonomy && !/^[a-z][a-z0-9_-]{0,62}$/.test(taxonomy)) throw fail(400, 'ERR_VIRGOSCORPIO_HUB_TAXONOMY_INVALID', 'taxonomy must be a lowercase identifier.');
           const values = taxonomy ? [siteId, taxonomy] : [siteId];
-          const result = await localPool.query(`SELECT id,site_id,taxonomy,slug,label,version,metadata,created_at,updated_at FROM taxonomy_terms WHERE site_id=$1 AND deleted_at IS NULL ${taxonomy ? 'AND taxonomy=$2' : ''} ORDER BY taxonomy,label LIMIT 500`, values);
-          return sendJson(res, 200, { terms: result.rows, requestId });
+          const terms = await withTransaction(localPool, async client => {
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
+            const result = await client.query(
+              `SELECT id,site_id,taxonomy,slug,label,version,metadata FROM taxonomy_terms WHERE site_id=$1 AND deleted_at IS NULL ${taxonomy ? 'AND taxonomy=$2' : ''} ORDER BY taxonomy,label LIMIT 500`,
+              values,
+            );
+            return result.rows;
+          });
+          return sendJson(res, 200, { terms, requestId });
         }
         if (req.method === 'POST') {
           // The bounded body was parsed before site-context validation.
@@ -1630,8 +1664,15 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         await siteIdFor({ req, url, body, actor, routeSiteId: siteId });
         await requireCapability(actor, siteId, req.method === 'GET' ? 'content:read' : 'content:edit');
         if (req.method === 'GET') {
-          const result = await localPool.query('SELECT id,source_id,target_id,kind,metadata,version,created_at,deleted_at FROM content_relationships WHERE site_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500', [siteId]);
-          return sendJson(res, 200, { relationships: result.rows, requestId });
+          const relationships = await withTransaction(localPool, async client => {
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
+            const result = await client.query(
+              'SELECT id,source_id,target_id,kind,metadata,version,created_at,deleted_at FROM content_relationships WHERE site_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500',
+              [siteId],
+            );
+            return result.rows;
+          });
+          return sendJson(res, 200, { relationships, requestId });
         }
         if (req.method === 'POST') {
           if (!ID_RE.test(String(body.sourceId || '')) || !ID_RE.test(String(body.targetId || '')) || body.sourceId === body.targetId || !['HAS_TERM','PARENT_OF','RELATED_TO','LOCALIZED_AS','NAVIGATES_TO'].includes(body.kind)) throw fail(400, 'ERR_VIRGOSCORPIO_HUB_RELATIONSHIP_INVALID', 'sourceId, targetId and an approved relationship kind are required.');
@@ -1684,7 +1725,17 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       if ((menuCollectionMatch && ['GET','POST'].includes(req.method)) || (menuItemMatch && ['PUT','DELETE'].includes(req.method))) {
         if (!localPool) return sendJson(res, 503, { error: 'Navigation menus require PostgreSQL.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const siteId = menuCollectionMatch?.[1] || menuItemMatch[1]; await reconcileRouteSiteContext(siteId); await requireCapability(actor, siteId, req.method === 'GET' ? 'content:read' : 'site:manage');
-        if (req.method === 'GET') { const result = await localPool.query('SELECT id,slug,name,version,items,presentation,created_at,updated_at FROM navigation_menus WHERE site_id=$1 ORDER BY name', [siteId]); return sendJson(res, 200, { menus: result.rows, requestId }); }
+        if (req.method === 'GET') {
+          const menus = await withTransaction(localPool, async client => {
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
+            const result = await client.query(
+              'SELECT id,slug,name,version,items,presentation,created_at,updated_at FROM navigation_menus WHERE site_id=$1 ORDER BY name',
+              [siteId],
+            );
+            return result.rows;
+          });
+          return sendJson(res, 200, { menus, requestId });
+        }
         if (req.method === 'DELETE') {
           await withIdentityAuditTransaction({
             localPool,
@@ -1760,7 +1811,18 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         if (!localPool) throw fail(503, 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', 'AI governance configuration requires PostgreSQL.');
         const siteId = aiPolicyMatch[1]; await reconcileRouteSiteContext(siteId); await requireCapability(actor, siteId, 'site:manage');
         if (req.method === 'GET') {
-          const policy = await getSiteAIPolicy(siteId);
+          const policy = await withTransaction(localPool, async client => {
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'site:manage');
+            await client.query(
+              'INSERT INTO site_ai_policies(site_id) VALUES($1) ON CONFLICT(site_id) DO NOTHING',
+              [siteId],
+            );
+            const result = await client.query(
+              'SELECT site_id,enabled,allow_external_content,allowed_providers,max_data_classification,daily_request_limit,daily_input_chars_limit,require_human_review,updated_by,updated_at FROM site_ai_policies WHERE site_id=$1',
+              [siteId],
+            );
+            return result.rows[0] || null;
+          });
           return sendJson(res, 200, { policy, availableProviders: [...AI_PROVIDERS], classificationLevels: Object.keys(DATA_CLASSIFICATION_RANK), requestId });
         }
         const body = await readJson(req, Math.min(maxBody, 32_000));

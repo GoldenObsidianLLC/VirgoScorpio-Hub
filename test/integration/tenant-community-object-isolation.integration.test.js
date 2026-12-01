@@ -7,6 +7,7 @@ const { createPostgresPool } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
 const { waitForDatabaseWriteLock } = require('../helpers/postgres-locks');
+const { assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
@@ -3607,6 +3608,78 @@ test(
       }
 
       assert.deepEqual(await snapshotCommunitySite(pool, siteB), siteBBeforeSeed, 'Site B fixture must be restored after activity cleanup');
+    });
+
+    await t.test('site-scoped configuration and catalog reads serialize with role-capability revocation', async t => {
+      const roleResult = await pool.query(
+        'INSERT INTO roles(slug,label,capabilities) VALUES($1,$2,$3::jsonb) RETURNING id',
+        [
+          'tenant-read-race-' + randomUUID().slice(0, 10),
+          'Tenant Read-Race Test Role',
+          // Keep this role explicit: a site:manage or wildcard grant would
+          // intentionally bypass the capability being revoked in each race.
+          JSON.stringify(['content:read', 'commerce:read']),
+        ],
+      );
+      const testRoleId = roleResult.rows[0].id;
+      await pool.query(
+        'UPDATE site_memberships SET role_id=$3 WHERE site_id=$1 AND user_id=$2',
+        [siteB, actorB.id, testRoleId],
+      );
+
+      const reads = [
+        { label: 'design-system', path: '/design-system', capability: 'content:read', field: 'designSystem', ordinal: 1 },
+        { label: 'reusable-components', path: '/reusable-components', capability: 'content:read', field: 'components', ordinal: 1 },
+        { label: 'templates', path: '/templates', capability: 'content:read', field: 'templates', ordinal: 1 },
+        { label: 'taxonomy terms', path: '/terms', capability: 'content:read', field: 'terms', ordinal: 2 },
+        { label: 'relationships', path: '/relationships', capability: 'content:read', field: 'relationships', ordinal: 2 },
+        { label: 'navigation menus', path: '/menus', capability: 'content:read', field: 'menus', ordinal: 1 },
+        { label: 'mega menus', path: '/mega-menus', capability: 'content:read', field: 'menus', ordinal: 2 },
+        { label: 'product catalog', path: '/products', capability: 'commerce:read', field: 'products', ordinal: 1 },
+        { label: 'membership plans', path: '/memberships/plans', capability: 'content:read', field: 'plans', ordinal: 2 },
+        { label: 'AI policy', path: '/ai-policy', capability: 'site:manage', field: 'policy', ordinal: 1 },
+      ];
+
+      try {
+        for (const route of reads) {
+          await t.test(route.label, async () => {
+            const path = '/api/v1/sites/' + siteB + route.path;
+            const positiveCapabilities = ['content:read', 'commerce:read'];
+            if (route.capability === 'site:manage') positiveCapabilities.push('site:manage');
+            await pool.query(
+              'UPDATE roles SET capabilities=$2::jsonb WHERE id=$1',
+              [testRoleId, JSON.stringify(positiveCapabilities)],
+            );
+            const positive = await fetch(base + path, { headers });
+            const positivePayload = await positive.json();
+            assert.equal(positive.status, 200, `active member must retain read access: ${JSON.stringify(positivePayload)}`);
+            assert.equal(Object.hasOwn(positivePayload, route.field), true);
+
+            await assertCapabilityRevocationBlocksRead({
+              pool,
+              base,
+              siteId: siteB,
+              userId: actorB.id,
+              roleId: testRoleId,
+              headers,
+              path,
+              capability: route.capability,
+              responseField: route.field,
+              authorizeCallOrdinal: route.ordinal,
+              setAuthorizeSiteInterceptor: interceptor => {
+                authorizeSiteInterceptor = interceptor;
+              },
+            });
+          });
+        }
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query(
+          'UPDATE site_memberships SET role_id=$3 WHERE site_id=$1 AND user_id=$2',
+          [siteB, actorB.id, roleId],
+        ).catch(() => {});
+        await pool.query('DELETE FROM roles WHERE id=$1', [testRoleId]).catch(() => {});
+      }
     });
 
     const ownMessage = await fetch(`${base}/api/v1/sites/${siteB}/community/conversations/${conversationB}/messages`, { headers });
