@@ -1,8 +1,14 @@
 # VirgoScorpio Hub â€” Independent Tenant-Isolation Assessment Brief
 
+## Current source pointer — PR #364 merged (1 December 2026 America/Chicago)
+
+Current GitHub main is `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9` after documentation-only PR #364. The latest runtime-bearing baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`. Exact-main [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed 7/7 jobs; current readiness [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+Independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED. Qualified dependency/license review #23 remains OPEN / PARTIAL. This is a maintainer-prepared packet; it is not independent assessment evidence, an approval, or authorization to contact or retain an assessor. Issue #32 remains the funding and engagement authority gate.
+
 **Purpose:** commission and guide the independent application-security review tracked by [GitHub issue #14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14).
 
-## Current review hand-off — PR #362 merged (30 November 2026 America/Chicago)
+## Previous review hand-off — PR #362 snapshot (30 November 2026 America/Chicago)
 
 **Assessment status: NOT PERFORMED.** Issues #14 (independent tenant/site isolation review) and #25 (independent platform security assessment) remain OPEN / NOT PERFORMED. This packet remains maintainer-prepared navigation and evidence, not an assessment, approval, waiver or passing evidence.
 

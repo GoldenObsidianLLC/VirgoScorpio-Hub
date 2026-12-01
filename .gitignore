@@ -46,5 +46,17 @@ var/
 /test-results/
 /coverage/
 
+# Standard generated build output and compiler caches (regenerable)
+dist/
+build/
+.cache/
+.turbo/
+.vite/
+.parcel-cache/
+.next/
+.nuxt/
+.svelte-kit/
+*.tsbuildinfo
+
 # Isolated feature worktrees
 .worktrees/
