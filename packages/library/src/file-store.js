@@ -189,16 +189,16 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
         throw error;
       } finally { client?.release(); }
     },
-    async list({ siteId, category, query, limit = 50, offset = 0 }) {
+    async list({ siteId, category, query, limit = 50, offset = 0, queryable = pool }) {
       const conditions = ['site_id=$1','deleted_at IS NULL']; const values = [siteId];
       if (category && category !== 'all') { if (!Object.hasOwn(CATEGORY_TO_KIND, category)) throw libraryError('Invalid library category.'); values.push(CATEGORY_TO_KIND[category]); conditions.push(`asset_kind=$${values.length}`); }
       if (query) { values.push(`%${String(query).slice(0,100).replace(/[\\%_]/g, '\\$&')}%`); conditions.push(`(display_name ILIKE $${values.length} ESCAPE '\\' OR original_name ILIKE $${values.length} ESCAPE '\\')`); }
       values.push(Math.min(100, Math.max(1, Number(limit) || 50))); values.push(Math.max(0, Number(offset) || 0));
-      const result = await pool.query(`SELECT id,site_id,asset_kind,display_name,original_name,mime_type,byte_size,sha256,alt_text,caption,description,is_public,version,status,optimization_status,metadata,created_by,created_at,updated_at FROM library_assets WHERE ${conditions.join(' AND ')} ORDER BY created_at DESC LIMIT $${values.length-1} OFFSET $${values.length}`, values);
+      const result = await queryable.query(`SELECT id,site_id,asset_kind,display_name,original_name,mime_type,byte_size,sha256,alt_text,caption,description,is_public,version,status,optimization_status,metadata,created_by,created_at,updated_at FROM library_assets WHERE ${conditions.join(' AND ')} ORDER BY created_at DESC LIMIT $${values.length-1} OFFSET $${values.length}`, values);
       return result.rows;
     },
-    async get({ siteId, id }) {
-      const result = await pool.query('SELECT * FROM library_assets WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL', [siteId,id]);
+    async get({ siteId, id, queryable = pool }) {
+      const result = await queryable.query('SELECT * FROM library_assets WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL', [siteId,id]);
       return result.rows[0] || null;
     },
     async readPublic(id) {
@@ -231,10 +231,10 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
         return updatedRow;
       } catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error; } finally { client.release(); }
     },
-    async history({ siteId,id }) {
-      const owns = await pool.query('SELECT 1 FROM library_assets WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL', [siteId,id]);
+    async history({ siteId,id,queryable = pool }) {
+      const owns = await queryable.query('SELECT 1 FROM library_assets WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL', [siteId,id]);
       if (!owns.rowCount) return null;
-      const rows = await pool.query('SELECT id,asset_id,version,snapshot,sha256,created_by,created_at FROM library_asset_versions WHERE asset_id=$1 ORDER BY version DESC', [id]); return rows.rows;
+      const rows = await queryable.query('SELECT id,asset_id,version,snapshot,sha256,created_by,created_at FROM library_asset_versions WHERE asset_id=$1 ORDER BY version DESC', [id]); return rows.rows;
     },
     async replaceVersion({ siteId, id, actorId, expectedVersion, dataBase64, mimeType, fileName, onVersionReplaced }) {
       const data = decodeDataBase64(dataBase64, maxFileBytes); const detected = sniffMime(data);
@@ -360,8 +360,17 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
       if (!result.rows[0]) throw libraryError('Asset missing or version is stale.', 'ERR_VIRGOSCORPIO_HUB_VERSION_CONFLICT', 409);
       return result.rows[0];
     },
+    async getBufferByAsset({ asset }) {
+      // Call only after the metadata authorization transaction has committed.
+      // Object-store/filesystem I/O must never hold site or role row locks.
+      if (!asset || asset.status !== 'active') return null;
+      const data = await get(asset.storage_key);
+      if (!data || data.length !== Number(asset.byte_size) || createHash('sha256').update(data).digest('hex') !== asset.sha256) return null;
+      return { asset, data };
+    },
     async getBufferById({ siteId,id }) {
-      const row = await this.get({ siteId,id }); if (!row || row.status !== 'active') return null; const data = await get(row.storage_key); if (!data || data.length !== Number(row.byte_size) || createHash('sha256').update(data).digest('hex') !== row.sha256) return null; return { asset: row, data };
+      const asset = await this.get({ siteId,id });
+      return this.getBufferByAsset({ asset });
     }
   });
 }

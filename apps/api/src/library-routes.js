@@ -2,6 +2,13 @@
 
 const { optimizeImage, optimizeVideoToWebm } = require('../../../packages/media/src/optimizer');
 
+async function withLibraryReadAuthorization(ctx, siteId, read) {
+  return ctx.withTransaction(ctx.localPool, async queryable => {
+    await ctx.assertSiteCapabilityInTransaction(queryable, ctx, siteId, ctx.actor.user.id, 'library:manage');
+    return read(queryable);
+  });
+}
+
 /**
  * Handle the site-scoped library and media route family.
  *
@@ -35,7 +42,10 @@ async function handleLibraryRoute(ctx) {
       await siteIdFor({ req, url, body, actor, routeSiteId: siteId, requireMembership: false });
     }
     if(libraryCollection){
-      if(method==='GET') return sendJson(res,200,{items:await libraryStore.list({siteId,category:url.searchParams.get('category')||'all',query:url.searchParams.get('q')||'',limit:url.searchParams.get('limit')||50,offset:url.searchParams.get('offset')||0}),libraryKinds:['image','video','audio','document','file','font'],requestId});
+      if(method==='GET'){
+        const items=await withLibraryReadAuthorization(ctx,siteId,queryable=>libraryStore.list({siteId,category:url.searchParams.get('category')||'all',query:url.searchParams.get('q')||'',limit:url.searchParams.get('limit')||50,offset:url.searchParams.get('offset')||0,queryable}));
+        return sendJson(res,200,{items,libraryKinds:['image','video','audio','document','file','font'],requestId});
+      }
       const category=body.category;
       const onAssetUploaded = typeof identity?.audit === 'function'
         ? ({ queryable, result: uploaded }) => identity.audit({siteId,actorId:actor.user.id,action:'library.asset_uploaded',targetType:'library-asset',targetId:uploaded.id,requestId,details:{kind:uploaded.asset_kind,mimeType:uploaded.mime_type,byteSize:uploaded.byte_size,sha256:uploaded.sha256}}, { queryable })
@@ -44,11 +54,17 @@ async function handleLibraryRoute(ctx) {
       return sendJson(res,201,{item:asset,url:asset.is_public?`/library/public/${asset.id}`:null,requestId});
     }
     const id=libraryItem[2], action=libraryItem[3];
-    if(method==='GET'&&action==='download'){const value=await libraryStore.getBufferById({siteId,id});if(!value)throw fail(404,'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND','Library asset not found.');const safeName=String(value.asset.original_name||'download').replace(/[\r\n\"\\]/g,'_').slice(0,240);res.writeHead(200,{'content-type':value.asset.mime_type,'content-length':value.data.length,'content-disposition':`attachment; filename="${safeName}"`,'cache-control':'private, no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; sandbox"});res.end(value.data);return true;}
+    if(method==='GET'&&action==='download'){
+      const asset=await withLibraryReadAuthorization(ctx,siteId,queryable=>libraryStore.get({siteId,id,queryable}));
+      // Object storage/filesystem I/O happens only after the metadata transaction commits.
+      const value=asset?await libraryStore.getBufferByAsset({asset}):null;
+      if(!value)throw fail(404,'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND','Library asset not found.');const safeName=String(value.asset.original_name||'download').replace(/[\r\n\"\\]/g,'_').slice(0,240);res.writeHead(200,{'content-type':value.asset.mime_type,'content-length':value.data.length,'content-disposition':`attachment; filename="${safeName}"`,'cache-control':'private, no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; sandbox"});res.end(value.data);return true;}
     if(method==='PUT'&&!action){const onVersionReplaced=typeof identity?.audit==='function'?({queryable,result:replaced})=>identity.audit({siteId,actorId:actor.user.id,action:'library.asset_version_replaced',targetType:'library-asset',targetId:id,requestId,details:{version:replaced.version,mimeType:replaced.mime_type,sha256:replaced.sha256}},{queryable}):undefined;const item=await libraryStore.replaceVersion({siteId,id,actorId:actor.user.id,expectedVersion:body.expectedVersion,dataBase64:body.dataBase64,mimeType:body.mimeType,fileName:body.fileName,onVersionReplaced});return sendJson(res,200,{item,requestId});}
-    if(method==='GET'&&action==='versions'){const history=await libraryStore.history({siteId,id});if(!history)throw fail(404,'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND','Library asset not found.');return sendJson(res,200,{versions:history,requestId});}
+    if(method==='GET'&&action==='versions'){const history=await withLibraryReadAuthorization(ctx,siteId,queryable=>libraryStore.history({siteId,id,queryable}));if(!history)throw fail(404,'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND','Library asset not found.');return sendJson(res,200,{versions:history,requestId});}
     if(method==='POST'&&action==='optimize'){
-      const value=await libraryStore.getBufferById({siteId,id});if(!value)throw fail(404,'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND','Library asset not found.');
+      const sourceAsset=await withLibraryReadAuthorization(ctx,siteId,queryable=>libraryStore.get({siteId,id,queryable}));
+      const value=sourceAsset?await libraryStore.getBufferByAsset({asset:sourceAsset}):null;
+      if(!value)throw fail(404,'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND','Library asset not found.');
       const expectedVersion = value.asset.version;
       const markForSourceVersion = async (status, details) => {
         const updated = await libraryStore.markOptimization({ siteId, id, status, details, expectedVersion });
@@ -74,7 +90,7 @@ async function handleLibraryRoute(ctx) {
         return sendJson(res,200,{optimization:{status:error.code==='ERR_VIRGOSCORPIO_HUB_OPTIMIZER_UNAVAILABLE'?'skipped':'failed',reason:error.code||'optimizer-failed'},requestId});
       }
     }
-    if(method==='GET'){const item=await libraryStore.get({siteId,id});if(!item)throw fail(404,'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND','Library asset not found.');return sendJson(res,200,{item,versions:await libraryStore.history({siteId,id}),requestId});}
+    if(method==='GET'){const detail=await withLibraryReadAuthorization(ctx,siteId,async queryable=>{const item=await libraryStore.get({siteId,id,queryable});if(!item)return null;const versions=await libraryStore.history({siteId,id,queryable});return {item,versions};});if(!detail)throw fail(404,'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND','Library asset not found.');return sendJson(res,200,{...detail,requestId});}
     if(method==='PATCH'){const item=await libraryStore.updateMetadata({siteId,id,actorId:actor.user.id,expectedVersion:body.expectedVersion,patch:body.patch});return sendJson(res,200,{item,requestId});}
     if(method==='DELETE'){const deleted=await libraryStore.delete({siteId,id,expectedVersion:body.expectedVersion});return sendJson(res,200,{deleted:true,...deleted,requestId});}
   }

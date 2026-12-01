@@ -9,6 +9,7 @@ const path = require('node:path');
 const { createPostgresPool, createPostgresStore } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
+const { assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
@@ -115,6 +116,15 @@ test(
     delete env.VIRGOSCORPIO_HUB_API_TOKEN;
 
     const identity = createIdentityService({ pool, env });
+    let authorizeSiteInterceptor = null;
+    const apiIdentity = {
+      ...identity,
+      authorizeSite: async (...args) => {
+        const allowed = await identity.authorizeSite(...args);
+        if (authorizeSiteInterceptor) await authorizeSiteInterceptor(args, allowed);
+        return allowed;
+      },
+    };
 
     t.after(async () => {
       if (server) {
@@ -235,7 +245,7 @@ test(
       env,
       pool,
       contentStore: store,
-      identityService: identity,
+      identityService: apiIdentity,
       logger: { error() {} },
     });
     await new Promise((resolve, reject) => {
@@ -270,6 +280,81 @@ test(
       await assertSiteAUnchanged();
     });
 
+    await t.test('library collection read serializes with concurrent capability revocation', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      try {
+        const positive = await fetch(base + '/api/v1/sites/' + siteB + '/library/items', { headers });
+        assert.equal(positive.status, 200);
+        await assertCapabilityRevocationBlocksRead({
+          pool, base, siteId: siteB, userId: actor.id, roleId, headers,
+          path: '/api/v1/sites/' + siteB + '/library/items',
+          capability: 'library:manage', responseField: 'items',
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
+    await t.test('library detail read serializes with concurrent capability revocation', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      try {
+        const positive = await fetch(base + '/api/v1/sites/' + siteB + '/library/items/' + assetB.id, { headers });
+        assert.equal(positive.status, 200);
+        await assertCapabilityRevocationBlocksRead({
+          pool, base, siteId: siteB, userId: actor.id, roleId, headers,
+          path: '/api/v1/sites/' + siteB + '/library/items/' + assetB.id,
+          capability: 'library:manage', responseField: 'item',
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+    await t.test('library version history serializes with concurrent capability revocation', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      try {
+        const path = '/api/v1/sites/' + siteB + '/library/items/' + assetB.id + '/versions';
+        const positive = await fetch(base + path, { headers });
+        assert.equal(positive.status, 200);
+        await assertCapabilityRevocationBlocksRead({
+          pool, base, siteId: siteB, userId: actor.id, roleId, headers, path,
+          capability: 'library:manage', responseField: 'versions',
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
+    await t.test('private download bytes are not returned after concurrent capability revocation wins', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      try {
+        const path = '/api/v1/sites/' + siteB + '/library/items/' + assetB.id + '/download';
+        const positive = await fetch(base + path, { headers });
+        assert.equal(positive.status, 200);
+        assert.deepEqual(Buffer.from(await positive.arrayBuffer()), controlB);
+        await assertCapabilityRevocationBlocksRead({
+          pool, base, siteId: siteB, userId: actor.id, roleId, headers, path,
+          capability: 'library:manage', responseField: 'data',
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
     await t.test('foreign metadata and version history are returned as not found', async () => {
       for (const endpoint of ['', '/versions']) {
         const response = await fetch(`${base}/api/v1/sites/${siteB}/library/items/${assetA.id}${endpoint}`, { headers });

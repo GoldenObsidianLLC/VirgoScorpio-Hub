@@ -1,23 +1,27 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest exact-main evidence — PR #364 documentation-only merge (1 December 2026 America/Chicago)
+## Latest exact-main evidence — PR #366 tenant-read authorization merge (1 December 2026 America/Chicago)
 
-Current GitHub main is `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9`, merged through documentation-only PR #364. The latest runtime-bearing baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`; PR #364 changes only documentation and local maintenance tooling.
+Current GitHub main is `dc2c5be1362a6c79d6068e39bb471cd5657e5637`, merged through PR #366. Exact-main [workflow #46597602792](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792) passed all 7/7 jobs on that exact SHA:
+- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs passed.
+- Hosted PostgreSQL/Memgraph passed 231/231 live integration tests with zero failures/skips.
+- Fresh migrations passed 22/22; idempotent second pass skipped 22/22 as expected.
+- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and evidence consolidation passed.
+- The consolidated release-readiness artifact [#15462058473](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792/artifacts/15462058473) is source-bound to `dc2c5be1362a6c79d6068e39bb471cd5657e5637`. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-Exact-main [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed all 7/7 jobs on the exact current main SHA:
-- Node.js 22.23.4 and 24.22.1: each 1,164/1,164 Hub and 94/94 EnginEx tests, zero failures/skips.
-- Hosted PostgreSQL/Memgraph: 220/220 live integration tests across 39 serialized files, zero skips.
-- Fresh migration and idempotent re-entry checks completed successfully.
-- Browser/editor/accessibility smoke: 9/9.
-- CodeQL scanned 319/319 JavaScript files and 2/2 HTML files.
-- Both full and production npm audit scopes reported zero vulnerabilities.
-- CycloneDX 1.5 SBOM parity remained 200 components / 201 dependency records; signed lockfile/SBOM attestation and evidence consolidation passed.
+The formal readiness report records 1,165/1,165 Hub unit/security tests on Node 22.23.4 and 94/94 EnginEx tests. The separate hosted database producer records 231/231 live integration tests and 22/22 fresh plus 22/22 idempotent migrations. The service-less integration subset remains PARTIAL (1 pass / 58 skips) and is not a substitute for the live database result.
 
-Canonical current-main readiness [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) is source-bound to `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9`. Its consolidated disposition remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. This run supersedes the prior PR #362 mainline pointer as the latest exact-main CI record; the detailed PR #362 artifacts below remain valid for their original source revision.
+Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment, or production promotion is authorized.
 
-Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+## Historical exact-main evidence — PR #364 documentation-only merge (superseded by PR #366; 1 December 2026)
 
-## Previous exact-main evidence — PR #362 documentation merge (30 November 2026; superseded as mainline pointer by PR #364)
+At that historical snapshot, GitHub main was `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9`, merged through documentation-only PR #364. The latest runtime-bearing baseline at that time was PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`; PR #364 changed only documentation and local maintenance tooling.
+
+Exact-main [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed all 7/7 jobs on the exact main SHA for that snapshot: Node 22/24, 220/220 live PostgreSQL/Memgraph tests, browser/editor/accessibility smoke 9/9, CodeQL, zero reported npm audit vulnerabilities, CycloneDX 1.5 parity at 200 components / 201 dependency records, signed lockfile/SBOM attestation and evidence consolidation.
+
+The readiness artifact [#15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) was bound to `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9` and reported 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. This remains historical evidence for its original source revision; PR #366 is the current mainline record.
+
+## Previous exact-main evidence — PR #362 documentation merge (30 November 2026; superseded as mainline pointer by PR #366)
 
 At the previous PR #362 exact-main snapshot, GitHub main was d2e0ba8fc1574c2da0008b779a4372d7b3d161ef. The latest runtime-bearing baseline remains PR #363 at a44d80237b9c309b255bf332cfff372d6c649a1b. PR #362 changes documentation/assessor handoff material only; no runtime source, tests, schema, migration, dependency, lockfile, public API or package-version change.
 

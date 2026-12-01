@@ -14,6 +14,20 @@ optimizer.optimizeImage = async () => ({
   reason: 'integration-fixture',
 });
 const { handleLibraryRoute } = require('../apps/api/src/library-routes');
+function readAuthorization(events) {
+  return {
+    async withTransaction(_pool, work) {
+      events.push({ type: 'transaction-begin' });
+      const queryable = { transaction: 'library-read-test' };
+      const result = await work(queryable);
+      events.push({ type: 'transaction-commit' });
+      return result;
+    },
+    async assertSiteCapabilityInTransaction(queryable, _ctx, siteId, userId, capability) {
+      events.push({ type: 'transaction-capability', queryable, siteId, userId, capability });
+    }
+  };
+}
 optimizer.optimizeImage = originalOptimizeImage;
 
 test('library optimization binds newly-created variant to the exact source asset version', async () => {
@@ -23,12 +37,13 @@ test('library optimization binds newly-created variant to the exact source asset
   const events = [];
   let variantInput;
   const store = {
-    async getBufferById(input) {
-      events.push({ type: 'getBufferById', input });
-      return {
-        asset: { id: assetId, asset_kind: 'image', mime_type: 'image/png', version: assetVersion },
-        data: Buffer.from('source-image'),
-      };
+    async get(input) {
+      events.push({ type: 'get', input });
+      return { id: assetId, status: 'active', asset_kind: 'image', mime_type: 'image/png', version: assetVersion, storage_key: 'source/key', byte_size: 12, sha256: 'source-hash' };
+    },
+    async getBufferByAsset(input) {
+      events.push({ type: 'getBufferByAsset', input });
+      return { asset: input.asset, data: Buffer.from('source-image') };
     },
     async markOptimization(input) { events.push({ type: 'markOptimization', input }); return { id: assetId, version: input.expectedVersion }; },
     async createVariant(input) {
@@ -43,7 +58,7 @@ test('library optimization binds newly-created variant to the exact source asset
     res,
     url: new URL(`http://localhost/api/v1/sites/${siteId}/library/items/${assetId}/optimize`),
     actor: { user: { id: '33333333-3333-4333-8333-333333333333' } },
-    localPool: {}, libraryStore: store, identity: null, requestId: 'request-library-optimize-version',
+    localPool: {}, libraryStore: store, identity: null, ...readAuthorization(events), requestId: 'request-library-optimize-version',
     async siteIdFor({ routeSiteId }) { return routeSiteId; },
     async requireCapability() {},
     async readJson() { return {}; },
@@ -58,6 +73,7 @@ test('library optimization binds newly-created variant to the exact source asset
   assert.equal(variantInput.siteId, siteId);
   assert.equal(variantInput.id, assetId);
   assert.equal(variantInput.expectedVersion, assetVersion);
+  assert.ok(events.findIndex(event => event.type === 'transaction-commit') < events.findIndex(event => event.type === 'getBufferByAsset'));
   const statusWrites = events.filter(event => event.type === 'markOptimization').map(event => event.input);
   assert.deepEqual(statusWrites.map(input => input.status), ['processing', 'optimized']);
   assert.ok(statusWrites.every(input => input.expectedVersion === assetVersion), 'every optimization state transition uses the original asset version');
@@ -66,9 +82,13 @@ test('stale optimization attempts do not overwrite the replacement version statu
   const siteId = '11111111-1111-4111-8111-111111111111';
   const assetId = '22222222-2222-4222-8222-222222222222';
   const marked = [];
+  const events = [];
   const store = {
-    async getBufferById() {
-      return { asset: { id: assetId, asset_kind: 'image', mime_type: 'image/png', version: 7 }, data: Buffer.from('old-source') };
+    async get() {
+      return { id: assetId, status: 'active', asset_kind: 'image', mime_type: 'image/png', version: 7, storage_key: 'source/key', byte_size: 10, sha256: 'old-hash' };
+    },
+    async getBufferByAsset(input) {
+      return { asset: input.asset, data: Buffer.from('old-source') };
     },
     async markOptimization(input) {
       marked.push(input);
@@ -86,7 +106,7 @@ test('stale optimization attempts do not overwrite the replacement version statu
     req: { method: 'POST', headers: {} }, res,
     url: new URL(`http://localhost/api/v1/sites/${siteId}/library/items/${assetId}/optimize`),
     actor: { user: { id: '33333333-3333-4333-8333-333333333333' } },
-    localPool: {}, libraryStore: store, identity: null, requestId: 'request-library-optimize-stale',
+    localPool: {}, libraryStore: store, identity: null, ...readAuthorization(events), requestId: 'request-library-optimize-stale',
     async siteIdFor({ routeSiteId }) { return routeSiteId; },
     async requireCapability() {}, async readJson() { return {}; },
     sendJson(response, statusCode, payload) { response.statusCode = statusCode; response.payload = payload; return true; },

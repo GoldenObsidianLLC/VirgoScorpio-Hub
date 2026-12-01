@@ -219,7 +219,7 @@ async function handlePlatformRoute(ctx) {
     const rendered=renderMath(body.formula,{displayMode:body.displayMode===true});return sendJson(res,200,{...rendered,requestId});
   }
 
-  const libraryHandled = await handleLibraryRoute(ctx);
+  const libraryHandled = await handleLibraryRoute({ ...ctx, withTransaction, assertSiteCapabilityInTransaction });
   if (libraryHandled) return true;
 
   const docVersion=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/content\/([0-9a-f-]{36})\/version$/i);

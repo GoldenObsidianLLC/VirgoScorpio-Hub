@@ -57,6 +57,15 @@ function createContext({
     maxBody: 1_000_000,
     maxLibraryBody: 750_000,
     maxOptimizerBytes: 8_000_000,
+    async withTransaction(_pool, work) {
+      events.push({ type: 'transaction-begin' });
+      const queryable = { transaction: 'library-read-test' };
+      try { const result = await work(queryable); events.push({ type: 'transaction-commit' }); return result; }
+      catch (error) { events.push({ type: 'transaction-rollback' }); throw error; }
+    },
+    async assertSiteCapabilityInTransaction(queryable, _ctx, targetSiteId, userId, capability) {
+      events.push({ type: 'transaction-capability', queryable, siteId: targetSiteId, userId, capability });
+    },
     async siteIdFor(input) {
       events.push({ type: 'site', siteId: input.routeSiteId || null });
       return input.routeSiteId;
@@ -104,17 +113,37 @@ test('library listing resolves site and capability before reading the tenant-sco
   assert.equal(await handleLibraryRoute(ctx), true);
   assert.equal(ctx.res.statusCode, 200);
   assert.deepEqual(ctx.res.payload.items, items);
-  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'list', 'sendJson']);
-  assert.deepEqual(events[2].input, {
+  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'transaction-begin', 'transaction-capability', 'list', 'transaction-commit', 'sendJson']);
+  assert.deepEqual(events[4].input, {
     siteId,
     category: 'image',
     query: 'logo',
     limit: '12',
-    offset: '3'
+    offset: '3',
+    queryable: { transaction: 'library-read-test' }
   });
   assert.equal(events[1].capability, 'library:manage');
 });
 
+test('asset detail and version history share one capability-checked metadata transaction', async () => {
+  const events = [];
+  const item = { id: assetId, site_id: siteId, status: 'active' };
+  const versions = [{ asset_id: assetId, version: 1 }];
+  const ctx = createContext({
+    path: '/api/v1/sites/' + siteId + '/library/items/' + assetId,
+    events,
+    libraryStore: {
+      async get(input) { events.push({ type: 'get', input }); return item; },
+      async history(input) { events.push({ type: 'history', input }); return versions; }
+    }
+  });
+  assert.equal(await handleLibraryRoute(ctx), true);
+  assert.deepEqual(ctx.res.payload.item, item);
+  assert.deepEqual(ctx.res.payload.versions, versions);
+  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'transaction-begin', 'transaction-capability', 'get', 'history', 'transaction-commit', 'sendJson']);
+  assert.equal(events[4].input.queryable, events[5].input.queryable);
+  assert.equal(events[4].input.queryable.transaction, 'library-read-test');
+});
 test('library upload uses the library body limit and records a metadata-only audit event', async () => {
   const events = [];
   const body = {
@@ -190,19 +219,19 @@ test('cross-site rejection happens before library capability checks or storage a
   assert.deepEqual(events.map(event => event.type), ['site-reject']);
 });
 
-test('private asset download sends hardened no-store headers and a sanitized attachment name', async () => {
+test('private asset download sends hardened no-store headers and reads bytes after metadata authorization commits', async () => {
   const events = [];
   const data = Buffer.from('private asset');
+  const asset = { id: assetId, status: 'active', original_name: 'report\r\n\"unsafe\".pdf', mime_type: 'application/pdf', storage_key: 'private/key', byte_size: data.length, sha256: require('node:crypto').createHash('sha256').update(data).digest('hex') };
   const ctx = createContext({
-    path: `/api/v1/sites/${siteId}/library/items/${assetId}/download`,
+    path: '/api/v1/sites/' + siteId + '/library/items/' + assetId + '/download',
     events,
     libraryStore: {
-      async getBufferById(input) {
-        events.push({ type: 'getBufferById', input });
-        return {
-          asset: { original_name: 'report\r\n"unsafe".pdf', mime_type: 'application/pdf' },
-          data
-        };
+      async get(input) { events.push({ type: 'get', input }); return asset; },
+      async getBufferByAsset(input) {
+        events.push({ type: 'getBufferByAsset', input });
+        assert.ok(events.some(event => event.type === 'transaction-commit'), 'object bytes must be read only after metadata authorization commits');
+        return { asset: input.asset, data };
       }
     }
   });
@@ -211,17 +240,18 @@ test('private asset download sends hardened no-store headers and a sanitized att
   assert.equal(ctx.res.statusCode, 200);
   assert.equal(ctx.res.data, data);
   assert.deepEqual(events.map(event => event.type), [
-    'site', 'capability', 'getBufferById', 'writeHead', 'end'
+    'site', 'capability', 'transaction-begin', 'transaction-capability', 'get',
+    'transaction-commit', 'getBufferByAsset', 'writeHead', 'end'
   ]);
-  assert.equal(events[2].input.siteId, siteId);
-  assert.equal(events[2].input.id, assetId);
+  assert.equal(events[4].input.siteId, siteId);
+  assert.equal(events[4].input.id, assetId);
+  assert.equal(events[4].input.queryable.transaction, 'library-read-test');
   assert.equal(ctx.res.headers['cache-control'], 'private, no-store');
   assert.equal(ctx.res.headers['x-content-type-options'], 'nosniff');
   assert.equal(ctx.res.headers['content-security-policy'], "default-src 'none'; sandbox");
   assert.equal(ctx.res.headers['content-type'], 'application/pdf');
   assert.equal(ctx.res.headers['content-disposition'], 'attachment; filename="report___unsafe_.pdf"');
 });
-
 test('asset version replacement persists its audit inside the versioned store transaction', async () => {
   const events = [];
   const body = { expectedVersion: 2, dataBase64: 'cG5n', mimeType: 'image/png', fileName: 'new.png' };
@@ -270,7 +300,7 @@ test('library route-level errors use the established Hub error namespace', async
   await t.test('missing private asset preserves its established error code', async () => {
     const ctx = createContext({
       path: `/api/v1/sites/${siteId}/library/items/${assetId}/download`,
-      libraryStore: { async getBufferById() { return null; } },
+      libraryStore: { async get() { return null; }, async getBufferByAsset() { assert.fail('must not read bytes for a missing asset'); } },
     });
     await assert.rejects(
       handleLibraryRoute(ctx),
@@ -282,43 +312,32 @@ test('library route-level errors use the established Hub error namespace', async
 test('unsupported optimization is recorded as skipped without invoking a media provider', async () => {
   const events = [];
   const statuses = [];
+  const bytes = Buffer.from('%PDF');
+  const asset = { id: assetId, status: 'active', asset_kind: 'document', mime_type: 'application/pdf', version: 1, storage_key: 'key', byte_size: bytes.length, sha256: require('node:crypto').createHash('sha256').update(bytes).digest('hex') };
   const ctx = createContext({
-    path: `/api/v1/sites/${siteId}/library/items/${assetId}/optimize`,
+    path: '/api/v1/sites/' + siteId + '/library/items/' + assetId + '/optimize',
     method: 'POST',
     events,
     libraryStore: {
-      async getBufferById(input) {
-        events.push({ type: 'getBufferById', input });
-        return {
-          asset: { asset_kind: 'document', mime_type: 'application/pdf' },
-          data: Buffer.from('%PDF')
-        };
-      },
-      async markOptimization(input) {
-        statuses.push(input);
-        events.push({ type: 'markOptimization', input });
-        return { id: assetId, version: input.expectedVersion || 1 };
-      }
+      async get(input) { events.push({ type: 'get', input }); return asset; },
+      async getBufferByAsset(input) { events.push({ type: 'getBufferByAsset', input }); return { asset: input.asset, data: bytes }; },
+      async markOptimization(input) { statuses.push(input); events.push({ type: 'markOptimization', input }); return { id: assetId, version: input.expectedVersion || 1 }; }
     }
   });
-
   assert.equal(await handleLibraryRoute(ctx), true);
   assert.equal(ctx.res.statusCode, 200);
-  assert.deepEqual(ctx.res.payload.optimization, {
-    status: 'skipped',
-    reason: 'no-optimizer-for-this-media-type'
-  });
+  assert.deepEqual(ctx.res.payload.optimization, { status: 'skipped', reason: 'no-optimizer-for-this-media-type' });
   assert.deepEqual(statuses.map(entry => entry.status), ['processing', 'skipped']);
   assert.equal(statuses.every(entry => entry.siteId === siteId && entry.id === assetId), true);
+  assert.ok(events.findIndex(event => event.type === 'transaction-commit') < events.findIndex(event => event.type === 'getBufferByAsset'));
 });
-
-
 test('platform composition delegates library requests to the dedicated route family', async () => {
   const events = [];
   const items = [{ id: assetId, site_id: siteId, asset_kind: 'image' }];
   const ctx = createContext({
     path: `/api/v1/sites/${siteId}/library/items`,
     events,
+    pool: { async connect() { return { async query() { return { rows: [], rowCount: 0 }; }, release() {} }; } },
     libraryStore: {
       async list(input) {
         events.push({ type: 'list', input });
@@ -327,6 +346,7 @@ test('platform composition delegates library requests to the dedicated route fam
     }
   });
 
+  ctx.actor.isDeveloper = true; // Keep this composition test independent of a live identity database.
   assert.equal(await handlePlatformRoute(ctx), true);
   assert.equal(ctx.res.statusCode, 200);
   assert.deepEqual(ctx.res.payload.items, items);
@@ -570,31 +590,26 @@ test('library GET requests do not consume request body even when authorized', as
   assert.equal(await handleLibraryRoute(ctx), true);
   assert.equal(ctx.res.statusCode, 200);
   // Verify readJson is never called for GET requests
-  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'list', 'sendJson']);
+  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'transaction-begin', 'transaction-capability', 'list', 'transaction-commit', 'sendJson']);
   assert.equal(events.some(event => event.type === 'readJson'), false, 'GET requests must not read body');
 });
 
-test('library download requests do not consume request body even when authorized', async () => {
+test('library download requests do not consume request body and read bytes after metadata commit', async () => {
   const events = [];
   const data = Buffer.from('asset data');
+  const asset = { id: assetId, status: 'active', original_name: 'file.pdf', mime_type: 'application/pdf', storage_key: 'key', byte_size: data.length, sha256: require('node:crypto').createHash('sha256').update(data).digest('hex') };
   const ctx = createContext({
-    path: `/api/v1/sites/${siteId}/library/items/${assetId}/download`,
+    path: '/api/v1/sites/' + siteId + '/library/items/' + assetId + '/download',
     method: 'GET',
     events,
     libraryStore: {
-      async getBufferById(input) {
-        events.push({ type: 'getBufferById', input });
-        return {
-          asset: { original_name: 'file.pdf', mime_type: 'application/pdf' },
-          data
-        };
-      }
+      async get(input) { events.push({ type: 'get', input }); return asset; },
+      async getBufferByAsset(input) { events.push({ type: 'getBufferByAsset', input }); return { asset: input.asset, data }; }
     }
   });
-
   assert.equal(await handleLibraryRoute(ctx), true);
   assert.equal(ctx.res.statusCode, 200);
-  // Verify readJson is never called for download requests
-  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'getBufferById', 'writeHead', 'end']);
   assert.equal(events.some(event => event.type === 'readJson'), false, 'download requests must not read body');
+  assert.ok(events.findIndex(event => event.type === 'transaction-commit') < events.findIndex(event => event.type === 'getBufferByAsset'));
+  assert.deepEqual(ctx.res.data, data);
 });
