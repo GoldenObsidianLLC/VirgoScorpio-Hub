@@ -8,8 +8,8 @@ Maintainer-prepared route, capability, data-access, and regression-test navigati
 
 - Status: MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED.
 - Generated from the current working-tree implementation anchors and the catalog at docs/security/tenant-isolation-route-inventory.catalog.json.
-- Implementation-source digest: 05f665adba7e35d463c4889ac8746e6230f0f4c3379c0d8ba789f575097f439d across 22 files.
-- Referenced-test digest: dd70f44dc6144e5230c0b1d9717c6f7619eafef6029f1db59cdd0ed666a2049d across 61 files.
+- Implementation-source digest: 0e53aa687f24d5040facf87f7186bc7edf30191d96574dcbdef79ab09f682a96 across 22 files.
+- Referenced-test digest: 33a305241aa9ad1127be728c387410ae1b80de07734bd2891f533264756fa65f across 61 files.
 - Inventory size: 28 route/flow families, 80 declared route patterns, 22 source files, and 61 test files.
 - Regenerate with npm run security:tenant-inventory; CI checks freshness with node scripts/generate-tenant-isolation-route-inventory.js --check.
 
@@ -211,7 +211,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: library:manage
 - Data-access boundary: library_assets; library_asset_versions; media_variants; local or cloud object storage; malware scan state
 - Side effects: Upload/replace object bytes; Metadata/version writes; Optimization variants; Quarantine/publication flags; Audit
-- Source: apps/api/src/library-routes.js (lines 22, 23); packages/library/src/file-store.js (lines 239, 307)
+- Source: apps/api/src/library-routes.js (lines 29, 30); packages/library/src/file-store.js (lines 239, 307)
 - Test references: test/library-routes.test.js, test/release-hardening.test.js, test/integration/tenant-library-media-isolation.integration.test.js, test/integration/public-library-variant-version-binding.integration.test.js, test/library-variant-route-version.test.js
 - Coverage characterization: **targeted-two-site-and-unit**. A/B tests cover selected metadata/history/download/optimize/delete attempts and local bytes. Provider-specific storage, legacy assets, every variant type and live malware corpus remain open.
 
