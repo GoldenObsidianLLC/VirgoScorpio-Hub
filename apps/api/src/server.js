@@ -1598,7 +1598,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
           const terms = await withTransaction(localPool, async client => {
             await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
             const result = await client.query(
-              `SELECT id,site_id,taxonomy,slug,label,version,metadata,created_at,updated_at FROM taxonomy_terms WHERE site_id=$1 AND deleted_at IS NULL ${taxonomy ? 'AND taxonomy=$2' : ''} ORDER BY taxonomy,label LIMIT 500`,
+              `SELECT id,site_id,taxonomy,slug,label,version,metadata FROM taxonomy_terms WHERE site_id=$1 AND deleted_at IS NULL ${taxonomy ? 'AND taxonomy=$2' : ''} ORDER BY taxonomy,label LIMIT 500`,
               values,
             );
             return result.rows;
@@ -2260,9 +2260,6 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
           });
         }
         return;
-      }
-      if (env.NODE_ENV === 'test' && env.VIRGOSCORPIO_HUB_DEBUG_TEST_ERRORS === 'true') {
-        console.error('TEST_API_ERROR_STACK', error?.stack || String(error));
       }
       const status = Number.isInteger(error.statusCode) ? error.statusCode : error.code === 'ERR_VIRGOSCORPIO_HUB_INVALID_DOCUMENT' ? 422 : 500;
       const errorPath = (() => { try { return new URL(req.url, 'http://localhost').pathname; } catch { return '/other'; } })();

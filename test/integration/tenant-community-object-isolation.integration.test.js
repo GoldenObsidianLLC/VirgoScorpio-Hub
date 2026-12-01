@@ -91,7 +91,6 @@ test(
     const env = {
       ...process.env,
       NODE_ENV: 'test',
-      VIRGOSCORPIO_HUB_DEBUG_TEST_ERRORS: 'true',
       DATABASE_URL: process.env.DATABASE_URL,
       RATE_LIMIT_MAX_REQUESTS: '1000',
       REQUIRE_VERIFIED_EMAIL: 'false',
@@ -317,7 +316,7 @@ test(
       env,
       pool,
       identityService: apiIdentity,
-      logger: { error(record) { console.error('TEST_API_STRUCTURED_ERROR', record); } },
+      logger: { error() {} },
     });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
