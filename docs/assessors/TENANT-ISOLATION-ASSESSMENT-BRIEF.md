@@ -2,32 +2,49 @@
 
 **Purpose:** commission and guide the independent application-security review tracked by [GitHub issue #14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14).
 
-## Current review hand-off — 29 November 2026 (supersedes earlier baseline notes below)
+## Current review hand-off — PR #363 merged (30 November 2026 America/Chicago)
 
-**Assessment status: NOT PERFORMED.** GitHub issue [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) remains OPEN. This is a maintainer-prepared assessor packet; no independent reviewer has completed or accepted the review, and no review evidence may be marked as passing.
+**Assessment status: NOT PERFORMED.** Issues #14 (independent tenant/site isolation review) and #25 (independent platform security assessment) remain OPEN / NOT PERFORMED. This packet remains maintainer-prepared navigation and evidence, not an assessment, approval, waiver or passing evidence.
 
 | Field | Current source-bound value |
 |---|---|
-| Mainline tip at hand-off preparation | `1d576793e4d00037cfef9b014a97ee06771a5a42` |
-| Runtime integration merge | PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca` |
-| Documentation/inventory main advancements | PR #356 at `915aca5590fe9cec96d106b5609d2b7984574c85`; PR #357 at `0f5fe3394430f2f5c6d9c0a0b6b002302ed63733`; PR #358 at `5d2734458280a0f24999bd68f2a201d7fdf60f4d`; PR #359 at `1d576793e4d00037cfef9b014a97ee06771a5a42` |
-| Latest exact-main CI on hand-off mainline tip | [Workflow #46315551998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46315551998) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation |
-| Current runtime integration evidence | [Workflow #46302532491](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46302532491) — exact-main run on the PR #355 runtime merge SHA |
-| Canonical readiness / release decision | 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO |
-| Route inventory | `artifacts/security/tenant-isolation-route-inventory.json` — 28 route/flow families, 80 route patterns, 22 source files and 61 referenced test files |
+| Latest runtime-bearing source | a44d80237b9c309b255bf332cfff372d6c649a1b — PR #363 merge; PR #362 is documentation-only |
+| Latest exact-main workflow | [#46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation |
+| Exact-main test results | Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; PostgreSQL/Memgraph 220/220 with zero skips; 22/22 fresh/idempotent migrations |
+| Canonical readiness | [Artifact #15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO |
+| Site-creation revocation serialization | PR #363 merged at a44d80237b9c309b255bf332cfff372d6c649a1b; code-bearing head ff25c2d7a140b0f8766088260a0e6ef4208bec45; runtime fix plus regression, not independent review |
+| Inventory | 28 families, 80 route patterns, 22 source files, 61 test references; maintainer navigation only |
+| Inventory digests | Source ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; tests 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd |
+
+The merged PR and successful automation do not close #14/#25 or substitute for assessor-owned methods, findings, limitations and retest evidence. At engagement start, re-pin the exact clean reviewed checkout. Issue #32 remains OPEN; no outreach, paid or productive unpaid engagement or spending is authorized without the required company approvals.
+
+## Historical review hand-off — PR #361 snapshot (superseded by PR #363)
+
+**Assessment status: NOT PERFORMED.** GitHub issue [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) remains OPEN / NOT PERFORMED. The broader independent platform assessment [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25) is also OPEN / NOT PERFORMED. This is a maintainer-prepared assessor packet, not an assessment, approval, waiver or passing evidence.
+
+| Field | Current source-bound value |
+|---|---|
+| Current GitHub main | `2b02a06416a4ac538639ab11aeeac99e27259337` — PR #361 merge (test/documentation/inventory only) |
+| Latest exact-main workflow | [#46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation |
+| Exact-main application/integration results | Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx tests; PostgreSQL/Memgraph 219/219 with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9 |
+| Canonical readiness | Artifact [#15405988873](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405988873): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO |
+| Runtime integration merge | PR #355 at `c06d99ae1fc1bc4584be98b650f0119c400f62ca` (F1.82–F1.91 tenant-scoped read/list authorization work) |
+| Community membership preserve/rejoin regression | PR #361 merged at `2b02a06416a4ac538639ab11aeeac99e27259337`; code-bearing PR head `6279d5a203ec4852ab776cc21828716bb5e84c66`; test-only characterization, not independent review |
+| Inventory | 28 route/flow families, 80 route patterns, 22 implementation source files and 61 referenced test files; maintainer navigation only |
 | Inventory source-tree digest | `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d` |
-| Inventory test-tree digest | `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e` |
+| Inventory test-tree digest | `bc11c56a023aeb4f948c904175872c839f4740b7674504a29c349d47cd3611a4` |
 
-PR #355 merged the F1.82–F1.91 tenant-scoped read/list authorization work at runtime integration SHA `c06d99ae1fc1bc4584be98b650f0119c400f62ca`. PR #356 refreshed release/status documentation only; PRs #357–#359 refreshed assessor hand-off, scope note, release evidence and generated navigation inventory only. No runtime application code changed. The mainline tip at this hand-off preparation is `1d576793e4d00037cfef9b014a97ee06771a5a42`; the assessor should independently fetch the repository, confirm the current authorized review SHA and a clean worktree, and record `git rev-parse HEAD` in the signed report. The curated inventory is pinned to source-tree digest `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d` and test-tree digest `e68c21f2cf9a9becc448c4d85c59e1c62f0e19956e705fff09f3fc8c7c278e7e`; the assessor must regenerate/verify it against the reviewed checkout rather than assume those digests remain current.
+The post-merge workflow #46478449471 validates current main at `2b02a06416a4ac538639ab11aeeac99e27259337`. PR #361 adds the community membership preserve/read-state regression, but the change is test/documentation/inventory only and does not close independent tenant review #14 or platform assessment #25. The 219/219 hosted PostgreSQL/Memgraph result includes the new community regression and is exact-source mainline evidence.
 
-The route inventory is curated maintainer navigation data, not proof that all application routes or side effects are covered and not an independent assessment. Its status remains `MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED` with `notAnIndependentAssessment=true`. The 61 test references are starting points for the assessor to validate and expand; they do not satisfy the two-tenant adversarial test acceptance criterion by themselves.
+The inventory is generated from the current mainline source/test trees and remains a curated maintainer navigation aid. Its source-tree SHA-256 is `ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d`; its test-tree SHA-256 is `bc11c56a023aeb4f948c904175872c839f4740b7674504a29c349d47cd3611a4`. The assessor must regenerate/verify it against the exact reviewed checkout. Inventory freshness, references, maintainer regressions and CI are not an independent route enumeration or proof that every behavior is safe.
 
-**Funding and engagement boundary:** issue [#32](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/32) records that the company has no approved reserve or authority for paid assessors, vendors or other spend. The current governance proposal permits consideration of no-cost market discovery and non-binding quote requests only; it is not spending approval. This packet does not authorize a paid engagement, a contract, a purchase, or unpaid productive work. A paid assessor engagement requires a separately funded transaction and the necessary owner/governing-authority approval. No assessor outreach or commitment is implied by this update.
+This hand-off snapshot is not an approved assessment pin. At a future properly authorized engagement start, the project owner and independent reviewer must agree the target branch/source scope, independently fetch the repository, check out a clean current target, record the exact full SHA, environment and exclusions, then bind the report and evidence to the revision actually reviewed. Reconfirm main at that time; the 30 November snapshot may become stale.
 
-The 0.6.2 package remains private and unreleased. Automated CI success and signed build attestations do not replace reviewer independence, an assessor-owned method/findings report, retest evidence, or an authorized release decision.
+**Funding and engagement boundary:** issue [#32](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/32) remains OPEN and records that the company has no approved reserve, budget or transaction-specific authority for an assessor, vendor or other spend. The proposed zero-reserve resolution is still a draft, not adopted. The issue request for no-cost market discovery and non-binding quote authorization is not recorded as approved. Accordingly, this packet does not authorize vendor/reviewer outreach, quote requests, a contract, an assessment, paid work or productive unpaid work. Any future engagement requires the proper company approvals, funded transaction-specific authorization, independence/conflict checks, approved scope, statement of work and rules of engagement. Do not treat this documentation update as permission to begin.
 
+The 0.6.2 package remains private and unreleased. Automated CI success and signed build attestations do not replace reviewer independence, an assessor-owned method/findings report, retest evidence or an authorized release decision.
 
-> **Status: ASSESSOR PACKET ONLY â€” NO REVIEW HAS BEEN PERFORMED.** This document is a hand-off aid. It is not a security assessment, a pass, a waiver, or certification evidence. The reviewer must be independent of the implementation team and must record their own methods, results, findings, and limitations.
+> **Status: ASSESSOR PACKET ONLY — NO REVIEW HAS BEEN PERFORMED.** This document is a hand-off aid. It is not a security assessment, a pass, a waiver or certification evidence. The reviewer must be independent of the implementation team and must record their own methods, results, findings and limitations.
 
 ## 1. Candidate and boundaries
 

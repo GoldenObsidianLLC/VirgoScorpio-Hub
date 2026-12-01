@@ -1,6 +1,39 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest source-bound application evidence — PR #359 baseline 1d576793; current docs-only main — PR #360 (29 November 2026 America/Chicago)
+## Latest source-bound mainline evidence — PR #363 merge (30 November 2026 America/Chicago)
+
+The latest runtime-bearing mainline source baseline is a44d80237b9c309b255bf332cfff372d6c649a1b (PR #363 merge). PR #362 is a documentation-only descendant and does not alter this validated application source. The change serializes site creation against revocation of the actor's last qualifying manager membership by holding PostgreSQL FOR SHARE locks on membership, role and user through the existing site/owner/audit transaction. It preserves the source-site-first removal lock order. No schema, migration, dependency, lockfile, public API or package-version change.
+
+Exact-main [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) passed all seven jobs on that exact merge SHA: Node 22/24 each passed 1,164/1,164 Hub and 94/94 EnginEx tests with zero skips; PostgreSQL/Memgraph passed 220/220 live tests across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke; CodeQL; signed lockfile/SBOM attestation; and evidence consolidation.
+
+- Both full and production npm audit scopes reported zero vulnerabilities.
+- CycloneDX SBOM version 1.5: 200 components / 201 dependency records.
+- Signed supply-chain artifact [#15441784716](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441784716); hosted database artifact [#15441949542](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441949542).
+- Canonical readiness artifact [#15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980), bound to a44d80237b9c309b255bf332cfff372d6c649a1b; readiness JSON SHA-256 d449eb0d1838788b66e81f3047372fd2a575fbea8b13b9034fcf361ce978b1bb; 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- The two PARTIAL gates remain qualified human dependency/license review and service-less diagnostics (1 pass / 58 conditional skips per Node runtime). The hosted database producer is separately 220/220 with zero skips.
+- Tenant inventory: 28 route/flow families, 80 route patterns, 22 implementation source files and 61 referenced test files. It is curated maintainer navigation, not independent assurance. Source-tree digest ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; test-tree digest 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.
+
+PR #363 is merged. The active main ruleset requires zero approving PR reviews and green exact-head status checks; this does not satisfy or close independent tenant/site review #14 or platform security assessment #25. Issue #23 remains OPEN / PARTIAL; other independent, provider, product and operations obligations remain missing.
+
+Package virgoscorpio-hub@0.6.2 remains private and unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+## Historical source-bound mainline evidence — PR #361 merge (30 November 2026; superseded by PR #363)
+
+Current GitHub main is `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through PR #361. The PR adds the community membership preserve/read-state regression and generated inventory/documentation updates only; there is no runtime, schema, migration, dependency, lockfile, API-contract or package-version change.
+
+Exact-main [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471) passed all seven jobs on that exact merge SHA: Node 22/24 each 1,162/1,162 Hub and 94/94 EnginEx tests with zero skips; PostgreSQL/Memgraph 219/219 across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
+
+- Dependency audit: both full and production npm audit reported zero vulnerabilities.
+- CycloneDX SBOM: version 1.5, 200 components / 201 dependency records; SHA-256 `be9086213a3be88da2b9a4f0695b637637f46897742e3601073c90b810bdc080`.
+- Signed supply-chain artifact [#15407087879](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15407087879); hosted PostgreSQL/Memgraph artifact [#15407435217](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15407435217); browser evidence artifact [#15405583624](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405583624); CodeQL evidence artifact [#15407780068](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15407780068).
+- Canonical readiness artifact [#15405988873](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405988873); readiness JSON SHA-256 `28162a94211f292af2f5c50c5c0114f77aede08e95a599ce9d37c035198041fd`; readiness 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+The two PARTIAL gates remain qualified human dependency/license review and service-less diagnostics (1 pass / 57 conditional skips per Node runtime). The separate hosted database producer passed 219/219 with zero skips. Fourteen independent/provider/product/operations gates remain MISSING_EVIDENCE. Signed build provenance does not replace independent security, licensing or release-owner acceptance.
+
+PR #359 / SHA `1d576793e4d00037cfef9b014a97ee06771a5a42` and workflow #46315551998 remain historical evidence for the application baseline before PR #361. PR #361 is now included in main at `2b02a06416a4ac538639ab11aeeac99e27259337`; do not attribute older artifact totals to a source revision they did not test.
+
+
+## Historical source-bound application evidence — PR #359 baseline; docs-only main PR #360 (29 November 2026)
 
 Current GitHub main is `c162bb9d930987d960d222c2f19eaa5b71445cfa`, merged through documentation-only PR #360. Exact-main workflow [#46317875132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46317875132) passed all 7/7 jobs on that docs-only main source.
 
