@@ -1342,6 +1342,8 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       const auth = await authenticate(req);
       if (!auth) return sendJson(res, 401, { error: 'Authentication required.', code: 'ERR_VIRGOSCORPIO_HUB_UNAUTHORIZED', requestId });
       const actor = { ...auth, isDeveloper: auth.mode === 'development-token' };
+      // Server-level routes need the minimal context consumed by transactional authorization.
+      const transactionAuthorizationContext = { actor, fail };
 
       // Validate path/header/query context without changing each route family's
       // established capability authorization or forbidden-response contract.
@@ -1455,7 +1457,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const siteId = designSystemMatch[1]; await reconcileRouteSiteContext(siteId); await requireCapability(actor, siteId, req.method === 'GET' ? 'content:read' : 'site:manage');
         if (req.method === 'GET') {
           const designSystem = await withTransaction(localPool, async client => {
-            await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'content:read');
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
             const result = await client.query(
               'SELECT version,tokens,updated_at FROM site_design_systems WHERE site_id=$1',
               [siteId],
@@ -1501,7 +1503,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         };
         if (req.method === 'GET') {
           const components = await withTransaction(localPool, async client => {
-            await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'content:read');
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
             const result = await client.query(
               'SELECT id,slug,name,version,document,created_at,updated_at FROM reusable_components WHERE site_id=$1 ORDER BY name',
               [siteId],
@@ -1550,7 +1552,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const siteId = templateCollectionMatch?.[1] || templateItemMatch[1]; await reconcileRouteSiteContext(siteId); await requireCapability(actor, siteId, req.method === 'GET' ? 'content:read' : 'site:manage');
         if (req.method === 'GET') {
           const templates = await withTransaction(localPool, async client => {
-            await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'content:read');
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
             const result = await client.query(
               'SELECT id,slug,name,template_type,version,active,document,created_at,updated_at FROM site_templates WHERE site_id=$1 ORDER BY template_type,name',
               [siteId],
@@ -1593,7 +1595,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
           if (taxonomy && !/^[a-z][a-z0-9_-]{0,62}$/.test(taxonomy)) throw fail(400, 'ERR_VIRGOSCORPIO_HUB_TAXONOMY_INVALID', 'taxonomy must be a lowercase identifier.');
           const values = taxonomy ? [siteId, taxonomy] : [siteId];
           const terms = await withTransaction(localPool, async client => {
-            await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'content:read');
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
             const result = await client.query(
               `SELECT id,site_id,taxonomy,slug,label,version,metadata,created_at,updated_at FROM taxonomy_terms WHERE site_id=$1 AND deleted_at IS NULL ${taxonomy ? 'AND taxonomy=$2' : ''} ORDER BY taxonomy,label LIMIT 500`,
               values,
@@ -1662,7 +1664,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         await requireCapability(actor, siteId, req.method === 'GET' ? 'content:read' : 'content:edit');
         if (req.method === 'GET') {
           const relationships = await withTransaction(localPool, async client => {
-            await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'content:read');
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
             const result = await client.query(
               'SELECT id,source_id,target_id,kind,metadata,version,created_at,deleted_at FROM content_relationships WHERE site_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500',
               [siteId],
@@ -1724,7 +1726,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const siteId = menuCollectionMatch?.[1] || menuItemMatch[1]; await reconcileRouteSiteContext(siteId); await requireCapability(actor, siteId, req.method === 'GET' ? 'content:read' : 'site:manage');
         if (req.method === 'GET') {
           const menus = await withTransaction(localPool, async client => {
-            await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'content:read');
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
             const result = await client.query(
               'SELECT id,slug,name,version,items,presentation,created_at,updated_at FROM navigation_menus WHERE site_id=$1 ORDER BY name',
               [siteId],
@@ -1809,7 +1811,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const siteId = aiPolicyMatch[1]; await reconcileRouteSiteContext(siteId); await requireCapability(actor, siteId, 'site:manage');
         if (req.method === 'GET') {
           const policy = await withTransaction(localPool, async client => {
-            await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'site:manage');
+            await assertSiteCapabilityInTransaction(client, transactionAuthorizationContext, siteId, actor.user.id, 'site:manage');
             await client.query(
               'INSERT INTO site_ai_policies(site_id) VALUES($1) ON CONFLICT(site_id) DO NOTHING',
               [siteId],
