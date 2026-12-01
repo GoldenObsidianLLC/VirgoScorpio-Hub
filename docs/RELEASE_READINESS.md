@@ -1,6 +1,24 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (30 November 2026 America/Chicago; current main `2b02a06416a4ac538639ab11aeeac99e27259337`; exact-main run #46478449471)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (30 November 2026 America/Chicago; current main a44d80237b9c309b255bf332cfff372d6c649a1b; exact-main run #46554250534)
 
-## Current repository mainline — PR #361 merged; exact-source CI and attestation passed
+## Current mainline — PR #363 merged; exact-source CI and attestation passed
+
+Current GitHub main is a44d80237b9c309b255bf332cfff372d6c649a1b, merged through PR #363. The site-creation authorization fix serializes creation against revocation of the actor's final active site:manage membership, holding PostgreSQL FOR SHARE locks on membership, role and user through the existing site/owner/audit transaction. No schema, migration, dependency, lockfile, API-contract or package-version change.
+
+Exact-main [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) passed all 7/7 jobs. Node 22.23.4 and 24.22.1 each passed 1,164/1,164 Hub tests and 94/94 EnginEx tests with zero failures/skips; hosted PostgreSQL/Memgraph passed 220/220 live tests with zero skips; 22/22 fresh and 22/22 idempotent migration checks passed; browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation passed. Both npm audit scopes reported zero vulnerabilities; CycloneDX 1.5 parity is 200 components / 201 dependency records.
+
+The signed supply-chain artifact [#15441784716](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441784716) and hosted database artifact [#15441949542](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441949542) are from the same exact-main workflow. The canonical readiness artifact [#15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980) is bound to a44d80237b9c309b255bf332cfff372d6c649a1b; readiness JSON SHA-256 is d449eb0d1838788b66e81f3047372fd2a575fbea8b13b9034fcf361ce978b1bb. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and readyForProduction=false / NOT_PRODUCTION_CERTIFIED.
+
+**Production remains NO-GO / NOT_PRODUCTION_CERTIFIED.** The two PARTIAL gates are qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 conditional skips per Node runtime). The hosted live-database result is separately 220/220 with zero skips. Fourteen independent, provider, product and operations evidence obligations remain missing.
+
+Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED. Qualified dependency/license review #23, load/backup/restore #24, product/provider scope #13, operations/release approval #26, governance #32 and scanner mapping #234/#235/#277 remain separate gates.
+
+The current tenant-isolation inventory covers 28 route/flow families, 80 route patterns, 22 implementation source files and 61 referenced test files; it remains maintainer navigation, not independent assurance. Source-tree SHA-256: ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; test-tree SHA-256: 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.
+
+Package 0.6.2 remains private/unreleased. No SemVer increment, release tag, publication, deployment or production promotion is authorized.
+
+## Historical release-readiness snapshot — PR #361 merge (superseded by PR #363)
+
+## Historical repository mainline — PR #361 merged; superseded by PR #363
 
 Current GitHub main is `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through PR #361. PR #361 adds the community membership preserve/read-state regression and generated inventory/documentation updates only; it introduces no runtime behavior, schema, migrations, dependencies, lockfile, API-contract or package-version change.
 

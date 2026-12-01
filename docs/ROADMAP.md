@@ -1,4 +1,23 @@
-## Current authoritative status — 30 November 2026 America/Chicago (current main `2b02a06416a4ac538639ab11aeeac99e27259337` / PR #361; exact-main run #46478449471; production NO-GO)
+## Current authoritative status — 30 November 2026 America/Chicago (main a44d80237b9c309b255bf332cfff372d6c649a1b / PR #363; exact-main run #46554250534; production NO-GO)
+
+- Current GitHub main is a44d80237b9c309b255bf332cfff372d6c649a1b, merged through PR #363. The site-creation authorization fix locks the active site:manage membership, role and user through the site/owner/audit transaction, serializing creation with concurrent owner revocation.
+- Exact-main [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) passed all 7/7 jobs: Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 220/220 with zero skips; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
+- Both npm audit scopes reported zero vulnerabilities. CycloneDX 1.5 parity is 200 components / 201 dependency records.
+- Source-bound readiness [#15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980) is bound to a44d80237b9c309b255bf332cfff372d6c649a1b; it reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and readyForProduction=false.
+- Service-less diagnostics remain PARTIAL (1 pass / 58 conditional skips per Node runtime). The hosted 220/220 database result is separate live evidence.
+- Inventory is 28 route/flow families, 80 patterns, 22 source files and 61 tests; maintainer navigation only. Source digest ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; test digest 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.
+- Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32 and #234/#235/#277 remain separate gates.
+- Package 0.6.2 remains private/unreleased. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; no SemVer increment, tag, publication, deployment or production promotion.
+- PR merge governance: the active main ruleset requires zero approving PR reviews; exact-head required CI/status checks and review-thread resolution remain enforced. This does not replace independent product-security assurance gates.
+
+### Next engineering priorities
+
+1. Complete the rebased documentation/assessor hand-off PR #362: reconcile every current main/evidence pointer to PR #363 and validate links, generated inventory and exact-head CI.
+2. Continue source-anchored authorization/read-path review under issue #124 against exact current main. Do not open F1.92 or add an abstraction until a concrete uncovered invariant is reproduced and captured by a bounded regression.
+3. Preserve separate assurance boundaries: #14/#25 remain unperformed; #23 requires qualified human review; #24 needs load/fault/restore evidence; #13/#26 need authorized scope and operations ownership; #32 remains the funding/governance prerequisite.
+4. Continue scanner fingerprint mapping and freshness work under #234/#235/#277 without inferring findings are resolved from PR-state counts alone.
+
+## Historical authoritative status — PR #361 merge (superseded by PR #363)
 
 - Current GitHub main is `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through PR #361. PR #361 adds PostgreSQL regression coverage for community membership preservation/read-state restoration and synchronizes documentation plus the generated tenant inventory; it makes no runtime, schema, migration, dependency, lockfile or API-contract change.
 - Exact-main [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471) passed all 7/7 jobs on the merge commit: Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 219/219 across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke 9/9; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.

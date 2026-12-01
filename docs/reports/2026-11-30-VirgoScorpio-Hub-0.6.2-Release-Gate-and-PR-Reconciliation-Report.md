@@ -1,6 +1,22 @@
 # VirgoScorpio Hub 0.6.2 — Release-Gate and PR Reconciliation Report
 
-## Current mainline supplement — 30 November 2026 (supersedes the historical pre-merge snapshot below)
+## Current mainline supplement — PR #363 merged (30 November 2026 America/Chicago; supersedes the PR #361 snapshot below)
+
+**Current GitHub main:** a44d80237b9c309b255bf332cfff372d6c649a1b, merge commit for PR #363.
+**Exact-main CI:** [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534), all 7/7 jobs passed on the exact merge SHA.
+**Canonical readiness:** [artifact #15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980), bound to that SHA; readiness JSON SHA-256 d449eb0d1838788b66e81f3047372fd2a575fbea8b13b9034fcf361ce978b1bb.
+
+PR #363 fixes a site-creation authorization race: the final qualifying manager-membership query holds PostgreSQL FOR SHARE locks on membership, role and user until the new site, owner membership and correlated audit commit. It intentionally avoids locking the source-site row, preserving the established removal lock order. This runtime fix has mock and live two-connection PostgreSQL regressions; no schema, migration, dependency, lockfile, public API or package-version change.
+
+Exact-main validation: Node 22/24 each passed 1,164/1,164 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 220/220 across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke; CodeQL; signed lockfile/SBOM attestation; evidence consolidation. Both npm audit scopes reported zero vulnerabilities; CycloneDX 1.5 has 200 components / 201 dependency records.
+
+Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less diagnostics remain PARTIAL (1 pass / 58 conditional skips per Node runtime); hosted integration is separately 220/220 with zero skips. Independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #32 remains the funding/authority prerequisite.
+
+The active main ruleset requires zero approving PR reviews and green exact-head status checks. This merge policy does not waive independent security, dependency, operational or production-readiness evidence gates. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+> The following PR #361 supplement is retained as a historical snapshot. Its main SHA, CI run, test totals and readiness artifact are superseded by this PR #363 merge supplement.
+
+## Historical mainline supplement — PR #361 merge snapshot (superseded by PR #363)
 
 **Current GitHub main:** `2b02a06416a4ac538639ab11aeeac99e27259337` (PR #361 merged).
 **Exact-main CI:** [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471), all 7/7 jobs passed on the exact merge SHA.

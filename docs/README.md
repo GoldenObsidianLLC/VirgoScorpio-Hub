@@ -1,6 +1,19 @@
 # VirgoScorpio Hub Documentation
 
-## Current status and repository assurance — 30 November 2026
+## Current mainline status — 30 November 2026 (America/Chicago; PR #363 merged)
+
+- **Current main:** a44d80237b9c309b255bf332cfff372d6c649a1b, merge commit for PR #363. Site creation serializes against revocation of the actor's final active site:manage membership by holding PostgreSQL FOR SHARE locks on membership, role and user through the existing site/owner/audit transaction. No schema, migration, dependency, lockfile, API contract or package-version change.
+- **Exact-main CI:** [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) completed successfully on this exact SHA; all 7/7 jobs passed, including Node 22/24, PostgreSQL/Memgraph, browser smoke, CodeQL, signed dependency lockfile/SBOM attestation and evidence consolidation.
+- **Node results:** Node 22.23.4 and 24.22.1 each passed 1,164/1,164 Hub tests and 94/94 EnginEx tests with zero failures or skips.
+- **Hosted database:** PostgreSQL/Memgraph passed 220/220 live integration tests with zero failures or skips; 22/22 migrations applied fresh and 22/22 idempotent re-entry checks passed. The two-connection owner-revocation regression is included.
+- **Other checks:** browser/editor/accessibility smoke, CodeQL, both npm audit scopes and signed mainline supply-chain attestation passed. CycloneDX SBOM parity is 200 components / 201 dependency records.
+- **Source-bound artifacts:** readiness [#15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980), database [#15441949542](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441949542), signed supply-chain [#15441784716](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441784716).
+- **Readiness:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less integration remains PARTIAL (1 pass / 58 conditional skips per Node runtime); hosted integration is separate live evidence.
+- **Tenant inventory:** 28 route/flow families, 80 route patterns, 22 implementation files and 61 referenced test files. Maintainer navigation only, not independent assurance. Source-tree SHA-256 ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; test-tree SHA-256 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.
+- **Assurance:** independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Issues #13, #24, #26, #32, #234, #235 and #277 remain separate gates. The PR approval policy does not waive these obligations or authorize assessor/vendor engagement or spending.
+- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+## Historical status snapshot — PR #361 (30 November 2026; superseded by PR #363)
 
 - **Current GitHub main:** `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through test/documentation/inventory PR #361. Runtime integration PR #355 remains at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PR #361 introduces no runtime change.
 - **Latest exact-main CI:** [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471) passed 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.

@@ -2,7 +2,23 @@
 
 **Purpose:** commission and guide the independent application-security review tracked by [GitHub issue #14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14).
 
-## Current review hand-off — 30 November 2026 (post-merge exact-main snapshot)
+## Current review hand-off — PR #363 merged (30 November 2026 America/Chicago)
+
+**Assessment status: NOT PERFORMED.** Issues #14 (independent tenant/site isolation review) and #25 (independent platform security assessment) remain OPEN / NOT PERFORMED. This packet remains maintainer-prepared navigation and evidence, not an assessment, approval, waiver or passing evidence.
+
+| Field | Current source-bound value |
+|---|---|
+| Current GitHub main | a44d80237b9c309b255bf332cfff372d6c649a1b — PR #363 merge; site-create owner-revocation race fix |
+| Latest exact-main workflow | [#46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation |
+| Exact-main test results | Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; PostgreSQL/Memgraph 220/220 with zero skips; 22/22 fresh/idempotent migrations |
+| Canonical readiness | [Artifact #15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO |
+| Site-creation revocation serialization | PR #363 merged at a44d80237b9c309b255bf332cfff372d6c649a1b; code-bearing head ff25c2d7a140b0f8766088260a0e6ef4208bec45; runtime fix plus regression, not independent review |
+| Inventory | 28 families, 80 route patterns, 22 source files, 61 test references; maintainer navigation only |
+| Inventory digests | Source ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; tests 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd |
+
+The merged PR and successful automation do not close #14/#25 or substitute for assessor-owned methods, findings, limitations and retest evidence. At engagement start, re-pin the exact clean reviewed checkout. Issue #32 remains OPEN; no outreach, paid or productive unpaid engagement or spending is authorized without the required company approvals.
+
+## Historical review hand-off — PR #361 snapshot (superseded by PR #363)
 
 **Assessment status: NOT PERFORMED.** GitHub issue [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) remains OPEN / NOT PERFORMED. The broader independent platform assessment [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25) is also OPEN / NOT PERFORMED. This is a maintainer-prepared assessor packet, not an assessment, approval, waiver or passing evidence.
 
