@@ -40,6 +40,7 @@ test(
     const env = {
       ...process.env,
       NODE_ENV: 'test',
+      VIRGOSCORPIO_HUB_DEBUG_TEST_ERRORS: 'true',
       DATABASE_URL: process.env.DATABASE_URL,
       REQUIRE_VERIFIED_EMAIL: 'false',
       AI_PROVIDER: 'mock',
