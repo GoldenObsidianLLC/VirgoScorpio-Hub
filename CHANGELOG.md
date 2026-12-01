@@ -4,7 +4,21 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and release-gate status (30 November 2026 America/Chicago; PR #361 merged)
+### Current runtime-bearing mainline and release-gate status (30 November 2026 America/Chicago; PR #363 merged; PR #362 documentation refresh in progress)
+
+The latest runtime-bearing mainline baseline is `a44d80237b9c309b255bf332cfff372d6c649a1b`, merge commit for PR #363. PR #363 serializes site creation against concurrent revocation of the actor's final active `site:manage` membership by holding PostgreSQL `FOR SHARE` locks on membership, role and user rows through the existing site/owner/audit transaction. It preserves the established source-site-first removal lock order. No schema, migration, dependency, lockfile, API contract or package-version change.
+
+Exact-main [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) passed all 7/7 jobs on that source SHA: Node 22.23.4 and 24.22.1 each passed 1,164/1,164 Hub tests and 94/94 EnginEx tests with zero failures/skips; hosted PostgreSQL/Memgraph passed 220/220 live integration tests across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke; CodeQL; signed dependency lockfile/SBOM attestation; and evidence consolidation. Both npm audit scopes reported zero vulnerabilities; CycloneDX 1.5 has 200 components / 201 dependency records.
+
+Source-bound readiness artifact [#15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980) is bound to `a44d80237b9c309b255bf332cfff372d6c649a1b`, readiness JSON SHA-256 `d449eb0d1838788b66e81f3047372fd2a575fbea8b13b9034fcf361ce978b1bb`, and reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Qualified human dependency/license review and service-less diagnostics remain PARTIAL (1 pass / 58 conditional skips per Node runtime); hosted integration is separately 220/220 with zero skips.
+
+PR #362 continues the documentation-only reconciliation of README, release evidence/readiness, roadmap, assessor briefs and reports against the PR #363 runtime-bearing source baseline. It does not change application code, tests, schema, migrations, dependencies, lockfile, API contract or package version. Its exact-head PR validation must remain bound to its own pushed head; mainline attestation and readiness evidence remain bound to the source SHA above.
+
+The active `main — single-maintainer PR and CI guardrails` ruleset requires zero approving PR reviews; required exact-head status checks and review-thread resolution remain enforced. This merge-policy configuration does not satisfy or close independent tenant/site assessment #14 or platform security assessment #25; both remain OPEN / NOT PERFORMED. Qualified dependency/license review #23 remains OPEN / PARTIAL, and #13, #24, #26, #32 and scanner work #234/#235/#277 remain separate obligations.
+
+Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+### Historical mainline and release-gate status — PR #361 merge (30 November 2026; superseded by PR #363)
 
 Current GitHub main is `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through PR #361. PR #361 adds the approved community membership preserve-and-restore/read-state regression and reconciles related documentation/inventory; it changes no runtime behavior, schema, migrations, dependencies, lockfile, API contract or package version. Runtime integration PR #355 remains at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`.
 
