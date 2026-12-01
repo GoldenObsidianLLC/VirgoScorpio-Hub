@@ -67,13 +67,35 @@ test('commerce router declines paths outside its route family without touching d
 
 test('product listing establishes site and capability scope before a site-filtered read', async () => {
   const events = [];
+  const transactionQueries = [];
   const product = { id: productId, site_id: siteId, slug: 'starter', status: 'published' };
   const pool = {
     async query(sql, values) {
-      events.push({ type: 'query', sql, values });
-      return { rows: [product] };
+      events.push({ type: 'pool-query', sql, values });
+      throw new Error('Product details must be read through the capability transaction.');
     },
-    async connect() { throw new Error('Unexpected pool.connect()'); }
+    async connect() {
+      return {
+        async query(sql, values) {
+          transactionQueries.push({ sql, values });
+          if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql.trim().toUpperCase())) return { rows: [] };
+          if (sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE')) {
+            assert.deepEqual(values, [siteId]);
+            return { rows: [{ id: siteId }] };
+          }
+          if (sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m')) {
+            assert.deepEqual(values, [siteId, '33333333-3333-4333-8333-333333333333', 'active']);
+            return { rows: [{ capabilities: ['commerce:read'] }] };
+          }
+          if (sql.includes('FROM commerce_products WHERE site_id=$1')) {
+            assert.deepEqual(values, [siteId, 'published', 20, 0]);
+            return { rows: [product] };
+          }
+          throw new Error('Unexpected product-list transaction query: ' + sql);
+        },
+        release() {}
+      };
+    }
   };
   const ctx = createContext({
     path: `/api/v1/sites/${siteId}/products?status=published&limit=20`,
@@ -81,18 +103,78 @@ test('product listing establishes site and capability scope before a site-filter
     pool,
     events
   });
+  ctx.assertSiteCapabilityInTransaction = assertSiteCapabilityInTransaction;
 
   assert.equal(await handleCommerceRoute(ctx), true);
   assert.equal(ctx.res.statusCode, 200);
   assert.deepEqual(ctx.res.payload.products, [product]);
   assert.equal(ctx.res.payload.requestId, requestId);
-  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'query', 'sendJson']);
+  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'sendJson']);
   assert.equal(events[0].siteId, siteId);
   assert.equal(events[1].capability, 'commerce:read');
-  assert.match(events[2].sql, /FROM commerce_products WHERE site_id=\$1/);
-  assert.equal(events[2].values[0], siteId);
-});
+  assert.equal(events.some(event => event.type === 'pool-query'), false);
 
+  const siteLockIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE'));
+  const capabilityIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m'));
+  const productsIndex = transactionQueries.findIndex(query => query.sql.includes('FROM commerce_products WHERE site_id=$1'));
+  assert.ok(
+    siteLockIndex >= 0 && siteLockIndex < capabilityIndex && capabilityIndex < productsIndex,
+    'site and role capability locks must precede the product catalog SELECT',
+  );
+});
+test('product detail revalidates commerce:read in the transaction before returning tenant data', async () => {
+  const events = [];
+  const transactionQueries = [];
+  const product = { id: productId, site_id: siteId, slug: 'starter', status: 'published' };
+  const pool = {
+    async query() {
+      throw new Error('Product details must be read through the capability transaction.');
+    },
+    async connect() {
+      return {
+        async query(sql, values) {
+          transactionQueries.push({ sql, values });
+          if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql.trim().toUpperCase())) return { rows: [] };
+          if (sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE')) {
+            assert.deepEqual(values, [siteId]);
+            return { rows: [{ id: siteId }] };
+          }
+          if (sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m')) {
+            assert.deepEqual(values, [siteId, '33333333-3333-4333-8333-333333333333', 'active']);
+            return { rows: [{ capabilities: ['commerce:read'] }] };
+          }
+          if (sql.includes('SELECT * FROM commerce_products WHERE site_id=$1 AND id=$2')) {
+            assert.deepEqual(values, [siteId, productId]);
+            return { rows: [product] };
+          }
+          throw new Error('Unexpected product-detail transaction query: ' + sql);
+        },
+        release() {}
+      };
+    }
+  };
+  const ctx = createContext({
+    path: `/api/v1/sites/${siteId}/products/${productId}`,
+    method: 'GET',
+    pool,
+    events
+  });
+  ctx.assertSiteCapabilityInTransaction = assertSiteCapabilityInTransaction;
+
+  assert.equal(await handleCommerceRoute(ctx), true);
+  assert.equal(ctx.res.statusCode, 200);
+  assert.deepEqual(ctx.res.payload.product, product);
+  assert.equal(ctx.res.payload.requestId, requestId);
+  assert.deepEqual(events.map(event => event.type), ['site', 'capability', 'sendJson']);
+
+  const siteLockIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT id FROM sites WHERE id=$1 FOR KEY SHARE'));
+  const capabilityIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT r.capabilities FROM users u JOIN site_memberships m'));
+  const productIndex = transactionQueries.findIndex(query => query.sql.includes('SELECT * FROM commerce_products WHERE site_id=$1 AND id=$2'));
+  assert.ok(
+    siteLockIndex >= 0 && siteLockIndex < capabilityIndex && capabilityIndex < productIndex,
+    'site and role capability locks must precede the product detail SELECT',
+  );
+});
 test('commerce order listing revalidates commerce:read transactionally before reading customer details', async () => {
   const events = [];
   const transactionQueries = [];

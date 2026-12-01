@@ -4,13 +4,19 @@ All notable project-level changes should be recorded here. This changelog does n
 
 ## 0.6.2 (unreleased patch candidate)
 
-### Current mainline and local-maintenance status — PR #364 merged (1 December 2026 America/Chicago)
+### Current mainline and issue #124 candidate — 1 December 2026
+
+GitHub main is `61c3e2c3c7c695ceb1fc1ce7e77a598065fc81c6` after maintenance-only PR #365. Exact-main [workflow #46579147207](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46579147207) completed successfully with all 7/7 jobs. The latest accepted readiness artifact [#15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) remains source-bound to the preceding runtime mainline and reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. PR #365 changes no runtime behavior or release gate.
+
+A separate, unmerged issue #124 candidate on `security/f1-read-path-review-2026-12-01` moves ten site-scoped configuration/catalog read families to the existing transaction-time membership/capability revalidation pattern. The change adds deterministic PostgreSQL revocation-race integration coverage, updates product-list transaction assertions, and regenerates tenant-route inventory. Focused checks pass 56/56; full local Node suite passes 1,162/1,165 with zero failures and three conditional skips. The live PostgreSQL race tests require exact-head hosted CI because the workstation has no configured integration database. Issue #124 remains OPEN; library reads are the next bounded review. No schema, migration, dependency, lockfile, API, package-version, or SemVer change is intended. Package 0.6.2 remains private/unreleased; no release or production promotion is authorized.
+
+### Historical exact-source release-gate evidence — PR #364 (1 December 2026)
 
 Current GitHub main is `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9`, merged through documentation-only PR #364. PR #364 reconciles the 0.6.2 release evidence after PR #362 and does not change runtime code, tests, schema, migrations, dependencies, lockfile, API contract or package version.
 
 Exact-main [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed all 7/7 jobs on the exact current main SHA: Node 22/24 suites, hosted PostgreSQL/Memgraph, browser/editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. The consolidated readiness [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Package 0.6.2 remains private and unreleased; no SemVer increment, release tag, publication, deployment or production promotion is authorized.
 
-### Local worktree and dependency-cache maintenance (1 December 2026)
+### Local worktree and dependency-cache maintenance — PR #365 merged (1 December 2026)
 
 The local Windows audit found 187 registered worktrees total, of which 184 were beneath the repository-managed `.worktrees/` directory. No entire worktree met the 45-day inactivity threshold for automated retirement. The audit found 56 recognized cache directories across 53 managed worktrees. Two `node_modules` caches were removed from clean, mainline-merged worktrees after both the worktree HEAD reflog and cache directory had been inactive for at least 14 days; a third audited cache was already absent at final verification. All three targeted paths are now absent.
 
