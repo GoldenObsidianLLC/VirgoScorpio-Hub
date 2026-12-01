@@ -1,20 +1,96 @@
 # VirgoScorpio Hub 0.6.2 — Release-Gate and PR Reconciliation Report
 
-## Current mainline supplement — PR #363 merged (30 November 2026 America/Chicago; supersedes the PR #361 snapshot below)
+## Latest release-gate report — PR #362 merged; exact-main evidence refreshed (30 November 2026 America/Chicago)
 
-**Latest runtime-bearing source baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b, merge commit for PR #363; PR #362 is documentation-only.
-**Exact-main CI:** [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534), all 7/7 jobs passed on the exact merge SHA.
-**Canonical readiness:** [artifact #15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980), bound to that SHA; readiness JSON SHA-256 d449eb0d1838788b66e81f3047372fd2a575fbea8b13b9034fcf361ce978b1bb.
+**Current GitHub main:** d2e0ba8fc1574c2da0008b779a4372d7b3d161ef (PR #362 merge; documentation-only).
+**Latest runtime-bearing source baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b (PR #363 merge).
+**Exact-main CI:** [workflow #46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021), all 7/7 jobs passed on exact d2e0 main.
+**Canonical readiness:** [artifact #15443749750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443749750), source-bound to d2e0; readiness JSON SHA-256 bdcf3823814c5288cc56acd810167b4d8df33dd5d6d0e71ba1ed9c1dfafc28cf; archive SHA-256 243ae8807166987c3c0a3a0e852fbf8892e1a4b6dbccf680de452a00091eada3.
 
-PR #363 fixes a site-creation authorization race: the final qualifying manager-membership query holds PostgreSQL FOR SHARE locks on membership, role and user until the new site, owner membership and correlated audit commit. It intentionally avoids locking the source-site row, preserving the established removal lock order. This runtime fix has mock and live two-connection PostgreSQL regressions; no schema, migration, dependency, lockfile, public API or package-version change.
+PR #362 is a documentation/assessor-handoff-only merge. It adds no runtime behavior, tests, schema, migration, dependency, lockfile, API contract or package-version changes. The application fix remains PR #363: site creation holds FOR SHARE locks on the qualifying active manager membership, role and user through the new site, owner membership and correlated audit transaction, preserving the source-site-first removal lock order.
 
-Exact-main validation: Node 22/24 each passed 1,164/1,164 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 220/220 across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke; CodeQL; signed lockfile/SBOM attestation; evidence consolidation. Both npm audit scopes reported zero vulnerabilities; CycloneDX 1.5 has 200 components / 201 dependency records.
+### 1. Executive release decision
 
-Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less diagnostics remain PARTIAL (1 pass / 58 conditional skips per Node runtime); hosted integration is separately 220/220 with zero skips. Independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #32 remains the funding/authority prerequisite.
+**NO-GO — NOT_PRODUCTION_CERTIFIED.** The consolidated d2e0 readiness artifact reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and explicitly sets readyForProduction=false. The project remains an expanded, private 0.6.2 developer-preview candidate, not a production-certified hosted multi-tenant service.
 
-The active main ruleset requires zero approving PR reviews and green exact-head status checks. This merge policy does not waive independent security, dependency, operational or production-readiness evidence gates. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
+### 2. Exact-source CI and supply-chain evidence
 
-> The following PR #361 supplement is retained as a historical snapshot. Its main SHA, CI run, test totals and readiness artifact are superseded by this PR #363 merge supplement.
+| Area | Exact-main result |
+|---|---|
+| Node.js 22.23.4 | 1,164/1,164 Hub tests; 94/94 EnginEx tests; zero failures/skips |
+| Node.js 24.22.1 | 1,164/1,164 Hub tests; 94/94 EnginEx tests; zero failures/skips |
+| PostgreSQL/Memgraph | 220/220 hosted integration tests across 39 serialized files; zero failures/skips |
+| Migrations | 22/22 fresh applications; 22/22 idempotent second-pass checks |
+| Browser/editor | 9/9 Chromium smoke tests |
+| CodeQL | 319/319 JavaScript files and 2/2 HTML files scanned; job successful |
+| npm audit | Full and production scopes each reported zero vulnerabilities |
+| SBOM | CycloneDX 1.5; 200 components / 201 dependency records |
+| Attestation | Signed lockfile and SBOM provenance/attestation verification successful |
+| Consolidation | Successful; canonical readiness finalized after all exact-source producers |
+
+The committed package-lock SHA-256 is 8f3786bcfcd03d0b63761c7107e4d757ae5b45171ba2f6c086ff38c027c8b086. The hosted database evidence is [artifact #15444811036](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15444811036), producer manifest SHA-256 d11471cdec80b4eba0e89f1714e943eea793fd71449ba95befe401d26622e6df. Signed supply-chain evidence is [artifact #15443159792](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443159792); browser evidence [#15443679500](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443679500); CodeQL evidence [#15443629856](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443629856).
+
+### 3. Release-readiness classification
+
+| Classification | Count | Meaning |
+|---|---:|---|
+| PASS | 8 | Automated/source-bound checks complete |
+| PARTIAL | 2 | Human dependency/license review; service-less integration diagnostic |
+| BLOCKED | 0 | No final consolidated record is BLOCKED |
+| MISSING_EVIDENCE | 14 | Remaining independent/provider/product/operations gates |
+| NOT_RUN | 0 | All readiness records evaluated |
+
+The service-less integration diagnostic remains PARTIAL at 1 pass / 58 conditional skips per Node runtime; it is not a live-database result. The distinct hosted database suite passed 220/220 with zero skips. The other PARTIAL gate is qualified human review of dependencies, lockfile, SBOM, provenance, license notices and obligations. Automated npm audits and signed provenance do not replace that human review.
+
+The fourteen missing-evidence areas are: independent tenant/site review #14; identity-provider OIDC/SAML/email/MFA E2E; malware scanning and legacy-asset quarantine; cloud storage provider acceptance; Stripe/payment lifecycle replay and recovery; full browser/editor accessibility and screen-reader acceptance; commerce parity; community privacy/abuse/parity acceptance; signed plugin/container isolation; qualified dependency/SBOM/license/security review #23; load/fault/backup/restore #24; independent platform security #25; product/provider scope and operations/release authorization #13/#26; and production observability/OTLP backend acceptance.
+
+### 4. Issues, assurance and governance
+
+| Issue | Gate | Current disposition |
+|---:|---|---|
+| #13 | Product/provider scope and accountable approval | OPEN; authorization and approved scope required |
+| #14 | Independent tenant/site isolation assessment | OPEN / NOT PERFORMED |
+| #23 | Qualified dependency, SBOM, provenance and license review | OPEN / PARTIAL |
+| #24 | Load, fault, backup, restore and recovery | OPEN; evidence missing |
+| #25 | Independent platform security assessment | OPEN / NOT PERFORMED |
+| #26 | Operations and release-owner approval | OPEN; evidence missing |
+| #32 | Funding/governance and spending authority | OPEN; draft resolution not adopted; no approved reserve or transaction-specific authority |
+| #124 | Maintainer-led tenant-isolation continuation | OPEN; bounded source review recorded separately from independent assurance |
+| #234 | SAST/secret-history fingerprint triage | OPEN; finding-level mapping incomplete |
+| #235 | Scan freshness | OPEN; scan/source chronology must be verified |
+| #277 | Autofix batch disposition | OPEN; PR-state counts do not prove scanner fingerprints fixed |
+
+The active main ruleset requires zero approving PR reviews and green exact-head required checks. This is a repository merge policy, not an independent security or product approval. Issues #14 and #25 remain NOT PERFORMED; no CI, maintainer review or assessor packet can close them.
+
+### 5. Pull-request and source lineage
+
+PR #363 is merged and is the latest runtime-bearing change in this release sequence. Its owner-revocation serialization fix is included in a44d80237b9c309b255bf332cfff372d6c649a1b and covered by exact-main workflow #46554250534 (220/220 hosted database tests). PR #362 subsequently merged at d2e0ba8fc1574c2da0008b779a4372d7b3d161ef and is docs-only. Exact-main workflow #46558093021 reran all seven jobs and regenerated readiness and signed supply-chain evidence on the new main SHA. Historical per-PR artifacts remain bound to their original revisions and must not be relabeled.
+
+At the PR #362 merge checkpoint, the repository had no other open pull requests. This report refresh is documentation-only and will be tracked in its own follow-up documentation PR; it does not alter the source baseline or readiness classification.
+
+### 6. Architecture and next development step
+
+A bounded maintainer source review against d2e0 covered the site creation API route and identity-service createSite, addMember, removeMember, createInvitation and acceptInvitation transaction boundaries. The PR #363 race fix locks the active qualifying site:manage membership, role and user with FOR SHARE until site, owner membership and audit commit. Membership removal retains its source-site-first FOR UPDATE order. Existing focused unit tests and the hosted two-connection PostgreSQL race verify that revocation wins, creation returns 403, and no site, owner membership or audit row is committed. Adjacent membership and invitation mutation paths retain transaction-time authorization checks; invitation acceptance locks its invitation row and commits membership plus audit atomically.
+
+A possible capability-policy mismatch was inspected, not confirmed as a defect: generic site-manager checks allow site:manage or wildcard *, while createSite requires explicit site:manage. The production site-owner seed grants site:manage explicitly; no wildcard role grant was found in the role seed/migration sources inspected. This matches the current site-creation owner rule. Do not widen createSite or add a generic helper absent an approved policy contract and a failing focused regression. No new runtime defect was reproduced; do not open F1.92 on this evidence.
+
+Recommended next: continue source-anchored review under #124, settle the intended wildcard/site-create contract with the product/security owner before any implementation change, and add a bounded test only if the approved contract requires it. Preserve reusable transaction/lock ordering; do not duplicate authorization helpers. Continue #14/#25 only as properly authorized independent assessor work; #23 needs qualified human acceptance; #24/#13/#26/#32 and scanner tasks remain separate gates.
+
+### 7. SemVer and release controls
+
+Package virgoscorpio-hub@0.6.2 remains private and unreleased. The candidate is appropriate only for an isolated, self-hosted, non-production developer preview using synthetic or non-sensitive test data. This documentation refresh introduces no runtime/API/schema/dependency change. No SemVer increment is warranted. Do not create a release tag or GitHub Release, publish the package, deploy, promote to production, or claim production readiness from green CI.
+
+### 8. Source-bound links and limitations
+
+- Current main exact-source CI: [workflow #46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021).
+- Canonical readiness: [artifact #15443749750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443749750).
+- Hosted PostgreSQL/Memgraph: [artifact #15444811036](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15444811036).
+- Signed supply-chain attestations: [artifact #15443159792](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443159792).
+- Browser smoke: [artifact #15443679500](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443679500).
+- CodeQL: [artifact #15443629856](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443629856).
+- Canonical controls: [release readiness](../RELEASE_READINESS.md), [source-bound evidence](../RELEASE-EVIDENCE.md), [release scope](../RELEASE-SCOPE.md), [roadmap](../ROADMAP.md), [assessor hand-off](2026-11-30-VirgoScorpio-Hub-Tenant-Isolation-Assessor-Handoff-Refresh.md).
+
+All CI and inventory results are maintainer/automation evidence. Independent review, human dependency/license acceptance, provider credentials, operational drills, product parity, governance and named release-owner authority remain separate. Refresh this report whenever source or gate status changes.
 
 ## Historical mainline supplement — PR #361 merge snapshot (superseded by PR #363)
 

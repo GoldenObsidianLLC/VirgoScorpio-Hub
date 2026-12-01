@@ -1,21 +1,22 @@
-## Current authoritative status — 30 November 2026 America/Chicago (latest runtime-bearing baseline a44d80237b9c309b255bf332cfff372d6c649a1b / PR #363; PR #362 docs-only; exact-main run #46554250534; production NO-GO)
+## Current authoritative status — 30 November 2026 America/Chicago (main d2e0ba8fc1574c2da0008b779a4372d7b3d161ef; runtime baseline PR #363; docs PR #362; exact-main run #46558093021; production NO-GO)
 
-- Current GitHub main is a44d80237b9c309b255bf332cfff372d6c649a1b, merged through PR #363. The site-creation authorization fix locks the active site:manage membership, role and user through the site/owner/audit transaction, serializing creation with concurrent owner revocation.
-- Exact-main [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) passed all 7/7 jobs: Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 220/220 with zero skips; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
+- Current GitHub main is d2e0ba8fc1574c2da0008b779a4372d7b3d161ef after documentation-only PR #362. The latest runtime-bearing baseline remains PR #363 at a44d80237b9c309b255bf332cfff372d6c649a1b; the site-creation fix serializes site creation with revocation of the actor's qualifying manager membership inside the site/owner/audit transaction.
+- Exact-main [workflow #46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021) passed 7/7 jobs: Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 220/220 with zero skips; 22/22 fresh and idempotent migrations; browser smoke 9/9; CodeQL scanned 319 JavaScript and 2 HTML files; signed lockfile/SBOM attestation and evidence consolidation.
 - Both npm audit scopes reported zero vulnerabilities. CycloneDX 1.5 parity is 200 components / 201 dependency records.
-- Source-bound readiness [#15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980) is bound to a44d80237b9c309b255bf332cfff372d6c649a1b; it reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and readyForProduction=false.
-- Service-less diagnostics remain PARTIAL (1 pass / 58 conditional skips per Node runtime). The hosted 220/220 database result is separate live evidence.
-- Inventory is 28 route/flow families, 80 patterns, 22 source files and 61 tests; maintainer navigation only. Source digest ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; test digest 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.
+- Canonical readiness [artifact #15443749750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443749750) is source-bound to d2e0ba8fc1574c2da0008b779a4372d7b3d161ef; readiness JSON SHA-256 bdcf3823814c5288cc56acd810167b4d8df33dd5d6d0e71ba1ed9c1dfafc28cf; 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- Service-less diagnostics remain PARTIAL (1 pass / 58 conditional skips per Node runtime). The separate hosted 220/220 database result is live evidence, not inferred from skips.
+- Inventory remains 28 route/flow families, 80 route patterns, 22 source files and 61 test references; maintainer navigation only, not independent assurance. Runtime/test digests: source ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; tests 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.
 - Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32 and #234/#235/#277 remain separate gates.
-- Package 0.6.2 remains private/unreleased. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; no SemVer increment, tag, publication, deployment or production promotion.
-- PR merge governance: the active main ruleset requires zero approving PR reviews; exact-head required CI/status checks and review-thread resolution remain enforced. This does not replace independent product-security assurance gates.
+- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+- The main ruleset requires zero approving PR reviews and green exact-head checks. This does not satisfy independent tenant/site or platform-security assessment.
 
 ### Next engineering priorities
 
-1. Complete the rebased documentation/assessor hand-off PR #362: reconcile every current main/evidence pointer to PR #363 and validate links, generated inventory and exact-head CI.
-2. Continue source-anchored authorization/read-path review under issue #124 against exact current main. Do not open F1.92 or add an abstraction until a concrete uncovered invariant is reproduced and captured by a bounded regression.
-3. Preserve separate assurance boundaries: #14/#25 remain unperformed; #23 requires qualified human review; #24 needs load/fault/restore evidence; #13/#26 need authorized scope and operations ownership; #32 remains the funding/governance prerequisite.
-4. Continue scanner fingerprint mapping and freshness work under #234/#235/#277 without inferring findings are resolved from PR-state counts alone.
+1. Continue the bounded, source-anchored authorization/read-path review under issue #124 against the exact clean mainline. PR #363's site-creation/revocation race is fixed and covered by unit plus hosted two-connection PostgreSQL regressions.
+2. Verify the intended site-create capability contract before changing code: generic manager checks accept wildcard capability, while createSite requires explicit site:manage; the seeded site-owner role grants site:manage explicitly and no wildcard role grant was found in the production seed/migration sources inspected. Treat this as a policy clarification, not a confirmed defect. Add a targeted regression only if an approved contract requires wildcard-only site creation.
+3. Do not open F1.92 or add another authorization abstraction without a concrete reproduced invariant. Reuse the current transaction and site-first lock patterns; avoid duplicating authorization SQL.
+4. Keep #14/#25 independent and NOT PERFORMED until properly authorized assessor-owned methods, findings and retests exist; keep #23 open until qualified human dependency/license review is accepted.
+5. Continue scanner fingerprint/freshness mapping under #234/#235/#277. Schedule #24, #13 and #26 under their appropriate owners/approvals; #32 remains the funding/governance prerequisite. No outreach, quote, paid work or productive unpaid work is authorized absent approval.
 
 ## Historical authoritative status — PR #361 merge (superseded by PR #363)
 
