@@ -360,7 +360,7 @@ try {
             continue
         }
 
-        if ($record.Branch -match '^(main|master)
+        if ($record.Branch -match '^(main|master)$') {
             Add-Decision $skipped $candidatePath $record.Branch 'SKIP' 'Protected main/master branch.'
             continue
         }
