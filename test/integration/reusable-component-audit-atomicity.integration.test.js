@@ -172,7 +172,7 @@ test(
     assert.equal(sessionA.mfaRequired, false);
     assert.equal(sessionB.mfaRequired, false);
 
-    server = createApiServer({ env, pool, identityService: identity, logger: { error() {} } });
+    server = createApiServer({ env, pool, identityService: identity, logger: { error(record) { console.error('TEST_API_STRUCTURED_ERROR', record); } } });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', resolve);
