@@ -1,8 +1,19 @@
 # VirgoScorpio Hub 0.6.2 — Release-Gate and PR Reconciliation Report
 
-## Latest release-gate report — PR #362 merged; exact-main evidence refreshed (30 November 2026 America/Chicago)
+## Current mainline addendum — PR #364 merged (1 December 2026 America/Chicago)
 
-**Current GitHub main:** d2e0ba8fc1574c2da0008b779a4372d7b3d161ef (PR #362 merge; documentation-only).
+**Current GitHub main:** `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9` (PR #364; documentation/local-maintenance-only).
+**Latest runtime-bearing baseline:** PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`.
+**Exact-main CI:** [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998), all 7/7 jobs passed on exact current main.
+**Current readiness:** [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458), 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+PR #364 changes documentation and local maintenance guidance only. Node 22/24 each passed 1,164/1,164 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 220/220 live integration tests across 39 serialized files with zero skips; browser/editor/accessibility smoke passed 9/9; CodeQL scanned 319 JavaScript and 2 HTML files; both npm audit scopes reported zero vulnerabilities; signed lockfile/SBOM attestation and evidence consolidation passed. CycloneDX 1.5 parity remains 200 components / 201 dependency records.
+
+The release remains NO-GO. Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. The latest runtime behavior remains PR #363; PR #364 introduces no runtime/API/schema/dependency/package-version change. Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+## Previous release-gate snapshot — PR #362 exact-main evidence (30 November 2026 America/Chicago)
+
+**GitHub main at the PR #362 historical snapshot:** d2e0ba8fc1574c2da0008b779a4372d7b3d161ef (PR #362 merge; documentation-only).
 **Latest runtime-bearing source baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b (PR #363 merge).
 **Exact-main CI:** [workflow #46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021), all 7/7 jobs passed on exact d2e0 main.
 **Canonical readiness:** [artifact #15443749750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443749750), source-bound to d2e0; readiness JSON SHA-256 bdcf3823814c5288cc56acd810167b4d8df33dd5d6d0e71ba1ed9c1dfafc28cf; archive SHA-256 243ae8807166987c3c0a3a0e852fbf8892e1a4b6dbccf680de452a00091eada3.
@@ -94,7 +105,7 @@ All CI and inventory results are maintainer/automation evidence. Independent rev
 
 ## Historical mainline supplement — PR #361 merge snapshot (superseded by PR #363)
 
-**Current GitHub main:** `2b02a06416a4ac538639ab11aeeac99e27259337` (PR #361 merged).
+**GitHub main at the PR #361 historical snapshot:** `2b02a06416a4ac538639ab11aeeac99e27259337` (PR #361 merge).
 **Exact-main CI:** [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471), all 7/7 jobs passed on the exact merge SHA.
 **Canonical readiness:** [artifact #15405988873](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405988873), bound to that SHA; readiness JSON SHA-256 `28162a94211f292af2f5c50c5c0114f77aede08e95a599ce9d37c035198041fd`.
 

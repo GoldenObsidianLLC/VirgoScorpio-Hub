@@ -1,14 +1,20 @@
 # VirgoScorpio Hub 0.6.2 — Independent Assessor Engagement Brief
 
+## Current source pointer — PR #364 merged (1 December 2026 America/Chicago)
+
+Current GitHub main is `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9` after docs-only PR #364; the latest runtime-bearing baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`. Exact-main [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed all 7/7 jobs; readiness [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+Issues #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #32 remains the funding/authority gate. PR #364 changes documentation/local maintenance only and authorizes no reviewer outreach, quote, spending, paid or productive unpaid work, assessment, production-data testing or deployment.
+
 **Status:** procurement preparation only. No vendor has been contacted, retained, or approved. No independent review has been performed.
 
 **Coordination:** [GitHub issue #14 — Independent tenant/site isolation and authorization review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14)
 
 **Technical hand-off:** [TENANT-ISOLATION-ASSESSMENT-BRIEF.md](TENANT-ISOLATION-ASSESSMENT-BRIEF.md)
 
-## Current source baseline — PR #362 merged (30 November 2026 America/Chicago)
+## Previous source baseline — PR #362 snapshot (30 November 2026 America/Chicago)
 
-Current GitHub main is d2e0ba8fc1574c2da0008b779a4372d7b3d161ef after documentation-only PR #362. The latest runtime-bearing source baseline remains PR #363 at a44d80237b9c309b255bf332cfff372d6c649a1b. Exact-main workflow [#46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021) passed 7/7 jobs: Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; PostgreSQL/Memgraph 220/220 live tests with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL scan of 319 JavaScript and 2 HTML files; zero vulnerabilities in both npm audit scopes; signed lockfile/SBOM attestation and evidence consolidation.
+At the previous PR #362 engagement snapshot, GitHub main was d2e0ba8fc1574c2da0008b779a4372d7b3d161ef. The latest runtime-bearing source baseline remains PR #363 at a44d80237b9c309b255bf332cfff372d6c649a1b. Exact-main workflow [#46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021) passed 7/7 jobs: Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; PostgreSQL/Memgraph 220/220 live tests with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; CodeQL scan of 319 JavaScript and 2 HTML files; zero vulnerabilities in both npm audit scopes; signed lockfile/SBOM attestation and evidence consolidation.
 
 Readiness artifact [#15443749750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443749750) is bound to d2e0 and reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. This is maintainer/automation evidence, not an independent assessment. Issues #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #32 and the existing engagement restrictions remain unchanged. No reviewer/vendor has been contacted or retained, and no outreach, quotation, paid or productive unpaid work, spending, assessment or production-data testing is authorized by this documentation update. The project owner and assessor must still agree the exact clean target SHA, scope, environment and exclusions at any future properly authorized engagement start.
 

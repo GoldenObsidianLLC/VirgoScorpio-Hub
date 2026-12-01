@@ -1,16 +1,31 @@
 # Tenant-isolation assessor hand-off refresh — 30 November 2026
 
-**Status:** maintainer documentation refresh only. PR #362 has merged into GitHub main at d2e0ba8fc1574c2da0008b779a4372d7b3d161ef. No independent assessment has been performed, no reviewer has been retained, and no assessment evidence has been created.
+**Status:** maintainer documentation refresh only. PR #364 has merged into GitHub main at 5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9. No independent assessment has been performed, no reviewer has been retained, and no assessment evidence has been created.
 
 ## Purpose and outcome
 
-Reconcile the source-of-truth documentation and independent-assessor hand-off packet to the exact current mainline after PR #362 merged. Preserve historical evidence lineage and distinguish exact-main CI from independent security review and release acceptance.
+## Current mainline supplement — PR #364 merged (1 December 2026 America/Chicago)
+
+**Current GitHub main:** `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9` (documentation-only PR #364).
+**Latest runtime-bearing source:** PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`.
+**Exact-main CI:** [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998), 7/7 jobs passed.
+**Canonical readiness:** [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458); 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+PR #364 is documentation/local-maintenance-only. Issues #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; issue #32 remains the funding and engagement authority gate. No assessor has been engaged and this hand-off does not authorize outreach, quotation, spending, paid or productive unpaid work, production-data testing or deployment.
+
+## Current source pointer — PR #364 merged (1 December 2026 America/Chicago)
+
+Current GitHub main is `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9` after documentation-only PR #364. The latest runtime-bearing source baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`. Exact-main [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed 7/7 jobs; the current readiness [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+PR #364 changes documentation and local maintenance tooling only. Issues #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; issue #32 remains the funding and engagement authority gate. This maintainer packet does not represent an independent assessment and does not authorize outreach, quotation, spending, paid or productive unpaid work, production-data testing or deployment.
+
+Reconcile the source-of-truth documentation and independent-assessor hand-off packet to the exact current mainline after PR #364 merged. Preserve historical evidence lineage and distinguish exact-main CI from independent security review and release acceptance.
 
 This documentation work does not perform or represent an independent security review. It does not contact a vendor or reviewer, authorize outreach, authorize paid or productive unpaid work, create a contract or create spending authority.
 
-## Current mainline supplement — PR #362 merged (30 November 2026 America/Chicago)
+## Previous mainline supplement — PR #362 snapshot (30 November 2026 America/Chicago; superseded by PR #364)
 
-**Current GitHub main:** d2e0ba8fc1574c2da0008b779a4372d7b3d161ef, PR #362 merge; documentation-only.
+**GitHub main at the PR #362 snapshot:** d2e0ba8fc1574c2da0008b779a4372d7b3d161ef, PR #362 merge; documentation-only.
 **Latest runtime-bearing source baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b, PR #363 merge.
 **Exact-main workflow:** [#46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021) — 7/7 jobs passed on exact d2e0 main.
 **Canonical readiness:** [artifact #15443749750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443749750); 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Readiness JSON SHA-256 bdcf3823814c5288cc56acd810167b4d8df33dd5d6d0e71ba1ed9c1dfafc28cf.

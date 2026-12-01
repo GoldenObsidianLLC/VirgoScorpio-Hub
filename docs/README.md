@@ -1,21 +1,19 @@
 # VirgoScorpio Hub Documentation
 
-## Current mainline status — 30 November 2026 America/Chicago (PR #362 merged; runtime baseline PR #363)
+## Current mainline and maintenance status — 1 December 2026 America/Chicago (PR #364 merged)
 
-- **Current GitHub main:** d2e0ba8fc1574c2da0008b779a4372d7b3d161ef, merged through documentation-only PR #362. The latest runtime-bearing baseline is PR #363 at a44d80237b9c309b255bf332cfff372d6c649a1b. PR #362 changes no runtime, tests, schema, migrations, dependencies, lockfile, API contract or package version.
-- **Exact-main CI:** [workflow #46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021) passed 7/7 jobs on the exact d2e0 main SHA.
-- **Node results:** Node 22.23.4 and 24.22.1 each passed 1,164/1,164 Hub and 94/94 EnginEx tests with zero failures/skips.
-- **Hosted database:** PostgreSQL/Memgraph passed 220/220 live integration tests with zero skips across 39 serialized files; 22/22 migrations applied fresh and 22/22 idempotent re-entry checks passed.
-- **Other checks:** browser/editor smoke 9/9; CodeQL scanned 319/319 JavaScript and 2/2 HTML files; both npm audit scopes reported zero vulnerabilities; signed lockfile/SBOM attestation and evidence consolidation passed. CycloneDX 1.5 SBOM parity is 200 components / 201 dependency records.
-- **Canonical readiness:** [artifact #15443749750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443749750), source-bound to d2e0ba8fc1574c2da0008b779a4372d7b3d161ef; readiness JSON SHA-256 bdcf3823814c5288cc56acd810167b4d8df33dd5d6d0e71ba1ed9c1dfafc28cf; 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
-- **Partial gates:** qualified human dependency/license review; service-less integration diagnostics (1 pass / 58 conditional skips per Node runtime). Hosted 220/220 live integration remains a separate result.
-- **Tenant inventory:** 28 families, 80 route patterns, 22 implementation files and 61 referenced tests. Maintainer navigation only, not independent assurance. Source digest ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; test digest 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.
-- **Assurance:** independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Issues #13, #24, #26, #32, #234, #235 and #277 remain separate gates. No assessor/vendor outreach, quote, spending, paid work or productive unpaid work is authorized.
+- **Current GitHub main:** `5ee7993ed45f5c8f2b9ed692a84d5b959204d3a9`, merged through documentation-only PR #364. The latest runtime-bearing baseline remains PR #363 at `a44d80237b9c309b255bf332cfff372d6c649a1b`; PR #364 changes no runtime, tests, schema, migrations, dependencies, lockfile, API contract or package version.
+- **Exact-main CI:** [workflow #46566127998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998) passed 7/7 jobs on the exact current main SHA.
+- **Node results:** Node 22.23.4 and 24.22.1 each passed 1,164/1,164 Hub and 94/94 EnginEx tests with zero failures/skips; hosted PostgreSQL/Memgraph passed 220/220 live integration tests with zero skips across 39 serialized files.
+- **Other checks:** 22/22 fresh migration applications and 22/22 idempotent second-pass checks; browser/editor/accessibility smoke 9/9; CodeQL, both npm audit scopes, signed lockfile/SBOM attestation and evidence consolidation passed.
+- **Canonical readiness:** [artifact #15447109458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46566127998/artifacts/15447109458) is bound to current main; 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **Partial gates:** qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 conditional skips per Node runtime). Hosted 220/220 live integration remains a separate zero-skip result.
+- **Assurance:** independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate gates.
 - Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
 
 ## Historical status snapshot — PR #361 (30 November 2026; superseded by PR #363)
 
-- **Current GitHub main:** `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through test/documentation/inventory PR #361. Runtime integration PR #355 remains at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PR #361 introduces no runtime change.
+- **GitHub main at the PR #361 historical snapshot:** `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through test/documentation/inventory PR #361. Runtime integration PR #355 remains at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PR #361 introduces no runtime change.
 - **Latest exact-main CI:** [workflow #46478449471](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471) passed 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
 - **Exact-source results:** Node 22/24 each passed 1,162/1,162 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 219/219 across 39 files with zero skips; 22/22 fresh/idempotent migrations; browser smoke 9/9; npm audit zero vulnerabilities.
 - **Canonical readiness:** artifact [#15405988873](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46478449471/artifacts/15405988873) is bound to `2b02a06416a4ac538639ab11aeeac99e27259337`; 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Readiness JSON SHA-256: `28162a94211f292af2f5c50c5c0114f77aede08e95a599ce9d37c035198041fd`.
@@ -64,6 +62,7 @@
 | Decide whether a release can ship | [Release readiness](RELEASE_READINESS.md) |
 | Plan work without making unsupported promises | [Roadmap](ROADMAP.md) |
 | Update docs consistently | [Documentation standards](DOCUMENTATION_STANDARDS.md) |
+| Manage local linked worktrees, ignored dependency/build caches and the weekly cleanup task | [Local Git Worktree Maintenance](WORKTREE-MAINTENANCE.md) |
 
 ## Documentation principles
 
