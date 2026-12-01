@@ -91,8 +91,8 @@ function createLocalMediaStore({ pool, root = path.resolve(process.env.MEDIA_ROO
       }
     },
 
-    async list({ siteId, limit = 50 }) {
-      const result = await pool.query(
+    async list({ siteId, limit = 50, queryable = pool }) {
+      const result = await queryable.query(
         'SELECT id,mime_type,byte_size,alt_text,publicly_accessible,created_at FROM media_assets WHERE site_id=$1 ORDER BY created_at DESC LIMIT $2',
         [siteId, Math.min(100, Math.max(1, Number(limit) || 50))]
       );

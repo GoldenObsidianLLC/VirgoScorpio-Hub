@@ -1,14 +1,15 @@
 # VirgoScorpio Hub Documentation
 
-## Current mainline and issue #124 continuation — 1 December 2026 America/Chicago (PR #366 merged)
+## Current mainline and issue #124 continuation — 1 December 2026 America/Chicago (PR #367 merged)
 
-- **Current GitHub main:** dc2c5be1362a6c79d6068e39bb471cd5657e5637 after PR #366.
-- **Exact-main CI:** [workflow #46597602792](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792) completed successfully; all 7/7 jobs passed, including Node 22/24, hosted PostgreSQL/Memgraph, browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and evidence consolidation.
-- **Canonical readiness:** exact-main artifact [#15462058473](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792/artifacts/15462058473) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Hosted database validation passed 231/231 tests with zero skips; 22/22 fresh migrations and 22/22 idempotent re-entry checks passed.
-- **Issue #124 continuation:** a bounded library-read authorization candidate is in progress on `security/f1-library-read-auth-2026-12-01`. Authenticated library list/detail/history/private-download and optimization-source metadata reads now use transaction-time `library:manage` revalidation; storage bytes are fetched after commit. Four live PostgreSQL revocation races are awaiting exact-head hosted CI.
-- **Local validation:** 1,165 passed / 1,168 total; zero failures and three platform-conditional skips. `scripts/verify.js` passed 241 required paths; 321 JavaScript files syntax-checked; generated tenant inventory current. The workstation has no configured live integration database.
-- **Assurance:** #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. #13, #24, #26, #32 and #234/#235/#277 remain separate obligations. Issue #124 remains OPEN; the new tranche is not an independent assessment or a complete library audit.
-- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment, or production promotion is authorized.
+- **Current GitHub main:** 889860dcf89a881de5c5fe4a62a31dc2428b0950 after PR #367.
+- **Exact-main CI:** [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) completed successfully; all 7/7 jobs passed, including Node 22/24, hosted PostgreSQL/Memgraph, browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
+- **Canonical readiness:** exact-main artifact [#15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Hosted database validation passed 235/235 tests with zero skips; 22/22 fresh migrations and 22/22 idempotent re-entry checks passed.
+- **Merged issue #124 work:** PR #367 serializes private library list/detail/history/download and optimization-source metadata reads against concurrent library:manage revocation; byte-store reads happen after commit. Four hosted PostgreSQL races passed on exact main.
+- **Next bounded candidate:** security/f1-public-asset-read-auth-2026-12-01 applies transaction-time media:manage revalidation to authenticated GET /api/v1/media inventory reads for local and S3 providers. A hosted PostgreSQL revocation-race regression is added; exact-head CI is pending.
+- **Local validation:** full serial top-level Node suite on Node.js 26.12.1 passed 1,167/1,170 tests; 0 failed; 3 platform/environment-conditional skips. `node scripts/verify.js` passed 241 required paths and syntax-checked 322 JavaScript files. The focused local/S3 queryable tests passed 2/2; tenant-inventory freshness and `git diff --check` passed. Local PostgreSQL/Memgraph are not configured, so the new role-revocation race awaits hosted CI.
+- **Assurance:** #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. #13, #24, #26, #32 and #234/#235/#277 remain separate obligations. Issue #124 remains OPEN; neither the merged tranche nor this candidate is an independent assessment or exhaustive review.
+- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
 
 ## Historical status snapshot — PR #361 (30 November 2026; superseded by PR #363)
 

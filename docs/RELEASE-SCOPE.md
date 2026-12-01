@@ -31,7 +31,7 @@ Current GitHub main at that report snapshot was d2e0ba8fc1574c2da0008b779a4372d7
 
 ### Current source pointer — 1 December 2026 America/Chicago
 
-Current GitHub main is `dc2c5be1362a6c79d6068e39bb471cd5657e5637` after PR #366. Exact-main [workflow #46597602792](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792) passed 7/7 jobs; source-bound readiness [artifact #15462058473](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792/artifacts/15462058473) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. PR #366 is bounded tenant-read authorization hardening and makes no schema, migration, dependency, lockfile, API-contract, or package-version change. Package 0.6.2 remains private/unreleased. Use [RELEASE_READINESS.md](RELEASE_READINESS.md) and [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md) for the current source-bound gate status.
+Current GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950 after PR #367. Exact-main [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) passed 7/7 jobs; source-bound readiness [artifact #15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) remains NOT_PRODUCTION_CERTIFIED / NO-GO (8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE). PR #367 is a bounded tenant-read authorization tranche; it does not alter release scope or authorize production promotion. Package 0.6.2 remains private/unreleased.
 
 ### Local developer validation (9 November 2026)
 
