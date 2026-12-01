@@ -1,4 +1,4 @@
-## Current authoritative status — 30 November 2026 America/Chicago (main a44d80237b9c309b255bf332cfff372d6c649a1b / PR #363; exact-main run #46554250534; production NO-GO)
+## Current authoritative status — 30 November 2026 America/Chicago (latest runtime-bearing baseline a44d80237b9c309b255bf332cfff372d6c649a1b / PR #363; PR #362 docs-only; exact-main run #46554250534; production NO-GO)
 
 - Current GitHub main is a44d80237b9c309b255bf332cfff372d6c649a1b, merged through PR #363. The site-creation authorization fix locks the active site:manage membership, role and user through the site/owner/audit transaction, serializing creation with concurrent owner revocation.
 - Exact-main [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) passed all 7/7 jobs: Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph 220/220 with zero skips; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.

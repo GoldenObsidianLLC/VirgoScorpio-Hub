@@ -2,7 +2,7 @@
 
 ## Latest source-bound mainline evidence — PR #363 merge (30 November 2026 America/Chicago)
 
-Current GitHub main is a44d80237b9c309b255bf332cfff372d6c649a1b, merged through PR #363. The change serializes site creation against revocation of the actor's last qualifying manager membership by holding PostgreSQL FOR SHARE locks on membership, role and user through the existing site/owner/audit transaction. It preserves the source-site-first removal lock order. No schema, migration, dependency, lockfile, public API or package-version change.
+The latest runtime-bearing mainline source baseline is a44d80237b9c309b255bf332cfff372d6c649a1b (PR #363 merge). PR #362 is a documentation-only descendant and does not alter this validated application source. The change serializes site creation against revocation of the actor's last qualifying manager membership by holding PostgreSQL FOR SHARE locks on membership, role and user through the existing site/owner/audit transaction. It preserves the source-site-first removal lock order. No schema, migration, dependency, lockfile, public API or package-version change.
 
 Exact-main [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) passed all seven jobs on that exact merge SHA: Node 22/24 each passed 1,164/1,164 Hub and 94/94 EnginEx tests with zero skips; PostgreSQL/Memgraph passed 220/220 live tests across 39 serialized files with zero skips; 22/22 fresh migrations and 22/22 idempotent second-pass checks; browser smoke; CodeQL; signed lockfile/SBOM attestation; and evidence consolidation.
 

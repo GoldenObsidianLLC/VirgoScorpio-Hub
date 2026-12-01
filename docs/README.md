@@ -2,7 +2,7 @@
 
 ## Current mainline status — 30 November 2026 (America/Chicago; PR #363 merged)
 
-- **Current main:** a44d80237b9c309b255bf332cfff372d6c649a1b, merge commit for PR #363. Site creation serializes against revocation of the actor's final active site:manage membership by holding PostgreSQL FOR SHARE locks on membership, role and user through the existing site/owner/audit transaction. No schema, migration, dependency, lockfile, API contract or package-version change.
+- **Latest runtime-bearing mainline baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b, PR #363 merge. PR #362 is a documentation-only descendant and does not alter this validated application source. Site creation serializes against revocation of the actor's final active site:manage membership by holding PostgreSQL FOR SHARE locks on membership, role and user through the existing site/owner/audit transaction. No schema, migration, dependency, lockfile, API contract or package-version change.
 - **Exact-main CI:** [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) completed successfully on this exact SHA; all 7/7 jobs passed, including Node 22/24, PostgreSQL/Memgraph, browser smoke, CodeQL, signed dependency lockfile/SBOM attestation and evidence consolidation.
 - **Node results:** Node 22.23.4 and 24.22.1 each passed 1,164/1,164 Hub tests and 94/94 EnginEx tests with zero failures or skips.
 - **Hosted database:** PostgreSQL/Memgraph passed 220/220 live integration tests with zero failures or skips; 22/22 migrations applied fresh and 22/22 idempotent re-entry checks passed. The two-connection owner-revocation regression is included.

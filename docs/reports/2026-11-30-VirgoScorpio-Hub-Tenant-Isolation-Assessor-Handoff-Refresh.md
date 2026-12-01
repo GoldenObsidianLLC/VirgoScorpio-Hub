@@ -10,7 +10,7 @@ This documentation work does not perform or represent an independent security re
 
 ## Current mainline supplement — PR #363 merged (30 November 2026 America/Chicago)
 
-**Current GitHub main:** a44d80237b9c309b255bf332cfff372d6c649a1b.
+**Latest runtime-bearing source baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b; PR #362 is documentation-only.
 **Exact-main workflow:** [#46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) — all 7/7 jobs passed, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
 **Canonical readiness:** [artifact #15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980); 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
 **Tenant inventory:** 28 families / 80 route patterns / 22 sources / 61 tests; source digest ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; test digest 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.

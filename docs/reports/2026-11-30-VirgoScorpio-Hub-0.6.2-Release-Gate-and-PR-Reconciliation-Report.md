@@ -2,7 +2,7 @@
 
 ## Current mainline supplement — PR #363 merged (30 November 2026 America/Chicago; supersedes the PR #361 snapshot below)
 
-**Current GitHub main:** a44d80237b9c309b255bf332cfff372d6c649a1b, merge commit for PR #363.
+**Latest runtime-bearing source baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b, merge commit for PR #363; PR #362 is documentation-only.
 **Exact-main CI:** [workflow #46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534), all 7/7 jobs passed on the exact merge SHA.
 **Canonical readiness:** [artifact #15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980), bound to that SHA; readiness JSON SHA-256 d449eb0d1838788b66e81f3047372fd2a575fbea8b13b9034fcf361ce978b1bb.
 

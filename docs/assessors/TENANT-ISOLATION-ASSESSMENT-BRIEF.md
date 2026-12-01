@@ -8,7 +8,7 @@
 
 | Field | Current source-bound value |
 |---|---|
-| Current GitHub main | a44d80237b9c309b255bf332cfff372d6c649a1b — PR #363 merge; site-create owner-revocation race fix |
+| Latest runtime-bearing source | a44d80237b9c309b255bf332cfff372d6c649a1b — PR #363 merge; PR #362 is documentation-only |
 | Latest exact-main workflow | [#46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) — 7/7 jobs passed, including both Node matrices, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation |
 | Exact-main test results | Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; PostgreSQL/Memgraph 220/220 with zero skips; 22/22 fresh/idempotent migrations |
 | Canonical readiness | [Artifact #15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO |
