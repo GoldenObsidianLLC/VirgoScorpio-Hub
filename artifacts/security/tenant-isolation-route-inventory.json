@@ -4,11 +4,11 @@
   "purpose": "Maintainer-prepared route, capability, data-access, and regression-test navigation inventory for independent tenant/site-isolation review issue #14.",
   "status": "MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED",
   "notAnIndependentAssessment": true,
-  "scopeNote": "Current repository mainline and bounded maintainer read-path review — 1 December 2026: GitHub main is 61c3e2c3c7c695ceb1fc1ce7e77a598065fc81c6 after documentation/local-maintenance-only PR #365; exact-main workflow #46579147207 passed all 7/7 jobs on that SHA. A separate unmerged maintainer candidate on security/f1-read-path-review-2026-12-01 is based on that mainline and applies transaction-time site membership/role capability revalidation to the design-system, reusable-component, template, taxonomy, relationship, navigation-menu, mega-menu, AI-policy, product-catalog and membership-plan read paths; its hosted exact-head validation is pending. The candidate does not change schema, migrations, dependencies, package version or release scope. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; issue #14 remains OPEN / NOT PERFORMED and issue #124 remains OPEN. This is curated maintainer navigation, not independent review or proof of exhaustive route coverage. Release readiness remains source-bound to the latest accepted artifact and NO-GO / NOT_PRODUCTION_CERTIFIED; package 0.6.2 remains private/unreleased. No paid spend, assessor engagement, production deployment or release is authorized.",
+  "scopeNote": "Current repository mainline and bounded maintainer read-path review — 1 December 2026: GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950 after runtime-bearing PR #367, whose exact-main workflow #46702680278 passed all 7/7 jobs. PR #367 applies transaction-time site membership/role-capability revalidation to private library collection/detail/history/download and optimization-source metadata reads; its four PostgreSQL revocation-race tests passed on exact main. A separate unmerged maintainer candidate on security/f1-public-asset-read-auth-2026-12-01 revalidates media:manage within the same PostgreSQL transaction as the site-scoped GET /api/v1/media inventory SELECT for both local and S3 providers; its hosted exact-head validation is pending. A source review of public asset, variant and media byte readers found direct visibility predicates in the same SQL statement that selects storage metadata; no separate stale capability preflight was identified there. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; issue #14 remains OPEN / NOT PERFORMED and issue #124 remains OPEN. This is curated maintainer navigation, not independent review or proof of exhaustive route coverage. Exact-main readiness artifact #15515329131 remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Package 0.6.2 remains private/unreleased. No paid spend, assessor engagement, production deployment or release is authorized.",
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 22,
-    "sha256": "0e53aa687f24d5040facf87f7186bc7edf30191d96574dcbdef79ab09f682a96",
+    "sha256": "2c42d04c6a4d6bbc9bab71d99c91bafa0342e3a3644ec845ba18e1eb81ace4e8",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -36,7 +36,7 @@
   },
   "testTree": {
     "fileCount": 61,
-    "sha256": "33a305241aa9ad1127be728c387410ae1b80de07734bd2891f533264756fa65f",
+    "sha256": "4e58299a7010fbce48976ecb5ada80a93ff4e8f44aa3321a945e216ba86a382f",
     "files": [
       "test/ai-queue-worker.test.js",
       "test/ai-task-queue.test.js",
@@ -208,10 +208,10 @@
               "anchor": "canEditContent",
               "lines": [
                 524,
-                1942,
-                1970,
-                2049,
-                2081
+                1947,
+                1975,
+                2054,
+                2086
               ]
             }
           ]
@@ -460,7 +460,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2111
+                2116
               ]
             }
           ]
@@ -749,32 +749,32 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2021
+                2026
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2035
+                2040
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2045
+                2050
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2064
+                2069
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/pages/drafts'",
               "lines": [
-                1932,
-                1937
+                1937,
+                1942
               ]
             }
           ]
@@ -842,7 +842,7 @@
             {
               "anchor": "const collaborationMatch",
               "lines": [
-                1955
+                1960
               ]
             },
             {
@@ -974,7 +974,7 @@
             {
               "anchor": "url.pathname === '/api/v1/media/uploads'",
               "lines": [
-                1910
+                1915
               ]
             }
           ]
@@ -1584,19 +1584,19 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2128
+                2133
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2145
+                2150
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2187
+                2192
               ]
             }
           ]
@@ -1935,7 +1935,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2320
+                2325
               ]
             },
             {

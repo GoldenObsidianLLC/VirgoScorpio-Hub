@@ -1903,9 +1903,14 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
 
       // Asset uploads are image-only, MIME-sniffed, path-safe, and stored outside the web root.
       if (req.method === 'GET' && url.pathname === '/api/v1/media') {
-        if (!mediaStore) return sendJson(res, 503, { error: 'Media storage requires PostgreSQL.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
-        const siteId = await siteIdFor({ req, url, actor }); await requireCapability(actor, siteId, 'media:manage');
-        return sendJson(res, 200, { assets: await mediaStore.list({ siteId, limit: url.searchParams.get('limit') || 50 }), requestId });
+        if (!mediaStore || !localPool) return sendJson(res, 503, { error: 'Media storage requires PostgreSQL.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
+        const siteId = await siteIdFor({ req, url, actor });
+        await requireCapability(actor, siteId, 'media:manage');
+        const assets = await withTransaction(localPool, async queryable => {
+          await assertSiteCapabilityInTransaction(queryable, transactionAuthorizationContext, siteId, actor.user.id, 'media:manage');
+          return mediaStore.list({ siteId, limit: url.searchParams.get('limit') || 50, queryable });
+        });
+        return sendJson(res, 200, { assets, requestId });
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/media/uploads') {
         if (!mediaStore) return sendJson(res, 503, { error: 'Media storage requires PostgreSQL.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });

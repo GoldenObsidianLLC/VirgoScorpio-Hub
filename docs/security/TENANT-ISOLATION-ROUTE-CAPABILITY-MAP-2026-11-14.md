@@ -8,12 +8,12 @@ Maintainer-prepared route, capability, data-access, and regression-test navigati
 
 - Status: MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED.
 - Generated from the current working-tree implementation anchors and the catalog at docs/security/tenant-isolation-route-inventory.catalog.json.
-- Implementation-source digest: 0e53aa687f24d5040facf87f7186bc7edf30191d96574dcbdef79ab09f682a96 across 22 files.
-- Referenced-test digest: 33a305241aa9ad1127be728c387410ae1b80de07734bd2891f533264756fa65f across 61 files.
+- Implementation-source digest: 2c42d04c6a4d6bbc9bab71d99c91bafa0342e3a3644ec845ba18e1eb81ace4e8 across 22 files.
+- Referenced-test digest: 4e58299a7010fbce48976ecb5ada80a93ff4e8f44aa3321a945e216ba86a382f across 61 files.
 - Inventory size: 28 route/flow families, 80 declared route patterns, 22 source files, and 61 test files.
 - Regenerate with npm run security:tenant-inventory; CI checks freshness with node scripts/generate-tenant-isolation-route-inventory.js --check.
 
-Current repository mainline and bounded maintainer read-path review — 1 December 2026: GitHub main is 61c3e2c3c7c695ceb1fc1ce7e77a598065fc81c6 after documentation/local-maintenance-only PR #365; exact-main workflow #46579147207 passed all 7/7 jobs on that SHA. A separate unmerged maintainer candidate on security/f1-read-path-review-2026-12-01 is based on that mainline and applies transaction-time site membership/role capability revalidation to the design-system, reusable-component, template, taxonomy, relationship, navigation-menu, mega-menu, AI-policy, product-catalog and membership-plan read paths; its hosted exact-head validation is pending. The candidate does not change schema, migrations, dependencies, package version or release scope. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; issue #14 remains OPEN / NOT PERFORMED and issue #124 remains OPEN. This is curated maintainer navigation, not independent review or proof of exhaustive route coverage. Release readiness remains source-bound to the latest accepted artifact and NO-GO / NOT_PRODUCTION_CERTIFIED; package 0.6.2 remains private/unreleased. No paid spend, assessor engagement, production deployment or release is authorized.
+Current repository mainline and bounded maintainer read-path review — 1 December 2026: GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950 after runtime-bearing PR #367, whose exact-main workflow #46702680278 passed all 7/7 jobs. PR #367 applies transaction-time site membership/role-capability revalidation to private library collection/detail/history/download and optimization-source metadata reads; its four PostgreSQL revocation-race tests passed on exact main. A separate unmerged maintainer candidate on security/f1-public-asset-read-auth-2026-12-01 revalidates media:manage within the same PostgreSQL transaction as the site-scoped GET /api/v1/media inventory SELECT for both local and S3 providers; its hosted exact-head validation is pending. A source review of public asset, variant and media byte readers found direct visibility predicates in the same SQL statement that selects storage metadata; no separate stale capability preflight was identified there. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; issue #14 remains OPEN / NOT PERFORMED and issue #124 remains OPEN. This is curated maintainer navigation, not independent review or proof of exhaustive route coverage. Exact-main readiness artifact #15515329131 remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Package 0.6.2 remains private/unreleased. No paid spend, assessor engagement, production deployment or release is authorized.
 
 The source digests identify the exact implementation and test file contents represented by this catalog. They are not a substitute for the independent reviewer recording the full Git commit SHA, clean checkout, runtime environment, and exact review scope.
 
@@ -55,7 +55,7 @@ Tests: test/tenant-route-capabilities.test.js
 
 Content read/edit scope and collaboration-document authorization include ownership, document type, site and active-session checks where applicable.
 
-Source: apps/api/src/server.js (lines 415, 513, 524, 1942, 1970, 2049, 2081)
+Source: apps/api/src/server.js (lines 415, 513, 524, 1947, 1975, 2054, 2086)
 
 Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/realtime-websocket.test.js
 
@@ -113,7 +113,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: site:manage
 - Data-access boundary: site_memberships; users; invitations; mail/outbox; audit events; authorization invalidation; transactional invitation-acceptance audit
 - Side effects: Add/remove membership; Create invitation; Mail delivery intent; Audit and session/realtime authorization invalidation; Consume invitation and create membership in one PostgreSQL transaction; Site-scoped invitation-acceptance audit; Post-commit authorization invalidation
-- Source: apps/api/src/site-membership-routes.js (lines 34, 62, 80); apps/api/src/server.js (lines 2111)
+- Source: apps/api/src/site-membership-routes.js (lines 34, 62, 80); apps/api/src/server.js (lines 2116)
 - Test references: test/site-membership-routes.test.js, test/integration/tenant-membership-administration-isolation.integration.test.js, test/auth-security.test.js, test/site-invitation-audit-atomicity.test.js, test/integration/site-invitation-audit-atomicity.integration.test.js
 - Coverage characterization: **targeted-selector-reconciliation-two-site-membership-and-invitation-lifecycle-with-atomic-audit**. Unit tests assert site-selector resolution before capability authorization. Live A/B integration rejects path/header/query/body conflicts for membership and invitation operations, compares membership/invitation/mail-outbox/audit snapshots, and preserves foreign-user non-disclosure. F1.29 site creation/initial-owner membership/site.created and F1.43 invitation upsert/mail-outbox/site.invitation_created now use existing transaction callbacks so local writes and correlated metadata-only audit events commit or roll back together. F1.43 merged through PR #182 at main 82ace7f0413842a9d92156f6d4be3692e3913ce5; issue #181 is CLOSED. The one-time invitation token is excluded from audit details. Exact-main workflow #715 passed all seven jobs. PR #182 has no formal review submission or inline thread; maintainer/automation evidence only. Independent reviews #14/#25 and broader role combinations, last-owner concurrency, active-stream revocation and abuse cases remain separate review work.
 
@@ -155,7 +155,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: content:read, content:read:own, content:edit, content:edit:own, content:submit, content:approve, content:publish, content:archive
 - Data-access boundary: content records; content revisions; published snapshots; workflow state; outbox/audit
 - Side effects: Content/revision writes; Restore and workflow transitions; Publication and outbox events
-- Source: apps/api/src/server.js (lines 1932, 1937, 2021, 2035, 2045, 2064); packages/db/src/postgres-store.js (lines 154)
+- Source: apps/api/src/server.js (lines 1937, 1942, 2026, 2040, 2050, 2069); packages/db/src/postgres-store.js (lines 154)
 - Test references: test/integration/tenant-content-object-isolation.integration.test.js, test/api.test.js, test/content-owner-store.test.js, test/content-draft-audit.test.js, test/content-draft-audit-route.test.js, test/integration/content-draft-audit.integration.test.js, test/integration/content-restore-audit-atomicity.integration.test.js
 - Coverage characterization: **targeted-two-site-plus-authenticated-revision-restore-audit-rollback-retry**. The A/B suite reuses foreign page IDs against selected read/revision/collaboration/restore/publish paths and snapshots relevant state. F1.44 runtime PR #184 passes the existing onDraftSaved callback from authenticated revision restore into store.saveDraft(), keeping the metadata-only content.draft_saved event on the content/revision/workflow/outbox transaction queryable. Test/documentation PR #186 adds the live authenticated restore-route PostgreSQL trigger-failure rollback/retry regression and a database URL safety guard; it passed 2/2 focused tests with zero skips against disposable PostgreSQL 18 after all 18 migrations applied. PR #186 merged at current main 68cfd2f0e05e5c43ccb617770124a39c9226db9c; exact-main workflow #721 passed 120/120 live PostgreSQL/Memgraph/Redis tests with zero skips, including the new regression. This is maintainer/automation evidence, not independent security approval. Other workflow actions, own-content exceptions, authorization combinations and concurrency still require independent coverage.
 
@@ -169,7 +169,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: content:edit, content:edit:own
 - Data-access boundary: content documents; collaboration operations/cursors; document publisher/realtime topics
 - Side effects: Durable operation append; Sequence and cursor updates; Site/document-scoped publication
-- Source: apps/api/src/server.js (lines 415, 513, 1955)
+- Source: apps/api/src/server.js (lines 415, 513, 1960)
 - Test references: test/collaboration-api.test.js, test/realtime-websocket.test.js, test/integration/tenant-content-object-isolation.integration.test.js
 - Coverage characterization: **targeted-two-site-and-unit**. Selected foreign document IDs and stale/invalid collaboration cases are covered; replay, reconnect, membership revocation during active collaboration and all cross-instance paths remain reviewer work.
 
@@ -197,7 +197,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: media:manage
 - Data-access boundary: media metadata; local/S3 object storage
 - Side effects: Object write followed by metadata write; Compensating object cleanup on metadata failure
-- Source: apps/api/src/server.js (lines 1905, 1910); packages/media/src/local-store.js (lines 102)
+- Source: apps/api/src/server.js (lines 1905, 1915); packages/media/src/local-store.js (lines 102)
 - Test references: test/api.test.js, test/security-boundaries.test.js, test/integration/tenant-library-media-isolation.integration.test.js
 - Coverage characterization: **targeted**. File signature and storage safety tests exist; remote provider IAM, object key collisions, deletion/reconciliation and media-specific two-site byte access require independent/provider testing.
 
@@ -309,7 +309,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: plugins:read, plugins:manage
 - Data-access boundary: plugin_installs; approval and security-review metadata; artifact/SBOM/provenance/signature metadata; plugin runner boundary
 - Side effects: Registration/update; Capability approval; Security review state; Activation/disable/invocation
-- Source: apps/api/src/server.js (lines 2128, 2145, 2187)
+- Source: apps/api/src/server.js (lines 2133, 2150, 2192)
 - Test references: test/security-boundaries.test.js, test/security-boundaries.test.js, test/integration/tenant-isolation.integration.test.js, test/integration/tenant-plugin-registry-isolation.integration.test.js
 - Coverage characterization: **targeted-two-site-lifecycle**. Live PostgreSQL A/B coverage verifies site-scoped plugin listing, non-disclosing foreign plugin IDs across approve/security-review/activate/disable/invoke, and no mutation or invocation records after denied cross-site actions. Conflicting registration site selectors are rejected before writes. The positive control approves a Site B plugin, requires a different Site B administrator for security review, and confirms activation/invocation remain fail-closed while execution is disabled. Actual isolated runner sandbox behavior and independent review remain external release gates.
 
@@ -393,7 +393,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: Realtime capability policy, content:edit/content:edit:own for document collaboration
 - Data-access boundary: presence leases; SSE/WebSocket subscriptions; Redis channels/keys; connection quotas; document operations
 - Side effects: Presence lease create/renew/release; Stream fan-out; Authorization invalidation; Quota lease acquire/release
-- Source: apps/api/src/server.js (lines 1351, 1355, 1357, 2320); packages/realtime/src/redis-presence.js (lines 64, 65, 66, 68, 78, 81, 111, 113, 124, 128, 138, 141, 146, 183, 185, 201, 212, 216, 217)
+- Source: apps/api/src/server.js (lines 1351, 1355, 1357, 2325); packages/realtime/src/redis-presence.js (lines 64, 65, 66, 68, 78, 81, 111, 113, 124, 128, 138, 141, 146, 183, 185, 201, 212, 216, 217)
 - Test references: test/realtime-tenant-isolation.test.js, test/realtime-websocket.test.js, test/redis-realtime.test.js, test/integration/redis-presence.integration.test.js, test/e2e/collaboration-postgres-multinode.spec.js
 - Coverage characterization: **targeted-tenant-selector-and-cross-node-redis-pubsub-resubscription-hosted-validated**. Realtime tenant-isolation tests exercise conflicting header/query selectors for presence, SSE and WebSocket upgrades plus heartbeat body mismatch. Tests assert rejected upgrades create no subscriptions and rejected heartbeat mismatch leaves the existing presence lease unchanged. F1.26 merged in PR #131 at main 0748f56e01421d13121ec08f7bc036579e5406835. Exact PR-head #580/#581 and exact-main #582 all executed the real Redis 7.4 stop/restore scenario: both API bridges re-subscribed, a newly published site-scoped authorization invalidation reached the remote API node exactly once, only the revoked Site A socket closed before the test-only heartbeat, and Site B remained usable. Each hosted live DB/graph suite passed 92/92 with zero failures/skips; collaboration Playwright passed 4/4. The test proves a new event after reconnection, not replay/durable delivery of messages missed during outage. PostgreSQL remains authoritative and command/heartbeat reauthorization fallbacks remain required. PR #131 has no formal review submission; evidence is maintainer/automation only. Production Redis ACL/failover, independent deployment review and production distributed quota assessment remain open.
 

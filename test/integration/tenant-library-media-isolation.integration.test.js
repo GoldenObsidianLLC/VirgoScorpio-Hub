@@ -280,6 +280,26 @@ test(
       await assertSiteAUnchanged();
     });
 
+    await t.test('site-scoped media inventory serializes with concurrent media:manage revocation', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['media:manage'])]);
+      try {
+        const mediaListPath = '/api/v1/media';
+        const positive = await fetch(base + mediaListPath, { headers });
+        const payload = await positive.json();
+        assert.equal(positive.status, 200);
+        assert.ok(payload.assets.some(asset => asset.id === mediaAsset.id));
+        await assertCapabilityRevocationBlocksRead({
+          pool, base, siteId: siteB, userId: actor.id, roleId, headers,
+          path: mediaListPath, capability: 'media:manage', responseField: 'assets',
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
     await t.test('library collection read serializes with concurrent capability revocation', async () => {
       const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       const originalCapabilities = saved.rows[0].capabilities;

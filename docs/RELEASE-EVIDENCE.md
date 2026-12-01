@@ -1,17 +1,17 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest exact-main evidence — PR #366 tenant-read authorization merge (1 December 2026 America/Chicago)
+## Latest exact-main evidence — PR #367 private-library-read authorization merge (1 December 2026 America/Chicago)
 
-Current GitHub main is `dc2c5be1362a6c79d6068e39bb471cd5657e5637`, merged through PR #366. Exact-main [workflow #46597602792](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792) passed all 7/7 jobs on that exact SHA:
+Current GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950, merged through PR #367. Exact-main [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) passed all 7/7 jobs on that exact SHA:
 - Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs passed.
-- Hosted PostgreSQL/Memgraph passed 231/231 live integration tests with zero failures/skips.
+- Hosted PostgreSQL/Memgraph passed 235/235 live integration tests with zero failures/skips, including the four library library:manage revocation races.
 - Fresh migrations passed 22/22; idempotent second pass skipped 22/22 as expected.
-- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and evidence consolidation passed.
-- The consolidated release-readiness artifact [#15462058473](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792/artifacts/15462058473) is source-bound to `dc2c5be1362a6c79d6068e39bb471cd5657e5637`. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation passed.
+- The consolidated release-readiness artifact [#15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) is source-bound to 889860dcf89a881de5c5fe4a62a31dc2428b0950. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-The formal readiness report records 1,165/1,165 Hub unit/security tests on Node 22.23.4 and 94/94 EnginEx tests. The separate hosted database producer records 231/231 live integration tests and 22/22 fresh plus 22/22 idempotent migrations. The service-less integration subset remains PARTIAL (1 pass / 58 skips) and is not a substitute for the live database result.
+The finalized Node 22 release-readiness evidence records 1,168/1,168 Hub unit/security tests and 94/94 EnginEx tests. The separate hosted database producer records 235/235 live integration tests and 22/22 fresh plus 22/22 idempotent migrations. The service-less integration subset remains PARTIAL (1 pass / 58 skips) and is not a substitute for the live database result.
 
-Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment, or production promotion is authorized.
+Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate obligations. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
 
 ## Historical exact-main evidence — PR #364 documentation-only merge (superseded by PR #366; 1 December 2026)
 

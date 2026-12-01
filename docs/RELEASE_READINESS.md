@@ -1,19 +1,19 @@
 # VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (1 December 2026 America/Chicago; main dc2c5be1362a6c79d6068e39bb471cd5657e5637; exact-main run #46597602792; production NO-GO)
 
-## Current mainline after PR #366 — exact-main verification (1 December 2026 America/Chicago)
+## Current mainline after PR #367 — exact-main verification (1 December 2026 America/Chicago)
 
-Current GitHub main is `dc2c5be1362a6c79d6068e39bb471cd5657e5637` after PR #366. Exact-main [workflow #46597602792](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792) completed successfully with all 7/7 jobs passing:
-- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs.
-- Hosted PostgreSQL/Memgraph: 231/231 live integration tests, zero failures/skips.
+Current GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950 after merged PR #367. Exact-main [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) completed successfully with all 7/7 jobs passing:
+- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs; finalized Node 22 release-readiness evidence records 1,168/1,168 Hub tests and 94/94 EnginEx tests.
+- Hosted PostgreSQL/Memgraph: 235/235 live integration tests, zero failures/skips.
 - Fresh migrations: 22/22 applied; idempotent re-entry: 22/22 skipped.
-- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and exact-source evidence consolidation.
-- The exact-main readiness artifact [#15462058473](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46597602792/artifacts/15462058473) is finalized and source-bound to `dc2c5be1362a6c79d6068e39bb471cd5657e5637`.
+- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation.
+- The exact-main readiness artifact [#15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) is finalized and source-bound to 889860dcf89a881de5c5fe4a62a31dc2428b0950.
 
-The formal readiness artifact reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Node 22.23.4 recorded 1,165/1,165 Hub tests and 94/94 EnginEx tests. The service-less integration subset remains PARTIAL (1 pass / 58 skips); those skips are not production evidence. The 231/231 hosted PostgreSQL/Memgraph producer result is separate live database evidence.
+The formal readiness artifact reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. The service-less integration subset remains PARTIAL (1 pass / 58 skips); those skips are not production evidence. The 235/235 hosted PostgreSQL/Memgraph producer result is separate live database evidence.
 
-Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate obligations. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment, or production promotion is authorized.
+Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate obligations. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
 
-A separate unmerged issue #124 library-read candidate is being validated on `security/f1-library-read-auth-2026-12-01`. Its source-bound PR evidence must not be conflated with the current-main readiness artifact above.
+A separate unmerged issue #124 candidate on security/f1-public-asset-read-auth-2026-12-01 addresses authenticated GET /api/v1/media inventory reads with transaction-time media:manage revalidation and a hosted PostgreSQL race regression. It is not part of this mainline readiness artifact; exact-head PR CI is required before merge.
 
 ## Previous exact-main snapshot — PR #362 documentation merge (30 November 2026 America/Chicago)
 
