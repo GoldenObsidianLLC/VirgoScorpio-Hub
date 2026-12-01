@@ -1,23 +1,23 @@
 # Tenant-isolation assessor hand-off refresh — 30 November 2026
 
-**Status:** maintainer documentation refresh only. PR #361 has merged into current `main`; no independent assessment has been performed, no reviewer has been retained, and no assessment evidence has been created.
+**Status:** maintainer documentation refresh only. PR #362 has merged into GitHub main at d2e0ba8fc1574c2da0008b779a4372d7b3d161ef. No independent assessment has been performed, no reviewer has been retained, and no assessment evidence has been created.
 
 ## Purpose and outcome
 
-Reconcile the source-of-truth documentation and independent-assessor hand-off packet to the exact current mainline after PR #361 merged. Preserve historical evidence lineage and distinguish exact-main CI from independent security review and release acceptance.
+Reconcile the source-of-truth documentation and independent-assessor hand-off packet to the exact current mainline after PR #362 merged. Preserve historical evidence lineage and distinguish exact-main CI from independent security review and release acceptance.
 
 This documentation work does not perform or represent an independent security review. It does not contact a vendor or reviewer, authorize outreach, authorize paid or productive unpaid work, create a contract or create spending authority.
 
-## Current mainline supplement — PR #363 merged (30 November 2026 America/Chicago)
+## Current mainline supplement — PR #362 merged (30 November 2026 America/Chicago)
 
-**Latest runtime-bearing source baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b; PR #362 is documentation-only.
-**Exact-main workflow:** [#46554250534](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534) — all 7/7 jobs passed, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
-**Canonical readiness:** [artifact #15441704980](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46554250534/artifacts/15441704980); 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+**Current GitHub main:** d2e0ba8fc1574c2da0008b779a4372d7b3d161ef, PR #362 merge; documentation-only.
+**Latest runtime-bearing source baseline:** a44d80237b9c309b255bf332cfff372d6c649a1b, PR #363 merge.
+**Exact-main workflow:** [#46558093021](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021) — 7/7 jobs passed on exact d2e0 main.
+**Canonical readiness:** [artifact #15443749750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46558093021/artifacts/15443749750); 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Readiness JSON SHA-256 bdcf3823814c5288cc56acd810167b4d8df33dd5d6d0e71ba1ed9c1dfafc28cf.
+**Exact-source tests:** Node 22/24 each 1,164/1,164 Hub and 94/94 EnginEx tests; PostgreSQL/Memgraph 220/220 with zero skips; 22/22 fresh and 22/22 idempotent migrations; browser smoke 9/9. CodeQL scanned 319 JavaScript and 2 HTML files; both npm audit scopes reported zero vulnerabilities; signed lockfile/SBOM attestation and evidence consolidation passed.
 **Tenant inventory:** 28 families / 80 route patterns / 22 sources / 61 tests; source digest ba92ecd389962484525777e396bee74781bffa0c5ae474d1bddb1d6dfba4443d; test digest 7671e43215aadf5218af3176c5fda2c9e7471e043737756e20a51cbe7b18bacd.
 
-PR #363 merged the site-creation owner-revocation race fix. The exact-source hosted PostgreSQL/Memgraph suite passed 220/220 with zero skips, including the two-connection revocation regression; Node 22/24 each passed 1,164/1,164 Hub tests; 22/22 fresh and idempotent migrations passed. This maintainer/automation result does not represent an independent tenant or platform assessment.
-
-Issues #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; issue #32 remains the funding and engagement authority gate. No assessor outreach, vendor quotation, spending, paid or productive unpaid work is authorized by this documentation refresh. Package 0.6.2 remains private/unreleased; production remains NO-GO.
+PR #363 merged the site-creation owner-revocation race fix; PR #362 changes only docs and does not change the runtime baseline. This maintainer/automation result does not represent an independent tenant or platform assessment. Issues #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; issue #32 remains the funding and engagement authority gate. No assessor outreach, vendor quotation, spending, paid or productive unpaid work is authorized by this documentation refresh. Package 0.6.2 remains private/unreleased; production remains NO-GO.
 
 > The following hand-off details retain the earlier PR #361 snapshot for historical lineage; use this supplement for the latest mainline pointer.
 
