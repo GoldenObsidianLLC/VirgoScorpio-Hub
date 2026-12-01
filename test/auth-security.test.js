@@ -95,7 +95,8 @@ test('production membership operations fail closed when the actor ID is omitted'
       transactionQueries.push(normalized);
       if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(normalized)) return { rowCount: 0, rows: [] };
       if (normalized === 'SELECT id FROM sites WHERE id=$1 FOR KEY SHARE' || normalized === 'SELECT id FROM sites WHERE id=$1 FOR UPDATE') return { rowCount: 1, rows: [{ id: siteId }] };
-      if (normalized.includes('SELECT r.capabilities') || normalized.includes('INSERT INTO')) throw new Error('A missing production actor must be rejected before membership reads or writes.');
+      if (normalized.includes('SELECT m.site_id FROM site_memberships m JOIN roles r')) return { rowCount: 0, rows: [] };
+      if (normalized.includes('SELECT r.capabilities') || normalized.includes('INSERT INTO')) throw new Error('A missing production actor must be rejected before protected membership writes.');
       throw new Error('Unexpected membership transaction query: ' + normalized);
     },
     release() {},
@@ -114,7 +115,9 @@ test('production membership operations fail closed when the actor ID is omitted'
   await assert.rejects(identity.addMember({ siteId, email: 'member@example.test', roleSlug: 'editor' }), forbidden);
   await assert.rejects(identity.removeMember({ siteId, userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }), forbidden);
   await assert.rejects(identity.createInvitation({ siteId, email: 'invite@example.test', roleSlug: 'viewer' }), forbidden);
+  await assert.rejects(identity.createSite({ slug: 'unauthorized-site', name: 'Unauthorized Site' }), forbidden);
   assert.equal(transactionQueries.filter(sql => sql.includes('SELECT r.capabilities')).length, 0);
+  assert.equal(transactionQueries.filter(sql => sql.includes('FOR SHARE OF m, r, u')).length, 1);
   assert.equal(transactionQueries.filter(sql => sql.includes('INSERT INTO')).length, 0);
 });
 test('site creation writes its owner membership and correlated audit in one transaction', async t => {
@@ -137,7 +140,9 @@ test('site creation writes its owner membership and correlated audit in one tran
               events.push(sql);
               return { rowCount: 0, rows: [] };
             }
-            if (sql.includes('FROM site_memberships m JOIN roles r') && sql.includes("r.capabilities @>")) {
+            const normalized = String(sql).replace(/\s+/g, ' ').trim();
+            if (normalized.includes('FROM site_memberships m JOIN roles r') && normalized.includes('r.capabilities @>')) {
+              assert.deepEqual(values, [actorId, '[\"site:manage\"]']);
               events.push('CHECK_SITE_MANAGE');
               return { rowCount: allowed ? 1 : 0, rows: allowed ? [{}] : [] };
             }

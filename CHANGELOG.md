@@ -20,6 +20,12 @@ The approved behavior treats site membership and conversation participation as s
 
 **Read-state characterization follow-up — 30 November 2026 (PR #361; code-bearing commit `4832dbbcbecc390a8cfabbf9814cb14d064de115`):** the expanded regression passed in exact-head hosted workflow [#46467155403](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46467155403). The community workflow file passed 2/2 with zero skips; PostgreSQL/Memgraph passed 219/219 across 39 serialized files with zero skips; Node 22 passed 1,162/1,162 with zero skips; the Node 24 unit/security/dependency job, browser smoke (9/9), CodeQL and candidate evidence consolidation passed. The PR-event lockfile/SBOM attestation was skipped by policy for non-mainline events; exact-main attestation remains required after merge. This is test/documentation/inventory evidence only; runtime behavior, schema, migrations, API, dependencies, lockfile and SemVer are unchanged.
 
+### Site creation authorization serialization — issue #124 (30 November 2026)
+
+The site-creation path previously checked whether the actor had a site:manage membership without locking the qualifying membership, while membership removal serialized on the source-site row and later deleted that row. A revocation could therefore commit after the unlocked check but before site creation committed, allowing a user whose only manager membership had been revoked to create a new site and owner membership. The fix selects an active user membership with site:manage and holds PostgreSQL FOR SHARE locks on the membership, role, and user rows through the existing site/owner/audit transaction. It does not take a source-site row lock, preserving the existing site-first removal lock order without introducing a reverse lock dependency.
+
+Focused regressions cover the revoked-actor denial, successful lock-before-insert ordering, production fail-closed behavior when the actor is absent, and a two-connection PostgreSQL interleaving that verifies the site, owner membership, and correlated audit are all absent after revocation wins. No schema/migration, dependency/lockfile, API response, or SemVer change.
+
 Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized. See the [current release-gate report](docs/reports/2026-11-29-VirgoScorpio-Hub-0.6.2-Post-Merge-CI-and-Release-Gate-Report.md).
 ### F1.79 merged — community profile write authorization revalidation (27 November 2026; PR #319)
 

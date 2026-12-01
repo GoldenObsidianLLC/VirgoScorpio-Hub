@@ -21,6 +21,7 @@ const ACTOR_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TARGET_USER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const EDITOR_ROLE_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const VIEWER_ROLE_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const SITE_OWNER_ROLE_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 
 /**
  * Create a mock pool that simulates the race condition: the actor's membership
@@ -54,6 +55,27 @@ function createRaceConditionPool({ operation, actorRevokedInTransaction = true }
         // Otherwise, actor still has site:manage capability
         return { rowCount: 1, rows: [{ capabilities: ['site:manage'] }] };
       }
+
+      // Site creation must serialize against removal of its last qualifying owner membership.
+      if (normalized.includes('SELECT m.site_id FROM site_memberships m JOIN roles r') &&
+          normalized.includes('FOR SHARE OF m, r, u')) {
+        if (actorRevokedInTransaction && transactionDepth > 0) return { rowCount: 0, rows: [] };
+        return { rowCount: 1, rows: [{ site_id: SITE_ID }] };
+      }
+
+      // Keep the previous unlocked query observable so this regression fails before the fix.
+      if (normalized.includes('SELECT 1 FROM site_memberships m JOIN roles r') && normalized.includes('WHERE m.user_id=$1 AND r.capabilities')) {
+        return { rowCount: 1, rows: [{}] };
+      }
+
+      if (normalized.includes('INSERT INTO sites(slug,name)')) {
+        return { rowCount: 1, rows: [{ id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', slug: values[0], name: values[1], default_locale: 'en' }] };
+      }
+
+      if (normalized.includes("SELECT id FROM roles WHERE slug='site-owner'")) {
+        return { rowCount: 1, rows: [{ id: SITE_OWNER_ROLE_ID }] };
+      }
+
 
       // listMembers query
       if (normalized.includes('SELECT u.id,u.email,u.display_name,u.status,r.slug AS role,m.created_at')) {
@@ -402,6 +424,53 @@ test('createInvitation succeeds when actor remains authorized throughout transac
   assert.ok(siteReadIndex < insertIndex, 'Site metadata must be read before invitation insertion');
 });
 
+test('createSite rejects when its only site-manager membership was revoked before the locked check', async () => {
+  const pool = createRaceConditionPool({ operation: 'createSite', actorRevokedInTransaction: true });
+  const identity = createIdentityService({ pool, env: {} });
+
+  await assert.rejects(
+    identity.createSite({ actorId: ACTOR_ID, slug: 'new-site', name: 'New Site' }),
+    error => {
+      assert.equal(error.statusCode, 403);
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
+      return true;
+    },
+  );
+
+  const events = pool.events;
+  const lockCheckIndex = events.findIndex(event =>
+    event.sql.includes('SELECT m.site_id FROM site_memberships m JOIN roles r') &&
+    event.sql.includes("u.status='active'") &&
+    event.sql.includes('FOR SHARE OF m, r, u') &&
+    event.inTransaction
+  );
+  assert.ok(lockCheckIndex >= 0, 'site creation must lock an active manager membership inside the transaction');
+  assert.equal(
+    events.some(event => event.sql.includes('INSERT INTO sites(slug,name)')),
+    false,
+    'site insertion must not occur after the owner membership was revoked',
+  );
+});
+
+test('createSite locks the qualifying owner membership before creating the new site', async () => {
+  const pool = createRaceConditionPool({ operation: 'createSite', actorRevokedInTransaction: false });
+  const identity = createIdentityService({ pool, env: {} });
+
+  const site = await identity.createSite({ actorId: ACTOR_ID, slug: 'new-site', name: 'New Site' });
+  assert.equal(site.slug, 'new-site');
+
+  const events = pool.events;
+  const lockCheckIndex = events.findIndex(event =>
+    event.sql.includes('SELECT m.site_id FROM site_memberships m JOIN roles r') &&
+    event.sql.includes("u.status='active'") &&
+    event.sql.includes('FOR SHARE OF m, r, u') &&
+    event.inTransaction
+  );
+  const insertIndex = events.findIndex(event => event.sql.includes('INSERT INTO sites(slug,name)'));
+  assert.ok(lockCheckIndex >= 0, 'site creation must lock an active owner membership');
+  assert.ok(insertIndex >= 0, 'authorized site creation must insert the new site');
+  assert.ok(lockCheckIndex < insertIndex, 'owner authorization lock must be held before site insertion');
+});
 test('operations with null actorId bypass authorization check (developer principal)', async () => {
   const pool = createRaceConditionPool({ operation: 'listMembers', actorRevokedInTransaction: true });
   const identity = createIdentityService({ pool, env: {} });

@@ -634,7 +634,22 @@ function createIdentityService({ pool, env = process.env, clock = () => Date.now
       if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(String(slug || ''))) { const error = new Error('Site slug must use lowercase letters, numbers, and hyphens.'); error.statusCode = 400; error.code = 'ERR_VIRGOSCORPIO_HUB_INVALID_SITE_SLUG'; throw error; }
       if (typeof name !== 'string' || !name.trim() || name.length > 180) { const error = new Error('Site name must be 1–180 characters.'); error.statusCode = 400; error.code = 'ERR_VIRGOSCORPIO_HUB_INVALID_SITE_NAME'; throw error; }
       return withTransaction(pool, async client => {
-        const allowed = await client.query("SELECT 1 FROM site_memberships m JOIN roles r ON r.id=m.role_id WHERE m.user_id=$1 AND r.capabilities @> '[\"site:manage\"]'::jsonb LIMIT 1", [actorId]);
+        // Hold the qualifying membership lock until the new site and owner row commit.
+        // removeMember locks the source site before deleting membership; createSite
+        // takes no source-site lock, so both flows serialize without reversing lock order.
+        const allowed = await client.query(
+          `SELECT m.site_id
+             FROM site_memberships m
+             JOIN roles r ON r.id=m.role_id
+             JOIN users u ON u.id=m.user_id
+            WHERE m.user_id=$1
+              AND u.status='active'
+              AND r.capabilities @> $2::jsonb
+            ORDER BY m.site_id
+            LIMIT 1
+            FOR SHARE OF m, r, u`,
+          [actorId, JSON.stringify(['site:manage'])],
+        );
         if (!allowed.rows[0]) { const error = new Error('At least one existing site-owner membership is required to create another site.'); error.statusCode = 403; error.code = 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN'; throw error; }
         let site;
         try {
