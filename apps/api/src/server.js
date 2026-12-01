@@ -2261,9 +2261,6 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         }
         return;
       }
-      if (env.NODE_ENV === 'test' && env.VIRGOSCORPIO_HUB_DEBUG_TEST_ERRORS === 'true') {
-        console.error('TEST_API_ERROR_STACK', error?.stack || String(error));
-      }
       const status = Number.isInteger(error.statusCode) ? error.statusCode : error.code === 'ERR_VIRGOSCORPIO_HUB_INVALID_DOCUMENT' ? 422 : 500;
       const errorPath = (() => { try { return new URL(req.url, 'http://localhost').pathname; } catch { return '/other'; } })();
       setHttpStatus(requestSpan, status);

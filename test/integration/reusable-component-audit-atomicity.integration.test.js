@@ -40,7 +40,6 @@ test(
     const env = {
       ...process.env,
       NODE_ENV: 'test',
-      VIRGOSCORPIO_HUB_DEBUG_TEST_ERRORS: 'true',
       DATABASE_URL: process.env.DATABASE_URL,
       REQUIRE_VERIFIED_EMAIL: 'false',
       AI_PROVIDER: 'mock',
@@ -173,7 +172,7 @@ test(
     assert.equal(sessionA.mfaRequired, false);
     assert.equal(sessionB.mfaRequired, false);
 
-    server = createApiServer({ env, pool, identityService: identity, logger: { error(record) { console.error('TEST_API_STRUCTURED_ERROR', record); } } });
+    server = createApiServer({ env, pool, identityService: identity, logger: { error() {} } });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', resolve);

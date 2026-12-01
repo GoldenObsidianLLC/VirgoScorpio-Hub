@@ -3616,7 +3616,9 @@ test(
         [
           'tenant-read-race-' + randomUUID().slice(0, 10),
           'Tenant Read-Race Test Role',
-          JSON.stringify(['content:read', 'site:manage', 'commerce:read']),
+          // Keep this role explicit: a site:manage or wildcard grant would
+          // intentionally bypass the capability being revoked in each race.
+          JSON.stringify(['content:read', 'commerce:read']),
         ],
       );
       const testRoleId = roleResult.rows[0].id;
@@ -3642,6 +3644,12 @@ test(
         for (const route of reads) {
           await t.test(route.label, async () => {
             const path = '/api/v1/sites/' + siteB + route.path;
+            const positiveCapabilities = ['content:read', 'commerce:read'];
+            if (route.capability === 'site:manage') positiveCapabilities.push('site:manage');
+            await pool.query(
+              'UPDATE roles SET capabilities=$2::jsonb WHERE id=$1',
+              [testRoleId, JSON.stringify(positiveCapabilities)],
+            );
             const positive = await fetch(base + path, { headers });
             assert.equal(positive.status, 200, 'active member must retain read access');
             assert.equal(Object.hasOwn(await positive.json(), route.field), true);
