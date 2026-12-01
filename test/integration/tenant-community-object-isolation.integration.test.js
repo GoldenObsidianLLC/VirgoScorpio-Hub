@@ -91,6 +91,7 @@ test(
     const env = {
       ...process.env,
       NODE_ENV: 'test',
+      VIRGOSCORPIO_HUB_DEBUG_TEST_ERRORS: 'true',
       DATABASE_URL: process.env.DATABASE_URL,
       RATE_LIMIT_MAX_REQUESTS: '1000',
       REQUIRE_VERIFIED_EMAIL: 'false',
@@ -316,7 +317,7 @@ test(
       env,
       pool,
       identityService: apiIdentity,
-      logger: { error() {} },
+      logger: { error(record) { console.error('TEST_API_STRUCTURED_ERROR', record); } },
     });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
@@ -3651,8 +3652,9 @@ test(
               [testRoleId, JSON.stringify(positiveCapabilities)],
             );
             const positive = await fetch(base + path, { headers });
-            assert.equal(positive.status, 200, 'active member must retain read access');
-            assert.equal(Object.hasOwn(await positive.json(), route.field), true);
+            const positivePayload = await positive.json();
+            assert.equal(positive.status, 200, `active member must retain read access: ${JSON.stringify(positivePayload)}`);
+            assert.equal(Object.hasOwn(positivePayload, route.field), true);
 
             await assertCapabilityRevocationBlocksRead({
               pool,
