@@ -1,5 +1,7 @@
 # VirgoScorpio Hub 0.6.2 — Release Gate & Development Report
 
+> **Historical candidate-state snapshot — superseded 2 December 2026:** This report records the earlier F1.93 pre-merge state on main `8f7b89c` and candidate PR #384. F1.93 and F1.94 are now merged. See the current [F1.93/F1.94 post-merge report](2026-12-02-VirgoScorpio-Hub-F1.93-F1.94-Page-Read-Authorization-Post-Merge-Report.md), [release readiness](../RELEASE_READINESS.md), and [release evidence](../RELEASE-EVIDENCE.md) for main `79feaa7b944a6aa441e46c15b3b13ffa6c81d661` and exact-main workflow #1799.
+
 **Assessment date:** 2 December 2026 (America/Chicago)  
 **Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)  
 **Registered project:** VirgoScorpio-Hub (dev) · `eb3a7472-e028-4d54-9d98-1c4221f02363`  

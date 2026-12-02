@@ -1,10 +1,31 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Current exact-main evidence — run #1788 (2 December 2026 America/Chicago)
+## Current exact-main evidence — run #1799 (2 December 2026 America/Chicago)
 
-The current mainline is 8f7b89cf62621440050d3b01f69915e73090136b. Exact-main workflow #1788 passed 7/7 jobs: Node 22/24, hosted PostgreSQL/Memgraph 236/236 with zero skips, 22/22 fresh migrations and idempotent re-entry, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. The source-bound readiness archive #15582007772 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED / NO-GO.
+Mainline: `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`. Exact-main [workflow #1799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859) passed 7/7 jobs:
+- Node 22.23.4 and 24.22.1 each passed 1,173/1,173 Hub tests and 94/94 EnginEx tests, with zero failures/skips.
+- Hosted PostgreSQL/Memgraph passed 244/244 integration tests across 40 serialized files, with zero skips.
+- The tenant page-read authorization barrier group passed all 8 reported assertions, including the four new F1.94 page-detail/revision cases.
+- 22/22 fresh migrations and 22/22 idempotent re-entry checks passed.
+- Browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation passed.
 
-F1.93 is in PR #384, issue #383. The pre-fix race reproduced in #1789; #1790 exposed a stale source anchor, corrected in 45f6ca9. F1.93 hosted exact-head workflows #1791/#1792 passed Node 22/24, browser smoke and CodeQL, but both timed out in the PostgreSQL/Memgraph integration runner while executing the new page-inventory integration file. Captured output confirms the page-list revocation subtest passed; complete drafts/own-only results were not produced. The own-only test was accidentally nested inside the drafts callback and has now been corrected as a sibling subtest. A fresh exact-head hosted run remains required. See [full 0.6.2 release-gate and F1.93 development report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-Development-Report.md).
+Canonical readiness archive [#15592079533](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859/artifacts/15592079533) is source-bound to the exact main SHA above. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. The two partial gates are human dependency/license review and service-less integration diagnostics (intentional skips); hosted live database validation is a separate 244/244 PASS result.
+
+Mainline signed attestations:
+- Build provenance: [attestation #75142007](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/attestations/75142007).
+- SBOM: [attestation #75142019](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/attestations/75142019).
+- Consolidated readiness archive: artifact #15592079533.
+- Hosted live integration evidence: artifact [#15592847976](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859/artifacts/15592847976).
+- PostgreSQL/Memgraph evidence: artifact [#15592224110](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859/artifacts/15592224110).
+- Browser smoke evidence: artifact [#15593335246](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859/artifacts/15593335246).
+
+## Merged F1.93/F1.94 page-read authorization scope
+
+F1.93 / PR #384 (merge commit `0a6e8d006b6886e477a6ad9fb2a3a53cbf1b2efc`) closes the inventory-read gap for `GET /api/v1/pages` and `GET /api/v1/pages/drafts`. F1.94 / PR #386 (merge commit `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`) closes the analogous detail/revision gap for `GET /api/v1/pages/:id` and `GET /api/v1/pages/:id/revisions`.
+
+All four route families use transaction-time authorization with the protected content query on the same PostgreSQL queryable, reusing the site-first locking helper. Store queryable parameters retain the pool default; injected adapters remain compatible. The generated tenant-isolation inventory and capability map were refreshed. The combined live page-read integration group passed 8/8 assertions, zero skips, on exact main. See [F1.93/F1.94 post-merge report](reports/2026-12-02-VirgoScorpio-Hub-F1.93-F1.94-Page-Read-Authorization-Post-Merge-Report.md).
+
+Issue #124 remains OPEN. These are bounded maintainer changes, not independent assurance or proof of exhaustive tenant-read coverage. Independent tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL.
 
 ## Historical exact-main evidence — PR #367 (1 December 2026 America/Chicago)
 
