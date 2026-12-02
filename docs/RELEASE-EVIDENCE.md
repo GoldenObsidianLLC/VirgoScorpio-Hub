@@ -1,94 +1,23 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest verified mainline and dependency/SBOM evidence — current mainline run #46832602310 (2 December 2026 America/Chicago)
+## Current exact-main evidence — run #1788 (2 December 2026 America/Chicago)
 
-The latest current main revision is ad09c21379943e5d5af5e8d341fc8269c0a60bf0. The application/runtime and dependency graph were reviewed against 84eea318a372356f38621c83c98cbcf1ffc9de37; PR #381 was documentation-only and did not change runtime source, manifest, lockfile or submodule gitlink. Exact-main [workflow #46832602310](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310) revalidated the current main revision and passed all 7/7 jobs, including signed supply-chain attestation and exact-source evidence consolidation.
+The current mainline is 8f7b89cf62621440050d3b01f69915e73090136b. Exact-main workflow #1788 passed 7/7 jobs: Node 22/24, hosted PostgreSQL/Memgraph 236/236 with zero skips, 22/22 fresh migrations and idempotent re-entry, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. The source-bound readiness archive #15582007772 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-### Exact-main test and security results
+F1.93 is in PR #384, issue #383. The pre-fix race reproduced in #1789; #1790 exposed a stale source anchor, corrected in 45f6ca9. F1.93 hosted exact-head workflows #1791/#1792 passed Node 22/24, browser smoke and CodeQL, but both timed out in the PostgreSQL/Memgraph integration runner while executing the new page-inventory integration file. Captured output confirms the page-list revocation subtest passed; complete drafts/own-only results were not produced. The own-only test was accidentally nested inside the drafts callback and has now been corrected as a sibling subtest. A fresh exact-head hosted run remains required. See [full 0.6.2 release-gate and F1.93 development report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-Development-Report.md).
 
-| Validation | Result |
-|---|---|
-| Node.js 22.23.4 | 1,172/1,172 Hub tests and 94/94 EnginEx tests passed |
-| Node.js 24.22.1 | 1,172/1,172 Hub tests and 94/94 EnginEx tests passed |
-| npm full / production-only audit | Zero vulnerabilities for both supported Node runtimes |
-| Hosted PostgreSQL/Memgraph | 236/236 live tests passed; zero failures/skips |
-| Fresh migrations / idempotent re-entry | 22/22 applied / 22/22 re-entry checks passed |
-| Browser/accessibility | PASS |
-| CodeQL | PASS; current open GitHub CodeQL alert inventory: 0 |
-| Dependabot | Current open GitHub alert inventory: 0 |
-| Signed lockfile/SBOM attestation and SLSA provenance | PASS; exact source and subjects verified |
-| Candidate CI evidence consolidation | PASS |
+## Historical exact-main evidence — PR #367 (1 December 2026 America/Chicago)
 
-### Current mainline source-bound artifacts
-
-- **Readiness archive:** [artifact #15581295468](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310/artifacts/15581295468); archive digest sha256:ca6ebf8ef69c378b6aadbf298696ec1b0e2ca0dfeff4d7d8ad45b0c0a7423a02.
-- **Detailed readiness JSON:** SHA-256 79312aa7b18e09cf0653534b73ba1a814d91cdb230c39ad32adaf95edf6e5a50; Markdown: abfab5965a1ef15c117e7bc484db5240c70aa7a3ee0b6a1ae9407dbe847e8b43.
-- **Final CI evidence JSON/Markdown:** SHA-256 c1fd3613299a4d4604c352317f0dab2f2535fa8e08e0d45ee146c210317787d8 / 9b4c0aeddbe330a264eb5b44dc2e6e1160c869e9fa886e940280bf9da61c1593.
-- **Attestation archive:** [artifact #15581240658](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310/artifacts/15581240658); digest sha256:ea752b0704926612a7c256de2fd5f8638f6527685a0563a04cea19044d9227c5; source revision ad09c21379943e5d5af5e8d341fc8269c0a60bf0.
-- **Lockfile:** normalized-LF SHA-256 2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4, unchanged from the dependency graph reviewed at 84eea318a372356f38621c83c98cbcf1ffc9de37.
-- **Node 22 SBOM (attested):** SHA-256 d095a18e0b72b1a7135a706fb36f876ceb6bec8ac123950dee4d79f3b5cabd3d; CycloneDX 1.5, 200 components / 201 dependency records.
-- **Node 24 SBOM:** SHA-256 f0164678e278aefc6fe76160c4ba9d74b8c939d294f8ee2b780fc37ff110f315; identical sorted component/dependency graph, distinct CycloneDX serial number and therefore distinct file hash.
-- **Formal readiness:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
-
-### Issue #23 maintainer pre-review and remaining limits
-
-See [the detailed maintainer pre-review](reports/2026-12-02-VirgoScorpio-Hub-Dependency-SBOM-Maintainer-PreReview.md), which documents the dependency graph inspected at 84eea318a372356f38621c83c98cbcf1ffc9de37. The following PR #381 merge changed documentation only; the current-main attestation verifies the identical package-lock SHA and the latest generated SBOM against ad09c21379943e5d5af5e8d341fc8269c0a60bf0. Local Windows npm ci/npm ls and audit results are supplementary; CI Node 22/24 evidence remains authoritative.
-
-The SBOM identifies 15 GPL/LGPL-bearing package components: required runtime EnginEx (GPL-2.0-or-later) and 14 optional Sharp/libvips platform packages. Sharp preserves an optimizer-unavailable fallback. The packaged libvips README enumerates bundled third-party libraries and distinct license terms; a qualified reviewer must decide applicable distribution obligations and whether nested BOM components/notices are required.
-
-The 20 November 2026 Aikido PDF reports 4 open-source dependency findings (3 Medium / 1 Low) and separately lists 3 High / 5 Medium / 4 Low open SAST findings and one Low secret-history finding. It provides aggregate counts only, not individual dependency finding identities or package/advisory/fix details. Current GitHub Dependabot/CodeQL inventories are zero; that does not reconcile the historic Aikido results. Issue #23 remains OPEN / PARTIAL pending per-finding Aikido export, qualified license/distribution assessment and named reviewer sign-off.
-
-No dependency, lockfile, package-version, API-contract, schema or migration change is included. No npm dedupe or upgrade was applied. virgoscorpio-hub@0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
-## Historical exact-main evidence — PR #373 transitive XML dependency remediation (1 December 2026 America/Chicago; superseded by PR #375)
-
-Current GitHub main is `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`, merged through PR #373. Exact-main [workflow #46801506174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174) completed successfully with all 7/7 jobs passing: Node.js 22.23.4 and 24.22.1 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and exact-source evidence consolidation.
-
-### Exact-source validation
-
-| Area | Result |
-|---|---|
-| Hub unit/security tests — Node.js 22.23.4 | 1,171/1,171; zero failures/skips |
-| Hub unit/security tests — Node.js 24.22.1 | 1,171/1,171; zero failures/skips |
-| EnginEx tests — Node.js 22.23.4 and 24.22.1 | 94/94 per runtime; zero failures/skips |
-| Dependency audit | Both supported Node runtime jobs passed; local full and production-only npm audits report zero vulnerabilities at the moderate threshold |
-| Hosted PostgreSQL/Memgraph | 236/236 live integration tests; zero failures/skips |
-| Fresh PostgreSQL migrations | 22/22 applied |
-| Idempotent migration re-entry | 22/22 skipped as expected |
-| Browser editor/accessibility smoke | PASS |
-| CodeQL security analysis | PASS |
-| Signed supply-chain attestation | PASS; lockfile/SBOM identity verified, SLSA provenance generated and verified, signed SBOM attestation uploaded |
-| Candidate evidence consolidation | PASS; exact source/run/attempt identities and producer checksums verified |
-
-PR #373 updates the transitive runtime dependency `fast-xml-parser` from vulnerable `5.12.0` to patched `5.12.1` and advances its required `fast-xml-builder` child from `1.3.1` to `1.3.2`. No root dependency, override, API, schema, migration, runtime implementation or SemVer change was introduced. PR #371's separate `ws@8.23.1` remediation remains in main. Dependabot alert #1 was still OPEN when this evidence was captured; issue #372 remains open pending its natural alert-state update. Issue #374 tracks a separate CI evidence-parser compatibility issue for moderate-only npm audit text summaries.
-
-### Canonical readiness and immutable evidence pointers
-
-- **Canonical readiness archive:** [artifact #15565954498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15565954498), bound to source `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`.
-- **Readiness JSON SHA-256:** `9ee9b737b959cc6d7690ce83d947dd1677f17200b8a567a51fd10029583f1bd5`.
-- **Readiness Markdown SHA-256:** `ca99ef2707cb059c7510b2c5f93a3b0818b510d9a2fb024f9f7a6ecd0b9146b2`.
-- **Signed supply-chain attestations:** [artifact #15567225593](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15567225593).
-- **Live database producer evidence:** [artifact #15565859298](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15565859298); exact source SHA `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`.
-- **Committed package-lock.json SHA-256:** `2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4`.
-- **CycloneDX SBOM SHA-256:** `4a8ad1549638d280e259e9a4938d844b7e3e3b93dbe44c26469d975506204582`.
-
-The canonical readiness record reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, sets `readyForProduction=false`, and remains `NOT_PRODUCTION_CERTIFIED` / **NO-GO**. The two PARTIAL items are qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 skips); the distinct hosted database producer passed 236/236. The 14 MISSING_EVIDENCE items remain independent tenant review, identity/provider live acceptance, ClamAV corpus, cloud provider least-privilege evidence, Stripe lifecycle, browser/WCAG acceptance, commerce/community parity, plugin/container isolation, qualified dependency/SBOM/CodeQL review, resilience/restore, independent security assessment, operations/release approval, and production OTLP/governance/ownership evidence.
-
-Independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; qualified human dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, load/fault/backup/restore #24, operations/release approval #26, governance/funding #32, scanner mapping #234/#235/#277, and maintainer-led tenant-isolation parent #124 remain separate obligations. Signed attestations and passing CI do not replace those gates.
-
-## Historical exact-main evidence — PR #368 authenticated media-inventory authorization merge (1 December 2026 America/Chicago; superseded by PR #371)
-
-## Historical exact-main evidence — PR #368 authenticated media-inventory authorization merge (1 December 2026 America/Chicago; superseded by PR #371)
-
-At the 1 December 2026 PR #368 snapshot, GitHub main was `b47902b68f939550fce3740e6559db9a5e07e67c`. Exact-main [workflow #46712559784](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46712559784) passed all 7/7 jobs on that exact SHA:
-- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs: 1,170/1,170 Hub tests and 94/94 EnginEx tests per runtime, zero failures/skips.
-- Hosted PostgreSQL/Memgraph: 236/236 live integration tests with zero failures/skips, including the `media:manage` revocation race for `GET /api/v1/media`.
+At the 1 December 2026 checkpoint, GitHub main was 889860dcf89a881de5c5fe4a62a31dc2428b0950, merged through PR #367. Exact-main [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) passed all 7/7 jobs on that exact SHA:
+- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs passed.
+- Hosted PostgreSQL/Memgraph passed 235/235 live integration tests with zero failures/skips, including the four library library:manage revocation races.
 - Fresh migrations passed 22/22; idempotent second pass skipped 22/22 as expected.
 - Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation passed.
-- The consolidated readiness artifact [#15522513174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46712559784/artifacts/15522513174) is source-bound to `b47902b68f939550fce3740e6559db9a5e07e67c`; it reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, and `NOT_PRODUCTION_CERTIFIED` / NO-GO.
+- The consolidated release-readiness artifact [#15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) is source-bound to 889860dcf89a881de5c5fe4a62a31dc2428b0950. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-PR #368 keeps the request-time `media:manage` preflight and revalidates membership/capability inside the same PostgreSQL transaction used by the media inventory SELECT. Both local-filesystem and S3 stores accept a supplied queryable, with the pool retained as the default for existing callers. The change introduces no schema, migration, dependency, lockfile, API-response, package-version or SemVer change.
+The finalized Node 22 release-readiness evidence records 1,168/1,168 Hub unit/security tests and 94/94 EnginEx tests. The separate hosted database producer records 235/235 live integration tests and 22/22 fresh plus 22/22 idempotent migrations. The service-less integration subset remains PARTIAL (1 pass / 58 skips) and is not a substitute for the live database result.
 
-The service-less diagnostic subset is still PARTIAL (1 pass / 58 skips); this is not the hosted database result. Qualified human dependency/license review is also PARTIAL. Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32 and #234/#235/#277 remain separate open obligations. Issue #124 remains OPEN; this bounded tranche is not independent assurance or exhaustive coverage. Package 0.6.2 remains private/unreleased; no release, publication, deployment or production promotion is authorized.
+Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate obligations. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
 
 ## Historical exact-main evidence — PR #364 documentation-only merge (superseded by PR #366; 1 December 2026)
 
