@@ -52,6 +52,12 @@ function createHarness({
       transactionOpen = false;
       return { rows: [] };
     }
+    if (statement === 'SELECT id FROM sites WHERE id=$1 FOR KEY SHARE') {
+      return { rows: [{ id: values[0] }], rowCount: 1 };
+    }
+    if (statement.startsWith('SELECT r.capabilities FROM users u JOIN site_memberships')) {
+      return { rows: [{ capabilities: ['cloud:manage'] }], rowCount: 1 };
+    }
     if (statement.startsWith('INSERT INTO cloud_connections')) {
       const [siteId, provider, name, config, credentialReference] = values;
       currentConnection = {
@@ -329,7 +335,7 @@ test('cloud connection disable rolls back when its audit insert fails', async ()
   assert.ok(h.calls.some(call => call.statement === 'ROLLBACK'));
 });
 
-test('cloud connection health check probes before opening its persistence transaction', async t => {
+test('cloud connection health check revalidates capability before probing and persists its outcome atomically', async t => {
   setAwsProbeTestCredentials(t);
   let h;
   const { endpoint, requests } = await startProbeServer(t, () => {
@@ -348,7 +354,18 @@ test('cloud connection health check probes before opening its persistence transa
   assert.equal(requests[0].method, 'HEAD');
   const audit = eventCall(h, 'cloud.connection_tested');
   assert.ok(audit);
-  assert.ok(h.calls.findIndex(call => call.statement === 'BEGIN') > h.calls.findIndex(call => call.statement === 'PROBE'));
+  const siteAuthorizationIndex = h.calls.findIndex(call => call.statement === 'SELECT id FROM sites WHERE id=$1 FOR KEY SHARE');
+  const capabilityAuthorizationIndex = h.calls.findIndex(call => call.statement.startsWith('SELECT r.capabilities FROM users u JOIN site_memberships'));
+  const connectionReadIndex = h.calls.findIndex(call => call.statement.startsWith('SELECT id,provider,config,credential_reference,status FROM cloud_connections'));
+  const probeIndex = h.calls.findIndex(call => call.statement === 'PROBE');
+  const authorizationCommitIndex = h.calls.findIndex((call, index) => index > connectionReadIndex && call.statement === 'COMMIT');
+  const persistenceBeginIndex = h.calls.findIndex((call, index) => index > probeIndex && call.statement === 'BEGIN');
+  assert.ok(siteAuthorizationIndex >= 0 && siteAuthorizationIndex < capabilityAuthorizationIndex);
+  assert.ok(capabilityAuthorizationIndex < connectionReadIndex);
+  assert.equal(h.calls[siteAuthorizationIndex].client, h.calls[capabilityAuthorizationIndex].client);
+  assert.equal(h.calls[capabilityAuthorizationIndex].client, h.calls[connectionReadIndex].client, 'authorization and provider metadata must share one short transaction');
+  assert.ok(connectionReadIndex < authorizationCommitIndex && authorizationCommitIndex < probeIndex, 'the authorization transaction must commit before provider I/O');
+  assert.ok(persistenceBeginIndex > probeIndex, 'health outcome persistence must begin only after provider I/O completes');
   assert.deepEqual(h.auditEvents[0].details, {
     provider: 's3-compatible',
     probeStatus: 'healthy',

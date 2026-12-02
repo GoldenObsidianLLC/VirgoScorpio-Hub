@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const http = require('node:http');
 const { createPostgresPool } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
@@ -14,7 +15,7 @@ const enabled = Boolean(
 );
 
 test(
-  'cloud connection listing revalidates cloud:manage in the provider-detail read transaction',
+  'cloud connection collection and provider test reads serialize against cloud:manage revocation',
   { skip: !enabled },
   async t => {
     const pool = createPostgresPool({
@@ -25,6 +26,7 @@ test(
     const userIds = [];
     let roleId = null;
     let server = null;
+    let probeServer = null;
     let authorizeSiteInterceptor = null;
 
     const env = {
@@ -54,6 +56,10 @@ test(
       if (server) {
         if (server.listening) await new Promise(resolve => server.close(resolve));
         await server.virgoScorpioHub.close().catch(() => {});
+      }
+      if (probeServer) {
+        probeServer.closeAllConnections();
+        if (probeServer.listening) await new Promise(resolve => probeServer.close(resolve));
       }
       if (siteIds.length) {
         await pool.query('DELETE FROM sites WHERE id=ANY($1::uuid[])', [siteIds]).catch(() => {});
@@ -250,5 +256,167 @@ test(
     const restored = await boundedFetch(`${base}/api/v1/sites/${siteB}/cloud/connections`, { headers });
     assert.equal(restored.status, 200, 'restored cloud:manage capability restores the positive control');
     assert.deepEqual((await restored.json()).connections.map(connection => connection.id), [siteBConnectionId]);
+
+    // A provider test must revalidate cloud:manage before reading provider
+    // metadata, then release that transaction before performing provider I/O.
+    const probeRequests = [];
+    let probeObservedResolve;
+    const probeObserved = new Promise(resolve => { probeObservedResolve = resolve; });
+    probeServer = http.createServer((req, res) => {
+      probeRequests.push({ method: req.method, url: req.url });
+      probeObservedResolve();
+      res.writeHead(200, { 'x-amz-bucket-region': 'us-east-1' });
+      res.end();
+    });
+    await new Promise((resolve, reject) => {
+      probeServer.once('error', reject);
+      probeServer.listen(0, '127.0.0.1', resolve);
+    });
+    const endpoint = 'http://127.0.0.1:' + probeServer.address().port;
+    const processEnvironmentKeys = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_EC2_METADATA_DISABLED'];
+    const previousProcessEnvironment = Object.fromEntries(
+      processEnvironmentKeys.map(key => [key, process.env[key]]),
+    );
+    const probeEnvironment = {
+      AWS_ACCESS_KEY_ID: 'f1-97-test-access-key',
+      AWS_SECRET_ACCESS_KEY: 'f1-97-test-secret-key',
+      AWS_EC2_METADATA_DISABLED: 'true',
+    };
+    Object.assign(process.env, probeEnvironment);
+    Object.assign(env, probeEnvironment, {
+      VIRGOSCORPIO_HUB_CLOUD_ENDPOINT_ALLOWLIST: new URL(endpoint).host,
+    });
+    t.after(() => {
+      for (const [key, value] of Object.entries(previousProcessEnvironment)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    await pool.query(
+      'UPDATE cloud_connections SET config=$3::jsonb,credential_reference=$4 WHERE site_id=$1 AND id=$2',
+      [
+        siteB,
+        siteBConnectionId,
+        JSON.stringify({ bucket: 'f1-97-probe-bucket', endpoint, region: 'us-east-1', forcePathStyle: true }),
+        'env://AWS_ACCESS_KEY_ID',
+      ],
+    );
+    const connectionBeforeProbe = await snapshot(siteB, siteBConnectionId);
+    const cloudTestAuditCount = async () => {
+      const result = await pool.query(
+        "SELECT count(*)::int AS count FROM audit_events WHERE site_id=$1 AND action='cloud.connection_tested' AND target_id=$2",
+        [siteB, siteBConnectionId],
+      );
+      return result.rows[0].count;
+    };
+    const auditCountBeforeProbe = await cloudTestAuditCount();
+
+    const testRevocationClient = await pool.connect();
+    let testRevocationOpen = false;
+    let testRequestPromise;
+    let testOutcome;
+    let testPreflightCompleted;
+    let resumeTestPreflight;
+    let testPreflightIntercepted = false;
+    const testPreflight = new Promise(resolve => { testPreflightCompleted = resolve; });
+    const testPreflightBarrier = new Promise(resolve => { resumeTestPreflight = resolve; });
+
+    authorizeSiteInterceptor = async (args, allowed) => {
+      if (!testPreflightIntercepted && allowed && args[0] === actor.id && args[1] === siteB && args[2] === 'cloud:manage') {
+        testPreflightIntercepted = true;
+        testPreflightCompleted();
+        await testPreflightBarrier;
+      }
+    };
+
+    try {
+      await testRevocationClient.query('BEGIN');
+      testRevocationOpen = true;
+      await testRevocationClient.query('SELECT id FROM sites WHERE id=$1 FOR UPDATE', [siteB]);
+      await testRevocationClient.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [roleId]);
+      await testRevocationClient.query(
+        "UPDATE roles SET capabilities=capabilities-'cloud:manage' WHERE id=$1",
+        [roleId],
+      );
+
+      testRequestPromise = boundedFetch(
+        base + '/api/v1/sites/' + siteB + '/cloud/connections/' + siteBConnectionId + '/test',
+        {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: '{}',
+        },
+      ).then(async response => ({ status: response.status, payload: await response.json() }))
+        .catch(error => {
+          throw new Error('Cloud provider-test revocation request exceeded 15 seconds: ' + error.message);
+        });
+
+      const testPreflightObserved = await Promise.race([
+        testPreflight.then(() => true),
+        new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+      ]);
+      assert.equal(testPreflightObserved, true, 'the request must pass its real cloud:manage preflight before the revocation commits');
+
+      resumeTestPreflight();
+      const probeObservedBeforeCommit = await Promise.race([
+        probeObserved.then(() => true),
+        new Promise(resolve => setTimeout(() => resolve(false), 100)),
+      ]);
+      assert.equal(
+        probeObservedBeforeCommit,
+        false,
+        'provider HEAD I/O must not begin while the cloud:manage revocation transaction is open',
+      );
+      const lockObserved = await waitForDatabaseWriteLock(
+        testRevocationClient,
+        'FOR KEY SHARE',
+        5000,
+        { relationName: 'sites' },
+      );
+      assert.equal(lockObserved, true, 'the protected metadata read must wait on the site-first revocation lock');
+
+      await testRevocationClient.query('COMMIT');
+      testRevocationOpen = false;
+      testOutcome = await testRequestPromise;
+      assert.equal(testOutcome.status, 403, 'a revoked cloud manager must not perform a provider health test');
+      assert.equal(testOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
+      assert.equal(Object.hasOwn(testOutcome.payload, 'test'), false);
+      assert.deepEqual(probeRequests, [], 'revocation must prevent all provider network requests');
+      assert.deepEqual(await snapshot(siteB, siteBConnectionId), connectionBeforeProbe, 'revocation must not alter cloud health metadata');
+      assert.equal(await cloudTestAuditCount(), auditCountBeforeProbe, 'a denied provider test must not append a health-test audit event');
+
+      const revokedRole = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      assert.equal(revokedRole.rows[0].capabilities.includes('cloud:manage'), false);
+    } finally {
+      resumeTestPreflight();
+      authorizeSiteInterceptor = null;
+      if (testRevocationOpen) await testRevocationClient.query('ROLLBACK').catch(() => {});
+      if (testRequestPromise && !testOutcome) await testRequestPromise.catch(() => null);
+      testRevocationClient.release();
+      await pool.query(
+        'UPDATE roles SET capabilities=$2::jsonb WHERE id=$1',
+        [roleId, JSON.stringify(['cloud:manage'])],
+      ).catch(() => {});
+    }
+
+    probeRequests.length = 0;
+    const positiveControl = await boundedFetch(
+      base + '/api/v1/sites/' + siteB + '/cloud/connections/' + siteBConnectionId + '/test',
+      {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: '{}',
+      },
+    );
+    assert.equal(positiveControl.status, 200, 'an active cloud manager retains provider-test access');
+    const positivePayload = await positiveControl.json();
+    assert.equal(positivePayload.test.status, 'healthy');
+    assert.equal(positivePayload.test.liveProbeAttempted, true);
+    assert.equal(positivePayload.test.liveObjectStoreOperationPerformed, true);
+    assert.deepEqual(probeRequests.map(request => request.method), ['HEAD']);
+    const healthyConnection = await snapshot(siteB, siteBConnectionId);
+    assert.equal(healthyConnection.status, 'healthy');
+    assert.ok(healthyConnection.last_health_check_at);
+    assert.equal(await cloudTestAuditCount(), auditCountBeforeProbe + 1, 'the successful positive control appends one audit event');
   },
 );

@@ -1119,15 +1119,20 @@ async function handlePlatformRoute(ctx) {
     }
 
     if (action === 'test') {
-      const q = await localPool.query(
-        'SELECT id,provider,config,credential_reference,status FROM cloud_connections WHERE site_id=$1 AND id=$2',
-        [siteId, connectionId],
-      );
-      if (!q.rows[0]) {
+      // Revalidate the effective capability in the same transaction as the
+      // provider configuration/credential-reference read. Release the
+      // transaction before resolving credentials or performing provider I/O.
+      const connection = await withTransaction(localPool, async client => {
+        await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'cloud:manage');
+        const q = await client.query(
+          'SELECT id,provider,config,credential_reference,status FROM cloud_connections WHERE site_id=$1 AND id=$2',
+          [siteId, connectionId],
+        );
+        return q.rows[0] || null;
+      });
+      if (!connection) {
         throw fail(404, 'ERR_VIRGOSCORPIO_HUB_CLOUD_CONNECTION_NOT_FOUND', 'Cloud connection not found.');
       }
-
-      const connection = q.rows[0];
       const credentialStatus = resolveCloudCredentialReference({
         provider: connection.provider,
         reference: connection.credential_reference,
