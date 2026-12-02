@@ -9,6 +9,16 @@ materials is the GNU General Public License, version 2 or (at your option) any
 later version (SPDX identifier: GPL-2.0-or-later), except where an individual
 file, directory, or component carries a different license or notice.
 
+VirgoScorpio Hub brand artwork is identified separately from the software
+license. The repository logo files are:
+- assets/brand/virgoscorpio-hub-logo.svg (supplied vector source);
+- assets/brand/virgoscorpio-hub-logo.png (supplied transparent raster source);
+- assets/brand/virgoscorpio-hub-logo-on-white.png (light-background presentation derivative).
+
+See TRADEMARKS.md and docs/BRAND-ASSETS.md for project-identity, display, and
+integrity notices. The GPL license for source code does not, by itself, grant
+permission to use project names, logos, crest, or other brand artwork.
+
 Third-party components, vendored projects, generated assets, and contributions
 may have separate copyright holders and license terms. Their existing notices
 and licenses must be preserved. This statement does not claim ownership of

@@ -10,8 +10,17 @@ brand artwork are identifiers used by Golden Obsidian LLC for the project, to
 the extent the company owns or controls those identifiers. This document does
 not assert that any particular mark is registered.
 
-The GNU General Public License for VirgoScorpio Hub code does not, by itself,
-grant a license to use these names, logos, crest, or other brand artwork.
+The current VirgoScorpio Hub logo artwork supplied for this repository is
+maintained in these files:
+
+- [`assets/brand/virgoscorpio-hub-logo.svg`](assets/brand/virgoscorpio-hub-logo.svg) — vector source.
+- [`assets/brand/virgoscorpio-hub-logo.png`](assets/brand/virgoscorpio-hub-logo.png) — transparent raster source.
+- [`assets/brand/virgoscorpio-hub-logo-on-white.png`](assets/brand/virgoscorpio-hub-logo-on-white.png) — light-background presentation derivative.
+
+Display and integrity guidance is documented in
+[`docs/BRAND-ASSETS.md`](docs/BRAND-ASSETS.md). The GNU General Public License
+for VirgoScorpio Hub code does not, by itself, grant a license to use these
+names, logos, crest, or other brand artwork.
 
 ## Permitted referential use
 
