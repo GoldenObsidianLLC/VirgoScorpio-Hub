@@ -66,3 +66,28 @@ test('page detail and revision reads accept a transaction queryable and preserve
   assert.deepEqual(transactionCalls.map(call => call.values), [[siteId, contentId], [siteId, contentId, 50, 'page']]);
   assert.deepEqual(poolCalls.map(call => call.values), [[siteId, contentId], [siteId, contentId, 50, 'page']]);
 });
+
+test('owner-scoped detail accepts a transaction queryable and preserves the pool default', async () => {
+  const poolCalls = [];
+  const transactionCalls = [];
+  const row = {
+    id: '33333333-3333-4333-8333-333333333333',
+    site_id: '11111111-1111-4111-8111-111111111111',
+    created_by: '22222222-2222-4222-8222-222222222222',
+    content_type: 'article',
+  };
+  const pool = {
+    async query(sql, values) { poolCalls.push({ sql, values }); return { rows: [row] }; },
+  };
+  const transaction = {
+    async query(sql, values) { transactionCalls.push({ sql, values }); return { rows: [row] }; },
+  };
+  const store = createPostgresStore({ pool });
+
+  assert.equal(await store.getByIdForOwner({ siteId: row.site_id, id: row.id, actorId: row.created_by, queryable: transaction }), row);
+  assert.equal(await store.getByIdForOwner({ siteId: row.site_id, id: row.id, actorId: row.created_by }), row);
+  assert.equal(transactionCalls.length, 1);
+  assert.equal(poolCalls.length, 1);
+  assert.deepEqual(transactionCalls[0].values, [row.site_id, row.id, row.created_by]);
+  assert.deepEqual(poolCalls[0].values, [row.site_id, row.id, row.created_by]);
+});

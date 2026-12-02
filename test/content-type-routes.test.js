@@ -865,3 +865,134 @@ test('authorizeWorkflowAction maps all workflow actions to correct definition ca
     fail: (statusCode, code, message) => Object.assign(new Error(message), { statusCode, code }),
   });
 });
+
+test('transaction-bound custom record listing rechecks scope and passes one queryable to storage', async () => {
+  const { handler } = createHandler([ARTICLE]);
+  const transactionEvents = [];
+  const transaction = {
+    async query(sql) {
+      transactionEvents.push(String(sql).trim());
+      return { rows: [] };
+    },
+    release() { transactionEvents.push('RELEASE'); },
+  };
+  const pool = {
+    async connect() { transactionEvents.push('CONNECT'); return transaction; },
+    async query() { throw new Error('transactional reads must not use the pool query path'); },
+  };
+  const storeCalls = [];
+  const store = {
+    async listContent(input) {
+      storeCalls.push(input);
+      return [{ id: RECORD_ID, content_type: 'article', created_by: ACTOR_ID }];
+    },
+  };
+  const ctx = createContext({
+    path: '/api/v1/content-types/article/records',
+    localPool: pool,
+    store,
+    capabilities: ['content:read:own'],
+  });
+  const transactionScopes = [];
+  ctx.supportsTransactionQueryables = true;
+  ctx.contentReadScopeInTransaction = async input => {
+    transactionScopes.push(input);
+    return { ownOnly: true };
+  };
+
+  assert.equal(await handler(ctx), true);
+  assert.equal(ctx.res.result.statusCode, 200);
+  assert.deepEqual(ctx.res.result.payload.items, [{ id: RECORD_ID, content_type: 'article', created_by: ACTOR_ID }]);
+  assert.equal(transactionScopes.length, 1);
+  assert.equal(transactionScopes[0].queryable, transaction);
+  assert.equal(transactionScopes[0].siteId, SITE_ID);
+  assert.equal(transactionScopes[0].actor.user.id, ACTOR_ID);
+  assert.equal(storeCalls.length, 1);
+  assert.equal(storeCalls[0].queryable, transaction);
+  assert.equal(storeCalls[0].actorId, ACTOR_ID);
+  assert.deepEqual(transactionEvents, ['CONNECT', 'BEGIN', 'COMMIT', 'RELEASE']);
+});
+
+test('transaction-bound own-only custom record detail passes the same queryable to owner storage', async () => {
+  const { handler } = createHandler([ARTICLE]);
+  const transactionEvents = [];
+  const transaction = {
+    async query(sql) {
+      transactionEvents.push(String(sql).trim());
+      return { rows: [] };
+    },
+    release() { transactionEvents.push('RELEASE'); },
+  };
+  const pool = {
+    async connect() { transactionEvents.push('CONNECT'); return transaction; },
+    async query() { throw new Error('transactional reads must not use the pool query path'); },
+  };
+  const ownerLookups = [];
+  const store = {
+    async getByIdForOwner(input) {
+      ownerLookups.push(input);
+      return { id: RECORD_ID, content_type: 'article', created_by: ACTOR_ID };
+    },
+    async getById() {
+      throw new Error('unscoped record lookup must not run for own-only access');
+    },
+  };
+  const ctx = createContext({
+    path: '/api/v1/content-types/article/records/' + RECORD_ID,
+    localPool: pool,
+    store,
+    capabilities: ['content:read:own'],
+  });
+  let transactionScope = null;
+  ctx.supportsTransactionQueryables = true;
+  ctx.contentReadScopeInTransaction = async input => {
+    transactionScope = input;
+    return { ownOnly: true };
+  };
+
+  assert.equal(await handler(ctx), true);
+  assert.equal(ctx.res.result.statusCode, 200);
+  assert.equal(ctx.res.result.payload.record.id, RECORD_ID);
+  assert.equal(transactionScope.queryable, transaction);
+  assert.equal(ownerLookups.length, 1);
+  assert.equal(ownerLookups[0].queryable, transaction);
+  assert.deepEqual(ownerLookups[0], { siteId: SITE_ID, id: RECORD_ID, actorId: ACTOR_ID, queryable: transaction });
+  assert.deepEqual(transactionEvents, ['CONNECT', 'BEGIN', 'COMMIT', 'RELEASE']);
+});
+
+test('transaction-bound content-type registry reads definitions through the authorization queryable', async () => {
+  const { handler } = createHandler([ARTICLE]);
+  const queries = [];
+  const dbDefinition = { ...JOB, name: 'job', label: 'Jobs' };
+  const transaction = {
+    async query(sql, values) {
+      queries.push({ sql: String(sql).trim(), values });
+      return { rows: [{ slug: 'job', label: 'Jobs', version: 2, definition: dbDefinition, source: 'admin', updated_at: '2026-11-04T00:00:00.000Z' }] };
+    },
+    release() { queries.push({ sql: 'RELEASE' }); },
+  };
+  const pool = {
+    async connect() { queries.push({ sql: 'CONNECT' }); return transaction; },
+    async query() { throw new Error('transactional registry reads must not use pool.query'); },
+  };
+  const ctx = createContext({ path: '/api/v1/content-types', localPool: pool });
+  let transactionScope = null;
+  ctx.supportsTransactionQueryables = true;
+  ctx.contentReadScopeInTransaction = async input => {
+    transactionScope = input;
+    return { ownOnly: false };
+  };
+
+  assert.equal(await handler(ctx), true);
+  assert.equal(ctx.res.result.statusCode, 200);
+  assert.deepEqual(ctx.res.result.payload.definitions.map(item => item.name), ['article', 'job']);
+  assert.equal(transactionScope.queryable, transaction);
+  assert.deepEqual(queries.map(item => item.sql), [
+    'CONNECT',
+    'BEGIN',
+    'SELECT slug,label,version,definition,source,updated_at FROM content_type_definitions WHERE site_id=$1 AND active=true ORDER BY slug,version DESC',
+    'COMMIT',
+    'RELEASE',
+  ]);
+  assert.deepEqual(queries[2].values, [SITE_ID]);
+});

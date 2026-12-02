@@ -47,7 +47,7 @@ function createContentTypeRouteHandler({
     return gitDefinitions;
   }
 
-  async function getContentTypeDefinition({ siteId, slug, localPool, fail }) {
+  async function getContentTypeDefinition({ siteId, slug, localPool, queryable = localPool, fail }) {
     if (!CONTENT_TYPE_NAME_RE.test(slug)) {
       throw fail(400, 'ERR_VIRGOSCORPIO_HUB_CONTENT_TYPE_INVALID', 'Content type slug is invalid.');
     }
@@ -59,8 +59,8 @@ function createContentTypeRouteHandler({
       }
       return git;
     }
-    if (!localPool) return null;
-    const result = await localPool.query(
+    if (!queryable) return null;
+    const result = await queryable.query(
       'SELECT definition FROM content_type_definitions WHERE site_id=$1 AND slug=$2 AND active=true ORDER BY version DESC LIMIT 1',
       [siteId, slug],
     );
@@ -72,6 +72,17 @@ function createContentTypeRouteHandler({
       throw new TypeError('The API composition layer must provide the content-read policy.');
     }
     const scope = await contentReadScope(actor, siteId);
+    if (!scope) {
+      throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
+    }
+    return scope;
+  }
+
+  async function requireContentReadInTransaction({ actor, siteId, queryable, contentReadScopeInTransaction, fail }) {
+    if (typeof contentReadScopeInTransaction !== 'function') {
+      throw new TypeError('The API composition layer must provide transaction-time content-read authorization.');
+    }
+    const scope = await contentReadScopeInTransaction({ actor, siteId, queryable });
     if (!scope) {
       throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
     }
@@ -163,6 +174,8 @@ function createContentTypeRouteHandler({
       localPool,
       store,
       contentReadScope,
+      contentReadScopeInTransaction,
+      supportsTransactionQueryables,
       maxBody,
     } = ctx;
     const method = req.method;
@@ -182,10 +195,16 @@ function createContentTypeRouteHandler({
         await requireContentRead({ actor, siteId, contentReadScope, fail });
 
         const git = getGitDefinitions();
-        const db = await localPool.query(
+        const readDefinitions = queryable => queryable.query(
           'SELECT slug,label,version,definition,source,updated_at FROM content_type_definitions WHERE site_id=$1 AND active=true ORDER BY slug,version DESC',
           [siteId],
         );
+        const db = supportsTransactionQueryables && typeof contentReadScopeInTransaction === 'function'
+          ? await withTransaction(localPool, async queryable => {
+            await requireContentReadInTransaction({ actor, siteId, queryable, contentReadScopeInTransaction, fail });
+            return readDefinitions(queryable);
+          })
+          : await readDefinitions(localPool);
         const gitNames = new Set(git.map(item => item.name));
         const admin = db.rows
           .filter(row => !gitNames.has(row.slug))
@@ -257,27 +276,36 @@ function createContentTypeRouteHandler({
       const siteId = await siteIdFor({ req, url, body, actor });
 
       if (method === 'GET') {
-        const readScope = await requireContentRead({ actor, siteId, contentReadScope, fail });
-        const definition = await getContentTypeDefinition({ siteId, slug, localPool, fail });
-        if (!definition) {
-          return sendJson(res, 404, {
-            error: 'Content type not found.',
-            code: 'ERR_VIRGOSCORPIO_HUB_CONTENT_TYPE_NOT_FOUND',
-            requestId,
-          });
-        }
-        requireDefinitionCapability({ actor, definition, capability: 'read', fail });
-        return sendJson(res, 200, {
-          items: await store.listContent({
+        const preflightScope = await requireContentRead({ actor, siteId, contentReadScope, fail });
+        const readRecords = async (queryable, readScope) => {
+          const definition = await getContentTypeDefinition({ siteId, slug, localPool, queryable, fail });
+          if (!definition) return { definition: null, items: [] };
+          requireDefinitionCapability({ actor, definition, capability: 'read', fail });
+          const items = await store.listContent({
             siteId,
             contentType: slug,
             status: url.searchParams.get('status'),
             limit: url.searchParams.get('limit') || 50,
             offset: url.searchParams.get('offset') || 0,
             actorId: readScope.ownOnly ? actor.user.id : null,
-          }),
-          requestId,
-        });
+            ...(queryable !== localPool ? { queryable } : {}),
+          });
+          return { definition, items };
+        };
+        const result = supportsTransactionQueryables && typeof contentReadScopeInTransaction === 'function'
+          ? await withTransaction(localPool, async queryable => {
+            const readScope = await requireContentReadInTransaction({ actor, siteId, queryable, contentReadScopeInTransaction, fail });
+            return readRecords(queryable, readScope);
+          })
+          : await readRecords(localPool, preflightScope);
+        if (!result.definition) {
+          return sendJson(res, 404, {
+            error: 'Content type not found.',
+            code: 'ERR_VIRGOSCORPIO_HUB_CONTENT_TYPE_NOT_FOUND',
+            requestId,
+          });
+        }
+        return sendJson(res, 200, { items: result.items, requestId });
       }
 
       await requireCapability(actor, siteId, 'content:create');
@@ -323,19 +351,30 @@ function createContentTypeRouteHandler({
       }
 
       const siteId = await siteIdFor({ req, url, actor });
-      const readScope = await requireContentRead({ actor, siteId, contentReadScope, fail });
-      const definition = await getContentTypeDefinition({ siteId, slug: recordMatch[1], localPool, fail });
-      if (!definition) return sendJson(res, 404, { error: 'Content type not found.', requestId });
-      requireDefinitionCapability({ actor, definition, capability: 'read', fail });
-
-      const record = readScope.ownOnly
-        ? await store.getByIdForOwner({ siteId, id: recordMatch[2], actorId: actor.user.id })
-        : await store.getById({ siteId, id: recordMatch[2] });
+      const preflightScope = await requireContentRead({ actor, siteId, contentReadScope, fail });
+      const readRecord = async (queryable, readScope) => {
+        const definition = await getContentTypeDefinition({ siteId, slug: recordMatch[1], localPool, queryable, fail });
+        if (!definition) return { definition: null, record: null, readScope };
+        requireDefinitionCapability({ actor, definition, capability: 'read', fail });
+        const recordQuery = { siteId, id: recordMatch[2] };
+        const record = readScope.ownOnly
+          ? await store.getByIdForOwner({ ...recordQuery, actorId: actor.user.id, ...(queryable !== localPool ? { queryable } : {}) })
+          : await store.getById({ ...recordQuery, ...(queryable !== localPool ? { queryable } : {}) });
+        return { definition, record, readScope };
+      };
+      const result = supportsTransactionQueryables && typeof contentReadScopeInTransaction === 'function'
+        ? await withTransaction(localPool, async queryable => {
+          const readScope = await requireContentReadInTransaction({ actor, siteId, queryable, contentReadScopeInTransaction, fail });
+          return readRecord(queryable, readScope);
+        })
+        : await readRecord(localPool, preflightScope);
+      if (!result.definition) return sendJson(res, 404, { error: 'Content type not found.', requestId });
+      const record = result.record;
       if (!record || record.content_type !== recordMatch[1] ||
-          (readScope.ownOnly && String(record.created_by || '').toLowerCase() !== String(actor.user.id).toLowerCase())) {
+          (result.readScope.ownOnly && String(record.created_by || '').toLowerCase() !== String(actor.user.id).toLowerCase())) {
         return sendJson(res, 404, { error: 'Record not found.', requestId });
       }
-      return sendJson(res, 200, { record, definition, requestId });
+      return sendJson(res, 200, { record, definition: result.definition, requestId });
     }
 
     return false;
