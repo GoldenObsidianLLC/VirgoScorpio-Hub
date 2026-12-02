@@ -1,20 +1,25 @@
-## Current development and release posture — 2 December 2026 (after docs PR #391 and exact-main run #1816)
+## Current development and release posture — 2 December 2026 (after F1.96 / PR #393 and exact-main run #1823)
 
-- **Latest verified mainline checkpoint:** `bead46a7b89c83a974ba6f7ae488ef052ddbc5e3`, merged through documentation-only PR #391. Runtime code is unchanged from F1.95 merge commit `f11982dd2b76fe7836971a21d19b87d1d2399ca9`.
-- **Exact-main CI:** [workflow #1816 / run 46961687588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588) passed all 7/7 jobs: Node 22/24 each 1,177/1,177 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 250/250 with zero skips; both full/production npm audits zero vulnerabilities; 22/22 fresh/idempotent migrations; browser smoke; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
-- **Formal readiness:** artifact [#15649046998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588/artifacts/15649046998) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
-- **PR sweep:** PR #366, F1.93 / #384, F1.94 / #386, docs PR #387, F1.95 / #389 and docs reconciliation PR #391 are merged. The final open-PR sweep returned zero open PRs.
-- **F1.93/F1.94:** PR #384 / issue #383 and PR #386 / issue #385 are merged. Page inventory, detail and revision reads revalidate capability inside the same PostgreSQL transaction as the protected content query. The combined page-read barrier suite passed 8/8 assertions with zero skips.
-- **F1.95 / issue #388:** PR #389 merged at `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Custom content-type registry/list/detail reads revalidate the effective scope and execute protected reads on the same PostgreSQL transaction/queryable, reusing the established site-first helper. Pre-fix PostgreSQL revocation races were reproduced; post-fix exact-head and post-merge CI passed. Issue #388 is closed.
-- **Parent issue #124 remains open.** Continue source-anchored review of remaining tenant-scoped worker/service read paths. Require a concrete invariant and deterministic regression before opening a follow-on issue/PR; do not pre-create F1.96 or a generalized auth abstraction without evidence.
-- **Separate release obligations:** independent reviews #14/#25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL; resilience #24, operations #26, provider scope #13, governance/funding #32 and scanner follow-ups #234/#235/#277 remain open.
+- **Latest verified runtime-bearing mainline:** `44b6521073559211bd4398b7eeb49fc0225d4734`, F1.96 / PR #393 merge. Issue #390 is CLOSED; parent issue #124 remains OPEN.
+- **Exact-main CI:** [workflow #1823 / run 46975529089](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089) passed 7/7 jobs: Node 22/24 each 1,180/1,180 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 253/253 with zero skips across 42 serialized files; npm full/production audits zero vulnerabilities; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
+- **Formal readiness:** artifact [#15655703632](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089/artifacts/15655703632) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **PR sweep:** PR #366, F1.93 / #384, F1.94 / #386, docs PRs #387/#391/#392, F1.95 / #389 and F1.96 / #393 are merged. The final open-PR sweep returned zero open PRs.
+- **F1.96 / issue #390:** pre-fix hosted PostgreSQL barriers reproduced stale 200 task metadata on list and detail after concurrent `ai:use` revocation. PR #393 now revalidates authorization inside the same site-first transaction as the native PostgreSQL SELECT. Post-fix hosted regression proves both reads wait and return 403 without task metadata. It reuses `assertSiteCapabilityInTransaction`; pool defaults and injected-store fallback remain compatible. Issue #390 is closed. See the [F1.96 implementation report](reports/2026-12-02-VirgoScorpio-Hub-F1.96-AI-Task-Read-Authorization.md).
+- **F1.95 / issue #388:** custom content-type registry/list/detail reads remain transaction-bound and preserve owner-only filters.
+- **Parent issue #124 remains open.** Continue bounded, source-anchored review of other tenant-scoped read paths from the generated inventory. Focus on list/detail/count/cache or worker/service paths only where source analysis finds a concrete preflight-to-read window. Do not hold database locks across network/object-store operations. Require a deterministic pre-fix reproduction before opening another increment.
+- **Separate release obligations:** independent reviews #14/#25 remain OPEN / NOT PERFORMED; qualified dependency/lockfile/license review #23 remains OPEN / PARTIAL; resilience #24, operations/release approval #26, provider scope #13, governance/funding #32 and scanner follow-ups #234/#235/#277 remain open.
 - Package 0.6.2 remains private/unreleased. No SemVer bump, tag, package publication, deployment or production promotion is authorized.
 
 ### Next engineering priorities
 
-1. Continue issue #124 with a bounded source review of tenant-scoped worker/service reads and cache/list/detail paths from the generated inventory. Reuse the existing site-first transaction-time authorization helper only where its semantics match; do not hold database locks across network or object-store operations.
-2. Reproduce any proposed gap with a deterministic preflight-to-read or cross-site regression before creating a new issue/PR.
-3. Keep independent reviews #14/#25 and human dependency/license review #23 separate from maintainer implementation. Progress #24, #26, #13, #32 and #234/#235/#277 under their respective owners.
+1. Continue issue #124 with bounded read-path review from the generated tenant inventory. Reuse the established site-first transaction-time authorization pattern only when its lock-order and authorization semantics match the route.
+2. Require a deterministic pre-fix PostgreSQL barrier regression for any candidate revocation gap; keep the test tenant/actor-scoped and assert no protected response field after revocation.
+3. Keep independent reviews #14/#25 and human dependency/license review #23 separate from maintainer implementation. Progress #24, #26, #13, #32 and #234/#235/#277 under their owners.
+
+## Historical development and release posture — 2 December 2026 (after docs PR #391 and exact-main run #1816; superseded by F1.96)
+
+
+This historical snapshot records the mainline state and evidence immediately after documentation PR #391. It is retained for audit traceability only; the current release posture, F1.96 disposition and next engineering priorities are recorded at the top of this roadmap.
 
 ## Historical development and release posture — 2 December 2026 (after PR #389 merge; main f11982dd2b76fe7836971a21d19b87d1d2399ca9)
 
