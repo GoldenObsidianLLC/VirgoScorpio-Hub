@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 22,
-    "sha256": "fb978b5fd59d242ebd27d1e7969168c27e8d816b061476a7e6deb66051aaeb56",
+    "sha256": "a1bccbd923a91ce79a75d0ab8bc5ac3428af9197e8088eead337f389b15259da",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -36,7 +36,7 @@
   },
   "testTree": {
     "fileCount": 62,
-    "sha256": "533f522455ebd0dd2b88be9085f50a9ab169646cc9d1a0c69cbabfd7cea87f5e",
+    "sha256": "c05012691a1d2a2fa2675e8144c97652989dd464cf8b728cb698f47352d157cb",
     "files": [
       "test/ai-queue-worker.test.js",
       "test/ai-task-queue.test.js",
@@ -209,10 +209,10 @@
               "anchor": "canEditContent",
               "lines": [
                 524,
-                1975,
-                2003,
-                2114,
-                2146
+                1983,
+                2011,
+                2122,
+                2154
               ]
             }
           ]
@@ -461,7 +461,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2176
+                2184
               ]
             }
           ]
@@ -637,19 +637,19 @@
             {
               "anchor": "pathName === '/api/v1/content-types'",
               "lines": [
-                171
+                184
               ]
             },
             {
               "anchor": "const recordsMatch",
               "lines": [
-                239
+                258
               ]
             },
             {
               "anchor": "const recordMatch",
               "lines": [
-                315
+                343
               ]
             }
           ]
@@ -664,7 +664,7 @@
               ]
             },
             {
-              "anchor": "async getByIdForOwner({ siteId, id, actorId })",
+              "anchor": "async getByIdForOwner({ siteId, id, actorId, queryable = pool })",
               "lines": [
                 568
               ]
@@ -697,8 +697,8 @@
         "test/integration/tenant-content-type-read-authorization.integration.test.js"
       ],
       "coverage": {
-        "level": "targeted-two-site-same-slug-registry-and-record-isolation-f1.25-concurrency-and-role-denial-merged-main",
-        "limits": "Merged mainline A/B coverage creates same-slug admin definitions in two sites, creates the Site B definition and record through the API, proves registry/list/detail responses use only Site B definitions and records, hides a foreign Site A record ID as 404 without disclosure, and rejects conflicting query/body site selectors before mutation. Unit tests verify content:read:own list/detail owner filters at storage boundaries. F1.25 merged via PR #130 at main 9f8e612c883a78d322d2086b4b08d3438b0b9231; exact-head workflows #575/#576 and docs-final #577/#578 passed 92/92 live PostgreSQL/Memgraph tests each, proving Site B editor site:manage denial-before-persistence and same-site concurrent same-slug version progression to versions 2/3 while preserving Site A version 1. Node 22/24 594/594, CodeQL, browser/accessibility 9/9, collaboration Playwright 3/3 and dependency audits passed. No formal review submission; maintainer/automation evidence only. Independent review must still enumerate all methods, publication/role combinations, search/count behavior, and all mutation/side-effect paths."
+        "level": "two-site-same-slug-registry-and-record-isolation-plus-f1-95-transaction-bound-custom-content-read-revocation-races-candidate",
+        "limits": "Merged mainline A/B coverage creates same-slug admin definitions in two sites, creates the Site B definition and record through the API, proves registry/list/detail responses use only Site B definitions and records, hides a foreign Site A record ID as 404 without disclosure, and rejects conflicting query/body site selectors before mutation. Unit tests verify content:read:own list/detail owner filters at storage boundaries. F1.25 merged via PR #130 at main 9f8e612c883a78d322d2086b4b08d3438b0b9231; exact-head workflows #575/#576 and docs-final #577/#578 passed 92/92 live PostgreSQL/Memgraph tests each, proving Site B editor site:manage denial-before-persistence and same-site concurrent same-slug version progression to versions 2/3 while preserving Site A version 1. Node 22/24 594/594, CodeQL, browser/accessibility 9/9, collaboration Playwright 3/3 and dependency audits passed. No formal review submission; maintainer/automation evidence only. Independent review must still enumerate all methods, publication/role combinations, search/count behavior, and all mutation/side-effect paths. F1.95 candidate issue #388: pre-fix hosted PostgreSQL barrier workflow #46865840134 reproduced stale HTTP 200 responses during a concurrent role-capability revocation for registry, record list and record detail under both content:read and content:read:own (five scenarios). Candidate remediation reuses getContentReadScopeInTransaction, binds definition and record SELECTs to the same transaction/queryable, and extends owner-only getByIdForOwner queryable support. Post-fix exact-head hosted validation is pending; local unit/API tests pass, but local PostgreSQL integration is skipped because DATABASE_URL is not configured. Maintainer evidence only; independent tenant review #14 and platform assessment #25 remain NOT PERFORMED."
       },
       "methods": [
         "GET",
@@ -751,32 +751,32 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2054
+                2062
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2081
+                2089
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2110
+                2118
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2129
+                2137
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/pages/drafts'",
               "lines": [
-                1956,
-                1970
+                1964,
+                1978
               ]
             }
           ]
@@ -844,7 +844,7 @@
             {
               "anchor": "const collaborationMatch",
               "lines": [
-                1988
+                1996
               ]
             },
             {
@@ -970,13 +970,13 @@
             {
               "anchor": "url.pathname === '/api/v1/media'",
               "lines": [
-                1908
+                1916
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/media/uploads'",
               "lines": [
-                1918
+                1926
               ]
             }
           ]
@@ -1586,19 +1586,19 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2193
+                2201
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2222
+                2230
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2264
+                2272
               ]
             }
           ]
@@ -1937,7 +1937,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2397
+                2405
               ]
             },
             {

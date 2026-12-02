@@ -1901,6 +1901,14 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         req, res, url, actor, siteIdFor, requireCapability, readJson,
         sendJson, fail, requestId, localPool, store, maxBody,
         contentReadScope: getContentReadScope,
+        contentReadScopeInTransaction: ({ queryable, actor: readActor, siteId: readSiteId }) =>
+          getContentReadScopeInTransaction(
+            queryable,
+            { actor: readActor, fail },
+            readSiteId,
+            readActor.user.id,
+          ),
+        supportsTransactionQueryables: canUseTransactionalContentReads(),
       });
       if (contentTypeHandled) return;
 
