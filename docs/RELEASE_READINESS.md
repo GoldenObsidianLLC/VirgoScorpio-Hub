@@ -1,19 +1,35 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (1 December 2026 America/Chicago; main dc2c5be1362a6c79d6068e39bb471cd5657e5637; exact-main run #46597602792; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (1 December 2026 America/Chicago; main cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725; exact-main run #46801506174; production NO-GO)
 
-## Current mainline after PR #367 — exact-main verification (1 December 2026 America/Chicago)
+## Current mainline after PR #373 — exact-main verification (1 December 2026 America/Chicago)
 
-Current GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950 after merged PR #367. Exact-main [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) completed successfully with all 7/7 jobs passing:
-- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs; finalized Node 22 release-readiness evidence records 1,168/1,168 Hub tests and 94/94 EnginEx tests.
-- Hosted PostgreSQL/Memgraph: 235/235 live integration tests, zero failures/skips.
-- Fresh migrations: 22/22 applied; idempotent re-entry: 22/22 skipped.
+Current GitHub main is `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`. Exact-main [workflow #46801506174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174) passed all 7/7 jobs, including Node.js 22.23.4 and 24.22.1, hosted PostgreSQL/Memgraph, browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and evidence consolidation.
+
+- **Node.js 22.23.4 / 24.22.1:** each passed 1,171/1,171 Hub tests and 94/94 EnginEx tests; both dependency-audit jobs passed.
+- **Hosted PostgreSQL/Memgraph:** 236/236 live integration tests passed with zero failures/skips; 22/22 fresh migrations applied and 22/22 idempotent re-entry checks passed.
+- **Supply-chain attestation:** exact lockfile/SBOM identity validation, SLSA provenance, signed SBOM attestation, signature verification and upload all passed. CycloneDX component inventories and dependency graphs matched across both Node runtimes.
+- **Canonical readiness:** [artifact #15565954498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15565954498) is bound to this exact main revision. Its JSON SHA-256 is `9ee9b737b959cc6d7690ce83d947dd1677f17200b8a567a51fd10029583f1bd5`.
+- **Formal result:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. The two PARTIAL gates are qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 skips); those skips are not hosted database failures or live production evidence.
+- **Dependency remediation:** PR #371 upgraded exact-pinned `ws` from `8.22.0` to `8.23.1`; PR #373 upgraded `fast-xml-parser` from `5.12.0` to `5.12.1` and `fast-xml-builder` to `1.3.2`. Mainline signed lockfile/SBOM verification passed. Dependabot alert #1 remains OPEN as of this snapshot; issue #372 remains open pending alert resolution. Issue #374 tracks a fail-closed audit-evidence parser compatibility improvement.
+- **Remaining gates:** #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32 and #234/#235/#277 remain separate obligations. Issue #124 remains OPEN; this maintainer-led work is not independent assurance or exhaustive tenant-isolation coverage.
+
+Package `virgoscorpio-hub@0.6.2` remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+## Historical exact-main snapshot — PR #368 (1 December 2026; superseded by PR #371)
+
+At the 1 December 2026 PR #368 snapshot, GitHub main was `b47902b68f939550fce3740e6559db9a5e07e67c`. Exact-main [workflow #46712559784](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46712559784) completed successfully with all 7/7 jobs passing:
+- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs; each records 1,170/1,170 Hub tests and 94/94 EnginEx tests with zero failures/skips.
+- Hosted PostgreSQL/Memgraph: 236/236 live integration tests, zero failures/skips.
+- Fresh migrations: 22/22 applied; idempotent re-entry: 22/22 skipped as expected.
 - Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation.
-- The exact-main readiness artifact [#15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) is finalized and source-bound to 889860dcf89a881de5c5fe4a62a31dc2428b0950.
+- The exact-main readiness artifact [#15522513174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46712559784/artifacts/15522513174) is finalized and source-bound to `b47902b68f939550fce3740e6559db9a5e07e67c`.
 
-The formal readiness artifact reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. The service-less integration subset remains PARTIAL (1 pass / 58 skips); those skips are not production evidence. The 235/235 hosted PostgreSQL/Memgraph producer result is separate live database evidence.
+The formal readiness artifact reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / **NO-GO**. The service-less integration subset remains PARTIAL (1 pass / 58 conditional skips); those skips are not production evidence. The separate hosted PostgreSQL/Memgraph producer result is 236/236 live tests with zero skips.
 
-Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate obligations. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
+The two PARTIAL records remain qualified human dependency/license review and service-less integration diagnostics. The 14 missing evidence gates are enumerated in the current [release-gate report](reports/2026-12-01-VirgoScorpio-Hub-0.6.2-Release-Gate-and-Brand-Integration-Report.md). Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate obligations.
 
-A separate unmerged issue #124 candidate on security/f1-public-asset-read-auth-2026-12-01 addresses authenticated GET /api/v1/media inventory reads with transaction-time media:manage revalidation and a hosted PostgreSQL race regression. It is not part of this mainline readiness artifact; exact-head PR CI is required before merge.
+PR #368 serializes authenticated `GET /api/v1/media` inventory reads with concurrent `media:manage` revocation. The authorization recheck and inventory query share a transaction queryable; local/S3 adapters preserve their existing pool fallback. The exact-head hosted PostgreSQL race regression passed. Issue #124 remains OPEN; this bounded maintainer change is not independent assurance or proof of exhaustive tenant isolation.
+
+Package `virgoscorpio-hub@0.6.2` remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
 
 ## Previous exact-main snapshot — PR #362 documentation merge (30 November 2026 America/Chicago)
 

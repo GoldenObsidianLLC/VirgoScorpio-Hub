@@ -1,17 +1,55 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest exact-main evidence — PR #367 private-library-read authorization merge (1 December 2026 America/Chicago)
+## Latest exact-main evidence — PR #373 transitive XML dependency remediation (1 December 2026 America/Chicago)
 
-Current GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950, merged through PR #367. Exact-main [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) passed all 7/7 jobs on that exact SHA:
-- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs passed.
-- Hosted PostgreSQL/Memgraph passed 235/235 live integration tests with zero failures/skips, including the four library library:manage revocation races.
+Current GitHub main is `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`, merged through PR #373. Exact-main [workflow #46801506174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174) completed successfully with all 7/7 jobs passing: Node.js 22.23.4 and 24.22.1 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and exact-source evidence consolidation.
+
+### Exact-source validation
+
+| Area | Result |
+|---|---|
+| Hub unit/security tests — Node.js 22.23.4 | 1,171/1,171; zero failures/skips |
+| Hub unit/security tests — Node.js 24.22.1 | 1,171/1,171; zero failures/skips |
+| EnginEx tests — Node.js 22.23.4 and 24.22.1 | 94/94 per runtime; zero failures/skips |
+| Dependency audit | Both supported Node runtime jobs passed; local full and production-only npm audits report zero vulnerabilities at the moderate threshold |
+| Hosted PostgreSQL/Memgraph | 236/236 live integration tests; zero failures/skips |
+| Fresh PostgreSQL migrations | 22/22 applied |
+| Idempotent migration re-entry | 22/22 skipped as expected |
+| Browser editor/accessibility smoke | PASS |
+| CodeQL security analysis | PASS |
+| Signed supply-chain attestation | PASS; lockfile/SBOM identity verified, SLSA provenance generated and verified, signed SBOM attestation uploaded |
+| Candidate evidence consolidation | PASS; exact source/run/attempt identities and producer checksums verified |
+
+PR #373 updates the transitive runtime dependency `fast-xml-parser` from vulnerable `5.12.0` to patched `5.12.1` and advances its required `fast-xml-builder` child from `1.3.1` to `1.3.2`. No root dependency, override, API, schema, migration, runtime implementation or SemVer change was introduced. PR #371's separate `ws@8.23.1` remediation remains in main. Dependabot alert #1 was still OPEN when this evidence was captured; issue #372 remains open pending its natural alert-state update. Issue #374 tracks a separate CI evidence-parser compatibility issue for moderate-only npm audit text summaries.
+
+### Canonical readiness and immutable evidence pointers
+
+- **Canonical readiness archive:** [artifact #15565954498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15565954498), bound to source `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`.
+- **Readiness JSON SHA-256:** `9ee9b737b959cc6d7690ce83d947dd1677f17200b8a567a51fd10029583f1bd5`.
+- **Readiness Markdown SHA-256:** `ca99ef2707cb059c7510b2c5f93a3b0818b510d9a2fb024f9f7a6ecd0b9146b2`.
+- **Signed supply-chain attestations:** [artifact #15567225593](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15567225593).
+- **Live database producer evidence:** [artifact #15565859298](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15565859298); exact source SHA `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`.
+- **Committed package-lock.json SHA-256:** `2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4`.
+- **CycloneDX SBOM SHA-256:** `4a8ad1549638d280e259e9a4938d844b7e3e3b93dbe44c26469d975506204582`.
+
+The canonical readiness record reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, sets `readyForProduction=false`, and remains `NOT_PRODUCTION_CERTIFIED` / **NO-GO**. The two PARTIAL items are qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 skips); the distinct hosted database producer passed 236/236. The 14 MISSING_EVIDENCE items remain independent tenant review, identity/provider live acceptance, ClamAV corpus, cloud provider least-privilege evidence, Stripe lifecycle, browser/WCAG acceptance, commerce/community parity, plugin/container isolation, qualified dependency/SBOM/CodeQL review, resilience/restore, independent security assessment, operations/release approval, and production OTLP/governance/ownership evidence.
+
+Independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; qualified human dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, load/fault/backup/restore #24, operations/release approval #26, governance/funding #32, scanner mapping #234/#235/#277, and maintainer-led tenant-isolation parent #124 remain separate obligations. Signed attestations and passing CI do not replace those gates.
+
+## Historical exact-main evidence — PR #368 authenticated media-inventory authorization merge (1 December 2026 America/Chicago; superseded by PR #371)
+
+## Historical exact-main evidence — PR #368 authenticated media-inventory authorization merge (1 December 2026 America/Chicago; superseded by PR #371)
+
+At the 1 December 2026 PR #368 snapshot, GitHub main was `b47902b68f939550fce3740e6559db9a5e07e67c`. Exact-main [workflow #46712559784](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46712559784) passed all 7/7 jobs on that exact SHA:
+- Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs: 1,170/1,170 Hub tests and 94/94 EnginEx tests per runtime, zero failures/skips.
+- Hosted PostgreSQL/Memgraph: 236/236 live integration tests with zero failures/skips, including the `media:manage` revocation race for `GET /api/v1/media`.
 - Fresh migrations passed 22/22; idempotent second pass skipped 22/22 as expected.
 - Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation passed.
-- The consolidated release-readiness artifact [#15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) is source-bound to 889860dcf89a881de5c5fe4a62a31dc2428b0950. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- The consolidated readiness artifact [#15522513174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46712559784/artifacts/15522513174) is source-bound to `b47902b68f939550fce3740e6559db9a5e07e67c`; it reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, and `NOT_PRODUCTION_CERTIFIED` / NO-GO.
 
-The finalized Node 22 release-readiness evidence records 1,168/1,168 Hub unit/security tests and 94/94 EnginEx tests. The separate hosted database producer records 235/235 live integration tests and 22/22 fresh plus 22/22 idempotent migrations. The service-less integration subset remains PARTIAL (1 pass / 58 skips) and is not a substitute for the live database result.
+PR #368 keeps the request-time `media:manage` preflight and revalidates membership/capability inside the same PostgreSQL transaction used by the media inventory SELECT. Both local-filesystem and S3 stores accept a supplied queryable, with the pool retained as the default for existing callers. The change introduces no schema, migration, dependency, lockfile, API-response, package-version or SemVer change.
 
-Independent tenant/site review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, resilience #24, operations/release approval #26, governance/funding #32 and scanner work #234/#235/#277 remain separate obligations. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
+The service-less diagnostic subset is still PARTIAL (1 pass / 58 skips); this is not the hosted database result. Qualified human dependency/license review is also PARTIAL. Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32 and #234/#235/#277 remain separate open obligations. Issue #124 remains OPEN; this bounded tranche is not independent assurance or exhaustive coverage. Package 0.6.2 remains private/unreleased; no release, publication, deployment or production promotion is authorized.
 
 ## Historical exact-main evidence — PR #364 documentation-only merge (superseded by PR #366; 1 December 2026)
 

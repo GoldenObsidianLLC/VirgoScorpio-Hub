@@ -1,16 +1,21 @@
 # VirgoScorpio Hub Documentation
 
-## Current mainline and issue #124 continuation — 1 December 2026 America/Chicago (PR #367 merged)
+<p align="center">
+  <img src="../assets/brand/virgoscorpio-hub-logo-on-white.png" alt="VirgoScorpio Hub logo" width="176" />
+</p>
 
-- **Current GitHub main:** 889860dcf89a881de5c5fe4a62a31dc2428b0950 after PR #367.
-- **Exact-main CI:** [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) completed successfully; all 7/7 jobs passed, including Node 22/24, hosted PostgreSQL/Memgraph, browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation.
-- **Canonical readiness:** exact-main artifact [#15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Hosted database validation passed 235/235 tests with zero skips; 22/22 fresh migrations and 22/22 idempotent re-entry checks passed.
-- **Merged issue #124 work:** PR #367 serializes private library list/detail/history/download and optimization-source metadata reads against concurrent library:manage revocation; byte-store reads happen after commit. Four hosted PostgreSQL races passed on exact main.
-- **Next bounded candidate:** security/f1-public-asset-read-auth-2026-12-01 applies transaction-time media:manage revalidation to authenticated GET /api/v1/media inventory reads for local and S3 providers. A hosted PostgreSQL revocation-race regression is added; exact-head CI is pending.
-- **Local validation:** full serial top-level Node suite on Node.js 26.12.1 passed 1,167/1,170 tests; 0 failed; 3 platform/environment-conditional skips. `node scripts/verify.js` passed 241 required paths and syntax-checked 322 JavaScript files. The focused local/S3 queryable tests passed 2/2; tenant-inventory freshness and `git diff --check` passed. Local PostgreSQL/Memgraph are not configured, so the new role-revocation race awaits hosted CI.
-- **Assurance:** #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. #13, #24, #26, #32 and #234/#235/#277 remain separate obligations. Issue #124 remains OPEN; neither the merged tranche nor this candidate is an independent assessment or exhaustive review.
-- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+## Current mainline and issue #124 continuation — 1 December 2026 America/Chicago (security PR #373 merged)
 
+- **Current GitHub main:** `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725` after PR #373; exact-main [workflow #46801506174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174) passed all 7/7 jobs.
+- **Canonical readiness:** [artifact #15565954498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15565954498) is bound to this exact revision and reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. Readiness JSON SHA-256: `9ee9b737b959cc6d7690ce83d947dd1677f17200b8a567a51fd10029583f1bd5`.
+- **Runtime checks:** Node.js 22.23.4 and 24.22.1 each passed 1,171/1,171 Hub tests and 94/94 EnginEx tests; both dependency-audit jobs passed. Browser/accessibility and CodeQL checks passed.
+- **Live database validation:** hosted PostgreSQL/Memgraph passed 236/236 tests with zero failures/skips; all 22 migrations applied fresh and all 22 idempotent re-entry checks passed. See [live database evidence](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15565859298).
+- **Supply-chain security:** PR #371 updated exact-pinned `ws` to `8.23.1`; PR #373 updated `fast-xml-parser` to `5.12.1` and its `fast-xml-builder` child to `1.3.2`. Full and production npm audits passed; Node 22/24 CycloneDX SBOM inventories and dependency graphs match. Mainline lockfile/SBOM identity, SLSA provenance and signed SBOM attestation passed; see [attestation evidence](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15567225593).
+- **Security follow-ups:** issue #372 remains open until Dependabot alert #1 naturally reports resolved. Issue #374 tracks support for npm audit report formats when moderate-only findings are present; the parser must remain fail-closed and preserve the configured high/critical threshold.
+- **Previous authorization tranche:** PR #368 serializes authenticated `GET /api/v1/media` inventory reads against concurrent `media:manage` revocation by rechecking authorization in the same PostgreSQL transaction as the inventory SELECT. Local/S3 adapters preserve pool-backed defaults.
+- **Brand assets:** PR #369 contains the canonical SVG and transparent PNG plus the white-background README derivative under `assets/brand/`, with display, integrity and legal-reference documentation. PR #369 remains open; this work is still a documentation/static-asset candidate, not a mainline merge.
+- **Assurance:** #14 and #25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. #13, #24, #26, #32 and #234/#235/#277 remain separate obligations. Issue #124 remains OPEN; bounded maintainer fixes are not exhaustive coverage or independent assurance.
+- **Release boundary:** `virgoscorpio-hub@0.6.2` remains private/unreleased. No SemVer increment, tag, GitHub Release, publication, deployment, or production promotion is authorized.
 ## Historical status snapshot — PR #361 (30 November 2026; superseded by PR #363)
 
 - **GitHub main at the PR #361 historical snapshot:** `2b02a06416a4ac538639ab11aeeac99e27259337`, merged through test/documentation/inventory PR #361. Runtime integration PR #355 remains at `c06d99ae1fc1bc4584be98b650f0119c400f62ca`; PR #361 introduces no runtime change.

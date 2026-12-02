@@ -1,0 +1,2 @@
+# Preserve byte-for-byte integrity for supplied brand artwork.
+assets/brand/*.svg -text
