@@ -15,7 +15,7 @@ function routeFailure(statusCode, code, message, details) {
   return Object.assign(new Error(message), { statusCode, code, details });
 }
 
-function createHarness({ store = null, actorId = ACTOR_A, providerInfo = { provider: 'mock', model: 'test-model' } } = {}) {
+function createHarness({ store = null, actorId = ACTOR_A, providerInfo = { provider: 'mock', model: 'test-model' }, readWithSiteCapabilityInTransaction } = {}) {
   const state = { listCalls: [], getCalls: [], ensureCalls: [] };
   const handler = createAITaskRouteHandlers({
     getTaskStore: async () => store,
@@ -24,6 +24,7 @@ function createHarness({ store = null, actorId = ACTOR_A, providerInfo = { provi
       state.ensureCalls.push({ actorId: actor.user?.id || null, siteId: url.searchParams.get('siteId') });
       return url.searchParams.get('siteId');
     },
+    ...(readWithSiteCapabilityInTransaction ? { readWithSiteCapabilityInTransaction } : {}),
     sendJson(res, statusCode, payload) {
       res.statusCode = statusCode;
       res.payload = payload;
@@ -196,6 +197,66 @@ test('task detail hides missing tasks and handles unavailable task persistence',
   const disabled = await unavailable.call('/api/v1/ai/tasks/' + TASK_A + '?siteId=' + SITE_A);
   assert.equal(disabled.res.statusCode, 503);
   assert.equal(disabled.res.payload.code, 'ERR_VIRGOSCORPIO_HUB_AI_TASKS_DISABLED');
+});
+
+test('native PostgreSQL task list and detail reads use the same capability transaction queryable', async () => {
+  const queryable = { name: 'authorized-transaction' };
+  const transactionCalls = [];
+  const storeCalls = [];
+  const task = { id: TASK_A, siteId: SITE_A, status: 'succeeded' };
+  const store = {
+    supportsTransactionQueryables: true,
+    async list(input) {
+      storeCalls.push({ method: 'list', input });
+      return { tasks: [], hasMore: false };
+    },
+    async get(input) {
+      storeCalls.push({ method: 'get', input });
+      return task;
+    }
+  };
+  const { call } = createHarness({
+    store,
+    readWithSiteCapabilityInTransaction: async ({ actor, siteId, capability, read }) => {
+      transactionCalls.push({ actorId: actor.user.id, siteId, capability });
+      return read(queryable);
+    }
+  });
+
+  const list = await call('/api/v1/ai/tasks?siteId=' + SITE_A);
+  assert.equal(list.res.statusCode, 200);
+  assert.deepEqual(list.res.payload.tasks, []);
+  const detail = await call('/api/v1/ai/tasks/' + TASK_A + '?siteId=' + SITE_A);
+  assert.equal(detail.res.statusCode, 200);
+  assert.deepEqual(detail.res.payload.task, task);
+
+  assert.deepEqual(transactionCalls, [
+    { actorId: ACTOR_A, siteId: SITE_A, capability: 'ai:use' },
+    { actorId: ACTOR_A, siteId: SITE_A, capability: 'ai:use' }
+  ]);
+  assert.deepEqual(storeCalls.map(call => call.method), ['list', 'get']);
+  assert.ok(storeCalls.every(call => call.input.queryable === queryable));
+});
+
+test('injected AI task stores without transaction capability preserve pool-backed fallback', async () => {
+  const transactionCalls = [];
+  const storeCalls = [];
+  const store = {
+    async list(input) { storeCalls.push({ method: 'list', input }); return { tasks: [], hasMore: false }; },
+    async get(input) { storeCalls.push({ method: 'get', input }); return { id: TASK_A }; }
+  };
+  const { call } = createHarness({
+    store,
+    readWithSiteCapabilityInTransaction: async ({ read }) => {
+      transactionCalls.push(true);
+      return read({ name: 'must-not-be-used' });
+    }
+  });
+
+  assert.equal((await call('/api/v1/ai/tasks?siteId=' + SITE_A)).res.statusCode, 200);
+  assert.equal((await call('/api/v1/ai/tasks/' + TASK_A + '?siteId=' + SITE_A)).res.statusCode, 200);
+  assert.deepEqual(transactionCalls, []);
+  assert.ok(storeCalls.every(call => !Object.hasOwn(call.input, 'queryable')));
 });
 
 test('task list cursor creation fails closed for invalid persisted cursor sources', async () => {

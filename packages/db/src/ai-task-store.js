@@ -73,6 +73,8 @@ function createAITaskStore({ pool }) {
   }
 
   return Object.freeze({
+    // Native PostgreSQL list/get support caller-owned authorization transactions.
+    supportsTransactionQueryables: true,
     async isAvailable() {
       const result = await pool.query("SELECT to_regclass('ai_tasks') AS table_name");
       return Boolean(result.rows[0]?.table_name);
@@ -159,7 +161,7 @@ function createAITaskStore({ pool }) {
       throw conflict('AI task is already terminal or cannot transition to the requested state.');
     },
 
-    async list({ siteId, actorId = null, status = null, taskType = null, limit = 20, before = null }) {
+    async list({ siteId, actorId = null, status = null, taskType = null, limit = 20, before = null, queryable = pool }) {
       requireUuid(siteId, 'siteId');
       requireUuid(actorId, 'actorId', true);
       if (status !== null && !TASK_STATUSES.has(status)) {
@@ -182,7 +184,7 @@ function createAITaskStore({ pool }) {
         beforeId = requireUuid(before.id, 'before.id');
       }
 
-      const result = await pool.query(
+      const result = await queryable.query(
         `SELECT id,site_id,request_id,task_type,status,provider,model,
                 input_chars,output_chars,latency_ms,error_code,task_version,
                 created_at,started_at,completed_at,updated_at
@@ -203,11 +205,11 @@ function createAITaskStore({ pool }) {
       };
     },
 
-    async get({ taskId, siteId, actorId = null }) {
+    async get({ taskId, siteId, actorId = null, queryable = pool }) {
       requireUuid(taskId, 'taskId');
       requireUuid(siteId, 'siteId');
       requireUuid(actorId, 'actorId', true);
-      const result = await pool.query(
+      const result = await queryable.query(
         `SELECT id,site_id,request_id,task_type,status,provider,model,
                 input_chars,output_chars,latency_ms,error_code,task_version,
                 created_at,started_at,completed_at,updated_at

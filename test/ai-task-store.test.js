@@ -253,3 +253,53 @@ test('AI task store rejects invalid list filters, limits, and cursors before que
   await assert.rejects(store.list({ siteId, actorId, before: { createdAt: 'not-a-date', id: taskId } }), { statusCode: 400 });
   assert.equal(calls, 0);
 });
+
+test('native AI task store exposes transaction-queryable support for metadata list and detail reads', async () => {
+  const captured = [];
+  const createdAt = new Date('2026-11-02T20:00:00.000Z');
+  const row = {
+    id: taskId,
+    site_id: siteId,
+    request_id: 'request-transactional',
+    task_type: 'page_draft',
+    status: 'succeeded',
+    provider: 'mock',
+    model: 'mock-v1',
+    input_chars: 10,
+    output_chars: 20,
+    latency_ms: 30,
+    error_code: null,
+    task_version: 3,
+    created_at: createdAt,
+    started_at: createdAt,
+    completed_at: createdAt,
+    updated_at: createdAt
+  };
+  const queryable = {
+    async query(sql, values) {
+      captured.push({ sql, values });
+      return { rows: [row] };
+    }
+  };
+  const pool = {
+    async query() {
+      assert.fail('transaction-bound list/get must use the supplied queryable');
+    }
+  };
+  const store = createAITaskStore({ pool });
+
+  assert.equal(store.supportsTransactionQueryables, true);
+  const page = await store.list({ siteId, actorId, limit: 5, queryable });
+  assert.equal(page.tasks.length, 1);
+  assert.equal(page.tasks[0].id, taskId);
+  assert.equal(page.hasMore, false);
+  const detail = await store.get({ taskId, siteId, actorId, queryable });
+  assert.equal(detail.id, taskId);
+
+  assert.equal(captured.length, 2);
+  assert.ok(captured.every(({ sql }) => sql.includes('FROM ai_tasks')));
+  assert.deepEqual(captured[0].values, [siteId, actorId, null, null, null, null, 6]);
+  assert.deepEqual(captured[1].values, [taskId, siteId, actorId]);
+  assert.ok(captured.every(({ sql }) => sql.includes('site_id=')));
+  assert.ok(captured.every(({ sql }) => sql.includes('actor_id IS NOT DISTINCT FROM')));
+});

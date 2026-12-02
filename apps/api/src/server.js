@@ -546,6 +546,21 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     getTaskStore: getAvailableAITaskStore,
     getProviderInfo: () => ai.providerInfo(),
     ensureSiteCapability: (actor, url, req) => ensureSiteCapabilityForAI(actor, url, {}, 'ai:use', req),
+    readWithSiteCapabilityInTransaction: async ({ actor, siteId, capability, read }) => {
+      if (!localPool) {
+        throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_TASKS_UNAVAILABLE', 'Transaction-bound AI task authorization requires PostgreSQL.');
+      }
+      return withTransaction(localPool, async client => {
+        await assertSiteCapabilityInTransaction(
+          client,
+          { actor, fail },
+          siteId,
+          actor.user?.id || null,
+          capability
+        );
+        return read(client);
+      });
+    },
     sendJson,
     fail
   });
