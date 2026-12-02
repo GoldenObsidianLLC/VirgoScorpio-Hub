@@ -135,6 +135,8 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
       path: '/api/v1/pages/drafts', capability: 'content:read', responseField: 'drafts',
       setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
     });
+  });
+
   await t.test('content:read:own keeps page inventory author-scoped and rechecks revocation', async () => {
     const ownSession = await identity.login({
       email: ownActor.email,
@@ -161,5 +163,5 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
       path: '/api/v1/pages?status=draft', capability: 'content:read:own', responseField: 'items',
       setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
     });
-  });  });
+  });
 });
