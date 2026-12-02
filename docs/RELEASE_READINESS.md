@@ -1,23 +1,25 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; main f11982dd2b76fe7836971a21d19b87d1d2399ca9; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; latest verified mainline checkpoint bead46a7b89c83a974ba6f7ae488ef052ddbc5e3; production NO-GO)
 
-## Exact-main baseline after F1.95 / PR #389 — 2 December 2026
+## Exact-main baseline after documentation PR #391 — 2 December 2026
 
-Mainline `f11982dd2b76fe7836971a21d19b87d1d2399ca9` includes F1.93 / PR #384, F1.94 / PR #386, documentation PR #387 and F1.95 / PR #389. Exact-main [workflow #1813 / run 46957513382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382) passed all 7/7 jobs:
+The latest verified mainline checkpoint is `bead46a7b89c83a974ba6f7ae488ef052ddbc5e3`. It contains F1.93 / PR #384, F1.94 / PR #386, documentation PR #387, F1.95 / PR #389 and the documentation-only reconciliation PR #391. PR #391 merged at this SHA without changing runtime code, schema, migrations, dependencies, lockfile, public APIs or package version.
+
+Exact-main [workflow #1816 / run 46961687588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588) passed all 7/7 jobs:
 - Node.js 22.23.4 and 24.22.1 each passed 1,177/1,177 Hub tests and 94/94 EnginEx tests with zero failures/skips.
 - Both full and production npm audit scopes reported zero vulnerabilities on both runtimes.
 - Hosted PostgreSQL/Memgraph passed 250/250 live integration tests with zero failures/skips.
-- Fresh migrations passed 22/22; idempotent re-entry passed 22/22.
-- Browser smoke, CodeQL workflow analysis, signed exact-main lockfile/SBOM attestation and evidence consolidation passed.
+- Fresh migrations passed 22/22; idempotent re-entry skipped 22/22 as already applied; the disposable database was dropped.
+- Browser smoke, CodeQL, signed exact-main lockfile/SBOM attestation and exact-source evidence consolidation passed.
 
-The canonical readiness archive is [#15645948737](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645948737), SHA-256 `ed84bfc6f62f9f97cb83ae13901533715d72f6997b2edbc0b12411d61cb38dda`. Readiness JSON SHA-256: `3ccd2c37bc42eaebebc799130be9765c967f1f394818eae25819b9f284b7c1d8`; Markdown SHA-256: `0ab60f82a60062dafd86213698e7e88680d9b8b25ea95d3bbaedfba622f441c5`. Hosted live database evidence is [#15645164488](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645164488); signed supply-chain evidence is [#15646058531](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15646058531).
+The readiness CI artifact is [#15649046998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588/artifacts/15649046998), SHA-256 `e447d8fd9cfc5c0cb25025aeb6195e84d692363ea5b2ba56ee1652465a60c626`. Its canonical readiness JSON SHA-256 is `56545d815966594b7d2bb5a1302d635d3011326b91cdb895e14ba5d62602cb3e`; Markdown SHA-256 is `b6fddedaa75da93581e17bdfad439fdf12d2c0780db8e6f30c2472e97d3c1f6b`. Hosted PostgreSQL/Memgraph evidence is [#15650190664](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588/artifacts/15650190664), digest `sha256:1ac3120a4baeff511225caf8dfc6a0418b2973afdf93a8726afbe6fc0a918c29`; signed supply-chain evidence is [#15648467280](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588/artifacts/15648467280), digest `sha256:441f0185224cd4fe15a7dbf635c3f1fab0f0102adb00e17fc5a02739c2e3cddf`.
 
 Formal readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. The two PARTIAL gates are human dependency/lockfile/license review (#23) and the service-less integration subset (1 pass / 60 conditional skips per supported Node runtime). The separate hosted live database producer is 250/250 with zero skips.
 
 ### F1.95 — merged
 
-PR [#389](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/389) merged at `f11982dd2b76fe7836971a21d19b87d1d2399ca9` and closed issue [#388](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/388). The exact-head workflow, required GHAS CodeQL check #143705749961 and post-merge exact-main workflow #1813 passed. Custom content-type registry/list/detail reads now revalidate effective content-read scope and execute protected reads on the same PostgreSQL transaction/queryable, reusing the site-first helper. No schema, migration, dependency, lockfile, public API or SemVer change.
+PR [#389](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/389) merged at `f11982dd2b76fe7836971a21d19b87d1d2399ca9` and closed issue [#388](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/388). The exact-head workflow, required GHAS CodeQL check #143705749961 and post-merge exact-main workflow #1813 passed. The subsequent exact-main workflow #1816 on the PR #391 documentation merge also passed all 7/7 jobs. Custom content-type registry/list/detail reads revalidate effective content-read scope and execute protected reads on the same PostgreSQL transaction/queryable, reusing the site-first helper. No schema, migration, dependency, lockfile, public API or SemVer change.
 
-## Historical readiness snapshot — main 49bcc21a26baadd8554447c264b9b2fcf606a70c (superseded by PR #389)
+## Historical readiness snapshot — main f11982dd2b76fe7836971a21d19b87d1d2399ca9 (superseded by docs PR #391)
 
 
 ## Historical mainline and merged page-read authorization work — main 79feaa7b944a6aa441e46c15b3b13ffa6c81d661 (superseded by PR #387)
