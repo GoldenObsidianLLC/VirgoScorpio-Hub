@@ -1,17 +1,17 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Current exact-main evidence — run #1813 (2 December 2026 America/Chicago)
+## Current exact-main evidence — run #1816 (2 December 2026 America/Chicago)
 
-Mainline: `f11982dd2b76fe7836971a21d19b87d1d2399ca9`, after merged PR #389. Exact-main [workflow #1813 / run 46957513382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382) passed all 7/7 jobs:
+Latest verified mainline checkpoint: `bead46a7b89c83a974ba6f7ae488ef052ddbc5e3`, after merged documentation-only PR #391. Runtime code remains unchanged from F1.95 merge commit `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Exact-main [workflow #1816 / run 46961687588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588) passed all 7/7 jobs:
 - Node 22.23.4 and 24.22.1 each passed 1,177/1,177 Hub and 94/94 EnginEx tests; zero failures/skips.
 - Both full and production npm audit scopes reported zero vulnerabilities on both runtimes.
 - Hosted PostgreSQL/Memgraph passed 250/250 live integration tests with zero failures/skips.
 - Fresh migrations applied 22/22; the idempotent second pass skipped 22/22; disposable database dropped.
-- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation passed.
+- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation passed.
 
-Canonical readiness artifact [#15645948737](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645948737) is bound to the exact main SHA; digest `sha256:ed84bfc6f62f9f97cb83ae13901533715d72f6997b2edbc0b12411d61cb38dda`. Readiness JSON SHA-256: `3ccd2c37bc42eaebebc799130be9765c967f1f394818eae25819b9f284b7c1d8`; Markdown SHA-256: `0ab60f82a60062dafd86213698e7e88680d9b8b25ea95d3bbaedfba622f441c5`. Hosted live integration evidence: [#15645164488](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645164488), digest `sha256:9d2b903ed920e8333905e20a7e752fcb54d3dea3aae76701561253a07286c1fc`. PostgreSQL/Memgraph job evidence: [#15645664053](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645664053). Signed supply-chain artifact: [#15646058531](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15646058531), digest `sha256:641aa10260193bd0f9cc495834caee567860ab16c13df1c6df04da59d6cdbb4a`.
+Readiness CI artifact [#15649046998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588/artifacts/15649046998), SHA-256 `e447d8fd9cfc5c0cb25025aeb6195e84d692363ea5b2ba56ee1652465a60c626`, contains the finalized source-bound readiness files and CI manifest. Canonical readiness JSON SHA-256: `56545d815966594b7d2bb5a1302d635d3011326b91cdb895e14ba5d62602cb3e`; Markdown SHA-256: `b6fddedaa75da93581e17bdfad439fdf12d2c0780db8e6f30c2472e97d3c1f6b`. Hosted PostgreSQL/Memgraph evidence: [#15650190664](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588/artifacts/15650190664), digest `sha256:1ac3120a4baeff511225caf8dfc6a0418b2973afdf93a8726afbe6fc0a918c29`. Signed supply-chain artifact: [#15648467280](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588/artifacts/15648467280), digest `sha256:441f0185224cd4fe15a7dbf635c3f1fab0f0102adb00e17fc5a02739c2e3cddf`.
 
-Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. The service-less integration snapshot is PARTIAL (1 pass / 60 skips per supported Node runtime) and is not the live database result. Human dependency/license review remains PARTIAL.
+Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. The service-less integration snapshot is PARTIAL (1 pass / 60 skips per supported Node runtime) and is not the live database result. Human dependency/license review remains PARTIAL. PR #391 is documentation-only and introduces no runtime, schema, dependency, lockfile or package-version change.
 
 ## Merged F1.95 custom content-type read authorization — PR #389
 

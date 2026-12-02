@@ -1,12 +1,13 @@
 # VirgoScorpio Hub Documentation
 
-## Current mainline and development status — 2 December 2026 (after F1.95 / PR #389 merge)
+## Current mainline and development status — 2 December 2026 (after docs PR #391)
 
-- **Current main:** `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Exact-main [workflow #1813 / run 46957513382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382) passed all 7/7 jobs: Node 22/24 each 1,177/1,177 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 250/250 with zero skips; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed attestation; evidence consolidation.
-- **Formal release readiness:** artifact [#15645948737](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645948737) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
-- **PR sweep:** PR #366, docs PR #387 and F1.95 PR #389 are merged. The final open-PR sweep returned zero open PRs.
-- **F1.93/F1.94:** PR #384 / issue #383 and PR #386 / issue #385 are merged. Page inventory, detail and revision reads revalidate capability inside the same PostgreSQL transaction as the protected content query; the combined barrier suite passed 8/8 assertions.
-- **F1.95 / issue #388:** PR #389 merged at current main. Custom content-type registry/list/detail reads now revalidate effective scope in the same transaction as the protected read, using the established site-first helper; issue #388 is closed. No schema, migration, dependency, public API or SemVer change.
+- **Latest verified mainline checkpoint:** `bead46a7b89c83a974ba6f7ae488ef052ddbc5e3`. Documentation-only PR #391 merged here; runtime code remains unchanged from F1.95 merge commit `f11982dd2b76fe7836971a21d19b87d1d2399ca9`.
+- **Exact-main CI:** [workflow #1816 / run 46961687588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588) passed 7/7 jobs: Node 22/24 each 1,177/1,177 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 250/250 with zero skips; full/production npm audits zero vulnerabilities; 22/22 fresh/idempotent migrations; browser smoke; CodeQL; signed attestation; evidence consolidation.
+- **Formal release readiness:** artifact [#15649046998](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588/artifacts/15649046998) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **PR sweep:** PR #366, F1.93 / #384, F1.94 / #386, docs PR #387, F1.95 / #389 and docs PR #391 are merged. The final open-PR sweep returned zero open PRs.
+- **F1.93/F1.94:** page inventory, detail and revision reads revalidate capability inside the same PostgreSQL transaction as the protected content query; the combined barrier suite passed 8/8 assertions.
+- **F1.95 / issue #388:** PR #389 merged at `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Custom content-type registry/list/detail reads revalidate effective scope in the same transaction as protected reads, using the established site-first helper; issue #388 is closed. No schema, migration, dependency, public API or SemVer change.
 - **Parent and independent assurance:** issue #124 remains open; independent tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL.
 - Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
 
