@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 22,
-    "sha256": "2c42d04c6a4d6bbc9bab71d99c91bafa0342e3a3644ec845ba18e1eb81ace4e8",
+    "sha256": "5f41185b662511a7f87143a5365a67b82be0c0048ed07e7a9ca7d9b88e83c824",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -36,7 +36,7 @@
   },
   "testTree": {
     "fileCount": 61,
-    "sha256": "4e58299a7010fbce48976ecb5ada80a93ff4e8f44aa3321a945e216ba86a382f",
+    "sha256": "e5eb29fae53dbc9526e727db64ff393356c3c1eee8bca2b148784048ddd7a2ec",
     "files": [
       "test/ai-queue-worker.test.js",
       "test/ai-task-queue.test.js",
@@ -1590,13 +1590,13 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2150
+                2162
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2192
+                2204
               ]
             }
           ]
@@ -1935,7 +1935,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2325
+                2337
               ]
             },
             {
