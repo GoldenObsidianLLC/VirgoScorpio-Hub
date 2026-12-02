@@ -2,6 +2,11 @@
 
 All notable project-level changes should be recorded here. This changelog does not imply that every listed item has been released or production-certified; CI and release-readiness evidence remain separate.
 
+### Dependency, SBOM and scanner evidence pre-review — 2 December 2026 (issue #23 remains open)
+
+Prepared a source-bound maintainer pre-review against main 84eea318a372356f38621c83c98cbcf1ffc9de37 and exact-main workflow #46823552995. The review covers a clean lockfile install, npm audit, dependency graph, dual-runtime CycloneDX parity, signed mainline attestation, current GitHub security-alert inventories, and the 20 November Aikido aggregate report. It identifies GPL/LGPL-bearing dependencies, bundled Sharp/libvips notice and SBOM-completeness questions, four historical Aikido dependency findings lacking individual package/advisory details in the supplied PDF, and a dry-run-only dedupe opportunity.
+
+This is a maintainer pre-review, not legal advice, qualified license/distribution approval, or independent scanner reconciliation. Issue #23 remains OPEN / PARTIAL pending finding-level Aikido export and named qualified review. No dependency, lockfile, runtime, package-version or SemVer change was made. See [the pre-review report](docs/reports/2026-12-02-VirgoScorpio-Hub-Dependency-SBOM-Maintainer-PreReview.md).
 ### Tenant plugin-registry read authorization — PR #379 merged (2 December 2026)
 
 A maintainer-led follow-up to parent issue #124 reproduced and fixed a capability-revocation race in authenticated GET /api/v1/plugins. The route previously authorized plugins:read before running its site-filtered plugin_installs query through the pool, leaving authorization and the returned registry snapshot outside one transaction. The regression pauses after request-time authorization, revokes the capability in a separate PostgreSQL transaction, and verifies the response waits for the role lock and is denied after revocation. The fix reuses withTransaction and assertSiteCapabilityInTransaction with the same transaction client for the authorization recheck and SELECT. Site scoping, selected fields, ordering, pagination, and response shape are preserved.
