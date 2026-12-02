@@ -1,6 +1,16 @@
 # VirgoScorpio Hub Documentation
 
-## Current mainline and development status — 2 December 2026
+## Current mainline and development status — 2 December 2026 (after F1.95 / PR #389 merge)
+
+- **Current main:** `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Exact-main [workflow #1813 / run 46957513382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382) passed all 7/7 jobs: Node 22/24 each 1,177/1,177 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 250/250 with zero skips; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed attestation; evidence consolidation.
+- **Formal release readiness:** artifact [#15645948737](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645948737) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **PR sweep:** PR #366, docs PR #387 and F1.95 PR #389 are merged. The final open-PR sweep returned zero open PRs.
+- **F1.93/F1.94:** PR #384 / issue #383 and PR #386 / issue #385 are merged. Page inventory, detail and revision reads revalidate capability inside the same PostgreSQL transaction as the protected content query; the combined barrier suite passed 8/8 assertions.
+- **F1.95 / issue #388:** PR #389 merged at current main. Custom content-type registry/list/detail reads now revalidate effective scope in the same transaction as the protected read, using the established site-first helper; issue #388 is closed. No schema, migration, dependency, public API or SemVer change.
+- **Parent and independent assurance:** issue #124 remains open; independent tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL.
+- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+## Historical mainline and development status — 2 December 2026 (before PR #387 merge; main 49bcc21a26baadd8554447c264b9b2fcf606a70c)
 
 - **Current exact main:** `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`; exact-main workflow [#1799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859) passed 7/7 jobs.
 - **Live verification:** Node 22/24 each passed 1,173/1,173 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 244/244 with zero skips; 22/22 fresh/idempotent migrations; browser smoke; CodeQL; signed attestations; evidence consolidation.
@@ -43,7 +53,8 @@
 | Review current exact-SHA CI evidence and production disposition | [Release Evidence](RELEASE-EVIDENCE.md) |
 | Review the 1 December tenant read-path authorization continuation under issue #124 | [Tenant read-path authorization review](reports/2026-12-01-VirgoScorpio-Hub-Tenant-Read-Authorization-Review.md) |
 | Review the bounded private-library read authorization and storage-read boundary | [Library read authorization review](reports/2026-12-01-VirgoScorpio-Hub-Library-Read-Authorization-Review.md) |
-| Review the current 0.6.2 release decision, source-bound CI, open PRs and production blockers | [30 November 2026 release-gate and PR reconciliation report](reports/2026-11-30-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Reconciliation-Report.md) |
+| Review the current 0.6.2 release decision, exact-main CI, PR disposition and production blockers | [2 December 2026 release-gate and PR sweep report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Sweep-Report.md) |
+| Review the historical 30 November 2026 release-gate checkpoint | [30 November release-gate and PR reconciliation report](reports/2026-11-30-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Reconciliation-Report.md) |
 | Review the historical 0.6.2 gate and mainline CI snapshot as of 9 November | [0.6.2 Release Gate Report â€” 9 November 2026](reports/2026-11-09-VirgoScorpio-Hub-0.6.2-Release-Gate-Report.md) |
 | Review the current F1.20 merge and tenant-isolation pre-review continuation | [Tenant-Isolation and Release Continuation â€” 10 November 2026](reports/2026-11-10-TENANT-ISOLATION-PRE-REVIEW.md) |
 | Prepare the independent tenant/site assessment hand-off (preparation only; no assessment or engagement is authorized) | [Current assessment brief](assessors/TENANT-ISOLATION-ASSESSMENT-BRIEF.md), [engagement preparation](assessors/INDEPENDENT-REVIEWER-ENGAGEMENT.md), and [30 November hand-off refresh](reports/2026-11-30-VirgoScorpio-Hub-Tenant-Isolation-Assessor-Handoff-Refresh.md) |

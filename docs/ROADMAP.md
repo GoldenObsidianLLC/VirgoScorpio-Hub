@@ -1,4 +1,41 @@
-## Current development and release posture — 2 December 2026
+## Current development and release posture — 2 December 2026 (after F1.95 / PR #389 merge)
+
+- **Mainline:** `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Exact-main [workflow #1813 / run 46957513382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382) passed all 7/7 jobs: Node 22/24 each 1,177/1,177 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 250/250 with zero skips; 22/22 fresh/idempotent migrations; browser smoke; CodeQL; signed attestation; evidence consolidation.
+- **Formal readiness:** exact-main artifact [#15645948737](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645948737) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **PR sweep:** PR #366, docs PR #387 and F1.95 PR #389 are merged. The final open-PR sweep returned zero open PRs.
+- **F1.93/F1.94:** PR #384 / issue #383 and PR #386 / issue #385 are merged. Page inventory, detail and revision reads revalidate capability inside the same PostgreSQL transaction as the protected content query. The combined page-read barrier suite passed 8/8 assertions with zero skips.
+- **F1.95 / issue #388:** PR #389 merged at `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Custom content-type registry/list/detail reads revalidate the effective scope and execute protected reads on the same PostgreSQL transaction/queryable, reusing the established site-first helper. Pre-fix PostgreSQL revocation races were reproduced; post-fix hosted CI passed. Issue #388 is closed.
+- **Parent issue #124 remains open.** Continue source-anchored review of remaining tenant-scoped worker/service read paths. Require a concrete invariant and deterministic regression before opening a follow-on issue/PR; do not pre-create F1.96 or a generalized auth abstraction without evidence.
+- **Separate release obligations:** independent reviews #14/#25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL; resilience #24, operations #26, provider scope #13, governance/funding #32 and scanner follow-ups #234/#235/#277 remain open.
+- Package 0.6.2 remains private/unreleased. No SemVer bump, tag, package publication, deployment or production promotion is authorized.
+
+### Next engineering priorities
+
+1. Continue issue #124 with a bounded source review of tenant-scoped worker/service reads and cache/list/detail paths from the generated inventory. Reuse the existing site-first transaction-time authorization helper only where its semantics match; don't hold database locks across network or object-store operations.
+2. Reproduce any proposed gap with a deterministic preflight-to-read or cross-site regression before creating a new issue/PR.
+3. Keep independent reviews #14/#25 and human dependency/license review #23 separate from maintainer implementation. Progress #24, #26, #13, #32 and #234/#235/#277 under their respective owners.
+
+## Historical development and release posture — 2 December 2026 (after PR #387 merge; main 49bcc21a26baadd8554447c264b9b2fcf606a70c)
+
+
+- **Mainline:** `49bcc21a26baadd8554447c264b9b2fcf606a70c`. Exact-main [workflow #1810 / run 46948763431](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46948763431) passed 7/7 jobs: Node 22/24 each 1,173/1,173 Hub and 94/94 EnginEx; PostgreSQL/Memgraph 244/244 with zero skips; 22/22 fresh/idempotent migrations; browser smoke; CodeQL; signed attestation; evidence consolidation.
+- **Formal readiness:** exact-main artifact [#15643463319](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46948763431/artifacts/15643463319) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **PR sweep:** PR #366 and docs PR #387 are merged. PR #389 is the only open PR at this sweep. Its F1.95 functional CI passes, but required GHAS `CodeQL` check #143705749961 remains queued and blocks merge. Do not bypass the ruleset.
+- **F1.93/F1.94:** PR #384 / issue #383 and PR #386 / issue #385 are merged. Page inventory, detail and revision reads revalidate capability inside the same PostgreSQL transaction as the protected content query. The combined page-read barrier suite passed 8/8 assertions with zero skips.
+- **F1.95 / issue #388:** custom content-type registry/list/detail reads are revalidated in the same transaction as protected reads in PR #389. The pre-fix PostgreSQL race was reproduced; post-fix hosted tests pass. Treat this as a candidate only until the required GHAS check passes, the PR merges and exact-main evidence is produced.
+- **Parent issue #124 remains open.** Continue source-anchored review of remaining tenant-scoped read paths; create a follow-on issue only after a concrete invariant is reproducible. Generated inventories and green CI are not independent assurance.
+- **Separate release obligations:** independent reviews #14/#25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL; resilience #24, operations #26, provider scope #13, governance/funding #32 and scanner follow-ups #234/#235/#277 remain open.
+- Package 0.6.2 remains private/unreleased. No SemVer bump, tag, package publication, deployment or production promotion is authorized.
+
+### Next engineering priorities
+
+1. Resolve the required GHAS `CodeQL` status for PR #389 without weakening main rules or bypassing protection; then merge normally and regenerate exact-main CI, attestation and evidence consolidation.
+2. Continue issue #124 with a focused source review of remaining tenant-scoped read boundaries. Require a concrete preflight-to-read or cross-site invariant and deterministic regression before opening the next issue/PR.
+3. Reuse the existing site-first authorization helper, transaction-queryable propagation, explicit adapter capability markers and PostgreSQL barrier fixtures where semantics match.
+4. Keep #14/#25 and human dependency/license review #23 separate from maintainer implementation. Progress #24, #26, #13, #32 and #234/#235/#277 under the appropriate owners.
+
+## Historical development and release posture — 2 December 2026 (before PR #387 merge; main 79feaa7b944a6aa441e46c15b3b13ffa6c81d661)
+
 
 - **Mainline:** `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`. Exact-main [workflow #1799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859) passed all 7/7 jobs: Node 22/24 each 1,173/1,173 Hub and 94/94 EnginEx; PostgreSQL/Memgraph 244/244 with zero skips; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed attestations; evidence consolidation.
 - **Formal readiness:** canonical artifact [#15592079533](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859/artifacts/15592079533) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
