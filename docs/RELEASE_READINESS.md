@@ -1,15 +1,15 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (1 December 2026 America/Chicago; main cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725; exact-main run #46801506174; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; main ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426; exact-main run #46811574693; production NO-GO)
 
-## Current mainline after PR #373 — exact-main verification (1 December 2026 America/Chicago)
+## Current mainline after PR #375 — exact-main verification (2 December 2026 America/Chicago)
 
-Current GitHub main is `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`. Exact-main [workflow #46801506174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174) passed all 7/7 jobs, including Node.js 22.23.4 and 24.22.1, hosted PostgreSQL/Memgraph, browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and evidence consolidation.
+Current GitHub main is `ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426`. Exact-main [workflow #46811574693](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693) passed all 7/7 jobs, including Node.js 22.23.4 and 24.22.1, hosted PostgreSQL/Memgraph, browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and evidence consolidation.
 
-- **Node.js 22.23.4 / 24.22.1:** each passed 1,171/1,171 Hub tests and 94/94 EnginEx tests; both dependency-audit jobs passed.
+- **Node.js 22.23.4 / 24.22.1:** each passed 1,172/1,172 Hub tests and 94/94 EnginEx tests; full and production dependency-audit jobs both reported zero vulnerabilities.
 - **Hosted PostgreSQL/Memgraph:** 236/236 live integration tests passed with zero failures/skips; 22/22 fresh migrations applied and 22/22 idempotent re-entry checks passed.
 - **Supply-chain attestation:** exact lockfile/SBOM identity validation, SLSA provenance, signed SBOM attestation, signature verification and upload all passed. CycloneDX component inventories and dependency graphs matched across both Node runtimes.
-- **Canonical readiness:** [artifact #15565954498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174/artifacts/15565954498) is bound to this exact main revision. Its JSON SHA-256 is `9ee9b737b959cc6d7690ce83d947dd1677f17200b8a567a51fd10029583f1bd5`.
+- **Canonical readiness:** [artifact #15571656830](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693/artifacts/15571656830) is bound to this exact main revision. Its JSON SHA-256 is `6fa5f43d151fe79bfdd0e96ec95c8692f05b0c74506abfeedd8e47bdcd6e0cc4`.
 - **Formal result:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. The two PARTIAL gates are qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 skips); those skips are not hosted database failures or live production evidence.
-- **Dependency remediation:** PR #371 upgraded exact-pinned `ws` from `8.22.0` to `8.23.1`; PR #373 upgraded `fast-xml-parser` from `5.12.0` to `5.12.1` and `fast-xml-builder` to `1.3.2`. Mainline signed lockfile/SBOM verification passed. Dependabot alert #1 remains OPEN as of this snapshot; issue #372 remains open pending alert resolution. Issue #374 tracks a fail-closed audit-evidence parser compatibility improvement.
+- **Dependency and CI remediation:** PR #371 upgraded exact-pinned `ws` from `8.22.0` to `8.23.1`; PR #373 upgraded `fast-xml-parser` from `5.12.0` to `5.12.1` and `fast-xml-builder` to `1.3.2`; PR #375 closed issue #374 by adding npm 11 audit-summary compatibility and severity-preserving, fail-closed evidence parsing. Dependabot alert #1 reports `fixed` (2026-12-02T03:40:48Z); issue #372 is CLOSED after verifying the patched mainline lockfile and exact-main evidence.
 - **Remaining gates:** #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32 and #234/#235/#277 remain separate obligations. Issue #124 remains OPEN; this maintainer-led work is not independent assurance or exhaustive tenant-isolation coverage.
 
 Package `virgoscorpio-hub@0.6.2` remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.

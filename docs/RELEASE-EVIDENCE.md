@@ -1,6 +1,41 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest exact-main evidence — PR #373 transitive XML dependency remediation (1 December 2026 America/Chicago)
+## Latest exact-main evidence — PR #375 npm audit evidence compatibility (2 December 2026 America/Chicago)
+
+Current GitHub main is `ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426`, merged through CI hardening PR #375, which closes issue #374. Exact-main [workflow #46811574693](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693) completed successfully with all 7/7 jobs passing: Node.js 22.23.4 and 24.22.1 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and exact-source evidence consolidation.
+
+### Exact-source validation
+
+| Area | Result |
+|---|---|
+| Hub unit/security tests — Node.js 22.23.4 | 1,172/1,172; zero failures/skips |
+| Hub unit/security tests — Node.js 24.22.1 | 1,172/1,172; zero failures/skips |
+| EnginEx tests — Node.js 22.23.4 and 24.22.1 | 94/94 per runtime; zero failures/skips |
+| Dependency audit | Full and production-only npm audits reported zero vulnerabilities on both supported Node runtimes |
+| Hosted PostgreSQL/Memgraph | 236/236 live integration tests; zero failures/skips |
+| Fresh PostgreSQL migrations | 22/22 applied |
+| Idempotent migration re-entry | 22/22 skipped as expected |
+| Browser editor/accessibility smoke | PASS |
+| CodeQL security analysis | PASS |
+| Signed supply-chain attestation | PASS; lockfile/SBOM identity verified, SLSA provenance generated and verified, signed SBOM attestation uploaded |
+| Candidate evidence consolidation | PASS; exact source/run/attempt identities and producer checksums verified |
+
+PR #375 changes CI evidence parsing and reporting only. The validator accepts legacy npm audit vulnerability-count footers and npm 11 human-readable severity summaries, reconciles totals, preserves all severity counts, and continues to block high/critical findings. The full and production-only reports are validated independently. No dependency, application runtime, API, schema, migration or SemVer change was introduced. Dependabot alert #1 for GHSA-7cfw-w2rf-f3jc now reports `fixed` (2026-12-02T03:40:48Z); issue #372 was closed after confirming the patched mainline lockfile and exact-main evidence.
+
+### Canonical readiness and immutable evidence pointers
+
+- **Canonical readiness archive:** [artifact #15571656830](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693/artifacts/15571656830), bound to source `ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426`.
+- **Readiness JSON SHA-256:** `6fa5f43d151fe79bfdd0e96ec95c8692f05b0c74506abfeedd8e47bdcd6e0cc4`.
+- **Readiness Markdown SHA-256:** `a3a69518d6f00bfce70500d836673d80e3fb6c6d6560fa4b301f8201ec070ca9`.
+- **Signed supply-chain attestations:** [artifact #15572110396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693/artifacts/15572110396).
+- **Live database producer evidence:** [artifact #15571961084](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693/artifacts/15571961084); exact source SHA `ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426`.
+- **Committed package-lock.json SHA-256:** `2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4`.
+
+The canonical readiness record reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, sets `readyForProduction=false`, and remains `NOT_PRODUCTION_CERTIFIED` / **NO-GO**. The two PARTIAL items are qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 skips); the distinct hosted database producer passed 236/236. The 14 MISSING_EVIDENCE items remain independent tenant review, identity/provider live acceptance, ClamAV corpus, cloud provider least-privilege evidence, Stripe lifecycle, browser/WCAG acceptance, commerce/community parity, plugin/container isolation, qualified dependency/SBOM/CodeQL review, resilience/restore, independent security assessment, operations/release approval, and production OTLP/governance/ownership evidence.
+
+Independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; qualified human dependency/license review #23 remains OPEN / PARTIAL. Product/provider scope #13, load/fault/backup/restore #24, operations/release approval #26, governance/funding #32, scanner mapping #234/#235/#277, and maintainer-led tenant-isolation parent #124 remain separate obligations. Signed attestations and passing CI do not replace those gates.
+
+## Historical exact-main evidence — PR #373 transitive XML dependency remediation (1 December 2026 America/Chicago; superseded by PR #375)
 
 Current GitHub main is `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`, merged through PR #373. Exact-main [workflow #46801506174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174) completed successfully with all 7/7 jobs passing: Node.js 22.23.4 and 24.22.1 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and exact-source evidence consolidation.
 
