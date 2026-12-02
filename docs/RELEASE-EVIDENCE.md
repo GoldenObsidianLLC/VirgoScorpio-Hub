@@ -1,8 +1,8 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest exact-main evidence — PR #375 npm audit evidence compatibility (2 December 2026 America/Chicago)
+## Latest verified application/runtime evidence baseline — after docs-only PR #376 (2 December 2026 America/Chicago)
 
-Current GitHub main is `ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426`, merged through CI hardening PR #375, which closes issue #374. Exact-main [workflow #46811574693](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693) completed successfully with all 7/7 jobs passing: Node.js 22.23.4 and 24.22.1 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and exact-source evidence consolidation.
+The latest full application/runtime evidence is bound to main source `ad0553a15c48d51ce9974ba6e78102af7e91186f`. Exact-main [workflow #46813838798](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46813838798) completed successfully with all 7/7 jobs passing: Node.js 22.23.4 and 24.22.1 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and exact-source evidence consolidation. PR #376 was documentation-only; the diff from the PR #375 merge baseline contains only Markdown files and does not alter application/runtime, dependencies, lockfile, API, schema or migrations. This evidence therefore remains applicable to the same software baseline.
 
 ### Exact-source validation
 
@@ -20,16 +20,16 @@ Current GitHub main is `ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426`, merged throug
 | Signed supply-chain attestation | PASS; lockfile/SBOM identity verified, SLSA provenance generated and verified, signed SBOM attestation uploaded |
 | Candidate evidence consolidation | PASS; exact source/run/attempt identities and producer checksums verified |
 
-PR #375 changes CI evidence parsing and reporting only. The validator accepts legacy npm audit vulnerability-count footers and npm 11 human-readable severity summaries, reconciles totals, preserves all severity counts, and continues to block high/critical findings. The full and production-only reports are validated independently. No dependency, application runtime, API, schema, migration or SemVer change was introduced. Dependabot alert #1 for GHSA-7cfw-w2rf-f3jc now reports `fixed` (2026-12-02T03:40:48Z); issue #372 was closed after confirming the patched mainline lockfile and exact-main evidence.
+PR #375 changes CI evidence parsing and reporting only. The validator accepts legacy npm audit vulnerability-count footers and npm 11 human-readable severity summaries, reconciles totals, preserves all severity counts, and continues to block high/critical findings. The full and production-only reports are validated independently. PR #376 subsequently changed documentation only; no dependency, application runtime, API, schema, migration or SemVer change was introduced.
 
 ### Canonical readiness and immutable evidence pointers
 
-- **Canonical readiness archive:** [artifact #15571656830](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693/artifacts/15571656830), bound to source `ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426`.
-- **Readiness JSON SHA-256:** `6fa5f43d151fe79bfdd0e96ec95c8692f05b0c74506abfeedd8e47bdcd6e0cc4`.
-- **Readiness Markdown SHA-256:** `a3a69518d6f00bfce70500d836673d80e3fb6c6d6560fa4b301f8201ec070ca9`.
-- **Signed supply-chain attestations:** [artifact #15572110396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693/artifacts/15572110396).
-- **Live database producer evidence:** [artifact #15571961084](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46811574693/artifacts/15571961084); exact source SHA `ce7b53c4f7438d24c2ba4b21dc6f9a3adae9e426`.
-- **Committed package-lock.json SHA-256:** `2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4`.
+- **Canonical readiness archive:** [artifact #15573215103](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46813838798/artifacts/15573215103), bound to source `ad0553a15c48d51ce9974ba6e78102af7e91186f`.
+- **Readiness JSON SHA-256:** `1fe1eabaf9d1667a01ace2a648df667aa71357396e9e20c9a621f8b610d92aa1`.
+- **Readiness Markdown SHA-256:** `1beef2a896fcdf9b801a07352355d2dbd71c925786f07b9103e1839b55963e0c`.
+- **Signed supply-chain attestations:** [artifact #15572396295](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46813838798/artifacts/15572396295).
+- **Live database producer evidence:** [artifact #15571324940](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46813838798/artifacts/15571324940); exact source SHA `ad0553a15c48d51ce9974ba6e78102af7e91186f`.
+- **Committed package-lock.json SHA-256:** `af43ca71f30a842338f61e4e76408d6ef4e25122ce7198bf4a3592a90d0a7bd0`.
 
 The canonical readiness record reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, sets `readyForProduction=false`, and remains `NOT_PRODUCTION_CERTIFIED` / **NO-GO**. The two PARTIAL items are qualified human dependency/license review and service-less integration diagnostics (1 pass / 58 skips); the distinct hosted database producer passed 236/236. The 14 MISSING_EVIDENCE items remain independent tenant review, identity/provider live acceptance, ClamAV corpus, cloud provider least-privilege evidence, Stripe lifecycle, browser/WCAG acceptance, commerce/community parity, plugin/container isolation, qualified dependency/SBOM/CodeQL review, resilience/restore, independent security assessment, operations/release approval, and production OTLP/governance/ownership evidence.
 
