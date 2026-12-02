@@ -2,7 +2,13 @@
 
 All notable project-level changes should be recorded here. This changelog does not imply that every listed item has been released or production-certified; CI and release-readiness evidence remain separate.
 
-### Dependency security remediation candidate — `ws` GHSA-37g9-w4hg-h9qr / CVE-2026-140009 (1 December 2026)
+### Dependency security remediation candidate — `fast-xml-parser` GHSA-7cfw-w2rf-f3jc / CVE-2026-141469 (1 December 2026)
+
+The transitive runtime lockfile resolution for `fast-xml-parser` is updated from `5.12.0` to the first patched release `5.12.1`. The affected dependency is reached through the existing `@azure/core-xml@1.6.0` and `@google-cloud/storage@8.4.0` dependency paths; no new root dependency or broad override is introduced. The patched parser requires `fast-xml-builder@^1.3.2`, so the lockfile advances that direct transitive child from `1.3.1` to `1.3.2`; the remaining graph is unchanged. A focused lockfile regression checks every `fast-xml-parser` resolution against the `>=5.12.1` security floor.
+
+Local validation on Windows / Node.js `26.12.1`, using the repository-pinned npm CLI `11.19.1` for install and audits: clean `npm ci --ignore-scripts`, `npm audit --audit-level=moderate`, and `npm audit --omit=dev --audit-level=moderate` all completed with zero vulnerabilities; `scripts/verify.js` passed (241 required paths and 323 JavaScript files syntax-checked); the focused lockfile regression passed (1/1); the full unit/security suite passed 1,168 tests with 0 failures and 3 platform-conditional skips. CycloneDX 1.5 SBOM generation completed (200 components / 201 dependency records, 0 components without an identified license); the generator reports npm `11.20.0` internally, so pinned-toolchain SBOM reproducibility and signed provenance/attestation remain for hosted CI. Hosted Node.js 22/24 CI, database/browser/CodeQL checks, and revision-bound supply-chain attestations remain pending for this candidate.
+
+No API, schema, migration, runtime-code, or package-version/SemVer change is included. Qualified human dependency/license review #23 remains a separate release gate. This entry is not a release or production certification.
 
 The direct, exact-pinned runtime dependency `ws` is updated from `8.22.0` to `8.23.1` to address the high-severity WebSocket automatic-PONG memory-exhaustion advisory (affected range `>=8.0.0 <8.23.0`; first fixed 8.x release `8.23.0`). The lockfile records the exact `8.23.1` tarball and integrity. The dependency graph contains only the one direct `ws` copy. No force upgrade, advisory suppression, broad override, API/schema/migration change, or package-version change is included.
 
