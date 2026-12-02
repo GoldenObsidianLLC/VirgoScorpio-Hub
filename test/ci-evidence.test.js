@@ -474,6 +474,71 @@ test('consolidates all successful producers but never marks production certified
   );
 });
 
+test('accepts npm 11 moderate-only audit reports and retains severity counts in CI evidence', t => {
+  const updateAuditEvidence = (artifactRoot, job, filename, content) => {
+    const directory = path.join(artifactRoot, job.artifactName);
+    const relativePath = 'files/artifacts/evidence/' + filename;
+    const evidencePath = path.join(directory, ...relativePath.split('/'));
+    fs.writeFileSync(evidencePath, content);
+    const manifestPath = path.join(directory, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const artifact = manifest.artifacts.find(item => item.path === relativePath);
+    assert.ok(artifact, 'audit evidence is checksum-bound by its manifest');
+    artifact.sizeBytes = Buffer.byteLength(content);
+    artifact.sha256 = crypto.createHash('sha256').update(content).digest('hex');
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  };
+  const moderateReport = [
+    '# npm audit report', '',
+    'fast-xml-parser <=5.12.0',
+    'Severity: moderate',
+    'advisory detail',
+    '1 moderate severity vulnerability', '',
+    'To address all issues, run:',
+    '  npm audit fix',
+    '',
+  ].join('\n');
+  const { artifactRoot, jobApi, runApi } = createFixtures(t);
+  const nodeJobs = JOBS.filter(job => job.key.startsWith('node-'));
+  for (const job of nodeJobs) {
+    updateAuditEvidence(artifactRoot, job, 'npm-audit-all.log', moderateReport);
+    updateAuditEvidence(artifactRoot, job, 'npm-audit.log', moderateReport);
+  }
+
+  const report = evaluateCiEvidence({ artifactRoot, expected, run: runApi, jobs: jobApi });
+  assert.equal(report.ciStatus, 'PASS', JSON.stringify(report.jobs, null, 2));
+  for (const config of nodeJobs) {
+    const job = report.jobs.find(item => item.key === config.key);
+    assert.equal(job.status, 'PASS', job.errors.join('; '));
+    assert.equal(job.dependencyAudit.full.moderate, 1);
+    assert.equal(job.dependencyAudit.production.moderate, 1);
+    assert.equal(job.dependencyAudit.full.high, 0);
+    assert.equal(job.dependencyAudit.production.critical, 0);
+  }
+  const markdown = renderMarkdown(report);
+  assert.ok(markdown.includes('| Runtime | Scope | Total | Info | Low | Moderate | High | Critical |'));
+  assert.ok(markdown.includes('| v22.23.4 | full | 1 | 0 | 0 | 1 | 0 | 0 |'));
+  assert.ok(markdown.includes('| v24.22.1 | production | 1 | 0 | 0 | 1 | 0 | 0 |'));
+
+  const highFixture = createFixtures(t);
+  const node22 = JOBS.find(job => job.key === 'node-22.23.4');
+  updateAuditEvidence(
+    highFixture.artifactRoot,
+    node22,
+    'npm-audit-all.log',
+    moderateReport.replace('1 moderate severity vulnerability', '1 high severity vulnerability'),
+  );
+  const blocked = evaluateCiEvidence({
+    artifactRoot: highFixture.artifactRoot,
+    expected,
+    run: highFixture.runApi,
+    jobs: highFixture.jobApi,
+  });
+  const blockedNode22 = blocked.jobs.find(item => item.key === node22.key);
+  assert.equal(blockedNode22.status, 'BLOCKED');
+  assert.ok(blockedNode22.errors.some(error => error.includes('high/critical findings')));
+});
+
 test('rejects Node.js producer SBOMs generated with an unpinned npm CLI', t => {
   const { artifactRoot, jobApi, runApi } = createFixtures(t, { npmVersion: '10.9.9' });
   const report = evaluateCiEvidence({ artifactRoot, expected, run: runApi, jobs: jobApi });

@@ -2,9 +2,17 @@
 
 All notable project-level changes should be recorded here. This changelog does not imply that every listed item has been released or production-certified; CI and release-readiness evidence remain separate.
 
-### Brand identity and documentation assets candidate — PR #369 (1 December 2026)
+### CI audit evidence compatibility candidate — issue #374 (2 December 2026)
 
-Integrate the approved VirgoScorpio Hub brand package: canonical SVG and transparent PNG marks plus a white-background README derivative under `assets/brand/`. Document asset paths, SHA-256 integrity, rendering/display guidance, and the distinction between source/software licensing and brand/trademark identity in `docs/BRAND-ASSETS.md`; surface the mark in the README and documentation index; and align `COPYRIGHT`, `NOTICE.md`, and `TRADEMARKS.md`. This is a documentation and static-asset change only; it does not change application runtime behavior, dependencies, schema, migrations, API contracts, or the package version. The brand-integrity checks and documentation references are validated separately from production-readiness evidence. This entry is a candidate until PR #369 merges.
+The CI evidence validator now recognizes both npm audit summary forms: the legacy found-N-vulnerabilities footer and npm 11 human-readable severity summaries. It validates the full and production-only audit logs independently, reconciles severity counts, continues to block any high/critical finding, and rejects missing, incomplete, duplicate, inconsistent, or unrecognized summaries. The consolidated Markdown evidence report retains total, info, low, moderate, high, and critical counts for each Node.js runtime and audit scope.
+
+Focused parser and release-readiness validation tests pass (12/12); scripts/verify.js passes (241 required paths and 323 JavaScript files syntax-checked); the full local unit/security suite passes 1,169 tests (1,172 total) with 0 failures and 3 platform-conditional skips on Windows / Node.js 26.12.1. The exact npm 11.19.1 moderate-only report captured in the issue evidence is represented in CI aggregation regression coverage. Hosted Node.js 22.23.4/24.22.1 PR validation and post-merge exact-main evidence remain pending.
+
+This is CI/release-evidence tooling only: no dependency, application runtime, API, schema, migration, or package-version/SemVer change is included. It does not change audit thresholds, suppress advisories, or imply release or production certification.
+
+### Brand identity and documentation assets — PR #369 merged (1 December 2026)
+
+Integrate the approved VirgoScorpio Hub brand package: canonical SVG and transparent PNG marks plus a white-background README derivative under `assets/brand/`. Document asset paths, SHA-256 integrity, rendering/display guidance, and the distinction between source/software licensing and brand/trademark identity in `docs/BRAND-ASSETS.md`; surface the mark in the README and documentation index; and align `COPYRIGHT`, `NOTICE.md`, and `TRADEMARKS.md`. This is a documentation and static-asset change only; it does not change application runtime behavior, dependencies, schema, migrations, API contracts, or the package version. The brand-integrity checks and documentation references are validated separately from production-readiness evidence. PR #369 is merged; this static-asset change does not certify production readiness.
 
 ### Dependency security remediation — `fast-xml-parser` GHSA-7cfw-w2rf-f3jc / CVE-2026-141469 (PR #373 merged; 1 December 2026)
 

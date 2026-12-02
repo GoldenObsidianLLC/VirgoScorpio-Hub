@@ -8,7 +8,7 @@ const { PRODUCT_VERSION } = require('../packages/domain/src/version');
 const { renderReleaseReadinessMarkdown } = require('./release-readiness-report');
 const { REQUIRED_EVIDENCE_GATE_IDS } = require('./release-readiness-gates');
 const {
-  hasNoHighAuditFindings,
+  parseNpmAuditSummary,
   hasSuccessfulPlaywrightSummary,
   isFreshMigrationEvidence,
   parseTapSummary,
@@ -429,6 +429,7 @@ function validateJobEvidence(jobConfig, directory, expected, apiJob) {
   }
 
   let serviceLessIntegration = null;
+  let dependencyAudit = null;
   if (errors.length === 0) {
     try {
       if (jobConfig.key.startsWith('node-')) {
@@ -487,9 +488,14 @@ function validateJobEvidence(jobConfig, directory, expected, apiJob) {
         if (packageLock.name !== 'virgoscorpio-hub' || packageLock.version !== PRODUCT_VERSION || packageLock.lockfileVersion !== 3) {
           errors.push('Dependency lockfile identity/version/format does not match this release.');
         }
+        dependencyAudit = {};
         for (const file of ['npm-audit-all.log', 'npm-audit.log']) {
+          const scope = file === 'npm-audit-all.log' ? 'full' : 'production';
           const auditOutput = readEvidenceFile(directory, 'artifacts/evidence/' + file).toString('utf8');
-          if (!hasNoHighAuditFindings(auditOutput)) errors.push('Dependency audit output is missing a valid summary or contains high/critical findings: ' + file + '.');
+          const summary = parseNpmAuditSummary(auditOutput);
+          dependencyAudit[scope] = summary;
+          if (!summary) errors.push('Dependency audit output is missing a complete, recognized summary: ' + file + '.');
+          else if (summary.high > 0 || summary.critical > 0) errors.push('Dependency audit contains high/critical findings: ' + file + '.');
         }
         const purl = sbom.metadata?.component?.purl;
         if (purl !== `pkg:npm/virgoscorpio-hub@${PRODUCT_VERSION}`) errors.push('SBOM package identity is missing or does not match VirgoScorpio Hub.');
@@ -538,6 +544,7 @@ function validateJobEvidence(jobConfig, directory, expected, apiJob) {
     artifactCount: validation.artifacts.length,
     artifacts: validation.artifacts,
     serviceLessIntegration,
+    dependencyAudit,
     errors,
   };
 }
@@ -889,7 +896,7 @@ function renderMarkdown(report) {
     .replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/\`/g, '&#96;');
+    .replace(/[\u0060]/g, '&#96;');
   const rows = report.checks.map(check =>
     '| ' + cell(check.id) + ' | **' + cell(check.status) + '** | ' + cell(check.details) + ' |'
   ).join('\n');
@@ -897,6 +904,15 @@ function renderMarkdown(report) {
     '| ' + cell(job.jobName) + ' | **' + cell(job.status) + '** | ' + cell(job.artifactCount) + ' | ' +
     cell([job.serviceLessIntegration?.details, job.errors.join(' '), job.errors.length ? '' : 'Evidence verified.'].filter(Boolean).join(' ')) + ' |'
   ).join('\n');
+  const auditRows = report.jobs.flatMap(job => {
+    if (!job.dependencyAudit) return [];
+    return Object.entries(job.dependencyAudit).map(([scope, summary]) => {
+      if (!summary) return '| ' + cell(job.runtime) + ' | ' + cell(scope) + ' | UNPARSEABLE | — | — | — | — | — |';
+      return '| ' + cell(job.runtime) + ' | ' + cell(scope) + ' | ' + cell(summary.total) + ' | ' +
+        cell(summary.info) + ' | ' + cell(summary.low) + ' | ' + cell(summary.moderate) + ' | ' +
+        cell(summary.high) + ' | ' + cell(summary.critical) + ' |';
+    });
+  });
   return [
     '# VirgoScorpio Hub CI Evidence Summary',
     '',
@@ -924,6 +940,12 @@ function renderMarkdown(report) {
     '|---|---|---:|---|',
     jobRows,
     '',
+    '## Dependency audit summaries',
+    '',
+    '| Runtime | Scope | Total | Info | Low | Moderate | High | Critical |',
+    '|---|---|---:|---:|---:|---:|---:|---:|',
+    ...(auditRows.length ? auditRows : ['| — | — | — | — | — | — | — | — |']),
+    '',
     '## Checksum-verified artifacts',
     '',
     '| Producer | Path | Bytes | SHA-256 |',
@@ -936,7 +958,6 @@ function renderMarkdown(report) {
     '',
   ].join('\n');
 }
-
 async function githubJson(url, token) {
   const response = await fetch(url, {
     headers: {
