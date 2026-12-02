@@ -1,10 +1,33 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; main 8f7b89cf62621440050d3b01f69915e73090136b; exact-main run #46834908000; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; main 79feaa7b944a6aa441e46c15b3b13ffa6c81d661; production NO-GO)
 
-## Current mainline and F1.93 candidate status — 2 December 2026
+## Current mainline and merged page-read authorization work
 
-Exact-main [workflow #1788](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46834908000) passed 7/7 jobs on mainline 8f7b89cf62621440050d3b01f69915e73090136b: Node 22/24, hosted PostgreSQL/Memgraph 236/236 with zero skips, 22/22 fresh and idempotent migrations, browser smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. Canonical readiness artifact #15582007772 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED / NO-GO.
+Mainline [`79feaa7b944a6aa441e46c15b3b13ffa6c81d661`](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/commit/79feaa7b944a6aa441e46c15b3b13ffa6c81d661) includes F1.93 / PR #384 and F1.94 / PR #386. Exact-main [workflow #1799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859) passed all 7/7 jobs:
+- Node.js 22.23.4 and 24.22.1 each passed 1,173/1,173 Hub tests and 94/94 EnginEx tests, with zero failures/skips.
+- Hosted PostgreSQL/Memgraph passed 244/244 tests across 40 serialized files, with zero skips.
+- Fresh migrations passed 22/22; idempotent re-entry passed 22/22.
+- The page-read authorization barrier group passed 8/8 test assertions, including all four F1.94 page detail/revision controls.
+- Browser smoke, CodeQL, signed lockfile/SBOM attestations and exact-source evidence consolidation passed.
 
-F1.93 is tracked by issue #383 and PR #384, open for review under parent #124. The pre-fix race was reproduced in #1789. Workflow #1790 found a stale generated source anchor, corrected in 45f6ca9. F1.93 hosted exact-head workflows #1791/#1792 passed Node 22/24, browser smoke and CodeQL, but both timed out in the PostgreSQL/Memgraph integration runner while executing the new page-inventory integration file. Captured output confirms the page-list revocation subtest passed; complete drafts/own-only results were not produced. The own-only test was accidentally nested inside the drafts callback and has now been corrected as a sibling subtest. A fresh exact-head hosted run remains required. See [full 0.6.2 release-gate and F1.93 development report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-Development-Report.md).
+The canonical readiness archive [#15592079533](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859/artifacts/15592079533) is source-bound to the main SHA above. It reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO.
+
+### F1.93 — page inventory reads
+
+PR [#384](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/384) and issue [#383](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/383) are merged/completed. `GET /api/v1/pages` and `GET /api/v1/pages/drafts` revalidate effective content-read scope inside the PostgreSQL transaction used by the protected SELECT. The implementation reuses `getContentReadScopeInTransaction`, preserves full `content:read` versus author-scoped `content:read:own`, and passes the transaction queryable into `listContent`.
+
+### F1.94 — page detail and revision reads
+
+PR [#386](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/386) and issue [#385](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/385) are merged/completed. `GET /api/v1/pages/:id` and `GET /api/v1/pages/:id/revisions` now recheck effective scope and read content/revision metadata through the same PostgreSQL transaction/queryable. The native PostgreSQL store exposes an internal transaction-queryable capability marker; injected stores retain their existing fallback. `getById` and `listRevisions` preserve pool-backed defaults for all existing callers.
+
+The exact-head candidate workflows [#1797](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46859421205) and [#1798](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46859494443) passed their applicable functional jobs. Their branch-only attestations were skipped by design; mainline run #1799 completed the signed attestations. The [combined F1.93/F1.94 post-merge report](reports/2026-12-02-VirgoScorpio-Hub-F1.93-F1.94-Page-Read-Authorization-Post-Merge-Report.md) contains the finding, source-bound validation and compatibility details.
+
+## Current formal release-gate disposition
+
+The two PARTIAL gates are (1) human dependency/lockfile/license review under issue #23 and (2) the service-less integration snapshot, whose intentional skips are not production evidence. The separate hosted PostgreSQL/Memgraph producer passed 244/244 with zero skips.
+
+Fourteen evidence gates remain MISSING_EVIDENCE: independent tenant/site review (#14), identity-provider E2E, live ClamAV corpus, live cloud providers, Stripe live lifecycle, formal browser/WCAG acceptance, commerce parity, community parity, plugin-container isolation, human dependency/SBOM/security review (#23), load/backup/restore (#24), independent platform security assessment (#25), operations/release-owner approval (#26), and production observability.
+
+Independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. Provider scope #13, resilience #24, operations #26, governance/funding #32 and scanner work #234/#235/#277 remain separate obligations. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
 
 ## Historical mainline after PR #367 — exact-main verification (1 December 2026 America/Chicago)
 

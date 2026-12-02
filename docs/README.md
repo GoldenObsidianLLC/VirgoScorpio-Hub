@@ -2,11 +2,12 @@
 
 ## Current mainline and development status — 2 December 2026
 
-- Current exact main: 8f7b89cf62621440050d3b01f69915e73090136b; workflow #1788 passed 7/7 jobs.
-- Live verification: Node 22/24; hosted PostgreSQL/Memgraph 236/236 with zero skips; 22/22 fresh/idempotent migrations; browser smoke; CodeQL; signed lockfile/SBOM attestation.
-- Formal readiness: artifact #15582007772 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; NOT_PRODUCTION_CERTIFIED / NO-GO.
-- F1.93: transaction-bound page-inventory authorization in PR #384, issue #383, under parent #124. Pre-fix race reproduced in #1789; source anchor corrected in 45f6ca9. F1.93 hosted exact-head workflows #1791/#1792 passed Node 22/24, browser smoke and CodeQL, but both timed out in the PostgreSQL/Memgraph integration runner while executing the new page-inventory integration file. Captured output confirms the page-list revocation subtest passed; complete drafts/own-only results were not produced. The own-only test was accidentally nested inside the drafts callback and has now been corrected as a sibling subtest. A fresh exact-head hosted run remains required.
-- Package 0.6.2 stays private/unreleased. No SemVer increment, tag, publication, deployment or production promotion. See [full 0.6.2 release-gate and F1.93 development report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-Development-Report.md).
+- **Current exact main:** `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`; exact-main workflow [#1799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859) passed 7/7 jobs.
+- **Live verification:** Node 22/24 each passed 1,173/1,173 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 244/244 with zero skips; 22/22 fresh/idempotent migrations; browser smoke; CodeQL; signed attestations; evidence consolidation.
+- **Formal readiness:** artifact [#15592079533](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859/artifacts/15592079533) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **F1.93/F1.94:** PR #384 / issue #383 and PR #386 / issue #385 are merged. Page inventory, detail and revision reads revalidate capability inside the same PostgreSQL transaction as the protected content query. The combined barrier suite passed 8/8 assertions with zero skips. See the [post-merge report](reports/2026-12-02-VirgoScorpio-Hub-F1.93-F1.94-Page-Read-Authorization-Post-Merge-Report.md).
+- **Parent and independent assurance:** #124 remains open; independent tenant review #14 and platform review #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL.
+- Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
 
 ## Historical mainline and issue #124 continuation — 1 December 2026 America/Chicago (PR #367 merged)
 
