@@ -5,7 +5,7 @@ const { waitForDatabaseWriteLock } = require('./postgres-locks');
 
 async function assertCapabilityRevocationBlocksRead({
   pool, base, siteId, userId, roleId, headers, path, capability,
-  responseField, authorizeCallOrdinal = 1, setAuthorizeSiteInterceptor,
+  responseField, authorizeCallOrdinal = 1, requestInit = {}, setAuthorizeSiteInterceptor,
 }) {
   const roleSnapshot = await pool.query(
     'SELECT capabilities FROM roles WHERE id=$1',
@@ -34,7 +34,7 @@ async function assertCapabilityRevocationBlocksRead({
   });
 
   try {
-    requestPromise = fetch(base + path, { headers })
+    requestPromise = fetch(base + path, { ...requestInit, headers })
       .then(async response => ({ status: response.status, payload: await response.json() }));
     const preflightObserved = await Promise.race([
       preflight.then(() => true),
