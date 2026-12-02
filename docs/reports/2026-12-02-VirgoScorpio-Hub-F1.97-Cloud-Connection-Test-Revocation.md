@@ -2,13 +2,14 @@
 
 **Assessment date:** 2 December 2026 (America/Chicago)
 **Tracking issue:** [#395 — Revalidate `cloud:manage` before cloud provider health probes](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/395)
+**Open implementation PR:** [#396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) · candidate head `f47529a7be9c05b0deab97bd417c85b7bca4f872`
 **Parent:** [#124 — Maintainer-led tenant-isolation hardening](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 **Current mainline documentation commit:** `cf0caeac23b1a0b9d3351f3c4e2fa381c22d94b5` (documentation-only PR #394)
 **Latest verified runtime-bearing mainline:** `44b6521073559211bd4398b7eeb49fc0225d4734`
 **Candidate branch:** `security/f1-97-cloud-connection-test-revocation-2026-12-02`
 **Release disposition:** **NO-GO — NOT_PRODUCTION_CERTIFIED**
 
-> This report distinguishes the pre-fix hosted characterization from the local implementation candidate. The pre-fix workflow is evidence that the race reproduces; it is not evidence that the candidate fix has passed hosted CI. The post-fix branch workflow, hosted PostgreSQL barrier, required GHAS check and exact-source evidence consolidation remain release-critical validation before merge.
+> This report distinguishes the pre-fix hosted characterization from the post-fix candidate in open PR [#396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396). Candidate head is `f47529a7be9c05b0deab97bd417c85b7bca4f872`. The pre-fix workflow is evidence that the race reproduces; it is not evidence that the candidate fix has passed hosted CI. Exact-head post-fix checks, the hosted PostgreSQL barrier, separate required GHAS status and evidence consolidation remain release-critical validation before merge.
 
 ## 1. Finding
 
@@ -75,14 +76,15 @@ This local workstation did not have the hosted PostgreSQL integration environmen
 
 The full local unit suite initially caught a stale generated inventory after the source-line shifts. The generator was rerun to refresh both JSON inventory and Markdown map. The rerun passed **1,177 / 1,180 tests, zero failures and three platform-conditional skips**; the inventory freshness test passed.
 
-## 6. Required post-fix acceptance before merge
+## 6. Hosted exact-head acceptance and merge gates
 
-- Full Node 22.23.4 and Node 24.22.1 unit/security/dependency suites pass.
-- Hosted PostgreSQL/Memgraph workflow runs the updated tenant cloud-connection integration test with zero skips and proves the post-fix barrier and positive control.
-- Browser smoke, CodeQL, signed lockfile/SBOM attestation, candidate evidence consolidation and the separate required GHAS CodeQL status pass against the exact candidate head.
+- Node 22.23.4 and Node 24.22.1 unit/security/dependency jobs: PASS on push workflow #1830 and PR workflow #1831, both bound to runtime candidate commit `f47529a7be9c05b0deab97bd417c85b7bca4f872`.
+- Hosted PostgreSQL/Memgraph integration: PASS; 253 tests across 42 serialized files, zero failures and zero skips. The updated `tenant-cloud-connection-isolation.integration.test.js` ran; `cloud connection collection and provider test reads serialize against cloud:manage revocation` reported `ok 1`.
+- Browser editor/accessibility smoke: PASS. CodeQL workflow analysis and separate GitHub Advanced Security CodeQL check #143853100998: PASS. Candidate evidence consolidation: PASS. The signed lockfile/SBOM attestation job was skipped on feature-branch workflows and is not counted as a pass; the merge-triggered mainline workflow must attest the merged source.
 - Generated inventory freshness check passes.
 - No unexpected changes to public API, database schema/migrations, dependencies, lockfile or package version.
-- PR is reviewed and merged normally; no ruleset, branch protection, GHAS or evidence-validation bypass.
+- Open PR: [#396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) for issue #395. Push workflow [#1830 / run 46989470715](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46989470715) and PR workflow [#1831 / run 46989556874](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46989556874) both completed successfully. The documentation-only reconciliation now being added to the PR will create a new head and require its own checks; no formal review submission has been recorded yet.
+- PR must be reviewed and merged normally; no ruleset, branch protection, GHAS or evidence-validation bypass.
 
 ## 7. Scope and release boundary
 
