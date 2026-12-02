@@ -164,4 +164,72 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
       setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
     });
   });
+  await t.test('page detail read shares its capability transaction with the content query', async () => {
+    const path = '/api/v1/pages/' + actorPage.id;
+    const positive = await fetch(base + path, { headers });
+    assert.equal(positive.status, 200);
+    assert.equal((await positive.json()).content.id, actorPage.id);
+    await assertCapabilityRevocationBlocksRead({
+      pool, base, siteId, userId: actor.id, roleId, headers, path,
+      capability: 'content:read', responseField: 'content',
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+  });
+
+  await t.test('content:read:own page detail is denied after a concurrent revocation', async () => {
+    const ownSession = await identity.login({
+      email: ownActor.email, password, ip: '127.0.0.1',
+      userAgent: 'tenant-page-detail-own-read-authorization-test',
+    });
+    const ownHeaders = {
+      authorization: 'Bearer ' + ownSession.token,
+      'x-virgoscorpio-hub-site-id': siteId,
+    };
+    const path = '/api/v1/pages/' + ownActorPage.id;
+    const positive = await fetch(base + path, { headers: ownHeaders });
+    assert.equal(positive.status, 200);
+    assert.equal((await positive.json()).content.id, ownActorPage.id);
+    await assertCapabilityRevocationBlocksRead({
+      pool, base, siteId, userId: ownActor.id, roleId: ownRoleId,
+      headers: ownHeaders, path, capability: 'content:read:own',
+      responseField: 'content',
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+  });
+
+  await t.test('page revision read shares its capability transaction with revision metadata', async () => {
+    const path = '/api/v1/pages/' + actorPage.id + '/revisions';
+    const positive = await fetch(base + path, { headers });
+    assert.equal(positive.status, 200);
+    const revisions = (await positive.json()).revisions;
+    assert.ok(revisions.some(revision => revision.version === 1));
+    await assertCapabilityRevocationBlocksRead({
+      pool, base, siteId, userId: actor.id, roleId, headers, path,
+      capability: 'content:read', responseField: 'revisions',
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+  });
+
+  await t.test('content:read:own revision read is denied after a concurrent revocation', async () => {
+    const ownSession = await identity.login({
+      email: ownActor.email, password, ip: '127.0.0.1',
+      userAgent: 'tenant-page-revisions-own-read-authorization-test',
+    });
+    const ownHeaders = {
+      authorization: 'Bearer ' + ownSession.token,
+      'x-virgoscorpio-hub-site-id': siteId,
+    };
+    const path = '/api/v1/pages/' + ownActorPage.id + '/revisions';
+    const positive = await fetch(base + path, { headers: ownHeaders });
+    assert.equal(positive.status, 200);
+    const revisions = (await positive.json()).revisions;
+    assert.ok(revisions.some(revision => revision.version === 1));
+    await assertCapabilityRevocationBlocksRead({
+      pool, base, siteId, userId: ownActor.id, roleId: ownRoleId,
+      headers: ownHeaders, path, capability: 'content:read:own',
+      responseField: 'revisions',
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+  });
+
 });

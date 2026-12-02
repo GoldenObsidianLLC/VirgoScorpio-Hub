@@ -151,6 +151,8 @@ function createPostgresStore({ pool }) {
   }
 
   const store = {
+    // Identifies the native adapter that supports transaction-bound queryables.
+    supportsTransactionQueryables: true,
     async saveDraft({ siteId, id, title, slug, locale = 'en', contentType = 'page', document, authorId = null, expectedVersion, expectedContentType = null, note = null, correlationId = null, onDraftSaved }) {
       const client = await pool.connect();
       try {
@@ -555,8 +557,8 @@ function createPostgresStore({ pool }) {
       return result.rows[0] || null;
     },
 
-    async getById({ siteId, id }) {
-      const result = await pool.query(
+    async getById({ siteId, id, queryable = pool }) {
+      const result = await queryable.query(
         `SELECT id,site_id,content_type,slug,locale,title,status,body,schema_version,version,published_snapshot,published_version,published_at,scheduled_at,created_by,updated_by,created_at,updated_at,reviewed_by,reviewed_at
          FROM content_items WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL`, [siteId, id]
       );
@@ -584,8 +586,8 @@ function createPostgresStore({ pool }) {
       return result.rows;
     },
 
-    async listRevisions({ siteId, contentId, limit = 50, contentType = null }) {
-      const result = await pool.query(
+    async listRevisions({ siteId, contentId, limit = 50, contentType = null, queryable = pool }) {
+      const result = await queryable.query(
         `SELECT r.id,r.version,r.author_id,r.change_summary,r.created_at
          FROM content_revisions r JOIN content_items c ON c.id=r.content_id
          WHERE c.site_id=$1 AND c.id=$2 AND ($4::text IS NULL OR c.content_type=$4) ORDER BY r.version DESC LIMIT $3`, [siteId, contentId, Math.min(100, Math.max(1, Number(limit) || 50)), contentType]
