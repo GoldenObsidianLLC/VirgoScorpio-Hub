@@ -406,7 +406,8 @@
         "test/content-type-routes.test.js",
         "test/content-owner-store.test.js",
         "test/api.test.js",
-        "test/integration/tenant-content-object-isolation.integration.test.js"
+        "test/integration/tenant-content-object-isolation.integration.test.js",
+        "test/integration/tenant-content-type-read-authorization.integration.test.js"
       ],
       "coverage": {
         "level": "targeted-two-site-same-slug-registry-and-record-isolation-f1.25-concurrency-and-role-denial-merged-main",

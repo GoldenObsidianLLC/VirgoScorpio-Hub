@@ -35,8 +35,8 @@
     ]
   },
   "testTree": {
-    "fileCount": 61,
-    "sha256": "4eef59c34871479d810233099b0bbbc18a86c371a961c7da7aeafc0a6a2cf0fc",
+    "fileCount": 62,
+    "sha256": "533f522455ebd0dd2b88be9085f50a9ab169646cc9d1a0c69cbabfd7cea87f5e",
     "files": [
       "test/ai-queue-worker.test.js",
       "test/ai-task-queue.test.js",
@@ -76,6 +76,7 @@
       "test/integration/tenant-commerce-isolation.integration.test.js",
       "test/integration/tenant-community-object-isolation.integration.test.js",
       "test/integration/tenant-content-object-isolation.integration.test.js",
+      "test/integration/tenant-content-type-read-authorization.integration.test.js",
       "test/integration/tenant-isolation.integration.test.js",
       "test/integration/tenant-library-media-isolation.integration.test.js",
       "test/integration/tenant-mega-menu-isolation.integration.test.js",
@@ -107,7 +108,7 @@
     "nonHttpFamilyCount": 4,
     "declaredRoutePatternCount": 80,
     "sourceFileCount": 22,
-    "testFileCount": 61
+    "testFileCount": 62
   },
   "commonControls": [
     {
@@ -692,7 +693,8 @@
         "test/content-type-routes.test.js",
         "test/content-owner-store.test.js",
         "test/api.test.js",
-        "test/integration/tenant-content-object-isolation.integration.test.js"
+        "test/integration/tenant-content-object-isolation.integration.test.js",
+        "test/integration/tenant-content-type-read-authorization.integration.test.js"
       ],
       "coverage": {
         "level": "targeted-two-site-same-slug-registry-and-record-isolation-f1.25-concurrency-and-role-denial-merged-main",
