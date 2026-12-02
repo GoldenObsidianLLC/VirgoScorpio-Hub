@@ -63,21 +63,70 @@ function hasSuccessfulPlaywrightSummary(output) {
     && skipped.every(match => Number(match[1]) === 0);
 }
 
+function parseNpmAuditSummary(output) {
+  if (typeof output !== 'string' || !output.trim()) return null;
+  const lines = output.split(/\r?\n/).map(line => line.trim());
+  const severityNames = ['info', 'low', 'moderate', 'high', 'critical'];
+  const emptyCounts = () => Object.fromEntries(severityNames.map(name => [name, 0]));
+  const foundSummaries = lines.map((line, index) => ({
+    index, match: line.match(/^found\s+([0-9]+)\s+vulnerabilit(?:y|ies)(?:\s*\(([^)]*)\))?$/i),
+  })).filter(item => item.match);
+  if (foundSummaries.length > 0) {
+    if (foundSummaries.length !== 1) return null;
+    const [, rawTotal, rawBreakdown] = foundSummaries[0].match;
+    const total = Number(rawTotal);
+    if (!Number.isSafeInteger(total)) return null;
+    const counts = emptyCounts();
+    if (rawBreakdown !== undefined) {
+      const entries = rawBreakdown.split(',').map(part => part.trim());
+      if (!entries.length || entries.some(part => !part)) return null;
+      const seen = new Set();
+      for (const entry of entries) {
+        const match = entry.match(/^([0-9]+)\s+(info|low|moderate|high|critical)$/i);
+        if (!match) return null;
+        const severity = match[2].toLowerCase();
+        const count = Number(match[1]);
+        if (!Number.isSafeInteger(count) || seen.has(severity)) return null;
+        seen.add(severity);
+        counts[severity] = count;
+      }
+    } else if (total !== 0) return null;
+    const counted = severityNames.reduce((sum, name) => sum + counts[name], 0);
+    if (!Number.isSafeInteger(counted) || counted !== total) return null;
+    return { format: 'found-summary', total, ...counts };
+  }
+
+  // npm 11.19.1 emits package details, severity-count lines, and a remediation footer.
+  // Both delimiters are required so incomplete or truncated reports fail closed.
+  const headers = lines.flatMap((line, index) => line === '# npm audit report' ? [index] : []);
+  const footers = lines.flatMap((line, index) => line === 'To address all issues, run:' ? [index] : []);
+  if (headers.length !== 1 || footers.length !== 1 || headers[0] > footers[0]) return null;
+  const summaryLines = lines.map((line, index) => ({
+    index, match: line.match(/^([0-9]+)\s+(info|low|moderate|high|critical)\s+severity\s+vulnerabilit(?:y|ies)$/i),
+  })).filter(item => item.match);
+  if (!summaryLines.length || summaryLines.some(item => item.index <= headers[0] || item.index >= footers[0])) return null;
+  const firstSummary = summaryLines[0].index;
+  const lastSummary = summaryLines.at(-1).index;
+  const summaryIndexes = new Set(summaryLines.map(item => item.index));
+  if (lines.slice(firstSummary, lastSummary + 1).some((line, offset) => line !== '' && !summaryIndexes.has(firstSummary + offset))) return null;
+  if (lines.slice(lastSummary + 1, footers[0]).some(line => line !== '')) return null;
+  const commands = lines.slice(footers[0] + 1).filter(Boolean);
+  if (commands.length !== 1 || !/^npm audit fix(?:\s+--[a-z-]+)*$/.test(commands[0])) return null;
+  const counts = emptyCounts();
+  for (const item of summaryLines) {
+    const severity = item.match[2].toLowerCase();
+    const count = Number(item.match[1]);
+    if (!Number.isSafeInteger(count) || count < 1 || counts[severity] !== 0) return null;
+    counts[severity] = count;
+  }
+  const total = severityNames.reduce((sum, name) => sum + counts[name], 0);
+  if (!Number.isSafeInteger(total) || total < 1) return null;
+  return { format: 'npm-audit-report', total, ...counts };
+}
+
 function hasNoHighAuditFindings(output) {
-  const lines = String(output || '').split(/\r?\n/).map(line => line.trim());
-  const summaries = lines.map(line => line.match(/^found\s+([0-9]+)\s+vulnerabilit(?:y|ies)(?:\s*\(([^)]*)\))?$/i)).filter(Boolean);
-  const summary = summaries.at(-1);
-  if (!summary) return false;
-  const total = Number(summary[1]);
-  if (!Number.isSafeInteger(total)) return false;
-  if (total === 0) return true;
-  const breakdown = summary[2];
-  if (!breakdown) return false;
-  const severity = [...breakdown.matchAll(/([0-9]+)\s+(low|moderate|high|critical)/gi)];
-  if (severity.length === 0) return false;
-  const counted = severity.reduce((sum, item) => sum + Number(item[1]), 0);
-  return counted === total
-    && severity.every(item => !['high', 'critical'].includes(item[2].toLowerCase()) || Number(item[1]) === 0);
+  const summary = parseNpmAuditSummary(output);
+  return Boolean(summary && summary.high === 0 && summary.critical === 0);
 }
 
 function parseTapSummary(output) {
@@ -214,6 +263,7 @@ module.exports = {
   assessSourceTreeStatus,
   assessPinnedSubmodule,
   hasNoHighAuditFindings,
+  parseNpmAuditSummary,
   hasSuccessfulPlaywrightSummary,
   isCurrentReleaseEvidence,
   isFreshMigrationEvidence,

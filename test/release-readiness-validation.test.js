@@ -11,6 +11,7 @@ const {
   assessSourceTreeStatus,
   assessPinnedSubmodule,
   hasNoHighAuditFindings,
+  parseNpmAuditSummary,
   hasSuccessfulPlaywrightSummary,
   isCurrentReleaseEvidence,
   isFreshMigrationEvidence,
@@ -74,13 +75,52 @@ test('Playwright validation requires a positive passed count and rejects failure
   assert.equal(hasSuccessfulPlaywrightSummary('9 passed\n1 skipped\n'), false);
 });
 
-test('npm audit evidence requires a parseable summary and rejects high/critical counts', () => {
-  assert.equal(hasNoHighAuditFindings('found 0 vulnerabilities'), true);
-  assert.equal(hasNoHighAuditFindings('found 4 vulnerabilities (2 low, 2 moderate)'), true);
+test('npm audit parser retains severity counts across legacy and npm 11 text summaries', () => {
+  assert.deepEqual(parseNpmAuditSummary('found 0 vulnerabilities'), {
+    format: 'found-summary', total: 0, info: 0, low: 0, moderate: 0, high: 0, critical: 0,
+  });
+  assert.deepEqual(parseNpmAuditSummary('found 4 vulnerabilities (2 low, 2 moderate)'), {
+    format: 'found-summary', total: 4, info: 0, low: 2, moderate: 2, high: 0, critical: 0,
+  });
   assert.equal(hasNoHighAuditFindings('found 1 vulnerability (1 moderate)'), true);
+
+  const moderateOnly = [
+    '# npm audit report', '', 'fast-xml-parser <=5.12.0', 'Severity: moderate',
+    'advisory detail', '1 moderate severity vulnerability', '',
+    'To address all issues, run:', '  npm audit fix',
+  ].join('\n');
+  assert.deepEqual(parseNpmAuditSummary(moderateOnly), {
+    format: 'npm-audit-report', total: 1, info: 0, low: 0, moderate: 1, high: 0, critical: 0,
+  });
+  assert.equal(hasNoHighAuditFindings(moderateOnly), true);
+
+  const mixed = [
+    '# npm audit report', '', 'package details', '',
+    '1 low severity vulnerability', '2 moderate severity vulnerabilities', '',
+    'To address all issues, run:', '  npm audit fix --force',
+  ].join('\n');
+  assert.deepEqual(parseNpmAuditSummary(mixed), {
+    format: 'npm-audit-report', total: 3, info: 0, low: 1, moderate: 2, high: 0, critical: 0,
+  });
+  assert.equal(hasNoHighAuditFindings(mixed), true);
+
+  const high = moderateOnly.replace('1 moderate severity vulnerability', '1 high severity vulnerability');
+  const critical = moderateOnly.replace('1 moderate severity vulnerability', '1 critical severity vulnerability');
+  assert.equal(hasNoHighAuditFindings(high), false);
+  assert.equal(hasNoHighAuditFindings(critical), false);
+  assert.equal(parseNpmAuditSummary('found 4 vulnerabilities (2 low, 1 moderate, 1 high)').high, 1);
   assert.equal(hasNoHighAuditFindings('found 4 vulnerabilities (2 low, 1 moderate, 1 high)'), false);
   assert.equal(hasNoHighAuditFindings('found 2 vulnerabilities (1 moderate, 1 critical)'), false);
-  assert.equal(hasNoHighAuditFindings('audit completed without a summary'), false);
+
+  assert.equal(parseNpmAuditSummary('audit completed without a summary'), null);
+  assert.equal(parseNpmAuditSummary(''), null);
+  assert.equal(parseNpmAuditSummary('found 1 vulnerability'), null);
+  assert.equal(parseNpmAuditSummary('found 3 vulnerabilities (2 low, 2 moderate)'), null, 'breakdown counts must reconcile with total');
+  assert.equal(parseNpmAuditSummary('found 2 vulnerabilities (1 moderate, 1 moderate)'), null, 'duplicate severity entries are malformed');
+  assert.equal(parseNpmAuditSummary('# npm audit report\n\npackage detail\n1 moderate severity vulnerability'), null, 'truncated output without a footer is rejected');
+  assert.equal(parseNpmAuditSummary('# npm audit report\n\n1 moderate severity vulnerability'), null, 'missing remediation footer is rejected');
+  assert.equal(parseNpmAuditSummary('1 moderate severity vulnerability\nTo address all issues, run:\n  npm audit fix'), null, 'an unheaded summary is rejected');
+  assert.equal(parseNpmAuditSummary('# npm audit report\n\nTo address all issues, run:\n  npm audit fix'), null, 'a report without a severity summary is rejected');
 });
 
 test('TAP summary parser reports each counter and leaves absent counters unknown', () => {
