@@ -573,10 +573,10 @@ function createPostgresStore({ pool }) {
       return result.rows[0] || null;
     },
 
-    async listContent({ siteId, status = null, contentType = null, limit = 50, offset = 0, actorId = null }) {
+    async listContent({ siteId, status = null, contentType = null, limit = 50, offset = 0, actorId = null, queryable = pool }) {
       const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
       const safeOffset = Math.max(0, Number(offset) || 0);
-      const result = await pool.query(
+      const result = await queryable.query(
         `SELECT id,content_type,slug,locale,title,status,version,published_version,published_at,scheduled_at,created_by,updated_by,updated_at
          FROM content_items WHERE site_id=$1 AND deleted_at IS NULL AND ($2::text IS NULL OR status=$2) AND ($3::text IS NULL OR content_type=$3) AND ($6::uuid IS NULL OR created_by=$6)
          ORDER BY updated_at DESC LIMIT $4 OFFSET $5`, [siteId, status, contentType, safeLimit, safeOffset, actorId]

@@ -16,6 +16,7 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
   const siteIds = [];
   const userIds = [];
   let roleId = null;
+  let ownRoleId = null;
   let server = null;
   let authorizeSiteInterceptor = null;
   const env = {
@@ -49,6 +50,7 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
       await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [userIds]).catch(() => {});
     }
     if (roleId) await pool.query('DELETE FROM roles WHERE id=$1', [roleId]).catch(() => {});
+    if (ownRoleId) await pool.query('DELETE FROM roles WHERE id=$1', [ownRoleId]).catch(() => {});
     await pool.end();
   });
 
@@ -61,6 +63,10 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
     ['tenant-page-list-' + randomUUID().slice(0, 10), 'Tenant Page List Reader', JSON.stringify(['content:read'])]);
   roleId = roleResult.rows[0].id;
 
+  const ownRoleResult = await pool.query('INSERT INTO roles(slug,label,capabilities) VALUES($1,$2,$3::jsonb) RETURNING id',
+    ['tenant-page-own-list-' + randomUUID().slice(0, 10), 'Tenant Page Own-Content Reader', JSON.stringify(['content:read:own'])]);
+  ownRoleId = ownRoleResult.rows[0].id;
+
   const password = 'Page-List-Read-Password-2026';
   const actorResult = await pool.query(
     "INSERT INTO users(email,display_name,password_hash,status) VALUES($1,$2,$3,'active') RETURNING id,email",
@@ -68,6 +74,13 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
   const actor = actorResult.rows[0];
   userIds.push(actor.id);
   await pool.query('INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)', [siteId, actor.id, roleId]);
+
+  const ownActorResult = await pool.query(
+    "INSERT INTO users(email,display_name,password_hash,status) VALUES($1,$2,$3,'active') RETURNING id,email",
+    ['tenant-page-own-list-actor-' + randomUUID() + '@example.test', 'Tenant Page Own-Content Reader', await hashPassword(password)]);
+  const ownActor = ownActorResult.rows[0];
+  userIds.push(ownActor.id);
+  await pool.query('INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)', [siteId, ownActor.id, ownRoleId]);
 
   const otherAuthorResult = await pool.query(
     "INSERT INTO users(email,display_name,status) VALUES($1,$2,'active') RETURNING id",
@@ -82,6 +95,7 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
   });
   const actorPage = await savePage('Actor-owned page inventory control', actor.id);
   const otherPage = await savePage('Other-author page inventory control', otherAuthorId);
+  const ownActorPage = await savePage('Own-only actor page inventory control', ownActor.id);
 
   const session = await identity.login({
     email: actor.email, password, ip: '127.0.0.1', userAgent: 'tenant-page-list-read-authorization-test',
@@ -121,5 +135,31 @@ test('tenant authorization: page inventory reads serialize with concurrent conte
       path: '/api/v1/pages/drafts', capability: 'content:read', responseField: 'drafts',
       setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
     });
-  });
+  await t.test('content:read:own keeps page inventory author-scoped and rechecks revocation', async () => {
+    const ownSession = await identity.login({
+      email: ownActor.email,
+      password,
+      ip: '127.0.0.1',
+      userAgent: 'tenant-page-list-own-read-authorization-test',
+    });
+    const ownHeaders = {
+      authorization: 'Bearer ' + ownSession.token,
+      'x-virgoscorpio-hub-site-id': siteId,
+    };
+    const positive = await fetch(base + '/api/v1/pages?status=draft', { headers: ownHeaders });
+    assert.equal(positive.status, 200);
+    const ids = new Set((await positive.json()).items.map(item => item.id));
+    assert.ok(ids.has(ownActorPage.id));
+    assert.equal(ids.has(actorPage.id), false, 'own-only inventory must exclude another author page');
+    assert.equal(ids.has(otherPage.id), false, 'own-only inventory must exclude other authors');
+
+    const drafts = await fetch(base + '/api/v1/pages/drafts', { headers: ownHeaders });
+    assert.equal(drafts.status, 403, 'content:read:own does not grant the full drafts inventory capability');
+
+    await assertCapabilityRevocationBlocksRead({
+      pool, base, siteId, userId: ownActor.id, roleId: ownRoleId, headers: ownHeaders,
+      path: '/api/v1/pages?status=draft', capability: 'content:read:own', responseField: 'items',
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+  });  });
 });
