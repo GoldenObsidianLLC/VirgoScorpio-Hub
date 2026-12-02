@@ -2,6 +2,12 @@
 
 All notable project-level changes should be recorded here. This changelog does not imply that every listed item has been released or production-certified; CI and release-readiness evidence remain separate.
 
+### Dependency security remediation candidate — `ws` GHSA-37g9-w4hg-h9qr / CVE-2026-140009 (1 December 2026)
+
+The direct, exact-pinned runtime dependency `ws` is updated from `8.22.0` to `8.23.1` to address the high-severity WebSocket automatic-PONG memory-exhaustion advisory (affected range `>=8.0.0 <8.23.0`; first fixed 8.x release `8.23.0`). The lockfile records the exact `8.23.1` tarball and integrity. The dependency graph contains only the one direct `ws` copy. No force upgrade, advisory suppression, broad override, API/schema/migration change, or package-version change is included.
+
+Local validation on Windows / Node.js `26.12.1`, using the repository-pinned npm CLI `11.19.1`: clean `npm ci --ignore-scripts` completed; both `npm audit --omit=dev --audit-level=high` and `npm audit --audit-level=high` report zero vulnerabilities; `scripts/verify.js` passed (241 required paths and 322 JavaScript files syntax-checked); the full unit/security suite passed 1,167 tests with 0 failures and 3 platform-conditional skips. Hosted PR validation then passed on Node.js `22.23.4` and `24.22.1`, including unit/security tests and both audit scopes, PostgreSQL/Memgraph integration, browser editor/accessibility smoke tests, CodeQL, and revision-bound CI evidence consolidation. CycloneDX SBOM generation passed in both Node matrix jobs. The separate signed lockfile/SBOM attestation job is intentionally restricted to non-PR runs on `main` in `.github/workflows/ci.yml`; no signed attestation is claimed for the PR branch. The mainline consolidation job fails closed unless that attestation succeeds after merge. This entry is not a release or production certification.
+
 ## 0.6.2 (unreleased patch candidate)
 
 ### Current mainline and issue #124 continuation — 1 December 2026
