@@ -2,9 +2,11 @@
 
 **Disposition:** Maintainer pre-review complete; qualified human/license review remains outstanding.<br>
 **Formal gate:** [Issue #23](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/23) remains OPEN / PARTIAL.<br>
-**Exact source:** `84eea318a372356f38621c83c98cbcf1ffc9de37` (main).<br>
-**Evidence run:** [Workflow #46823552995](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46823552995) — 7/7 jobs passed.<br>
-**Canonical readiness:** [Artifact #15576627008](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46823552995/artifacts/15576627008).
+**Dependency/source review baseline:** `84eea318a372356f38621c83c98cbcf1ffc9de37` (runtime/dependency graph inspected).<br>
+**Current mainline after documentation-only PR #381:** `ad09c21379943e5d5af5e8d341fc8269c0a60bf0`; package manifest, lockfile, runtime source and EnginEx gitlink are unchanged from the reviewed dependency baseline.<br>
+**Review evidence run:** [Workflow #46823552995](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46823552995) — 7/7 jobs passed.<br>
+**Latest exact-main revalidation:** [Workflow #46832602310](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310) — 7/7 jobs passed on `ad09c21379943e5d5af5e8d341fc8269c0a60bf0`.<br>
+**Canonical readiness:** [Review artifact #15576627008](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46823552995/artifacts/15576627008); [latest mainline artifact #15581295468](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310/artifacts/15581295468).
 
 ## 1. Scope and limits
 
@@ -132,3 +134,20 @@ Issue #23 should remain OPEN / PARTIAL until a named, qualified reviewer records
 **Maintainer pre-review: completed for source and evidence reconciliation. Formal dependency/license gate #23: OPEN / PARTIAL.** The reproducible install, clean npm audit, exact-source CI, source-bound SBOM/provenance and zero current GitHub Dependabot/CodeQL alerts are positive evidence. They do not substitute for the missing Aikido finding-level export, qualified license/distribution determination, SBOM nested-component decision or named reviewer sign-off.
 
 No dependency/lockfile changes were applied. No SemVer increment, release tag, publication, deployment or production promotion is authorized. `virgoscorpio-hub@0.6.2` remains private/unreleased and the overall project remains `NOT_PRODUCTION_CERTIFIED` / NO-GO.
+
+## 9. Latest mainline revalidation after documentation-only PR #381
+
+PR #381 was documentation-only. The merge to current main `ad09c21379943e5d5af5e8d341fc8269c0a60bf0` did not change package.json, package-lock.json, source code, migrations, schemas, API contracts or the EnginEx submodule gitlink. The same locked dependency graph is revalidated against current main by exact-main workflow [#46832602310](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310), which completed all 7/7 jobs successfully:
+
+- Node 22.23.4 and Node 24.22.1 each passed 1,172/1,172 Hub tests and 94/94 EnginEx tests.
+- Full and production npm audit jobs reported zero vulnerabilities on both supported Node runtimes.
+- Hosted PostgreSQL/Memgraph integration passed 236/236 tests with zero failures/skips; 22/22 fresh migration applications and 22/22 idempotent re-entry checks passed.
+- Browser/accessibility, CodeQL, mainline lockfile/SBOM attestation, provenance verification and candidate CI evidence consolidation passed.
+
+Current mainline supply-chain [artifact #15581240658](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310/artifacts/15581240658) confirms:
+- source revision `ad09c21379943e5d5af5e8d341fc8269c0a60bf0` and package `virgoscorpio-hub@0.6.2`;
+- unchanged lockfile SHA-256 `2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4`;
+- generated and attested Node 22 CycloneDX SBOM SHA-256 `d095a18e0b72b1a7135a706fb36f876ceb6bec8ac123950dee4d79f3b5cabd3d`;
+- Node 24 SBOM has an identical sorted component/dependency graph (200 components / 201 dependency records), with a different UUID serial and file hash `f0164678e278aefc6fe76160c4ba9d74b8c939d294f8ee2b780fc37ff110f315`.
+
+Current canonical readiness [artifact #15581295468](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310/artifacts/15581295468) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, `NOT_PRODUCTION_CERTIFIED` / NO-GO. This revalidation strengthens exact-main provenance for the maintainer pre-review; it does not replace the four missing Aikido finding-level records, qualified license/distribution assessment, nested-SBOM completeness decision, or named human sign-off. Issue #23 therefore remains OPEN / PARTIAL.

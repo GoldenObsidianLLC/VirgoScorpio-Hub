@@ -1,8 +1,8 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest verified mainline and dependency/SBOM evidence — PR #380 merge (2 December 2026 America/Chicago)
+## Latest verified mainline and dependency/SBOM evidence — current mainline run #46832602310 (2 December 2026 America/Chicago)
 
-The current main source is 84eea318a372356f38621c83c98cbcf1ffc9de37; exact-main [workflow #46823552995](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46823552995) passed all 7/7 jobs. PR #379 closes the reproduced GET /api/v1/plugins capability-revocation TOCTOU and PR #380 reconciles documentation. Runtime source is unchanged by PR #380.
+The latest current main revision is ad09c21379943e5d5af5e8d341fc8269c0a60bf0. The application/runtime and dependency graph were reviewed against 84eea318a372356f38621c83c98cbcf1ffc9de37; PR #381 was documentation-only and did not change runtime source, manifest, lockfile or submodule gitlink. Exact-main [workflow #46832602310](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310) revalidated the current main revision and passed all 7/7 jobs, including signed supply-chain attestation and exact-source evidence consolidation.
 
 ### Exact-main test and security results
 
@@ -19,23 +19,26 @@ The current main source is 84eea318a372356f38621c83c98cbcf1ffc9de37; exact-main 
 | Signed lockfile/SBOM attestation and SLSA provenance | PASS; exact source and subjects verified |
 | Candidate CI evidence consolidation | PASS |
 
-### Source-bound artifacts
+### Current mainline source-bound artifacts
 
-- **Readiness archive:** [artifact #15576627008](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46823552995/artifacts/15576627008); digest sha256:0326faf25d0ae7dd0db65a628b73a470219279b4028cdd110948dbd00affaa05.
-- **Final readiness JSON:** aaadc973a1c3fe85b8c1e43402e68b65cf67ae32b5423e28c4bd5b43a983dd46 (SHA-256); Markdown: 1a9de536582cf4d2f7656c784b7eef7b5323882b5f1370833646331bed86cc72 (SHA-256).
-- **Attestation archive:** [artifact #15575794157](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46823552995/artifacts/15575794157); source revision 84eea318a372356f38621c83c98cbcf1ffc9de37, package virgoscorpio-hub@0.6.2.
-- **Lockfile:** normalized-LF SHA-256 2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4.
-- **Node 22 SBOM (attested):** SHA-256 2ff127948a0c56ea1a790a0deb73b57ea41ee3507cc8e17f74e4818985e59be7; CycloneDX 1.5, 200 components / 201 dependency records.
-- **Node 24 SBOM:** SHA-256 7e25dd0920c6a037ac192189d602e87ee11e0ba0402110327c40a29033e512b5; identical sorted component/dependency graph, distinct CycloneDX serial number and therefore distinct file hash.
+- **Readiness archive:** [artifact #15581295468](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310/artifacts/15581295468); archive digest sha256:ca6ebf8ef69c378b6aadbf298696ec1b0e2ca0dfeff4d7d8ad45b0c0a7423a02.
+- **Detailed readiness JSON:** SHA-256 79312aa7b18e09cf0653534b73ba1a814d91cdb230c39ad32adaf95edf6e5a50; Markdown: abfab5965a1ef15c117e7bc484db5240c70aa7a3ee0b6a1ae9407dbe847e8b43.
+- **Final CI evidence JSON/Markdown:** SHA-256 c1fd3613299a4d4604c352317f0dab2f2535fa8e08e0d45ee146c210317787d8 / 9b4c0aeddbe330a264eb5b44dc2e6e1160c869e9fa886e940280bf9da61c1593.
+- **Attestation archive:** [artifact #15581240658](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310/artifacts/15581240658); digest sha256:ea752b0704926612a7c256de2fd5f8638f6527685a0563a04cea19044d9227c5; source revision ad09c21379943e5d5af5e8d341fc8269c0a60bf0.
+- **Lockfile:** normalized-LF SHA-256 2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4, unchanged from the dependency graph reviewed at 84eea318a372356f38621c83c98cbcf1ffc9de37.
+- **Node 22 SBOM (attested):** SHA-256 d095a18e0b72b1a7135a706fb36f876ceb6bec8ac123950dee4d79f3b5cabd3d; CycloneDX 1.5, 200 components / 201 dependency records.
+- **Node 24 SBOM:** SHA-256 f0164678e278aefc6fe76160c4ba9d74b8c939d294f8ee2b780fc37ff110f315; identical sorted component/dependency graph, distinct CycloneDX serial number and therefore distinct file hash.
 - **Formal readiness:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-### Issue #23 maintainer pre-review
+### Issue #23 maintainer pre-review and remaining limits
 
-See [the detailed maintainer pre-review](reports/2026-12-02-VirgoScorpio-Hub-Dependency-SBOM-Maintainer-PreReview.md). A local Windows npm ci additional check succeeded on Node 26.12.1/npm 11.20.0, npm ls found no invalid/missing/extraneous packages, and local full/production audits reported zero vulnerabilities. CI’s supported Node 22/24 evidence remains authoritative for qualification. Fifteen GPL/LGPL-bearing package components occur in the SBOM: required runtime EnginEx (GPL-2.0-or-later) and 14 optional Sharp/libvips platform packages. Sharp preserves an optimizer-unavailable fallback. The packaged libvips README enumerates bundled third-party libraries and distinct license terms; a qualified reviewer must decide applicable distribution obligations and whether nested BOM components/notices are required.
+See [the detailed maintainer pre-review](reports/2026-12-02-VirgoScorpio-Hub-Dependency-SBOM-Maintainer-PreReview.md), which documents the dependency graph inspected at 84eea318a372356f38621c83c98cbcf1ffc9de37. The following PR #381 merge changed documentation only; the current-main attestation verifies the identical package-lock SHA and the latest generated SBOM against ad09c21379943e5d5af5e8d341fc8269c0a60bf0. Local Windows npm ci/npm ls and audit results are supplementary; CI Node 22/24 evidence remains authoritative.
 
-The 20 November 2026 Aikido PDF reports 4 open-source dependency findings (3 Medium / 1 Low) and separately lists 3 High / 5 Medium / 4 Low open SAST findings and one Low secret-history finding. It provides aggregate counts only, not the four dependency finding identities or package/advisory/fix details. The separate current GitHub Dependabot/CodeQL inventories are zero; that does not reconcile the historic Aikido results. Issue #23 remains OPEN / PARTIAL pending per-finding Aikido export, qualified license/distribution assessment and named reviewer sign-off.
+The SBOM identifies 15 GPL/LGPL-bearing package components: required runtime EnginEx (GPL-2.0-or-later) and 14 optional Sharp/libvips platform packages. Sharp preserves an optimizer-unavailable fallback. The packaged libvips README enumerates bundled third-party libraries and distinct license terms; a qualified reviewer must decide applicable distribution obligations and whether nested BOM components/notices are required.
 
-No dependency, lockfile, package-version, API-contract, schema or migration change is included in this pre-review. No npm dedupe or upgrade was applied. virgoscorpio-hub@0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
+The 20 November 2026 Aikido PDF reports 4 open-source dependency findings (3 Medium / 1 Low) and separately lists 3 High / 5 Medium / 4 Low open SAST findings and one Low secret-history finding. It provides aggregate counts only, not individual dependency finding identities or package/advisory/fix details. Current GitHub Dependabot/CodeQL inventories are zero; that does not reconcile the historic Aikido results. Issue #23 remains OPEN / PARTIAL pending per-finding Aikido export, qualified license/distribution assessment and named reviewer sign-off.
+
+No dependency, lockfile, package-version, API-contract, schema or migration change is included. No npm dedupe or upgrade was applied. virgoscorpio-hub@0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
 ## Historical exact-main evidence — PR #373 transitive XML dependency remediation (1 December 2026 America/Chicago; superseded by PR #375)
 
 Current GitHub main is `cde32e8bb68dd3d2fe5f6c13c2be79ecc0f0c725`, merged through PR #373. Exact-main [workflow #46801506174](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46801506174) completed successfully with all 7/7 jobs passing: Node.js 22.23.4 and 24.22.1 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation, and exact-source evidence consolidation.
