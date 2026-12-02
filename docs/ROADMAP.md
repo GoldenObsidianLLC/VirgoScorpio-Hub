@@ -1,10 +1,18 @@
 ## Current development and release posture — 2 December 2026
 
-- Mainline 8f7b89cf62621440050d3b01f69915e73090136b passed exact-main workflow #1788: 7/7 jobs; hosted PostgreSQL/Memgraph 236/236; 22/22 fresh and idempotent migrations; Node 22/24, browser smoke, CodeQL and signed supply-chain attestation.
-- Formal readiness: 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE; production NO-GO. See [full 0.6.2 release-gate and F1.93 development report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-Development-Report.md).
-- F1.93 is tracked by issue #383 / PR #384. Pre-fix page-inventory TOCTOU reproduced in #1789. F1.93 hosted exact-head workflows #1791/#1792 passed Node 22/24, browser smoke and CodeQL, but both timed out in the PostgreSQL/Memgraph integration runner while executing the new page-inventory integration file. Captured output confirms the page-list revocation subtest passed; complete drafts/own-only results were not produced. The own-only test was accidentally nested inside the drafts callback and has now been corrected as a sibling subtest. A fresh exact-head hosted run remains required.
-- Keep generated tenant-route inventory as maintainer evidence only, not independent assurance; continue source-backed review of remaining list/count/search/export reads only when a concrete invariant is reproducible.
-- Independent reviews #14/#25, dependency/license #23, resilience #24, operations #26, provider scope #13 and governance #32 remain separate obligations. Package 0.6.2 stays private/unreleased; no SemVer bump or deployment.
+- **Mainline:** `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`. Exact-main [workflow #1799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859) passed all 7/7 jobs: Node 22/24 each 1,173/1,173 Hub and 94/94 EnginEx; PostgreSQL/Memgraph 244/244 with zero skips; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed attestations; evidence consolidation.
+- **Formal readiness:** canonical artifact [#15592079533](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859/artifacts/15592079533) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **F1.93 and F1.94 merged:** PR #384 / issue #383 serializes page inventory reads; PR #386 / issue #385 serializes page detail and revision reads. Combined PostgreSQL page-read barrier group passed 8/8 assertions with zero skips on main. Details are in the [post-merge report](reports/2026-12-02-VirgoScorpio-Hub-F1.93-F1.94-Page-Read-Authorization-Post-Merge-Report.md).
+- **Parent issue #124 remains open.** Continue source-anchored review of remaining tenant-scoped read paths, and create a follow-on issue only after a concrete invariant is reproducible. Do not treat generated inventory, maintainer checks, or green CI as independent assurance.
+- **Separate release obligations:** independent reviews #14/#25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL; resilience #24, operations #26, provider scope #13, governance/funding #32 and scanner follow-ups #234/#235/#277 remain open.
+- Package 0.6.2 remains private/unreleased. No SemVer bump, tag, package publication, deployment or production promotion is authorized.
+
+### Next engineering priorities
+
+1. Continue issue #124 with a focused source review of remaining tenant-scoped read boundaries. Require a concrete preflight-to-read or cross-site invariant and a reproducible regression before creating the next issue/PR.
+2. Reuse the existing site-first authorization helper, transaction queryable propagation, explicit adapter capability markers and PostgreSQL barrier fixtures where their semantics apply.
+3. Keep independent reviews #14/#25 and human dependency/license review #23 separate from maintainer implementation.
+4. Progress load/backup/restore #24, release operations #26, provider scope #13, governance #32 and scanner mapping #234/#235/#277 under their respective owners.
 
 ## Historical authoritative status — 1 December 2026 (PR #367 merged; superseded by #1788)
 
