@@ -4,15 +4,15 @@
 **Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)  
 **Registered project:** VirgoScorpio-Hub (dev) · `eb3a7472-e028-4d54-9d98-1c4221f02363`  
 **Package:** `virgoscorpio-hub@0.6.2` · private / unreleased  
-**Latest mainline documentation commit:** `cf0caeac23b1a0b9d3351f3c4e2fa381c22d94b5` (docs PR #394)
-**Latest verified runtime-bearing mainline checkpoint:** `44b6521073559211bd4398b7eeb49fc0225d4734`
+**Latest mainline commit:** `15c4badfcb8bdf7f8dc4486702fc50c043a59c00` (F1.97 / PR #396 merge)
+**Exact-main validation:** [workflow #1838 / run 46994717588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588) — 7/7 jobs passed
 **Release disposition:** **NO-GO — NOT_PRODUCTION_CERTIFIED**
 
-> This report supersedes the earlier 2 December checkpoints at main `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`, `49bcc21a26baadd8554447c264b9b2fcf606a70c`, `f11982dd2b76fe7836971a21d19b87d1d2399ca9` and `bead46a7b89c83a974ba6f7ae488ef052ddbc5e3`. PR #387 reconciled F1.93/F1.94 documentation; PR #389 merged F1.95; PRs #391/#392 reconciled release evidence; F1.96 / PR #393 merged at runtime checkpoint `44b6521073559211bd4398b7eeb49fc0225d4734`; docs-only PR #394 then merged at main `cf0caeac23b1a0b9d3351f3c4e2fa381c22d94b5`. Exact-main workflow #1823 passed all seven jobs on the runtime checkpoint, and workflow #1829 passed all seven jobs on the docs merge. F1.97 / [PR #396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) is open for issue #395 at candidate head `f47529a7be9c05b0deab97bd417c85b7bca4f872`; exact-head post-fix validation is in progress. Production remains NO-GO because independent, provider, product, operations and governance evidence remains incomplete.
+> This report supersedes the earlier 2 December checkpoints at main `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`, `49bcc21a26baadd8554447c264b9b2fcf606a70c`, `f11982dd2b76fe7836971a21d19b87d1d2399ca9`, `bead46a7b89c83a974ba6f7ae488ef052ddbc5e3`, `44b6521073559211bd4398b7eeb49fc0225d4734` and `cf0caeac23b1a0b9d3351f3c4e2fa381c22d94b5`. F1.97 / PR #396 merged at main `15c4badfcb8bdf7f8dc4486702fc50c043a59c00`, closing issue #395. Exact-main workflow #1838 passed 7/7 jobs, including both supported Node runtimes, 253/253 hosted PostgreSQL/Memgraph tests with zero skips, 22/22 fresh/idempotent migrations, browser smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation. Production remains NO-GO because independent, provider, product, operations and governance evidence remains incomplete.
 
 ## 1. Executive summary
 
-The GitHub repository and registered Windows development workstation were accessible. The original root worktree was preserved; maintenance work was isolated in dedicated Git worktrees. PRs #387, #389, #391, #392 and F1.96 PR #393 were merged normally; documentation-only PR #394 then merged at main `cf0caeac23b1a0b9d3351f3c4e2fa381c22d94b5`. The final open-PR sweep before starting F1.97 returned **zero open PRs**. F1.97 is now tracked by [issue #395](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/395) and open [PR #396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) with runtime fix commit `f47529a7be9c05b0deab97bd417c85b7bca4f872`; previously validated docs-only branch head `0da53e31f4797f60c137b19c6f9f55848f587632` passed workflows #1832/#1833 (7/7 jobs each), including 253/253 hosted integrations with zero skips and the F1.97 revocation test.
+F1.97 / [PR #396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) merged to main at `15c4badfcb8bdf7f8dc4486702fc50c043a59c00`, closing [issue #395](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/395). Exact-main [workflow #1838 / run 46994717588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588) passed 7/7 jobs on the merge SHA: Node 22/24, hosted PostgreSQL/Memgraph 253/253 across 42 files with zero skips, 22/22 fresh/idempotent migrations, Redis authorization fallback, Memgraph outage/outbox recovery, browser smoke, CodeQL, signed mainline lockfile/SBOM attestation and evidence consolidation. F1.97 is complete; parent issue #124 remains open for further bounded tenant-isolation work.
 
 PR [#387](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/387) reconciled post-merge status for F1.93/F1.94 and merged at `49bcc21a26baadd8554447c264b9b2fcf606a70c`. PR [#389](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/389) delivered F1.95 custom content-type read authorization hardening and merged at runtime merge commit `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Documentation-only PRs [#391](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/391) and [#392](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/392) reconciled release evidence, roadmap and changelog status. F1.96 / [PR #393](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/393) then merged at mainline checkpoint `44b6521073559211bd4398b7eeb49fc0225d4734`, closing [issue #390](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/390). Parent issue [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124) remains open for further bounded maintainer-led tenant-isolation work.
 
@@ -33,7 +33,7 @@ The formal readiness result remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSIN
 | [#392](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/392) | Post-PR #391 release evidence refresh | **Merged 2 December 2026** | Mainline checkpoint `e249501d914b76d22e6c7ab5dc3f2da6b4138ea9` |
 | [#393](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/393) | F1.96 AI task metadata read authorization serialization | **Merged 2 December 2026** | Mainline checkpoint `44b6521073559211bd4398b7eeb49fc0225d4734`; issue #390 closed |
 | [#394](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/394) | Post-F1.96 release-gate and tenant-inventory documentation reconciliation | **Merged 2 December 2026** | Documentation-only mainline commit `cf0caeac23b1a0b9d3351f3c4e2fa381c22d94b5`; runtime baseline unchanged |
-| [#396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) | F1.97 cloud provider-test transaction-time authorization | **Open 2 December 2026** | previously validated docs-only head `0da53e31f4797f60c137b19c6f9f55848f587632`; runtime fix `f47529a7be9c05b0deab97bd417c85b7bca4f872`; workflows #1832/#1833 green; human review outstanding |
+| [#396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) | F1.97 cloud provider-test transaction-time authorization | **Merged 2 December 2026** | Mainline merge `15c4badfcb8bdf7f8dc4486702fc50c043a59c00`; issue #395 closed; exact-main workflow #1838 passed 7/7 including signed mainline attestation |
 
 PR #384 (F1.93) and PR #386 (F1.94) were already merged and remain part of main. PRs #391 and #392 are documentation-only and do not alter runtime behavior. PR #393 is the F1.96 runtime hardening change; issue #390 is closed. The final open-PR sweep after #393 found no remaining open PRs. Issue #124 remains the parent continuation tracker.
 
@@ -59,23 +59,16 @@ PR [#393](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/393) applie
 
 Hosted exact-head push/PR workflows [#1821](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46974000612) / [#1822](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46974330854) passed Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL and revision-bound evidence consolidation. The required separate GHAS CodeQL status passed on the exact PR head. Hosted post-fix regression proves both endpoints wait for the role lock, return 403 and omit `tasks`/`task` response data. PR #393 merged normally at `44b6521073559211bd4398b7eeb49fc0225d4734`, closing issue #390. No formal human review submission was recorded; this remains maintainer/automation evidence, not independent approval.
 
-### F1.97 — PR #396 open for issue #395; previously validated docs-only head checks passed; human review pending
+### F1.97 — merged PR #396; issue #395 closed
 
-[PR #396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) is open for tracking [issue #395](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/395), with candidate head `f47529a7be9c05b0deab97bd417c85b7bca4f872`. It records a bounded tenant-scoped authorization race in the cloud connection provider-test action. The pre-fix route performed request-time `cloud:manage` authorization, then read provider configuration/credential-reference metadata through the pool and initiated an external provider probe without transaction-time revalidation.
+PR [#396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) merged to `main` at `15c4badfcb8bdf7f8dc4486702fc50c043a59c00`, closing [issue #395](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/395). The fix revalidates `cloud:manage` and reads provider configuration/credential-reference metadata through one short site-first PostgreSQL transaction, then releases locks before credential resolution and provider I/O. The post-probe health/audit transaction remains separate.
 
-Hosted pre-fix push workflow [#1828 / run 46984958388](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46984958388) passed its zero-skip hosted PostgreSQL/Memgraph integration step and reproduced the defect: a provider `HEAD` request began while the concurrent capability-revocation transaction was still open. This run validates the pre-fix characterization only.
+Hosted pre-fix workflow [#1828 / run 46984958388](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46984958388) reproduced provider `HEAD` I/O while a concurrent revocation transaction was still open. Exact-head PR workflows #1836/#1837 passed 7/7 jobs each; the PostgreSQL/Memgraph run executed 253/253 tests with zero skips and confirmed the cloud-connection revocation-barrier subtest. Node 22/24, browser smoke, CodeQL, separate GHAS CodeQL and evidence consolidation passed.
 
-The local candidate in `security/f1-97-cloud-connection-test-revocation-2026-12-02` now keeps the fast request-time check, then calls `assertSiteCapabilityInTransaction` and performs the protected provider metadata SELECT through one short `withTransaction` queryable. It commits/releases locks before resolving credentials or performing external network/object-store I/O. The existing post-probe health-state/audit transaction remains separate; provider allowlisting, secret references, site/connection predicates, response shape and disabled-state behavior are preserved.
+Exact-main [workflow #1838 / run 46994717588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588) passed 7/7 jobs on the merge SHA, including 253/253 hosted database tests, 22/22 fresh and idempotent migrations, both Node matrices, browser smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation. Mainline readiness artifact [#15667082875](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588/artifacts/15667082875) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-**Local candidate validation:**
-- `node --test test/cloud-connection-audit-atomicity.test.js`: **9/9 passed**, zero skips. Tests prove site-first authorization and metadata SELECT use the same transaction client, COMMIT precedes provider I/O, persistence starts after the probe, and existing create/disable/audit rollback behavior remains valid.
-- Full local unit suite: **1,177 passed / 0 failed / 3 conditional skips** (1,180 tests).
-- `node scripts/verify.js`: PASS, 241 required paths and 326 JavaScript files syntax-checked.
-- `git diff --check`: PASS.
-- Tenant route inventory regenerated: 28 families, 80 route patterns, 22 source files and 63 referenced tests; candidate source digest `f97686bf42abe456ba95ae5c612bcc17d816f17f2c2d2d1bfcd13d2dfdc06f31`, test digest `a8768f48367757d5d25e3a782b312981a5b772eb465b27472084d6e5e95f87c6`.
-- The local hosted PostgreSQL test is conditionally skipped because this workstation has no configured database; it must run in hosted CI with zero skips after the fix is pushed.
+Local focused cloud audit tests passed 9/9; the full local unit suite passed 1,177 / 1,180 with zero failures and three platform-conditional skips; `scripts/verify.js` passed 241 required paths / 326 JavaScript syntax checks. No schema, migration, dependency, lockfile, public API or SemVer change. The fix is maintainer-led hardening, not independent review or production certification. Package 0.6.2 remains private/unreleased.
 
-Push workflow [#1830 / run 46989470715](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46989470715) and PR workflow [#1831 / run 46989556874](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46989556874) completed successfully on runtime candidate commit `f47529a7be9c05b0deab97bd417c85b7bca4f872`. Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL and exact-source evidence consolidation passed. The hosted live suite executed 253 tests across 42 serialized files with zero skips; specifically, `cloud connection collection and provider test reads serialize against cloud:manage revocation` passed. Separate GitHub Advanced Security CodeQL check #143853100998 also passed. The signed lockfile/SBOM attestation job was skipped on the feature-branch workflow; the merge-triggered main workflow must attest the merged source. PR #396 remains open; the only recorded review is COMMENTED (not APPROVED) by `GoldenObsidianLLC` on the earlier runtime commit. The docs-only reconciliation moved the PR to head `0da53e31f4797f60c137b19c6f9f55848f587632`; workflows #1832/#1833 passed all 7/7 jobs each. Both Node matrices, hosted PostgreSQL/Memgraph 253/253 with zero skips (including the F1.97 revocation barrier), browser smoke, CodeQL/GHAS and exact-source evidence consolidation passed. Feature-branch signing was skipped and must run on merged main. The only recorded review is COMMENTED (not APPROVED) by `GoldenObsidianLLC` on the earlier runtime commit; no approving review is recorded, so PR #396 remains open pending human review. No package, SemVer, schema, migration, dependency, lockfile or public API change is intended. F1.97 is not merged and does not change the current mainline release-readiness result. See the [F1.97 implementation report](2026-12-02-VirgoScorpio-Hub-F1.97-Cloud-Connection-Test-Revocation.md).
 
 ### PR #389 — F1.95 custom content-type read authorization
 
@@ -102,7 +95,7 @@ No schema/migration, dependency, lockfile, public API contract, package-version 
 ## 3. Post-F1.95 exact-main verification at runtime merge commit
 
 **Source:** `f11982dd2b76fe7836971a21d19b87d1d2399ca9`  
-**Workflow:** [#1813 / run 46957513382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382)  
+**Workflow:** [#1813 / run 46957513382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382)
 **Conclusion:** **7/7 jobs successful**
 
 | Validation | Exact-main result | Assessment |
@@ -179,13 +172,13 @@ Source-bound artifacts: readiness CI [#15655703632](https://github.com/GoldenObs
 
 Canonical readiness JSON/Markdown SHA-256 values are `8ae3cfae3186b341748c79e828df9e9333ac849925bc62c9b32bfe80df3bc0eb` and `5948066ceb4d50e8a990660a7b873322f746313ef529a711a6dd1f11e7e9b7e9`. Formal readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. The service-less diagnostic is PARTIAL (1 pass / 61 conditional skips per Node runtime); the separate hosted producer passed all 253 live tests with zero skips.
 
-## 3C. Exact-main verification after documentation-only PR #394
+## 3C. Historical exact-main verification after documentation-only PR #394 (superseded by F1.97 / PR #396)
 
 **Main source:** `cf0caeac23b1a0b9d3351f3c4e2fa381c22d94b5` (runtime-bearing source remains `44b6521073559211bd4398b7eeb49fc0225d4734`)
 **Workflow:** [#1829 / run 46985007363](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46985007363)
 **Conclusion:** **7/7 jobs successful**
 
-PR #394 only reconciled release-gate documentation and generated tenant-inventory metadata; it did not change runtime code, schema, migrations, dependency versions, lockfile, public API or package version. Exact-main workflow #1829 passed all seven jobs: Node 22/24 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation. This verifies the documentation merge and confirms the F1.96 runtime baseline remains intact; it does not validate the separate F1.97 candidate branch.
+PR #394 was a documentation-only reconciliation of the pre-F1.97 release gate and tenant inventory. Exact-main workflow #1829 passed all seven jobs on that historical documentation commit; it predates the F1.97 merge and is retained here as a historical checkpoint. The post-F1.97 exact-main result is recorded in section 3D.
 
 Source-bound artifacts from run #1829:
 - Readiness CI [#15660154737](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46985007363/artifacts/15660154737), SHA-256 `75897f8b95e2a5fe5433f19c70a3b440a7b63346fdb9a1bff8288890ca0b5efa`.
@@ -195,6 +188,17 @@ Source-bound artifacts from run #1829:
 - Signed supply-chain attestation [#15662300776](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46985007363/artifacts/15662300776), SHA-256 `b205c718dc0739df03f4dca0de49a189b873e4d90932f2f42d68e16b3f82c28a`.
 
 Canonical readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. The F1.97 post-fix branch remains outside this exact-main result.
+
+## 3D. Exact-main verification after F1.97 / PR #396 merge
+
+**Main SHA:** `15c4badfcb8bdf7f8dc4486702fc50c043a59c00`
+**Workflow:** [#1838 / run 46994717588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588)
+**Conclusion:** **7/7 jobs successful**
+
+F1.97 / PR #396 merged at this exact mainline SHA, closing issue #395. All seven mainline jobs passed: Node 22.23.4 and Node 24.22.1 unit/security/dependency suites; hosted PostgreSQL/Memgraph; browser editor/accessibility smoke; CodeQL; signed dependency lockfile/SBOM attestation; and revision-bound CI evidence consolidation. The database producer executed 253 tests across 42 serialized files with zero skips, applied 22/22 fresh migrations, verified 22/22 idempotent second-pass skips, and dropped its disposable database. Redis authorization fallback, Memgraph outage/outbox recovery and canonical graph rebuild also passed. The F1.97 revocation-barrier regression had already passed in the exact-head PR workflow before merge.
+
+Final source-bound readiness [artifact #15667082875](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588/artifacts/15667082875), SHA-256 `cb7e2cbd31c90ac8fa15d1147028e02619891b7835430c72318170a08ea355e5`, records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. Mainline signing and attestation passed; feature-branch attestation jobs skipped, as expected. The outstanding readiness gates remain independent, provider, product, operational and governance evidence, not F1.97 implementation validation.
+
 
 ## 4. Formal 0.6.2 release-gate disposition
 
@@ -242,22 +246,25 @@ This remains a developer-preview candidate. Green post-merge CI does not close a
 | #26 — operations and release-owner approval | OPEN |
 | #32 — funding, compensation and capital controls | OPEN; draft is not authorization |
 | #124 — maintainer-led tenant-isolation hardening | OPEN parent tracker |
-| #395 — F1.97 cloud provider-test authorization revocation race | OPEN; pre-fix hosted reproduction confirmed; implementation is in open PR #396; previously validated docs-only head CI passed; human review pending |
+| #395 — F1.97 cloud provider-test authorization revocation race | CLOSED 2 December 2026 by merged PR #396 |
 | #234 — Aikido SAST/secret-history triage | OPEN; individual fingerprint-level disposition required |
 | #235 — Aikido scan freshness and asset coverage | OPEN; epoch-like timestamp requires verification |
 | #277 — Aikido autofix PR batch triage | OPEN; treat generated PRs individually as untrusted proposals |
 
-Issues #388 and #390 are closed by PRs #389 and #393. Issue #395 is open and implementation is in [PR #396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396); previously validated docs-only head CI passed workflows #1832/#1833; human review is outstanding. Independent assessments #14/#25 and qualified human review #23 remain separate from maintainer implementation and automated CI.
+Issues #388, #390 and #395 are closed by PRs #389, #393 and #396. F1.97 is merged and exact-main workflow #1838 is green; independent assessments #14/#25 and qualified human review #23 remain separate from maintainer implementation and automated CI.
 
 ## 6. Engineering continuity and next development step
 
-F1.93/F1.94/F1.95 content reads and F1.96 AI task metadata reads are merged with transaction-time authorization. F1.97 / issue #395 now adds a bounded cloud provider-test authorization candidate after a hosted pre-fix barrier proved provider `HEAD` I/O could start while `cloud:manage` revocation was still open. The candidate checks the current capability and reads provider metadata through the same short site-first PostgreSQL transaction, then commits before credentials are resolved or external I/O begins. Its post-probe health/audit persistence transaction remains separate.
+F1.93/F1.94/F1.95 content reads, F1.96 AI task metadata reads and F1.97 cloud provider-test metadata reads are now merged with transaction-time authorization. F1.97 / PR #396 closes issue #395. The final runtime route keeps the request-time preflight, revalidates `cloud:manage` and reads provider metadata through the same short site-first PostgreSQL transaction, then releases locks before credential resolution and provider I/O. The separate post-probe health/audit persistence transaction remains intact.
 
-The generated tenant-isolation inventory is refreshed for the F1.97 working candidate: 28 route/flow families, 80 route patterns, 22 source files and 63 test references. Candidate source-tree SHA-256 is `f97686bf42abe456ba95ae5c612bcc17d816f17f2c2d2d1bfcd13d2dfdc06f31`; test-tree SHA-256 is `a8768f48367757d5d25e3a782b312981a5b772eb465b27472084d6e5e95f87c6`. The inventory is maintainer-prepared navigation, not independent verification or proof of exhaustive route discovery. Store methods retain pool-backed defaults; explicit capability markers preserve adapter fallbacks without claiming that non-PostgreSQL adapters provide equivalent transaction isolation. No parallel role-resolution SQL or duplicate locking abstraction was introduced.
+The tenant-isolation route inventory is now part of mainline: 28 route/flow families, 80 route patterns, 22 source files and 63 test references. Source-tree SHA-256 `f97686bf42abe456ba95ae5c612bcc17d816f17f2c2d2d1bfcd13d2dfdc06f31`; test-tree SHA-256 `a8768f48367757d5d25e3a782b312981a5b772eb465b27472084d6e5e95f87c6`. The catalog/map remain maintainer-prepared navigation, not independent verification or proof of exhaustive route discovery. Store methods retain pool-backed defaults; explicit capability markers preserve adapter fallbacks without claiming equivalent transaction isolation in non-PostgreSQL adapters.
 
-**Next recommended engineering step:** finish the exact-head PR #396 hosted PostgreSQL revocation barrier with both Node matrices, CodeQL, browser smoke, evidence consolidation and the separate required GHAS status. Merge only after all required checks and review policy pass; then regenerate the inventory on merged main and reconcile the exact mainline source in the release gate, roadmap and assessor hand-off. Continue issue #124 with a bounded review of remaining tenant-scoped worker/service read boundaries and cached/list/detail paths only after that reconciliation. Keep worker/outbox, object-storage byte delivery, public reads and cache boundaries distinct; never hold authorization locks across network/object-store operations.
+**Exact-main post-merge evidence:** workflow #1838 / run 46994717588 passed 7/7 jobs on main SHA `15c4badfcb8bdf7f8dc4486702fc50c043a59c00`, including 253/253 hosted database integrations with zero skips, both Node matrices, 22/22 fresh/idempotent migrations, Redis authorization fallback, Memgraph outage/outbox recovery, browser smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation. Canonical readiness artifact #15667082875 remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-Independent review #14, platform assessment #25, dependency review #23, resilience #24, provider scope #13, operations #26 and governance #32 must progress with their appropriate owners. Do not infer completion from code coverage or PR closure.
+**Next recommended engineering step:** continue parent #124 with a bounded, source-anchored review of remaining tenant-scoped worker/service, cache, list/detail/count and asynchronous paths. Require a concrete invariant and deterministic pre-fix reproduction before creating another follow-up. Keep worker/outbox, object-storage byte delivery, public reads and cache boundaries distinct; never hold authorization locks across network/object-store operations.
+
+Independent tenant review #14, platform assessment #25 and qualified dependency/license review #23 must progress under their proper owners. Resilience #24, provider scope #13, operations/release approval #26 and governance/funding #32 remain separate gates. Do not infer completion from green CI or implementation PR closure.
+
 
 ## 7. Versioning and release controls
 
