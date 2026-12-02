@@ -799,6 +799,9 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   async function hasContentRead(actor, siteId) {
     return (await getContentReadScope(actor, siteId)) !== null;
   }
+  function canUseTransactionalContentReads() {
+    return Boolean(localPool && store?.supportsTransactionQueryables === true);
+  }
   async function handler(req, res) {
     const requestId = typeof req.headers['x-request-id'] === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(req.headers['x-request-id']) ? req.headers['x-request-id'] : randomUUID();
     const traceContext = createTraceContext({
@@ -1931,7 +1934,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const siteId = await siteIdFor({ req, url, actor });
         const preflightScope = await getContentReadScope(actor, siteId);
         if (!preflightScope) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
-        if (!localPool) {
+        if (!canUseTransactionalContentReads()) {
           // Preserve injected non-PostgreSQL store compatibility; the PostgreSQL-backed production path below
           // rechecks the effective scope and reads through the same transaction-bound queryable.
           return sendJson(res, 200, { items: await store.listContent({ siteId, status: url.searchParams.get('status'), contentType: 'page', limit: url.searchParams.get('limit') || 50, offset: url.searchParams.get('offset') || 0, actorId: preflightScope.ownOnly ? actor.user.id : null }), requestId });
@@ -1954,7 +1957,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         if (!store) return sendJson(res, 503, { error: 'PostgreSQL is not configured.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const siteId = await siteIdFor({ req, url, actor });
         await requireCapability(actor, siteId, 'content:read');
-        if (!localPool) {
+        if (!canUseTransactionalContentReads()) {
           // Non-PostgreSQL injected stores retain the pre-existing adapter contract.
           return sendJson(res, 200, { drafts: await store.listContent({ siteId, status: 'draft', contentType: 'page', limit: url.searchParams.get('limit') || 50 }), requestId });
         }
@@ -2052,26 +2055,58 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       if (req.method === 'GET' && pageIdMatch) {
         if (!store) return sendJson(res, 503, { error: 'PostgreSQL is not configured.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const siteId = await siteIdFor({ req, url, actor });
-        if (!(await identity?.authorizeSite(actor.user.id, siteId, 'content:read')) && !actor.isDeveloper) {
+        const scope = await getContentReadScope(actor, siteId);
+        if (!scope) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
+        if (!canUseTransactionalContentReads()) {
           const current = await store.getById({ siteId, id: pageIdMatch[1] });
-          if (!current || current.created_by !== actor.user.id || !(await identity.authorizeSite(actor.user.id, siteId, 'content:read:own'))) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
-          assertPageContent(current);
-          return sendJson(res, 200, { content: current, requestId });
+          if (scope.ownOnly && (!current || current.created_by !== actor.user.id)) {
+            throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
+          }
+          const content = assertPageContent(current);
+          return sendJson(res, 200, { content, requestId });
         }
-        const content = assertPageContent(await store.getById({ siteId, id: pageIdMatch[1] }));
+        const content = await withTransaction(localPool, async queryable => {
+          const transactionScope = await getContentReadScopeInTransaction(
+            queryable, transactionAuthorizationContext, siteId, actor.user.id,
+          );
+          const current = await store.getById({ siteId, id: pageIdMatch[1], queryable });
+          if (transactionScope.ownOnly && (!current || current.created_by !== actor.user.id)) {
+            throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
+          }
+          return assertPageContent(current);
+        });
         return sendJson(res, 200, { content, requestId });
       }
 
       const revisionsMatch = url.pathname.match(/^\/api\/v1\/pages\/([0-9a-f-]{36})\/revisions$/i);
       if (req.method === 'GET' && revisionsMatch) {
+        if (!store) return sendJson(res, 503, { error: 'PostgreSQL is not configured.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const siteId = await siteIdFor({ req, url, actor });
-        if (!(await hasContentRead(actor, siteId))) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
-        const current = assertPageContent(await store.getById({ siteId, id: revisionsMatch[1] }));
-        if (!actor.isDeveloper && !(await identity.authorizeSite(actor.user.id, siteId, 'content:read')) && current.created_by !== actor.user.id) {
-          throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'You cannot read revisions for this content.');
+        const scope = await getContentReadScope(actor, siteId);
+        if (!scope) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
+        if (!canUseTransactionalContentReads()) {
+          const current = assertPageContent(await store.getById({ siteId, id: revisionsMatch[1] }));
+          if (scope.ownOnly && current.created_by !== actor.user.id) {
+            throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'You cannot read revisions for this content.');
+          }
+          const revisions = await store.listRevisions({ siteId, contentId: revisionsMatch[1], contentType: 'page' });
+          return sendJson(res, 200, { revisions, requestId });
         }
-        return sendJson(res, 200, { revisions: await store.listRevisions({ siteId, contentId: revisionsMatch[1], contentType: 'page' }), requestId });
+        const revisions = await withTransaction(localPool, async queryable => {
+          const transactionScope = await getContentReadScopeInTransaction(
+            queryable, transactionAuthorizationContext, siteId, actor.user.id,
+          );
+          const current = assertPageContent(await store.getById({ siteId, id: revisionsMatch[1], queryable }));
+          if (transactionScope.ownOnly && current.created_by !== actor.user.id) {
+            throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'You cannot read revisions for this content.');
+          }
+          return store.listRevisions({
+            siteId, contentId: revisionsMatch[1], contentType: 'page', queryable,
+          });
+        });
+        return sendJson(res, 200, { revisions, requestId });
       }
+
       const restoreMatch = url.pathname.match(/^\/api\/v1\/pages\/([0-9a-f-]{36})\/restore\/(\d+)$/i);
       if (req.method === 'POST' && restoreMatch) {
         const body = await readJson(req, maxBody); const siteId = await siteIdFor({ req, url, body, actor });

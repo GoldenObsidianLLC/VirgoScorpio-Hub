@@ -390,7 +390,7 @@
         {
           "file": "packages/db/src/postgres-store.js",
           "anchors": [
-            "async getById({ siteId, id })",
+            "async getById({ siteId, id, queryable = pool })",
             "async getByIdForOwner({ siteId, id, actorId })",
             "async listContent({ siteId, status = null, contentType = null, limit = 50, offset = 0, actorId = null, queryable = pool })"
           ]
