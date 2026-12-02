@@ -15,7 +15,7 @@ const enabled = Boolean(
 );
 
 test(
-  'cloud connection collection read is protected and provider-test revocation is characterized',
+  'cloud connection collection and provider test reads serialize against cloud:manage revocation',
   { skip: !enabled },
   async t => {
     const pool = createPostgresPool({
@@ -257,10 +257,8 @@ test(
     assert.equal(restored.status, 200, 'restored cloud:manage capability restores the positive control');
     assert.deepEqual((await restored.json()).connections.map(connection => connection.id), [siteBConnectionId]);
 
-    // Pre-fix characterization: unlike the protected collection read above,
-    // the provider-test action currently performs a metadata SELECT and an
-    // external HEAD request after only request-time authorization. Hold a
-    // committed-role revocation behind site-first locks to prove the race.
+    // A provider test must revalidate cloud:manage before reading provider
+    // metadata, then release that transaction before performing provider I/O.
     const probeRequests = [];
     let probeObservedResolve;
     const probeObserved = new Promise(resolve => { probeObservedResolve = resolve; });
@@ -288,6 +286,12 @@ test(
     Object.assign(env, probeEnvironment, {
       VIRGOSCORPIO_HUB_CLOUD_ENDPOINT_ALLOWLIST: new URL(endpoint).host,
     });
+    t.after(() => {
+      for (const [key, value] of Object.entries(previousProcessEnvironment)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
     await pool.query(
       'UPDATE cloud_connections SET config=$3::jsonb,credential_reference=$4 WHERE site_id=$1 AND id=$2',
       [
@@ -297,6 +301,15 @@ test(
         'env://AWS_ACCESS_KEY_ID',
       ],
     );
+    const connectionBeforeProbe = await snapshot(siteB, siteBConnectionId);
+    const cloudTestAuditCount = async () => {
+      const result = await pool.query(
+        "SELECT count(*)::int AS count FROM audit_events WHERE site_id=$1 AND action='cloud.connection_tested' AND target_id=$2",
+        [siteB, siteBConnectionId],
+      );
+      return result.rows[0].count;
+    };
+    const auditCountBeforeProbe = await cloudTestAuditCount();
 
     const testRevocationClient = await pool.connect();
     let testRevocationOpen = false;
@@ -347,21 +360,30 @@ test(
       resumeTestPreflight();
       const probeObservedBeforeCommit = await Promise.race([
         probeObserved.then(() => true),
-        new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+        new Promise(resolve => setTimeout(() => resolve(false), 100)),
       ]);
       assert.equal(
         probeObservedBeforeCommit,
-        true,
-        'PRE-FIX FINDING: provider HEAD I/O must not occur before transaction-time cloud:manage revalidation',
+        false,
+        'provider HEAD I/O must not begin while the cloud:manage revocation transaction is open',
       );
-      assert.deepEqual(probeRequests.map(request => request.method), ['HEAD']);
+      const lockObserved = await waitForDatabaseWriteLock(
+        testRevocationClient,
+        'FOR KEY SHARE',
+        5000,
+        { relationName: 'sites' },
+      );
+      assert.equal(lockObserved, true, 'the protected metadata read must wait on the site-first revocation lock');
 
       await testRevocationClient.query('COMMIT');
       testRevocationOpen = false;
       testOutcome = await testRequestPromise;
-      assert.equal(testOutcome.status, 200);
-      assert.equal(testOutcome.payload.test.liveProbeAttempted, true);
-      assert.equal(testOutcome.payload.test.liveObjectStoreOperationPerformed, true);
+      assert.equal(testOutcome.status, 403, 'a revoked cloud manager must not perform a provider health test');
+      assert.equal(testOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
+      assert.equal(Object.hasOwn(testOutcome.payload, 'test'), false);
+      assert.deepEqual(probeRequests, [], 'revocation must prevent all provider network requests');
+      assert.deepEqual(await snapshot(siteB, siteBConnectionId), connectionBeforeProbe, 'revocation must not alter cloud health metadata');
+      assert.equal(await cloudTestAuditCount(), auditCountBeforeProbe, 'a denied provider test must not append a health-test audit event');
 
       const revokedRole = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       assert.equal(revokedRole.rows[0].capabilities.includes('cloud:manage'), false);
@@ -375,10 +397,26 @@ test(
         'UPDATE roles SET capabilities=$2::jsonb WHERE id=$1',
         [roleId, JSON.stringify(['cloud:manage'])],
       ).catch(() => {});
-      for (const [key, value] of Object.entries(previousProcessEnvironment)) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
     }
+
+    probeRequests.length = 0;
+    const positiveControl = await boundedFetch(
+      base + '/api/v1/sites/' + siteB + '/cloud/connections/' + siteBConnectionId + '/test',
+      {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: '{}',
+      },
+    );
+    assert.equal(positiveControl.status, 200, 'an active cloud manager retains provider-test access');
+    const positivePayload = await positiveControl.json();
+    assert.equal(positivePayload.test.status, 'healthy');
+    assert.equal(positivePayload.test.liveProbeAttempted, true);
+    assert.equal(positivePayload.test.liveObjectStoreOperationPerformed, true);
+    assert.deepEqual(probeRequests.map(request => request.method), ['HEAD']);
+    const healthyConnection = await snapshot(siteB, siteBConnectionId);
+    assert.equal(healthyConnection.status, 'healthy');
+    assert.ok(healthyConnection.last_health_check_at);
+    assert.equal(await cloudTestAuditCount(), auditCountBeforeProbe + 1, 'the successful positive control appends one audit event');
   },
 );

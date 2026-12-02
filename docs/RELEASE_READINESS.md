@@ -1,4 +1,4 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; latest verified runtime-bearing mainline SHA 44b6521073559211bd4398b7eeb49fc0225d4734; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; main docs SHA cf0caeac23b1a0b9d3351f3c4e2fa381c22d94b5; latest verified runtime-bearing SHA 44b6521073559211bd4398b7eeb49fc0225d4734; production NO-GO)
 
 ## Exact-main baseline after F1.96 / PR #393 — 2 December 2026
 
@@ -19,6 +19,12 @@ Formal readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE 
 ### F1.96 — merged
 
 PR [#393](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/393) merged at `44b6521073559211bd4398b7eeb49fc0225d4734` and closed issue [#390](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/390). The pre-fix hosted PostgreSQL barrier reproduced stale HTTP 200 task metadata after concurrent `ai:use` revocation for both task-history and task-detail reads. The fix reuses `assertSiteCapabilityInTransaction` and executes authorization revalidation plus the native PostgreSQL task SELECT through the same site-first transaction/queryable. It preserves explicit native-store capability gating, pool defaults, injected-store fallback, actor/site predicates, cursors, pagination and metadata-only response contracts. Exact-head Node 22/24, hosted PG/Memgraph, browser smoke, CodeQL, required GHAS CodeQL and revision-bound evidence consolidation passed; post-merge workflow #1823 passed 7/7 jobs. No schema, migration, dependency, lockfile, API contract or SemVer change.
+
+### F1.97 — candidate under issue #395; not merged / no release-readiness change
+
+Issue [#395](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/395) records a hosted pre-fix PostgreSQL race in the cloud connection provider-test action: provider `HEAD` I/O could begin while a concurrent `cloud:manage` revocation transaction remained open. Pre-fix workflow [#1828 / run 46984958388](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46984958388) passed the zero-skip hosted integration step and reproduced the issue. The local candidate revalidates `cloud:manage` and reads provider metadata through the same short site-first transaction, then releases database locks before credential resolution or object-store I/O; the post-probe status/audit transaction remains separate.
+
+Local focused cloud audit tests pass 9/9; the full local unit suite passes 1,177 with 3 conditional skips; `scripts/verify.js` passes 241 required paths / 326 JavaScript syntax checks; generated tenant-inventory freshness passes. The local hosted PostgreSQL test is conditionally skipped because this workstation has no local `DATABASE_URL`. The post-fix hosted barrier, Node 22/24, browser, CodeQL, candidate evidence and required GHAS checks have not yet completed. F1.97 is a candidate only and is not part of the current mainline readiness result or production evidence. See the [F1.97 implementation report](reports/2026-12-02-VirgoScorpio-Hub-F1.97-Cloud-Connection-Test-Revocation.md). No schema, migration, dependency, lockfile, public API or SemVer change is intended.
 
 ## Historical exact-main baseline after documentation PR #391 (superseded by PR #393)
 

@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 22,
-    "sha256": "b77d23fe080fbf2cb84eaae0ea0b88b8b4261a4a23fef8388bf10bff68347d3c",
+    "sha256": "f97686bf42abe456ba95ae5c612bcc17d816f17f2c2d2d1bfcd13d2dfdc06f31",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -1747,7 +1747,7 @@
             {
               "anchor": "const megaMenus",
               "lines": [
-                1256
+                1261
               ]
             },
             {
@@ -1755,8 +1755,8 @@
               "lines": [
                 177,
                 194,
-                1312,
-                1345
+                1317,
+                1350
               ]
             }
           ]
