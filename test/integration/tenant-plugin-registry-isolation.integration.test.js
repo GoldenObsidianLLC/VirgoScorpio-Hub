@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { createPostgresPool } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
+const { assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
@@ -24,6 +25,7 @@ test(
     const userIds = [];
     let roleId = null;
     let server = null;
+    let authorizeSiteInterceptor = null;
 
     const env = {
       ...process.env,
@@ -35,7 +37,16 @@ test(
     delete env.VIRGOSCORPIO_HUB_API_TOKEN;
 
     const identity = createIdentityService({ pool, env });
+    const apiIdentity = {
+      ...identity,
+      authorizeSite: async (...args) => {
+        const allowed = await identity.authorizeSite(...args);
+        if (authorizeSiteInterceptor) await authorizeSiteInterceptor(args, allowed);
+        return allowed;
+      },
+    };
     t.after(async () => {
+      authorizeSiteInterceptor = null;
       if (server) {
         if (server.listening) await new Promise(resolve => server.close(resolve));
         await server.virgoScorpioHub.close().catch(() => {});
@@ -67,7 +78,7 @@ test(
 
     const roleResult = await pool.query(
       'INSERT INTO roles(slug,label,capabilities) VALUES($1,$2,$3::jsonb) RETURNING id',
-      ['tenant-plugin-' + randomUUID().slice(0, 10), 'Tenant Plugin Administrator', JSON.stringify(['*'])]
+      ['tenant-plugin-' + randomUUID().slice(0, 10), 'Tenant Plugin Administrator', JSON.stringify(['plugins:read', 'plugins:manage'])]
     );
     roleId = roleResult.rows[0].id;
 
@@ -117,7 +128,7 @@ test(
     assert.equal(actorSession.mfaRequired, false);
     assert.equal(reviewerSession.mfaRequired, false);
 
-    server = createApiServer({ env, pool, identityService: identity, logger: { error() {} } });
+    server = createApiServer({ env, pool, identityService: apiIdentity, logger: { error() {} } });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', resolve);
@@ -228,6 +239,13 @@ test(
     const listedPayload = await listed.json();
     assert.ok(listedPayload.plugins.some(plugin => plugin.id === pluginB.id));
     assert.equal(listedPayload.plugins.some(plugin => plugin.id === pluginA.id), false);
+
+    await assertCapabilityRevocationBlocksRead({
+      pool, base, siteId: siteB, userId: actor.id, roleId, headers: actorHeaders,
+      path: '/api/v1/plugins', capability: 'plugins:read', responseField: 'plugins',
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+
 
     const beforeForeignActions = await snapshot();
     const foreignActions = [
