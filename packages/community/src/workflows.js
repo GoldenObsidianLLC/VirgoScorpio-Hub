@@ -89,13 +89,27 @@ async function assertActiveSiteMembership(client, ctx, siteId, userId) {
   }
 }
 
+function authorizationHasCapability(authorization, capability) {
+  return authorization.some(row => Array.isArray(row.capabilities) && (
+    row.capabilities.includes(capability) || row.capabilities.includes('site:manage') || row.capabilities.includes('*')
+  ));
+}
+
+async function getContentReadScopeInTransaction(client, ctx, siteId, userId) {
+  const authorization = await loadActiveSiteAuthorization(client, ctx, siteId, userId);
+  if (authorization === null || authorizationHasCapability(authorization, 'content:read')) {
+    return { ownOnly: false };
+  }
+  if (authorizationHasCapability(authorization, 'content:read:own')) {
+    return { ownOnly: true };
+  }
+  routeError(ctx, 403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
+}
+
 async function assertSiteCapabilityInTransaction(client, ctx, siteId, userId, capability) {
   const authorization = await loadActiveSiteAuthorization(client, ctx, siteId, userId);
   if (authorization === null) return;
-  const allowed = authorization.some(row => Array.isArray(row.capabilities) && (
-    row.capabilities.includes(capability) || row.capabilities.includes('site:manage') || row.capabilities.includes('*')
-  ));
-  if (!allowed) {
+  if (!authorizationHasCapability(authorization, capability)) {
     routeError(ctx, 403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'The ' + capability + ' capability is required for this site.');
   }
 }
@@ -597,6 +611,7 @@ module.exports = {
   handleCommunityWorkflowRoute,
   assertActiveSiteMembership,
   assertSiteCapabilityInTransaction,
+  getContentReadScopeInTransaction,
   isUuid,
   cleanRequiredText,
   constants: { MAX_MESSAGE_LENGTH, MAX_REPORT_DETAIL_LENGTH, MESSAGES_PER_MINUTE, REPORTS_PER_HOUR }

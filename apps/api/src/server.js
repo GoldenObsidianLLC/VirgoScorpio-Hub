@@ -11,7 +11,7 @@ const { withTransaction } = require('../../../packages/db/src/transaction');
 const { parseAIContextContentIds, buildAIPageContext, MAX_AI_CONTEXT_CHARS } = require('../../../packages/ai/src/context-assembler');
 const { createAITaskStore } = require('../../../packages/db/src/ai-task-store');
 const { createIdentityService } = require('../../../packages/auth/src/service');
-const { assertSiteCapabilityInTransaction } = require('../../../packages/community/src/workflows');
+const { assertSiteCapabilityInTransaction, getContentReadScopeInTransaction } = require('../../../packages/community/src/workflows');
 const { createAuthRouteHandlers } = require('./auth-routes');
 const { handleSiteMembershipRoute } = require('./site-membership-routes');
 const { createContentTypeRouteHandler } = require('./content-type-routes');
@@ -1929,15 +1929,40 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       if (req.method === 'GET' && url.pathname === '/api/v1/pages') {
         if (!store) return sendJson(res, 503, { error: 'PostgreSQL is not configured.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const siteId = await siteIdFor({ req, url, actor });
-        let capability = await identity?.authorizeSite(actor.user.id, siteId, 'content:read');
-        if (!actor.isDeveloper && !capability && !(await identity.authorizeSite(actor.user.id, siteId, 'content:read:own'))) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
-        const ownOnly = !actor.isDeveloper && !capability;
-        return sendJson(res, 200, { items: await store.listContent({ siteId, status: url.searchParams.get('status'), contentType: 'page', limit: url.searchParams.get('limit') || 50, offset: url.searchParams.get('offset') || 0, actorId: ownOnly ? actor.user.id : null }), requestId });
+        const preflightScope = await getContentReadScope(actor, siteId);
+        if (!preflightScope) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
+        if (!localPool) {
+          // Preserve injected non-PostgreSQL store compatibility; the PostgreSQL-backed production path below
+          // rechecks the effective scope and reads through the same transaction-bound queryable.
+          return sendJson(res, 200, { items: await store.listContent({ siteId, status: url.searchParams.get('status'), contentType: 'page', limit: url.searchParams.get('limit') || 50, offset: url.searchParams.get('offset') || 0, actorId: preflightScope.ownOnly ? actor.user.id : null }), requestId });
+        }
+        const items = await withTransaction(localPool, async queryable => {
+          const scope = await getContentReadScopeInTransaction(queryable, transactionAuthorizationContext, siteId, actor.user.id);
+          return store.listContent({
+            siteId,
+            status: url.searchParams.get('status'),
+            contentType: 'page',
+            limit: url.searchParams.get('limit') || 50,
+            offset: url.searchParams.get('offset') || 0,
+            actorId: scope.ownOnly ? actor.user.id : null,
+            queryable,
+          });
+        });
+        return sendJson(res, 200, { items, requestId });
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/pages/drafts') {
         if (!store) return sendJson(res, 503, { error: 'PostgreSQL is not configured.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
-        const siteId = await siteIdFor({ req, url, actor }); await requireCapability(actor, siteId, 'content:read');
-        return sendJson(res, 200, { drafts: await store.listContent({ siteId, status: 'draft', contentType: 'page', limit: url.searchParams.get('limit') || 50 }), requestId });
+        const siteId = await siteIdFor({ req, url, actor });
+        await requireCapability(actor, siteId, 'content:read');
+        if (!localPool) {
+          // Non-PostgreSQL injected stores retain the pre-existing adapter contract.
+          return sendJson(res, 200, { drafts: await store.listContent({ siteId, status: 'draft', contentType: 'page', limit: url.searchParams.get('limit') || 50 }), requestId });
+        }
+        const drafts = await withTransaction(localPool, async queryable => {
+          await assertSiteCapabilityInTransaction(queryable, transactionAuthorizationContext, siteId, actor.user.id, 'content:read');
+          return store.listContent({ siteId, status: 'draft', contentType: 'page', limit: url.searchParams.get('limit') || 50, queryable });
+        });
+        return sendJson(res, 200, { drafts, requestId });
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/pages/drafts') {
         if (!store) return sendJson(res, 503, { error: 'PostgreSQL is not configured; draft persistence is disabled.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });

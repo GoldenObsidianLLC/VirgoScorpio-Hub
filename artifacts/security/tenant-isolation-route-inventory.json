@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 22,
-    "sha256": "5f41185b662511a7f87143a5365a67b82be0c0048ed07e7a9ca7d9b88e83c824",
+    "sha256": "c25ffb3a2f16716252c76950c42e118a4d3269c8a55ce74b79b86c2e247dd1c2",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -208,10 +208,10 @@
               "anchor": "canEditContent",
               "lines": [
                 524,
-                1947,
-                1975,
-                2054,
-                2086
+                1972,
+                2000,
+                2079,
+                2111
               ]
             }
           ]
@@ -460,7 +460,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2116
+                2141
               ]
             }
           ]
@@ -669,7 +669,7 @@
               ]
             },
             {
-              "anchor": "async listContent({ siteId, status = null, contentType = null, limit = 50, offset = 0, actorId = null })",
+              "anchor": "async listContent({ siteId, status = null, contentType = null, limit = 50, offset = 0, actorId = null, queryable = pool })",
               "lines": [
                 576
               ]
@@ -749,32 +749,32 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2026
+                2051
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2040
+                2065
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2050
+                2075
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2069
+                2094
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/pages/drafts'",
               "lines": [
-                1937,
-                1942
+                1953,
+                1967
               ]
             }
           ]
@@ -842,7 +842,7 @@
             {
               "anchor": "const collaborationMatch",
               "lines": [
-                1960
+                1985
               ]
             },
             {
@@ -1517,7 +1517,7 @@
             {
               "anchor": "async function handleCommunityWorkflowRoute(",
               "lines": [
-                541
+                555
               ]
             }
           ]
@@ -1584,19 +1584,19 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2133
+                2158
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2162
+                2187
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2204
+                2229
               ]
             }
           ]
@@ -1935,7 +1935,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2337
+                2362
               ]
             },
             {
