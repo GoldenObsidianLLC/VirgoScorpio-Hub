@@ -2,6 +2,9 @@
 
 All notable project-level changes should be recorded here. This changelog does not imply that every listed item has been released or production-certified; CI and release-readiness evidence remain separate.
 
+### Exact-main evidence revalidated after PR #381 — 2 December 2026
+
+After the docs-only PR #381 merge, exact-main workflow #46832602310 validated main at ad09c21379943e5d5af5e8d341fc8269c0a60bf0 and passed all 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. The committed package-lock SHA-256 remains 2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4; Node 22/24 SBOMs have identical component/dependency graphs (200 components / 201 dependency records). Canonical readiness artifact #15581295468 remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE, NOT_PRODUCTION_CERTIFIED / NO-GO. See the current source-bound [release evidence](docs/RELEASE-EVIDENCE.md) and [readiness snapshot](docs/RELEASE_READINESS.md). No runtime, dependency, lockfile or SemVer change was made.
 ### Dependency, SBOM and scanner evidence pre-review — 2 December 2026 (issue #23 remains open)
 
 Prepared a source-bound maintainer pre-review against main 84eea318a372356f38621c83c98cbcf1ffc9de37 and exact-main workflow #46823552995. The review covers a clean lockfile install, npm audit, dependency graph, dual-runtime CycloneDX parity, signed mainline attestation, current GitHub security-alert inventories, and the 20 November Aikido aggregate report. It identifies GPL/LGPL-bearing dependencies, bundled Sharp/libvips notice and SBOM-completeness questions, four historical Aikido dependency findings lacking individual package/advisory details in the supplied PDF, and a dry-run-only dedupe opportunity.
