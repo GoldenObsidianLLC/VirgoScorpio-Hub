@@ -62,6 +62,7 @@ function createAITaskRouteHandlers(dependencies = {}) {
     getTaskStore,
     getProviderInfo,
     ensureSiteCapability,
+    readWithSiteCapabilityInTransaction,
     sendJson,
     fail
   } = dependencies;
@@ -76,6 +77,21 @@ function createAITaskRouteHandlers(dependencies = {}) {
     if (typeof value !== 'function') {
       throw new TypeError('AI task routes require ' + name + '().');
     }
+  }
+
+  if (readWithSiteCapabilityInTransaction !== undefined &&
+      typeof readWithSiteCapabilityInTransaction !== 'function') {
+    throw new TypeError('AI task routes require readWithSiteCapabilityInTransaction() to be a function when supplied.');
+  }
+
+  async function readTaskMetadata({ taskStore, actor, siteId, read }) {
+    if (taskStore.supportsTransactionQueryables === true) {
+      if (typeof readWithSiteCapabilityInTransaction !== 'function') {
+        throw new TypeError('The native AI task store requires transaction-time site capability authorization.');
+      }
+      return readWithSiteCapabilityInTransaction({ actor, siteId, capability: 'ai:use', read });
+    }
+    return read(null);
   }
 
   async function handle({ req, res, url, actor, requestId }) {
@@ -140,7 +156,15 @@ function createAITaskRouteHandlers(dependencies = {}) {
       const before = cursorValue === null
         ? null
         : decodeAITaskCursor(cursorValue, { siteId, actorId, status, taskType }, fail);
-      const result = await taskStore.list({ siteId, actorId, status, taskType, limit, before });
+      const result = await readTaskMetadata({
+        taskStore,
+        actor,
+        siteId,
+        read: queryable => taskStore.list({
+          siteId, actorId, status, taskType, limit, before,
+          ...(queryable ? { queryable } : {})
+        })
+      });
       const tasks = Array.isArray(result?.tasks) ? result.tasks : [];
       const nextCursor = result?.hasMore && tasks.length
         ? encodeAITaskCursor({ task: tasks[tasks.length - 1], siteId, actorId, status, taskType }, fail)
@@ -162,7 +186,15 @@ function createAITaskRouteHandlers(dependencies = {}) {
       }
       const siteId = await ensureSiteCapability(actor, url, req);
       if (!siteId) throw fail(400, 'ERR_VIRGOSCORPIO_HUB_SITE_REQUIRED', 'Select a site using the siteId query parameter.');
-      const task = await taskStore.get({ taskId, siteId, actorId: actor.user?.id || null });
+      const task = await readTaskMetadata({
+        taskStore,
+        actor,
+        siteId,
+        read: queryable => taskStore.get({
+          taskId, siteId, actorId: actor.user?.id || null,
+          ...(queryable ? { queryable } : {})
+        })
+      });
       if (!task) {
         return sendJson(res, 404, {
           error: 'AI task not found.',

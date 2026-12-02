@@ -7,92 +7,14 @@ const { createPostgresPool, createPostgresStore } = require('../../packages/db/s
 const { createAITaskStore } = require('../../packages/db/src/ai-task-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
+const { assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
   process.env.VIRGOSCORPIO_HUB_RUN_POSTGRES_INTEGRATION === 'true'
 );
 
-async function captureStaleTaskRead({
-  pool, base, siteId, userId, roleId, headers, path, responseField,
-  setAuthorizeSiteInterceptor
-}) {
-  const roleSnapshot = await pool.query(
-    'SELECT capabilities FROM roles WHERE id=$1',
-    [roleId]
-  );
-  assert.equal(roleSnapshot.rowCount, 1);
-  const originalCapabilities = roleSnapshot.rows[0].capabilities;
-  assert.ok(originalCapabilities.includes('ai:use'));
-
-  let matchingAuthorizations = 0;
-  let preflightCompleted;
-  let resumePreflight;
-  let revocationClient = null;
-  let revocationOpen = false;
-  let requestPromise = null;
-  let requestOutcome = null;
-  const preflight = new Promise(resolve => { preflightCompleted = resolve; });
-  const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
-
-  setAuthorizeSiteInterceptor(async args => {
-    if (args[0] !== userId || args[1] !== siteId || args[2] !== 'ai:use') return;
-    matchingAuthorizations += 1;
-    if (matchingAuthorizations !== 1) return;
-    preflightCompleted();
-    await preflightBarrier;
-  });
-
-  try {
-    requestPromise = fetch(base + path, { headers })
-      .then(async response => ({ status: response.status, payload: await response.json() }));
-
-    const preflightObserved = await Promise.race([
-      preflight.then(() => true),
-      new Promise(resolve => setTimeout(() => resolve(false), 5000))
-    ]);
-    assert.equal(preflightObserved, true, 'the route must reach its request-entry ai:use authorization');
-
-    revocationClient = await pool.connect();
-    await revocationClient.query('BEGIN');
-    revocationOpen = true;
-    await revocationClient.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [roleId]);
-    await revocationClient.query(
-      'UPDATE roles SET capabilities=capabilities-$2 WHERE id=$1',
-      [roleId, 'ai:use']
-    );
-
-    // Release the request while the independent role revocation is uncommitted.
-    // A transaction-bound final check must wait for this role row; the current
-    // implementation is expected to complete the metadata SELECT without waiting.
-    resumePreflight();
-    const earlyOutcome = await Promise.race([
-      requestPromise,
-      new Promise(resolve => setTimeout(() => resolve(null), 500))
-    ]);
-
-    await revocationClient.query('COMMIT');
-    revocationOpen = false;
-    requestOutcome = earlyOutcome || await requestPromise;
-
-    assert.ok(earlyOutcome, 'the current task metadata SELECT does not wait on the role revocation');
-    assert.equal(requestOutcome.status, 200, 'the pre-fix route returns the stale authorized response');
-    assert.ok(Object.hasOwn(requestOutcome.payload, responseField));
-    return requestOutcome;
-  } finally {
-    resumePreflight();
-    setAuthorizeSiteInterceptor(null);
-    if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
-    if (requestPromise && !requestOutcome) requestOutcome = await requestPromise.catch(() => null);
-    if (revocationClient) revocationClient.release();
-    await pool.query(
-      'UPDATE roles SET capabilities=$2::jsonb WHERE id=$1',
-      [roleId, JSON.stringify(originalCapabilities)]
-    ).catch(() => {});
-  }
-}
-
-test('tenant authorization: AI task history and detail reads expose the pre-fix ai:use revocation race', {
+test('tenant authorization: AI task history and detail reads serialize with concurrent ai:use revocation', {
   skip: !enabled
 }, async t => {
   const pool = createPostgresPool({
@@ -281,21 +203,19 @@ test('tenant authorization: AI task history and detail reads expose the pre-fix 
   );
   assert.equal(deniedDetail.status, 403);
 
-  await t.test('GET /api/v1/ai/tasks returns task metadata after ai:use revocation commits', async () => {
-    const response = await captureStaleTaskRead({
+  await t.test('GET /api/v1/ai/tasks waits for ai:use revocation and returns 403', async () => {
+    await assertCapabilityRevocationBlocksRead({
       pool, base, siteId, userId: reader.id, roleId: aiUseRoleId,
-      headers: readerHeaders, path: listPath, responseField: 'tasks',
+      headers: readerHeaders, path: listPath, capability: 'ai:use', responseField: 'tasks',
       setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; }
     });
-    assert.ok(response.payload.tasks.some(task => task.id === readerTask.id));
   });
 
-  await t.test('GET /api/v1/ai/tasks/:id returns task metadata after ai:use revocation commits', async () => {
-    const response = await captureStaleTaskRead({
+  await t.test('GET /api/v1/ai/tasks/:id waits for ai:use revocation and returns 403', async () => {
+    await assertCapabilityRevocationBlocksRead({
       pool, base, siteId, userId: reader.id, roleId: aiUseRoleId,
-      headers: readerHeaders, path: detailPath, responseField: 'task',
+      headers: readerHeaders, path: detailPath, capability: 'ai:use', responseField: 'task',
       setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; }
     });
-    assert.equal(response.payload.task.id, readerTask.id);
   });
 });
