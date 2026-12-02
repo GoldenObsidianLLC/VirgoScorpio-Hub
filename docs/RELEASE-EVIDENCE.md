@@ -1,5 +1,27 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
+## Current exact-main evidence — run #1813 (2 December 2026 America/Chicago)
+
+Mainline: `f11982dd2b76fe7836971a21d19b87d1d2399ca9`, after merged PR #389. Exact-main [workflow #1813 / run 46957513382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382) passed all 7/7 jobs:
+- Node 22.23.4 and 24.22.1 each passed 1,177/1,177 Hub and 94/94 EnginEx tests; zero failures/skips.
+- Both full and production npm audit scopes reported zero vulnerabilities on both runtimes.
+- Hosted PostgreSQL/Memgraph passed 250/250 live integration tests with zero failures/skips.
+- Fresh migrations applied 22/22; the idempotent second pass skipped 22/22; disposable database dropped.
+- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and evidence consolidation passed.
+
+Canonical readiness artifact [#15645948737](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645948737) is bound to the exact main SHA; digest `sha256:ed84bfc6f62f9f97cb83ae13901533715d72f6997b2edbc0b12411d61cb38dda`. Readiness JSON SHA-256: `3ccd2c37bc42eaebebc799130be9765c967f1f394818eae25819b9f284b7c1d8`; Markdown SHA-256: `0ab60f82a60062dafd86213698e7e88680d9b8b25ea95d3bbaedfba622f441c5`. Hosted live integration evidence: [#15645164488](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645164488), digest `sha256:9d2b903ed920e8333905e20a7e752fcb54d3dea3aae76701561253a07286c1fc`. PostgreSQL/Memgraph job evidence: [#15645664053](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645664053). Signed supply-chain artifact: [#15646058531](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15646058531), digest `sha256:641aa10260193bd0f9cc495834caee567860ab16c13df1c6df04da59d6cdbb4a`.
+
+Readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. The service-less integration snapshot is PARTIAL (1 pass / 60 skips per supported Node runtime) and is not the live database result. Human dependency/license review remains PARTIAL.
+
+## Merged F1.95 custom content-type read authorization — PR #389
+
+PR [#389](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/389) merged at `f11982dd2b76fe7836971a21d19b87d1d2399ca9`, closing issue #388 under parent #124. Exact-head workflow [#46950497968, attempt 3](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46950497968) passed Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL workflow and same-attempt evidence consolidation. The separate required GHAS `CodeQL` check #143705749961 passed; exact-head CodeQL 2.27.6 used 103 rules and reported zero findings. The post-merge exact-main workflow #1813 then passed all 7/7 jobs, including mainline signed attestation and evidence finalization. PR branch attestation was skipped as designed; mainline attestation above is the authoritative source-bound result.
+
+F1.95 transaction-binds custom content-type registry/list/detail authorization with protected reads by reusing the existing site-first `getContentReadScopeInTransaction` helper. Pool-backed store defaults and injected-adapter fallbacks remain compatible. No schema, migration, dependency, lockfile, public API contract or SemVer change was introduced. Issue #388 is CLOSED; parent #124 remains OPEN. This is maintainer-led hardening, not independent review #14 or #25.
+
+## Historical exact-main evidence — run #1810 (superseded by run #1813)
+
+
 ## Current exact-main evidence — run #1799 (2 December 2026 America/Chicago)
 
 Mainline: `79feaa7b944a6aa441e46c15b3b13ffa6c81d661`. Exact-main [workflow #1799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46860538859) passed 7/7 jobs:

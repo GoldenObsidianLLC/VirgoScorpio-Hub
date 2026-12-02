@@ -2,7 +2,15 @@
 
 All notable project-level changes should be recorded here. This changelog does not imply that every listed item has been released or production-certified; CI and release-readiness evidence remain separate.
 
-### Exact-main evidence revalidated after PR #381 — 2 December 2026
+### Exact-main evidence after F1.95 / PR #389 — 2 December 2026
+
+PR #389 merged to main at `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Exact-main [workflow #1813](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382) passed 7/7 jobs: Node.js 22.23.4 and 24.22.1 each passed 1,177/1,177 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 250/250 with zero failures/skips; 22/22 fresh and idempotent migrations; browser smoke; CodeQL; signed lockfile/SBOM attestation; and exact-source evidence consolidation. Both npm audit scopes reported zero vulnerabilities on both supported runtimes. Canonical readiness [artifact #15645948737](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46957513382/artifacts/15645948737) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. This is exact-source technical evidence, not production certification.
+
+### F1.95 custom content-type read authorization — merged PR #389 (2 December 2026)
+
+PR [#389](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/389), linked to issue #388 under parent #124, serializes authenticated custom content-type registry/list/detail reads with transaction-time authorization. It reuses the existing site-first transaction helper; preserves pool-backed store defaults and injected-adapter compatibility; and includes hosted PostgreSQL revocation-race regressions plus generated tenant inventory updates. Exact-head Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL workflow, required GHAS CodeQL check and revision-bound evidence consolidation passed. Post-merge exact-main run #1813 passed all 7 CI jobs. Issue #388 is closed; issue #124 remains open. No schema, migration, dependency, lockfile, public API contract or package-version/SemVer change was introduced.
+
+### Historical exact-main evidence revalidated after PR #381 (superseded by PR #387) — 2 December 2026
 
 After the docs-only PR #381 merge, exact-main workflow #46832602310 validated main at ad09c21379943e5d5af5e8d341fc8269c0a60bf0 and passed all 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. The committed package-lock SHA-256 remains 2080a3b11b5cfac93beb49ddabe76b62b9f644857a431544da671b20c87222b4; Node 22/24 SBOMs have identical component/dependency graphs (200 components / 201 dependency records). Canonical readiness artifact #15581295468 remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE, NOT_PRODUCTION_CERTIFIED / NO-GO. See the current source-bound [release evidence](docs/RELEASE-EVIDENCE.md) and [readiness snapshot](docs/RELEASE_READINESS.md). No runtime, dependency, lockfile or SemVer change was made.
 ### Dependency, SBOM and scanner evidence pre-review — 2 December 2026 (issue #23 remains open)
