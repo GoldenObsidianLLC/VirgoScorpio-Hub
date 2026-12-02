@@ -1,8 +1,26 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Current exact-main evidence — run #1816 (2 December 2026 America/Chicago)
+## Current exact-main evidence — run #1823 (2 December 2026 America/Chicago)
 
-Latest verified mainline checkpoint: `bead46a7b89c83a974ba6f7ae488ef052ddbc5e3`, after merged documentation-only PR #391. Runtime code remains unchanged from F1.95 merge commit `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Exact-main [workflow #1816 / run 46961687588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588) passed all 7/7 jobs:
+Mainline: `44b6521073559211bd4398b7eeb49fc0225d4734`, after merged F1.96 / PR #393. Exact-main [workflow #1823 / run 46975529089](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089) passed all 7/7 jobs:
+- Node 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub and 94/94 EnginEx tests; zero failures/skips.
+- Both full and production npm audit scopes reported zero vulnerabilities on both runtimes.
+- Hosted PostgreSQL/Memgraph passed 253/253 live integration tests across 42 serialized files with zero failures/skips.
+- Fresh migrations applied 22/22; the idempotent second pass skipped 22/22; disposable database dropped.
+- The F1.96 task list/detail revocation barrier, Redis authorization fallback, Memgraph outage/outbox recovery and canonical graph rebuild passed.
+- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation passed.
+
+Readiness CI archive [#15655703632](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089/artifacts/15655703632), SHA-256 `b07f24a5172ccdd85bf6cac5a8c15b3237fc24df74b0e93b6bfd3df8632fcfd4`, contains the exact-source readiness files and CI manifests. Canonical readiness JSON SHA-256: `8ae3cfae3186b341748c79e828df9e9333ac849925bc62c9b32bfe80df3bc0eb`; Markdown SHA-256: `5948066ceb4d50e8a990660a7b873322f746313ef529a711a6dd1f11e7e9b7e9`. Hosted PG/Memgraph producer [#15656837872](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089/artifacts/15656837872), digest `sha256:0c9a49f0ef76e64103fc0a31cfbec8542633d4a8c19ccdaa8871f60d8f8750ed`. Live integration producer [#15656503083](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089/artifacts/15656503083), digest `sha256:438fb036767507fc0f6d41462cbef28ea437b7620155f4dc1fc4905e28efbef5`. Signed supply-chain artifact [#15657142788](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089/artifacts/15657142788), digest `sha256:4c064cd6e7a440b9aab99ed095cf7371bfefe24283cb07e6eb211555a63bf454`.
+
+Formal readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. Service-less integration diagnostics are PARTIAL (1 pass / 61 conditional skips per Node runtime) and are not the hosted 253/253 result. Human dependency/license review remains PARTIAL.
+
+## Merged F1.96 AI task metadata read authorization — PR #393
+
+PR [#393](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/393) merged at `44b6521073559211bd4398b7eeb49fc0225d4734`, closing issue #390 under parent #124. The pre-fix hosted PostgreSQL barrier reproduced task-list and task-detail HTTP 200 responses after a concurrent `ai:use` revocation committed. The fix reuses `assertSiteCapabilityInTransaction`; authorization revalidation and protected task metadata SELECTs share the same site-first transaction/queryable. Native task-store list/get accept an optional queryable while retaining pool defaults; injected stores without the explicit capability marker retain their fallback. Actor/site predicates, metadata-only responses, cursor binding and pagination remain unchanged. Exact-head workflows #1821/#1822 and required GHAS CodeQL passed; post-merge main workflow #1823 passed all 7/7 jobs. No migration, dependency, lockfile, public API or SemVer change. This is maintainer evidence, not independent review #14/#25.
+
+## Historical exact-main evidence — run #1816 (2 December 2026 America/Chicago) (superseded by run #1823)
+
+Historical mainline checkpoint at that time: `bead46a7b89c83a974ba6f7ae488ef052ddbc5e3`, after merged documentation-only PR #391. Runtime code remained unchanged from F1.95 merge commit `f11982dd2b76fe7836971a21d19b87d1d2399ca9`. Exact-main [workflow #1816 / run 46961687588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46961687588) passed all 7/7 jobs:
 - Node 22.23.4 and 24.22.1 each passed 1,177/1,177 Hub and 94/94 EnginEx tests; zero failures/skips.
 - Both full and production npm audit scopes reported zero vulnerabilities on both runtimes.
 - Hosted PostgreSQL/Memgraph passed 250/250 live integration tests with zero failures/skips.
