@@ -72,7 +72,7 @@ function connectWebSocket(url, origin, token) {
   });
 }
 
-function nextMessage(socket, timeoutMs = 5_000) {
+function nextMessage(socket, timeoutMs = 5_000, label = 'WebSocket message') {
   if (socket.messages.length) {
     return Promise.resolve(JSON.parse(socket.messages.shift().toString()));
   }
@@ -80,7 +80,7 @@ function nextMessage(socket, timeoutMs = 5_000) {
     const timer = setTimeout(() => {
       const index = socket.waiters.indexOf(onMessage);
       if (index >= 0) socket.waiters.splice(index, 1);
-      reject(new Error('Timed out waiting for WebSocket message.'));
+      reject(new Error('Timed out waiting for ' + label + '.'));
     }, timeoutMs);
     function onMessage(data) {
       clearTimeout(timer);
@@ -372,14 +372,14 @@ test('F1.102 regression: WebSocket collaboration writes revalidate edit authoriz
   const wsUrl = 'ws://127.0.0.1:' + server.address().port +
     '/api/v1/sites/' + siteId + '/realtime/ws';
   socket = await connectWebSocket(wsUrl, origin, login.token);
-  assert.equal((await nextMessage(socket)).type, 'connection.ready');
+  assert.equal((await nextMessage(socket, 5_000, 'site-wide connection.ready')).type, 'connection.ready');
 
   socket.send(JSON.stringify({
     type: 'document.join',
     contentId: pageId,
     afterSequence: 0
   }));
-  const joined = await nextMessage(socket);
+  const joined = await nextMessage(socket, 5_000, 'site-wide document.joined');
   assert.equal(joined.type, 'document.joined');
 
   const positiveOperation = {
@@ -395,7 +395,7 @@ test('F1.102 regression: WebSocket collaboration writes revalidate edit authoriz
     contentId: pageId,
     operation: positiveOperation
   }));
-  const positiveAck = await withTimeout(nextMessage(socket), 'authorized WebSocket write acknowledgement');
+  const positiveAck = await withTimeout(nextMessage(socket, 5_000, 'site-wide operation acknowledgement'), 'authorized WebSocket write acknowledgement');
   assert.equal(positiveAck.type, 'document.operation.ack');
   assert.equal(positiveAck.operationId, positiveOperation.opId);
   assert.equal(positiveAck.sequence, 1);
@@ -409,13 +409,13 @@ test('F1.102 regression: WebSocket collaboration writes revalidate edit authoriz
   assert.equal(publications[0].committedSequence, 1, "the positive publisher runs after the durable append commits");
 
   ownSocket = await connectWebSocket(wsUrl, origin, ownLogin.token);
-  assert.equal((await nextMessage(ownSocket)).type, 'connection.ready');
+  assert.equal((await nextMessage(ownSocket, 5_000, 'owner-only connection.ready')).type, 'connection.ready');
   ownSocket.send(JSON.stringify({
     type: 'document.join',
     contentId: ownDraft.id,
     afterSequence: 0
   }));
-  const ownJoined = await nextMessage(ownSocket);
+  const ownJoined = await nextMessage(ownSocket, 5_000, 'owner-only document.joined');
   assert.equal(ownJoined.type, 'document.joined', 'content:edit:own can join its own draft');
   const ownOperation = {
     schemaVersion: 1,
@@ -426,7 +426,7 @@ test('F1.102 regression: WebSocket collaboration writes revalidate edit authoriz
     payload: { title: 'Authorized owner-only WebSocket collaboration write' }
   };
   ownSocket.send(JSON.stringify({ type: 'document.operation', contentId: ownDraft.id, operation: ownOperation }));
-  const ownAck = await withTimeout(nextMessage(ownSocket), 'owner-only WebSocket write acknowledgement');
+  const ownAck = await withTimeout(nextMessage(ownSocket, 5_000, 'owner-only operation acknowledgement'), 'owner-only WebSocket write acknowledgement');
   assert.equal(ownAck.type, 'document.operation.ack');
   assert.equal(ownAck.sequence, 1);
   assert.equal(appendCalls.length, 2);
@@ -444,14 +444,14 @@ test('F1.102 regression: WebSocket collaboration writes revalidate edit authoriz
     contentId: pageId,
     afterSequence: 1
   }));
-  const foreignJoin = await nextMessage(ownSocket);
+  const foreignJoin = await nextMessage(ownSocket, 5_000, 'foreign-owner document.error');
   assert.equal(foreignJoin.type, 'document.error');
   assert.equal(foreignJoin.code, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN');
 
   // Reusing an accepted opId returns the existing acknowledgement without
   // publishing another event or applying another durable document update.
   ownSocket.send(JSON.stringify({ type: 'document.operation', contentId: ownDraft.id, operation: ownOperation }));
-  const duplicateAck = await withTimeout(nextMessage(ownSocket), 'duplicate owner-only operation acknowledgement');
+  const duplicateAck = await withTimeout(nextMessage(ownSocket, 5_000, 'duplicate owner-only operation acknowledgement'), 'duplicate owner-only operation acknowledgement');
   assert.equal(duplicateAck.type, 'document.operation.ack');
   assert.equal(duplicateAck.duplicate, true);
   assert.equal(duplicateAck.sequence, 1);
@@ -514,7 +514,7 @@ test('F1.102 regression: WebSocket collaboration writes revalidate edit authoriz
   assert.ok(invalidation.revoked >= 1, 'revocation invalidates the principal realtime subscriptions');
 
   releaseDocumentReauthorization.resolve();
-  const denial = await withTimeout(nextMessage(socket), 'denied WebSocket operation response');
+  const denial = await withTimeout(nextMessage(socket, 5_000, 'revoked operation document.error'), 'denied WebSocket operation response');
   assert.equal(denial.type, 'document.error');
   assert.equal(denial.code, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN');
   assert.equal(appendCalls.length, 3, 'the revoked operation never reaches the PostgreSQL append store');
