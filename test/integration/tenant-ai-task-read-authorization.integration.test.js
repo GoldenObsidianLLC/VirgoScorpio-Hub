@@ -232,7 +232,7 @@ test('tenant authorization: AI generation and task reads respect ai:use revocati
     });
   });
 
-  await t.test('F1.98 pre-fix characterization: AI generation continues after ai:use revocation commits', async () => {
+  await t.test('POST /api/v1/ai/content-assist revalidates ai:use before admission side effects', async () => {
     aiProviderCalls.length = 0;
     let preflightObservedResolve;
     let resumePreflight;
@@ -248,6 +248,10 @@ test('tenant authorization: AI generation and task reads respect ai:use revocati
     const usageBefore = await pool.query(
       'SELECT COALESCE(requests,0)::int AS requests FROM ai_usage_daily WHERE site_id=$1 AND usage_date=current_date',
       [siteId],
+    );
+    const auditBefore = await pool.query(
+      'SELECT count(*)::int AS count FROM ai_run_audit WHERE site_id=$1 AND actor_id=$2',
+      [siteId, reader.id],
     );
     const revocationClient = await pool.connect();
     let requestPromise;
@@ -302,10 +306,8 @@ test('tenant authorization: AI generation and task reads respect ai:use revocati
       revocationOpen = false;
       requestOutcome = await requestPromise;
 
-      // Characterization assertion: this is the vulnerable pre-fix result.
-      // The F1.98 fix will invert these to 403 and zero side effects.
-      assert.equal(requestOutcome.status, 200);
-      assert.equal(aiProviderCalls.length, 1, 'the pre-fix route invokes the provider after ai:use has been revoked');
+      assert.equal(requestOutcome.status, 403, 'revocation must be observed before governed AI admission');
+      assert.equal(aiProviderCalls.length, 0, 'a request revoked before admission must never invoke the provider');
       const tasksAfter = await pool.query(
         'SELECT count(*)::int AS count FROM ai_tasks WHERE site_id=$1 AND actor_id=$2',
         [siteId, reader.id],
@@ -314,8 +316,13 @@ test('tenant authorization: AI generation and task reads respect ai:use revocati
         'SELECT COALESCE(requests,0)::int AS requests FROM ai_usage_daily WHERE site_id=$1 AND usage_date=current_date',
         [siteId],
       );
-      assert.equal(tasksAfter.rows[0].count, tasksBefore.rows[0].count + 1);
-      assert.equal((usageAfter.rows[0]?.requests || 0), (usageBefore.rows[0]?.requests || 0) + 1);
+      const auditAfter = await pool.query(
+        'SELECT count(*)::int AS count FROM ai_run_audit WHERE site_id=$1 AND actor_id=$2',
+        [siteId, reader.id],
+      );
+      assert.equal(tasksAfter.rows[0].count, tasksBefore.rows[0].count, 'revoked admission must not create an AI task');
+      assert.equal((usageAfter.rows[0]?.requests || 0), (usageBefore.rows[0]?.requests || 0), 'revoked admission must not reserve daily quota');
+      assert.equal(auditAfter.rows[0].count, auditBefore.rows[0].count, 'revoked admission must not produce an AI run audit');
       const revokedRole = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [aiUseRoleId]);
       assert.equal(revokedRole.rows[0].capabilities.includes('ai:use'), false);
     } finally {
@@ -329,5 +336,48 @@ test('tenant authorization: AI generation and task reads respect ai:use revocati
         [aiUseRoleId, JSON.stringify(['ai:use'])],
       ).catch(() => {});
     }
+  });
+
+  await t.test('POST /api/v1/ai/content-assist succeeds while ai:use remains active', async () => {
+    aiProviderCalls.length = 0;
+    const tasksBefore = await pool.query(
+      'SELECT count(*)::int AS count FROM ai_tasks WHERE site_id=$1 AND actor_id=$2',
+      [siteId, reader.id],
+    );
+    const usageBefore = await pool.query(
+      'SELECT COALESCE(requests,0)::int AS requests FROM ai_usage_daily WHERE site_id=$1 AND usage_date=current_date',
+      [siteId],
+    );
+    const auditBefore = await pool.query(
+      'SELECT count(*)::int AS count FROM ai_run_audit WHERE site_id=$1 AND actor_id=$2',
+      [siteId, reader.id],
+    );
+    const response = await fetch(base + '/api/v1/ai/content-assist', {
+      method: 'POST',
+      headers: { ...readerHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        siteId,
+        text: 'F1.98 active-capability positive control',
+        operation: 'make-clearer',
+        dataClassification: 'public'
+      })
+    });
+    assert.equal(response.status, 200);
+    assert.equal(aiProviderCalls.length, 1);
+    const tasksAfter = await pool.query(
+      'SELECT count(*)::int AS count FROM ai_tasks WHERE site_id=$1 AND actor_id=$2',
+      [siteId, reader.id],
+    );
+    const usageAfter = await pool.query(
+      'SELECT COALESCE(requests,0)::int AS requests FROM ai_usage_daily WHERE site_id=$1 AND usage_date=current_date',
+      [siteId],
+    );
+    const auditAfter = await pool.query(
+      'SELECT count(*)::int AS count FROM ai_run_audit WHERE site_id=$1 AND actor_id=$2',
+      [siteId, reader.id],
+    );
+    assert.equal(tasksAfter.rows[0].count, tasksBefore.rows[0].count + 1);
+    assert.equal((usageAfter.rows[0]?.requests || 0), (usageBefore.rows[0]?.requests || 0) + 1);
+    assert.equal(auditAfter.rows[0].count, auditBefore.rows[0].count + 1);
   });
 });

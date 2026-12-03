@@ -1,6 +1,20 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; exact-main SHA 15c4badfcb8bdf7f8dc4486702fc50c043a59c00; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (2 December 2026 America/Chicago; exact-main SHA a1b5c49c44d85256ad78bbf23f48cad28fe55ae0; production NO-GO)
 
-## Exact-main baseline after F1.97 / PR #396 — 2 December 2026
+## Current exact-main baseline after documentation PR #398 — 2 December 2026
+
+Mainline `a1b5c49c44d85256ad78bbf23f48cad28fe55ae0` includes the documentation-only release/roadmap reconciliation PR #398 after F1.97 / PR #396. Exact-main [workflow #1843 / run 47000681929](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929) passed all 7/7 jobs on this exact source. Node 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub and 94/94 EnginEx tests; full and production npm audits reported zero vulnerabilities; hosted PostgreSQL/Memgraph passed 253/253 live integration tests with zero skips; fresh and idempotent migration checks passed 22/22; browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation passed.
+
+The source-bound readiness archive is [artifact #15669912813](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15669912813). Hosted PostgreSQL/Memgraph evidence is [artifact #15670680171](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670680171); the live Node 22 integration artifact is [#15670640809](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670640809); browser evidence is [#15670220755](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670220755); security/static analysis is [#15670101399](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670101399); supply-chain attestation is [#15670017212](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670017212).
+
+Formal readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. The PARTIAL gates are qualified dependency/lockfile/license review (#23) and the service-less integration diagnostic (1 pass / 61 conditional skips per supported Node runtime). The latter is not the separate hosted database result. Fourteen missing-evidence gates remain unchanged; see the complete list below. Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+### F1.98 — implementation candidate; not merged
+
+Issue [#399](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/399), under parent #124, tracks the AI generation `ai:use` admission revocation race. Hosted pre-fix workflow [#1844](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47001629736) reproduced a post-revocation HTTP 200 with one provider call, one task insert and one daily usage reservation. The overall characterization workflow was not green because that initial commit lacked the regenerated inventory; do not treat it as full candidate CI.
+
+The isolated candidate branch now transaction-binds `ai:use` revalidation, policy/quota admission and native task creation, then commits before provider I/O. Local unit/verification and inventory checks pass, but the local PostgreSQL test is skipped without configured database credentials. The post-fix hosted PostgreSQL barrier and exact-head Node 22/24, CodeQL, browser and evidence-consolidation jobs remain mandatory before merge. See the [F1.98 development/release-gate report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-F1.98-Development-Report.md), [design](superpowers/specs/2026-12-03-f1-98-ai-generation-revocation-design.md) and [implementation plan](superpowers/plans/2026-12-03-f1-98-ai-generation-revocation.md).
+
+## Historical exact-main baseline after F1.97 / PR #396 (superseded by documentation PR #398) — 2 December 2026
 
 Mainline 15c4badfcb8bdf7f8dc4486702fc50c043a59c00 includes F1.97 / PR #396, which closed issue #395 under parent #124. Exact-main [workflow #1838 / run 46994717588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588) passed all 7/7 jobs on that exact source:
 - Node.js 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub tests and 94/94 EnginEx tests with zero failures/skips.

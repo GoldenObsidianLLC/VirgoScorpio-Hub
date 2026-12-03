@@ -1,4 +1,23 @@
-## Current development and release posture — 2 December 2026 (F1.97 / PR #396 merged; main 15c4badfcb8bdf7f8dc4486702fc50c043a59c00)
+## Current development and release posture — 2 December 2026 (F1.98 candidate; exact main a1b5c49c44d85256ad78bbf23f48cad28fe55ae0)
+
+- **Current mainline:** documentation-only [PR #398](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/398) moved main to `a1b5c49c44d85256ad78bbf23f48cad28fe55ae0`; F1.97 / PR #396 remains the latest merged runtime increment. Parent issue #124 remains open.
+- **Latest exact-main CI:** [workflow #1843 / run 47000681929](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929) passed 7/7 jobs: Node 22/24 each 1,180/1,180 Hub and 94/94 EnginEx; full and production audits zero vulnerabilities; PostgreSQL/Memgraph 253/253 live tests with zero skips; 22/22 fresh and idempotent migrations; browser/accessibility, CodeQL, signed lockfile/SBOM and source-bound evidence passed.
+- **Formal readiness:** [artifact #15669912813](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15669912813) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **F1.98 next increment:** issue [#399](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/399) records the hosted PostgreSQL reproduction of an `ai:use` revocation race before AI quota/task/provider side effects. A focused candidate on `security/f1-98-ai-generation-use-revocation-2026-12-03` reuses the site-first transaction helper, queryable-aware policy/quota reservation and native task creation; provider I/O remains after commit. Candidate source is local/unmerged at this snapshot; hosted post-fix PostgreSQL and exact-head CI are still required.
+- **F1.93–F1.97 merged:** PRs #384, #386, #389, #393 and #396 remain the validated series of transaction-bound tenant-read/provider checks. PR #398 contains documentation only; it does not change runtime behavior.
+- **Generated tenant inventory:** refreshed candidate inventory has 28 families, 80 route patterns, 22 source files and 65 test files. It is a maintainer review aid, not independent coverage proof.
+- **Independent/release obligations:** #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24, #26, #32 and #234/#235/#277 remain open. F1.98 does not satisfy any independent review or production release gate.
+- Package 0.6.2 remains private/unreleased. No SemVer bump, tag, publication, deployment or production promotion is authorized.
+
+### Next engineering priorities
+
+1. Complete F1.98 post-fix acceptance: hosted two-site PostgreSQL revocation barrier must return 403 with zero provider/task/quota/audit side effects; active-capability positive control must succeed.
+2. Require exact-head Node 22/24, PostgreSQL/Memgraph, CodeQL, browser and evidence-consolidation checks before merge; do not bypass protection or count local integration skips as passes.
+3. After F1.98 merges, refresh exact-main CI/readiness evidence and reconcile release documents to the actual merged SHA.
+4. Continue parent #124 with source-anchored tenant list/detail/count/cache and worker/service boundary review. Open new work only after deterministic reproduction; preserve established site-first lock order and never hold DB locks across provider/network/object-store calls.
+5. Progress independent assurance #14/#25, qualified dependency/license review #23, resilience #24, release operations #26, provider scope #13, governance #32 and scanner work #234/#235/#277 with their respective owners.
+
+## Historical development and release posture — 2 December 2026 (F1.97 / PR #396 merged; main 15c4badfcb8bdf7f8dc4486702fc50c043a59c00)
 
 - **Current mainline:** F1.97 / [PR #396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) merged to main at 15c4badfcb8bdf7f8dc4486702fc50c043a59c00, closing [issue #395](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/395). Parent issue #124 remains open.
 - **Latest exact-main CI:** [workflow #1838 / run 46994717588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588) passed 7/7 jobs on the merged SHA. Node 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 253/253 with zero skips across 42 serialized files; 22/22 fresh migrations and 22/22 idempotent re-entry checks; browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation all passed.

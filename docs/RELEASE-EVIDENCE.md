@@ -1,6 +1,19 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Current exact-main evidence — run #1823 (2 December 2026 America/Chicago)
+## Current exact-main evidence — run #1843 (2 December 2026 America/Chicago)
+
+Mainline: `a1b5c49c44d85256ad78bbf23f48cad28fe55ae0`, after documentation-only PR #398. Exact-main [workflow #1843 / run 47000681929](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929) passed all 7/7 jobs:
+- Node 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub and 94/94 EnginEx tests; zero failures/skips.
+- Full and production npm audit scopes reported zero vulnerabilities on both supported runtimes.
+- Hosted PostgreSQL/Memgraph passed 253/253 live integration tests across 42 serialized files with zero failures/skips.
+- Fresh migrations applied 22/22; idempotent re-entry skipped 22/22; the disposable database was dropped.
+- Browser editor/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation passed.
+
+Source-bound readiness CI archive [#15669912813](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15669912813); hosted PostgreSQL/Memgraph evidence [#15670680171](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670680171); live integration producer [#15670640809](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670640809); browser evidence [#15670220755](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670220755); security/static analysis [#15670101399](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670101399); signed supply-chain attestation [#15670017212](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929/artifacts/15670017212).
+
+Canonical readiness: **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. Package 0.6.2 remains private/unreleased; no SemVer change, tag, publication, deployment or production promotion is authorized.
+
+## Historical exact-main evidence — run #1823 (2 December 2026 America/Chicago; superseded by #1843)
 
 Mainline: `44b6521073559211bd4398b7eeb49fc0225d4734`, after merged F1.96 / PR #393. Exact-main [workflow #1823 / run 46975529089](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089) passed all 7/7 jobs:
 - Node 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub and 94/94 EnginEx tests; zero failures/skips.
