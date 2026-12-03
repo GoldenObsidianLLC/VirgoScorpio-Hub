@@ -16,10 +16,11 @@
 - [x] Run focused AI/context unit tests locally (63 passed, zero failed/skipped).
 - [x] Run full serial unit suite locally (1,177 passed, zero failed, 3 conditional skips).
 - [x] Run artifact verification (241 required paths; 327 JavaScript files syntax-checked).
-- [x] Regenerate tenant-isolation inventory (28 families, 80 route patterns, 22 source files, 65 test files) and verify its generated state is current.
-- [ ] Run exact-head hosted workflows on the implementation SHA; verify the new regression suite passes against hosted PostgreSQL with zero skips.
-- [ ] Update issue #401 with exact final-head test evidence and synchronize security/release/roadmap docs.
-- [ ] Request human review; merge only after all required approvals and branch protections are satisfied.
+- [x] Regenerate tenant-isolation inventory (28 families, 80 route patterns, 22 source files, 67 referenced test files) and verify its generated state is current.
+- [x] Run exact-head push #1859 and PR #1860 on candidate SHA `7b5f21fcfc83a3a4dd9d5157f0b01df0917c8518`; hosted PostgreSQL revocation/positive/owner-only matrix passed all 4 TAP assertions with zero skips.
+- [x] Validate complete hosted producer: 257/257 tests across 43 serialized files, zero skips; Node 22/24, browser/accessibility, CodeQL, evidence consolidation, migrations, Redis/Memgraph outage recovery and graph rebuild passed. Branch-event lockfile/SBOM attestation skipped by policy.
+- [x] Synchronize the F1.99 design, plan, development report, route inventory, capability map and roadmaps; update issue #401 and parent #124 with exact evidence.
+- [ ] Complete documentation-only final-head CI after the evidence sync; request human review once green. Merge only after all required approvals and branch protections are satisfied.
 
 ## Implementation notes
 

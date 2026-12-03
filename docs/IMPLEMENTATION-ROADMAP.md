@@ -1,18 +1,16 @@
-## Current implementation baseline — 3 December 2026 (F1.98 merged; F1.99 rebasing; F1.100 queued for rebase)
+## Current implementation baseline — 3 December 2026 (F1.98 merged; F1.99 rebased; F1.100 queued for rebase)
 
-**Mainline:** `94e22da4f73752d6cdd6c71e24f211fd7424c596` includes squash-merged F1.98 / PR #400. Issue #399 is closed. The merge commit is the new authoritative mainline baseline; exact-main validation and signed attestation remain required after the full sweep.
+**Mainline:** `94e22da4f73752d6cdd6c71e24f211fd7424c596` includes squash-merged F1.98 / PR #400. Issue #399 is closed. Exact-main validation and signed attestation remain required after the full PR sweep.
 
-**F1.99 / issue #401 / [PR #402](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/402):** the source revalidates `content:read` / `content:read:own` with `getContentReadScopeInTransaction` and passes the same queryable to native `getById` / `getByIdForOwner`, committing before provider I/O. Prior exact-head push/PR workflows #1861/#1862 passed (257/257 hosted integration tests, zero skips). The branch is rebasing from a1b5 onto `94e22da`; conflicts are in Markdown and generated tenant catalog/inventory. Preserve F1.99 content, merge F1.98 catalog facts, regenerate map/artifact, then rerun exact-head CI.
+**F1.99 / issue #401 / [PR #402](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/402):** `getContentReadScopeInTransaction` revalidates `content:read` / `content:read:own`, and the same queryable is passed to native `getById` / `getByIdForOwner`; the transaction commits before provider I/O. Prior exact-head push/PR workflows #1861/#1862 passed (257/257 hosted integration, zero skips). The branch has now been rebased onto `94e22da`; inventory/roadmap conflicts were reconciled and the combined catalog regenerates 28 families / 80 patterns / 23 source files / 67 tests. Run fresh exact-head push and PR CI before merge.
 
-**F1.100 / issue #403 / [PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404):** transaction-bound GET collaboration-sync edit authorization passed exact-head push/PR workflows #47045818391/#47045826675 (258/258 hosted integration; F1.100 controls 5/5; zero skips). Its base is also a1b5; rebase it after F1.99 is merged, reconcile both findings in the catalog and roadmaps, then rerun exact-head CI.
+**F1.100 / issue #403 / [PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404):** transaction-bound GET collaboration-sync edit authorization passed exact-head push/PR workflows #47045818391/#47045826675 (258/258 hosted integration; F1.100 controls 5/5; zero skips). Its base remains the former a1b5 main; rebase after F1.99 is merged, reconcile both findings in the catalog/roadmaps, then rerun exact-head CI.
 
-**Inventory after F1.98 + F1.99 catalog reconciliation:** 28 families, 80 route patterns, 23 source files, 67 test references. This maintainer-generated map is a review aid, not independent assurance.
+**Current queue:** push the rebased #402 branch, require exact-head push and PR CI, then merge. Rebase #404 onto the resulting mainline and pass all required checks before merge. After both merges, run the full repository PR/issue sweep, regenerate inventory, exact-main hosted CI, signed exact-main supply-chain attestation and canonical release-readiness evidence.
 
-**Current queue:** finish #402 rebase/CI/merge; then rebase #404 onto the resulting mainline and pass exact-head checks before merge. After both, run the complete PR/issue disposition sweep, regenerate the inventory, run full unit and exact-main hosted CI, obtain signed exact-main supply-chain attestation, and refresh canonical release-readiness evidence.
+**Next source-anchored security investigation:** independently inspect the excluded `POST /api/v1/pages/:pageId/collaboration/operations` append/rebase/mutation authorization boundary. Start with source tracing and deterministic pre-fix hosted PostgreSQL characterization; do not expand F1.100 or assume a defect before reproduction.
 
-**Next source-anchored security investigation:** analyze the excluded `POST /api/v1/pages/:pageId/collaboration/operations` append/rebase/mutation authorization boundary independently. Begin with source tracing and a deterministic pre-fix hosted PostgreSQL characterization; do not expand F1.100 or assume a defect before reproduction.
-
-**Release controls:** package 0.6.2 remains private/unreleased. No schema/migration/dependency/lockfile/API/SemVer change is part of these three authorization fixes. Independent review #14 and platform assessment #25 remain NOT PERFORMED; #23 remains PARTIAL; production remains NO-GO.
+**Release controls:** package 0.6.2 remains private/unreleased. No schema/migration/dependency/lockfile/API/SemVer change is part of these authorization fixes. Independent review #14 and platform assessment #25 remain NOT PERFORMED; #23 remains PARTIAL; production remains NO-GO.
 
 ## Historical implementation baseline — 2 December 2026 (superseded by the current section above)
 
