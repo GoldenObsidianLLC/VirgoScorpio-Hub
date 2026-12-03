@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 23,
-    "sha256": "fba68f50446c98afa000907e4ff5cca2f64d1d19a31aff699659aade762d3876",
+    "sha256": "b37c795f70e03e967918a249107e3629439f53ed00b0fb3f06db56410029bdc3",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -36,8 +36,8 @@
     ]
   },
   "testTree": {
-    "fileCount": 67,
-    "sha256": "4462c1e12b029210060f0feb41cd102a8116daabe0c554fe902d11941c8a9a73",
+    "fileCount": 68,
+    "sha256": "605b6b85385440e58895cd706f84e95dd77565eaac78e705950ed017779c4d9e",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -79,6 +79,7 @@
       "test/integration/tenant-ai-task-read-authorization.integration.test.js",
       "test/integration/tenant-checkout-idempotency-isolation.integration.test.js",
       "test/integration/tenant-cloud-connection-isolation.integration.test.js",
+      "test/integration/tenant-collaboration-sync-read-authorization.integration.test.js",
       "test/integration/tenant-commerce-isolation.integration.test.js",
       "test/integration/tenant-community-object-isolation.integration.test.js",
       "test/integration/tenant-content-object-isolation.integration.test.js",
@@ -114,7 +115,7 @@
     "nonHttpFamilyCount": 4,
     "declaredRoutePatternCount": 80,
     "sourceFileCount": 23,
-    "testFileCount": 67
+    "testFileCount": 68
   },
   "commonControls": [
     {
@@ -216,9 +217,9 @@
               "lines": [
                 524,
                 2068,
-                2096,
-                2207,
-                2239
+                2099,
+                2227,
+                2259
               ]
             }
           ]
@@ -467,7 +468,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2269
+                2289
               ]
             }
           ]
@@ -757,25 +758,25 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2147
+                2167
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2174
+                2194
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2203
+                2223
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2222
+                2242
               ]
             },
             {
@@ -828,7 +829,7 @@
         "/api/v1/pages/{pageId}/collaboration/sync"
       ],
       "authentication": "Authenticated, active session.",
-      "siteContext": "Site resolved at the API layer; document lookup binds site and content ID, then validates document type, edit capability and owner rules.",
+      "siteContext": "The collaborative sync GET revalidates content:edit or content:edit:own in the same site-first transaction/queryable as the page and operation-history reads. The POST operation-mutation path remains separately scoped and is not covered by the F1.100 read-race result.",
       "capabilities": [
         "content:edit",
         "content:edit:own"
@@ -859,6 +860,47 @@
                 415,
                 513
               ]
+            },
+            {
+              "anchor": "getContentEditScopeInTransaction",
+              "lines": [
+                14,
+                2148
+              ]
+            },
+            {
+              "anchor": "const sync = canUseTransactionalContentReads()",
+              "lines": [
+                2146
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/community/src/workflows.js",
+          "anchors": [
+            {
+              "anchor": "async function getContentCapabilityScopeInTransaction",
+              "lines": [
+                98
+              ]
+            },
+            {
+              "anchor": "async function getContentEditScopeInTransaction",
+              "lines": [
+                121
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/db/src/postgres-store.js",
+          "anchors": [
+            {
+              "anchor": "async getCollaborationSync({ siteId, contentId, afterSequence, queryable = pool })",
+              "lines": [
+                450
+              ]
             }
           ]
         }
@@ -866,11 +908,12 @@
       "tests": [
         "test/collaboration-api.test.js",
         "test/realtime-websocket.test.js",
-        "test/integration/tenant-content-object-isolation.integration.test.js"
+        "test/integration/tenant-content-object-isolation.integration.test.js",
+        "test/integration/tenant-collaboration-sync-read-authorization.integration.test.js"
       ],
       "coverage": {
-        "level": "targeted-two-site-and-unit",
-        "limits": "Selected foreign document IDs and stale/invalid collaboration cases are covered; replay, reconnect, membership revocation during active collaboration and all cross-instance paths remain reviewer work."
+        "level": "targeted-two-site-unit-and-f1-100-post-fix-hosted-revocation",
+        "limits": "F1.100 adds a deterministic PostgreSQL content:edit revocation barrier for GET collaboration sync, positive site-wide and content:edit:own controls, owner/foreign-owner enforcement, and proof that both protected reads share the transaction queryable. The POST collaboration operation-mutation path retains its separate existing authorization/write flow and is not covered by this read-race fix; review it independently. Replay/reconnect behavior, membership revocation during active collaboration and all cross-instance paths remain separate reviewer work."
       },
       "methods": [
         "GET",
@@ -999,7 +1042,7 @@
             {
               "anchor": "async function getContentReadScopeInTransaction(",
               "lines": [
-                98
+                113
               ]
             }
           ]
@@ -1600,7 +1643,7 @@
             {
               "anchor": "async function handleCommunityWorkflowRoute(",
               "lines": [
-                555
+                575
               ]
             }
           ]
@@ -1667,19 +1710,19 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2286
+                2306
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2315
+                2335
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2357
+                2377
               ]
             }
           ]
@@ -2020,7 +2063,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2490
+                2510
               ]
             },
             {

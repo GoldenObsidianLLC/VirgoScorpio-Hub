@@ -11,7 +11,7 @@ const { withTransaction } = require('../../../packages/db/src/transaction');
 const { parseAIContextContentIds, buildAIPageContext, MAX_AI_CONTEXT_CHARS } = require('../../../packages/ai/src/context-assembler');
 const { createAITaskStore } = require('../../../packages/db/src/ai-task-store');
 const { createIdentityService } = require('../../../packages/auth/src/service');
-const { assertSiteCapabilityInTransaction, getContentReadScopeInTransaction } = require('../../../packages/community/src/workflows');
+const { assertSiteCapabilityInTransaction, getContentReadScopeInTransaction, getContentEditScopeInTransaction } = require('../../../packages/community/src/workflows');
 const { createAuthRouteHandlers } = require('./auth-routes');
 const { handleSiteMembershipRoute } = require('./site-membership-routes');
 const { createContentTypeRouteHandler } = require('./content-type-routes');
@@ -2089,6 +2089,9 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
           throw fail(405, 'ERR_VIRGOSCORPIO_HUB_METHOD_NOT_ALLOWED', 'Use POST for operations and GET for collaboration sync.');
         }
         const siteId = await siteIdFor({ req, url, actor });
+        if (action === 'sync' && !canUseTransactionalContentReads() && env.NODE_ENV === 'production') {
+          throw fail(503, 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_UNAVAILABLE', 'Collaboration sync requires transaction-bound authorization and reads.');
+        }
         const current = await store.getById({ siteId, id: contentId });
         if (!current || current.content_type !== 'page') {
           throw fail(404, 'ERR_VIRGOSCORPIO_HUB_CONTENT_NOT_FOUND', 'Page not found.');
@@ -2140,7 +2143,24 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         if (!Number.isSafeInteger(afterSequence)) {
           throw fail(400, 'ERR_VIRGOSCORPIO_HUB_INVALID_COLLABORATION_SEQUENCE', 'afterSequence must be a safe integer.');
         }
-        const sync = await store.getCollaborationSync({ siteId, contentId, afterSequence });
+        const sync = canUseTransactionalContentReads()
+          ? await withTransaction(localPool, async queryable => {
+            const scope = await getContentEditScopeInTransaction(
+              queryable, transactionAuthorizationContext, siteId, actor.user.id,
+            );
+            const transactionCurrent = await store.getById({ siteId, id: contentId, queryable });
+            if (!transactionCurrent || transactionCurrent.content_type !== 'page') {
+              throw fail(404, 'ERR_VIRGOSCORPIO_HUB_CONTENT_NOT_FOUND', 'Page not found.');
+            }
+            if (transactionCurrent.status !== 'draft') {
+              throw fail(409, 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_NOT_DRAFT', 'Collaborative sync is available only while the page is a draft.');
+            }
+            if (scope.ownOnly && transactionCurrent.created_by !== actor.user.id) {
+              throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'You cannot edit this content.');
+            }
+            return store.getCollaborationSync({ siteId, contentId, afterSequence, queryable });
+          })
+          : await store.getCollaborationSync({ siteId, contentId, afterSequence });
         return sendJson(res, 200, { ...sync, requestId });
       }
 

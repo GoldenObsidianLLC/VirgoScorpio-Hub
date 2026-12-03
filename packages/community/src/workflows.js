@@ -95,15 +95,35 @@ function authorizationHasCapability(authorization, capability) {
   ));
 }
 
-async function getContentReadScopeInTransaction(client, ctx, siteId, userId) {
+async function getContentCapabilityScopeInTransaction(client, ctx, siteId, userId, {
+  capability,
+  ownCapability,
+  forbiddenMessage,
+}) {
   const authorization = await loadActiveSiteAuthorization(client, ctx, siteId, userId);
-  if (authorization === null || authorizationHasCapability(authorization, 'content:read')) {
+  if (authorization === null || authorizationHasCapability(authorization, capability)) {
     return { ownOnly: false };
   }
-  if (authorizationHasCapability(authorization, 'content:read:own')) {
+  if (ownCapability && authorizationHasCapability(authorization, ownCapability)) {
     return { ownOnly: true };
   }
-  routeError(ctx, 403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
+  routeError(ctx, 403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', forbiddenMessage);
+}
+
+async function getContentReadScopeInTransaction(client, ctx, siteId, userId) {
+  return getContentCapabilityScopeInTransaction(client, ctx, siteId, userId, {
+    capability: 'content:read',
+    ownCapability: 'content:read:own',
+    forbiddenMessage: 'Content read permission is required.',
+  });
+}
+
+async function getContentEditScopeInTransaction(client, ctx, siteId, userId) {
+  return getContentCapabilityScopeInTransaction(client, ctx, siteId, userId, {
+    capability: 'content:edit',
+    ownCapability: 'content:edit:own',
+    forbiddenMessage: 'You cannot edit this content.',
+  });
 }
 
 async function assertSiteCapabilityInTransaction(client, ctx, siteId, userId, capability) {
@@ -612,6 +632,7 @@ module.exports = {
   assertActiveSiteMembership,
   assertSiteCapabilityInTransaction,
   getContentReadScopeInTransaction,
+  getContentEditScopeInTransaction,
   isUuid,
   cleanRequiredText,
   constants: { MAX_MESSAGE_LENGTH, MAX_REPORT_DETAIL_LENGTH, MESSAGES_PER_MINUTE, REPORTS_PER_HOUR }
