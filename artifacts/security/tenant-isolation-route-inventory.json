@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 23,
-    "sha256": "b37c795f70e03e967918a249107e3629439f53ed00b0fb3f06db56410029bdc3",
+    "sha256": "a31a09382faf1c437ca7c19e79ecb22883444c2f8146de8b79d0a99e3e8bc376",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -36,8 +36,8 @@
     ]
   },
   "testTree": {
-    "fileCount": 68,
-    "sha256": "605b6b85385440e58895cd706f84e95dd77565eaac78e705950ed017779c4d9e",
+    "fileCount": 70,
+    "sha256": "ca9aced9b37bba5d201260c360a4ee78c569615acf1833f99d410e39923db4f5",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -51,6 +51,7 @@
       "test/checkout-reconciliation.test.js",
       "test/cloud-connection-audit-atomicity.test.js",
       "test/collaboration-api.test.js",
+      "test/collaboration.test.js",
       "test/commerce-routes.test.js",
       "test/community-workflows.test.js",
       "test/content-draft-audit-route.test.js",
@@ -79,6 +80,7 @@
       "test/integration/tenant-ai-task-read-authorization.integration.test.js",
       "test/integration/tenant-checkout-idempotency-isolation.integration.test.js",
       "test/integration/tenant-cloud-connection-isolation.integration.test.js",
+      "test/integration/tenant-collaboration-operation-write-authorization.integration.test.js",
       "test/integration/tenant-collaboration-sync-read-authorization.integration.test.js",
       "test/integration/tenant-commerce-isolation.integration.test.js",
       "test/integration/tenant-community-object-isolation.integration.test.js",
@@ -115,7 +117,7 @@
     "nonHttpFamilyCount": 4,
     "declaredRoutePatternCount": 80,
     "sourceFileCount": 23,
-    "testFileCount": 68
+    "testFileCount": 70
   },
   "commonControls": [
     {
@@ -218,8 +220,8 @@
                 524,
                 2068,
                 2099,
-                2227,
-                2259
+                2246,
+                2278
               ]
             }
           ]
@@ -468,7 +470,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2289
+                2308
               ]
             }
           ]
@@ -665,9 +667,9 @@
           "file": "packages/db/src/postgres-store.js",
           "anchors": [
             {
-              "anchor": "async getById({ siteId, id, queryable = pool })",
+              "anchor": "async getById({ siteId, id, queryable = pool, forUpdate = false })",
               "lines": [
-                560
+                555
               ]
             },
             {
@@ -758,25 +760,25 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2167
+                2186
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2194
+                2213
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2223
+                2242
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2242
+                2261
               ]
             },
             {
@@ -794,7 +796,7 @@
             {
               "anchor": "async saveDraft({",
               "lines": [
-                156
+                157
               ]
             }
           ]
@@ -829,7 +831,7 @@
         "/api/v1/pages/{pageId}/collaboration/sync"
       ],
       "authentication": "Authenticated, active session.",
-      "siteContext": "The collaborative sync GET revalidates content:edit or content:edit:own in the same site-first transaction/queryable as the page and operation-history reads. The POST operation-mutation path remains separately scoped and is not covered by the F1.100 read-race result.",
+      "siteContext": "Both authenticated REST collaboration operations and synchronization revalidate content:edit or content:edit:own within a site-first PostgreSQL transaction. GET sync binds the page and operation-history reads to that queryable; POST append binds the locked page and every durable append write (sequence/history, document update, revision, workflow event, outbox, operation record and idempotency key). Existing pool-backed store transactions remain the default for callers that do not supply a queryable. WebSocket/realtime session authorization is separate.",
       "capabilities": [
         "content:edit",
         "content:edit:own"
@@ -865,13 +867,39 @@
               "anchor": "getContentEditScopeInTransaction",
               "lines": [
                 14,
-                2148
+                2112,
+                2167
               ]
             },
             {
-              "anchor": "const sync = canUseTransactionalContentReads()",
+              "anchor": "const sync = canUseTransactionalContentAccess()",
               "lines": [
-                2146
+                2165
+              ]
+            },
+            {
+              "anchor": "const result = canUseTransactionalContentAccess()",
+              "lines": [
+                2110
+              ]
+            },
+            {
+              "anchor": "store.applyCollaborationOperation({",
+              "lines": [
+                2127,
+                2132
+              ]
+            },
+            {
+              "anchor": "function canUseTransactionalContentAccess()",
+              "lines": [
+                887
+              ]
+            },
+            {
+              "anchor": "if (canUseTransactionalContentAccess()) {",
+              "lines": [
+                640
               ]
             }
           ]
@@ -899,7 +927,19 @@
             {
               "anchor": "async getCollaborationSync({ siteId, contentId, afterSequence, queryable = pool })",
               "lines": [
-                450
+                445
+              ]
+            },
+            {
+              "anchor": "async applyCollaborationOperation({ siteId, contentId, actorId = null, operation, correlationId = null, queryable = null })",
+              "lines": [
+                209
+              ]
+            },
+            {
+              "anchor": "async getById({ siteId, id, queryable = pool, forUpdate = false })",
+              "lines": [
+                555
               ]
             }
           ]
@@ -909,11 +949,13 @@
         "test/collaboration-api.test.js",
         "test/realtime-websocket.test.js",
         "test/integration/tenant-content-object-isolation.integration.test.js",
-        "test/integration/tenant-collaboration-sync-read-authorization.integration.test.js"
+        "test/integration/tenant-collaboration-sync-read-authorization.integration.test.js",
+        "test/integration/tenant-collaboration-operation-write-authorization.integration.test.js",
+        "test/collaboration.test.js"
       ],
       "coverage": {
-        "level": "targeted-two-site-unit-and-f1-100-post-fix-hosted-revocation",
-        "limits": "F1.100 adds a deterministic PostgreSQL content:edit revocation barrier for GET collaboration sync, positive site-wide and content:edit:own controls, owner/foreign-owner enforcement, and proof that both protected reads share the transaction queryable. The POST collaboration operation-mutation path retains its separate existing authorization/write flow and is not covered by this read-race fix; review it independently. Replay/reconnect behavior, membership revocation during active collaboration and all cross-instance paths remain separate reviewer work."
+        "level": "targeted-two-site-unit-and-f1-100-get-plus-f1-101-post-hosted-revocation",
+        "limits": "F1.100 adds a deterministic PostgreSQL content:edit revocation barrier for GET collaboration sync, positive site-wide and content:edit:own controls, owner/foreign-owner enforcement, and proof that both protected reads share the transaction queryable. F1.101 separately adds a deterministic PostgreSQL content:edit revocation barrier for POST collaboration-operation append; site-wide and own-content positive controls; foreign-owner denial; duplicate idempotency; proof that page locking and every durable append write share the caller-owned transaction queryable; and proof publication occurs after commit. The PostgreSQL store retains its pool-backed transaction default when callers omit queryable. WebSocket/realtime session authorization, replay/reconnect and cross-instance delivery remain separate review concerns."
       },
       "methods": [
         "GET",
@@ -1710,19 +1752,19 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2306
+                2325
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2335
+                2354
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2377
+                2396
               ]
             }
           ]
@@ -2063,7 +2105,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2510
+                2529
               ]
             },
             {

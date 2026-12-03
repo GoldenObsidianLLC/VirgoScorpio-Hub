@@ -1,10 +1,10 @@
 # F1.101 — Collaboration Operation Write Authorization Revocation
 
-**Status:** candidate implementation and local unit validation complete; pre-fix race reproduced hosted; post-fix hosted PostgreSQL and exact-head CI pending; PR #405 not yet opened
+**Status:** implementation rebased onto main after F1.100 / PR #404 merged; inventory regenerated; exact-head push/PR CI pending
 **Date:** 3 December 2026 (America/Chicago)  
 **Parent:** [#124 — tenant-isolation security review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#405 — bind collaboration operation writes to transactional edit authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/405)  
-**Dependency:** stacked on [F1.100 PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404)
+**Dependency:** reuses F1.100 transaction helper now merged in main at `2f83a863799a408359ef9410be88dd4121fedac5` (PR #404)
 
 ## Executive summary
 
@@ -50,14 +50,18 @@ The PostgreSQL capability-revocation barrier helper now supports a configured HT
 
 ## Local verification
 
-- Focused collaboration/API/store suite: **35 passed, 0 failed, 1 conditional local PostgreSQL skip** (36 total).
-- Full serial top-level suite on Node.js 26.12.1: **1,180 passed, 0 failed, 3 platform-conditional skips** (1,183 total).
-- Artifact verifier: **241 required paths / 328 JavaScript files syntax-checked**.
+- Focused collaboration/API/store suite: **35 passed, 0 failed, 1 expected local PostgreSQL skip** (36 total).
+- Full serial top-level suite: **1,180 passed, 0 failed, 3 platform-conditional skips** (1,183 total).
+- Artifact verifier: **241 required paths / 329 JavaScript files syntax-checked**.
 - Stripe webhook security suite: **14/14 passed**, zero skips, including isolated rerun of the transient 2 MiB-body network-reset case.
-- Tenant inventory suite: **2/2 passed**, zero skips. Generated inventory is current: 28 families, 80 route patterns, 22 source files and 67 referenced test files.
-- Five changed runtime/test JavaScript files passed syntax checks; 131 relative Markdown links across 10 updated documentation files resolve; git diff --check passed.
+- Tenant inventory generator and freshness check: **28 families, 80 route patterns, 23 source files and 70 referenced test files**.
+- Five changed runtime/test JavaScript files passed syntax checks; 136 relative Markdown links across seven current documentation files resolve; `git diff --check` passed.
 
 The fresh full serial suite is green locally. The only PostgreSQL-specific post-fix skip is environmental: this workstation has no disposable DATABASE_URL. It is not counted as a PostgreSQL pass. Exact-head hosted PostgreSQL CI must execute the barrier test with zero skips.
+
+## Rebase compatibility validation
+
+The rebase exposed a stale F1.99 caller of the shared transaction-capability detector after F1.101 generalized its name for both collaboration reads and writes. The remaining saved-page AI context caller was updated to the shared `canUseTransactionalContentAccess` helper. All six `test/ai-context-api.test.js` cases pass, and the full serial suite now passes without regressions. This keeps the F1.99 transaction-bound read path operational alongside F1.100 and F1.101.
 
 ## Post-fix acceptance controls
 

@@ -637,7 +637,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     };
 
     let sources;
-    if (canUseTransactionalContentReads()) {
+    if (canUseTransactionalContentAccess()) {
       sources = await withTransaction(localPool, queryable => readSelectedPages(queryable));
     } else {
       if (env.NODE_ENV === 'production') {

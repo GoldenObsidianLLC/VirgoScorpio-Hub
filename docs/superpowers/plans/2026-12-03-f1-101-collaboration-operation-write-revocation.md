@@ -2,7 +2,7 @@
 
 ## Objective
 
-Fix the reproduced `POST /api/v1/pages/:pageId/collaboration/operations` capability-revocation race. Stack the change on F1.100 / PR #404 so the transaction-time edit helper is reused. Do not broaden into WebSocket/realtime authorization.
+Fix the reproduced `POST /api/v1/pages/:pageId/collaboration/operations` capability-revocation race. Reuse the F1.100 transaction-time edit helper now merged into main; base the implementation on current main. Do not broaden into WebSocket/realtime authorization.
 
 ## Work plan and status
 
@@ -15,11 +15,11 @@ Fix the reproduced `POST /api/v1/pages/:pageId/collaboration/operations` capabil
 | 5 | Refactor native append to accept a caller-owned queryable; retain store-owned default via shared `withTransaction`. | Implemented locally; store contract tests pass |
 | 6 | Keep publisher after commit; preserve idempotency, sequence/reload and response contracts. | Implemented locally; focused unit coverage passes |
 | 7 | Replace pre-fix test with revocation, site-wide, own-content, foreign-owner, duplicate and publisher-after-commit controls. | Implemented locally; local PostgreSQL fixture conditionally skipped without DATABASE_URL |
-| 8 | Run focused tests, full serial suite and inventory checks. | Complete locally — focused collaboration/API/store 35 passed / 0 failed / 1 expected local PostgreSQL skip; full serial suite 1,180 passed / 0 failed / 3 conditional skips; Stripe 14/14; inventory 2/2; verifier 241 paths / 328 JS. |
-| 9 | Synchronize inventory catalog/JSON/Markdown map, README, roadmaps, report, design and plan. | Complete — 28 families / 80 route patterns / 22 source files / 67 referenced tests; 131 relative Markdown links across 10 updated docs resolve. |
-| 10 | Commit and push the post-fix implementation. | Pending |
-| 11 | Require exact-head hosted PostgreSQL/Memgraph, Node 22/24, browser editor smoke, CodeQL and evidence consolidation. | Pending — pre-fix hosted run only is complete; post-fix test must execute with zero skips |
-| 12 | Open draft PR #405 only after post-fix push CI passes; target the F1.100 feature branch and keep #405/#124 open until merge. | Pending — PR not yet opened; PR #404 must merge before retargeting/rebasing this branch onto main |
+| 8 | Run focused tests, full serial suite and artifact verifier. | Complete — focused collaboration/API/store 35 passed / 0 failed / 1 expected local PostgreSQL skip; saved-page AI context 6/6; full serial suite 1,180 passed / 0 failed / 3 platform skips; verifier 241 paths / 329 JS. |
+| 9 | Synchronize inventory catalog/JSON/Markdown map, README, roadmaps, report, design and plan. | Complete — 28 families / 80 routes / 23 source files / 70 referenced tests; 136 relative Markdown links across seven current docs resolve. |
+| 10 | Rebase the implementation onto current main after F1.100 merges and reconcile generated inventory/catalog/Markdown. | Complete — rebased onto main `2f83a863799a408359ef9410be88dd4121fedac5`; inventory regenerated at 28 families / 80 routes / 23 sources / 70 referenced tests. |
+| 11 | Require exact-head hosted PostgreSQL/Memgraph, Node 22/24, browser editor smoke, CodeQL and evidence consolidation. | Pending — rerun push and PR workflows on the rebased head; pre-rebase CI is not counted. |
+| 12 | Update PR and merge only after all required exact-head checks pass; keep #405/#124 open until merge. | Existing PR #406 is ready for review and was stacked on F1.100; retarget to `main`, require fresh exact-head CI, then merge after all required checks pass. |
 
 ## Files expected to change
 
@@ -59,6 +59,6 @@ The local PostgreSQL integration fixture requires `DATABASE_URL` and `VIRGOSCORP
 - Locked page read and append share one queryable; publisher observes committed state.
 - Store-owned default transaction and caller-owned transaction queryable both pass unit contract tests.
 - No schema/migration, dependency, lockfile, route, public API, response, protocol or SemVer change.
-- PR #405 remains stacked on the F1.100 branch until PR #404 merges; rebase/retarget to main and rerun exact-head CI afterwards.
+- PR #406 is rebased onto current main `2f83a863799a408359ef9410be88dd4121fedac5`; do not merge until required checks on its new exact head pass.
 - No merge, release, deployment, publication, tag or SemVer bump without required human/repository approvals.
 - Maintainer CI is not independent review; #14/#25 remain separate and production remains NO-GO.

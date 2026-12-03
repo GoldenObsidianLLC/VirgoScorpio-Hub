@@ -4,7 +4,7 @@
 
 - Parent tracker: [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 - Finding: [#405](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/405)
-- Dependency: stacked on [F1.100 PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404)
+- Dependency: F1.100 / PR #404 is merged to main at `2f83a863799a408359ef9410be88dd4121fedac5`; F1.101 reuses its site-first transaction helper.
 - Finding class: authorization/write TOCTOU race
 - Affected route: `POST /api/v1/pages/:pageId/collaboration/operations`
 - Related but separate route: `GET /api/v1/pages/:pageId/collaboration/sync` (F1.100)
