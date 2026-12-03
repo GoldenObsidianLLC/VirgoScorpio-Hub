@@ -504,7 +504,7 @@
         "/api/v1/pages/{pageId}/collaboration/sync"
       ],
       "authentication": "Authenticated, active session.",
-      "siteContext": "Site resolved at the API layer; document lookup binds site and content ID, then validates document type, edit capability and owner rules.",
+      "siteContext": "The collaborative sync GET revalidates content:edit or content:edit:own in the same site-first transaction/queryable as the page and operation-history reads. The POST operation-mutation path remains separately scoped and is not covered by the F1.100 read-race result.",
       "capabilities": [
         "content:edit",
         "content:edit:own"
@@ -524,18 +524,34 @@
           "file": "apps/api/src/server.js",
           "anchors": [
             "const collaborationMatch",
-            "authorizeCollaborationDocument"
+            "authorizeCollaborationDocument",
+            "getContentEditScopeInTransaction",
+            "const sync = canUseTransactionalContentReads()"
+          ]
+        },
+        {
+          "file": "packages/community/src/workflows.js",
+          "anchors": [
+            "async function getContentCapabilityScopeInTransaction",
+            "async function getContentEditScopeInTransaction"
+          ]
+        },
+        {
+          "file": "packages/db/src/postgres-store.js",
+          "anchors": [
+            "async getCollaborationSync({ siteId, contentId, afterSequence, queryable = pool })"
           ]
         }
       ],
       "tests": [
         "test/collaboration-api.test.js",
         "test/realtime-websocket.test.js",
-        "test/integration/tenant-content-object-isolation.integration.test.js"
+        "test/integration/tenant-content-object-isolation.integration.test.js",
+        "test/integration/tenant-collaboration-sync-read-authorization.integration.test.js"
       ],
       "coverage": {
-        "level": "targeted-two-site-and-unit",
-        "limits": "Selected foreign document IDs and stale/invalid collaboration cases are covered; replay, reconnect, membership revocation during active collaboration and all cross-instance paths remain reviewer work."
+        "level": "targeted-two-site-unit-and-f1-100-post-fix-hosted-revocation",
+        "limits": "F1.100 adds a deterministic PostgreSQL content:edit revocation barrier for GET collaboration sync, positive site-wide and content:edit:own controls, owner/foreign-owner enforcement, and proof that both protected reads share the transaction queryable. The POST collaboration operation-mutation path retains its separate existing authorization/write flow and is not covered by this read-race fix; review it independently. Replay/reconnect behavior, membership revocation during active collaboration and all cross-instance paths remain separate reviewer work."
       },
       "methods": [
         "GET",

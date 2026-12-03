@@ -1,6 +1,15 @@
 # VirgoScorpio Hub Documentation
 
-## Current mainline and development status — 2 December 2026 (after F1.96 / PR #393)
+## Current mainline and development checkpoint — 2 December 2026 (F1.100 in progress; main a1b5c49c44d85256ad78bbf23f48cad28fe55ae0)
+
+- **Latest mainline:** `a1b5c49c44d85256ad78bbf23f48cad28fe55ae0`; exact-main [workflow #47000681929](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929) completed successfully.
+- **Latest merged runtime increment:** F1.97 / PR #396 remains the latest merged runtime authorization increment. F1.98 / [PR #400](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/400) and F1.99 / [PR #402](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/402) remain open and unmerged.
+- **F1.100 finding:** [issue #403](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/403), under parent #124, tracks a reproduced capability-revocation race in `GET /api/v1/pages/:pageId/collaboration/sync`. The pre-fix hosted PostgreSQL barrier in [workflow #47036188181](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47036188181) confirmed the route returned a protected collaboration operation after `content:edit` was revoked; the full hosted integration producer passed 254/254 across 43 serialized files with zero skips.
+- **F1.100 implementation:** transaction-bound post-fix changes, positive controls and the tenant-inventory refresh are in progress on `security/f1-100-collab-sync-read-revocation-2026-12-03`. The implementation PR has not yet been opened; exact-head post-fix hosted validation is pending. Scope is the GET sync read only; the POST operation-mutation route is expressly separate.
+- **Tenant assurance:** parent #124 remains open. Independent tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL. Maintainer tests and generated inventory are not independent assurance.
+- **Release posture:** package 0.6.2 remains private/unreleased. Production remains NO-GO / NOT_PRODUCTION_CERTIFIED. No SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+## Historical mainline and development status — 2 December 2026 (F1.96 snapshot; superseded by F1.97 and the F1.100 checkpoint)
 
 - **Latest verified runtime-bearing mainline:** `44b6521073559211bd4398b7eeb49fc0225d4734`. F1.96 / PR #393 merged and closed issue #390.
 - **Exact-main CI:** [workflow #1823 / run 46975529089](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089) passed 7/7 jobs: Node 22/24 each 1,180/1,180 Hub and 94/94 EnginEx; hosted PostgreSQL/Memgraph 253/253 with zero skips across 42 serialized files; 22/22 fresh/idempotent migrations; audits zero vulnerabilities; browser smoke; CodeQL; signed lockfile/SBOM attestation; evidence consolidation.
@@ -53,6 +62,7 @@
 | Migrate templates from EnginEx 6.x to 7.0.0 after legacy JavaScript execution removal | [EnginEx 7.0.0 Migration Guide](ENGINEX-7-MIGRATION.md) |
 | Review current exact-SHA CI evidence and production disposition | [Release Evidence](RELEASE-EVIDENCE.md) |
 | Review the 1 December tenant read-path authorization continuation under issue #124 | [Tenant read-path authorization review](reports/2026-12-01-VirgoScorpio-Hub-Tenant-Read-Authorization-Review.md) |
+| Review the F1.100 collaboration-sync capability-revocation finding and implementation status | [F1.100 collaboration sync read report](reports/2026-12-02-VirgoScorpio-Hub-F1.100-Collaboration-Sync-Read-Revocation.md) |
 | Review the bounded private-library read authorization and storage-read boundary | [Library read authorization review](reports/2026-12-01-VirgoScorpio-Hub-Library-Read-Authorization-Review.md) |
 | Review the current 0.6.2 release decision, exact-main CI, PR disposition and production blockers | [2 December 2026 release-gate and PR sweep report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Sweep-Report.md) |
 | Review the historical 30 November 2026 release-gate checkpoint | [30 November release-gate and PR reconciliation report](reports/2026-11-30-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Reconciliation-Report.md) |
