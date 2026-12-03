@@ -1,6 +1,6 @@
 # F1.100 — Collaboration Sync Read Authorization Revocation
 
-**Status:** implementation and exact-head push CI validated; implementation PR and PR-context CI pending
+**Status:** implementation PR #404 open as draft; post-docs-sync exact-head CI and human review pending
 **Date:** 2 December 2026 (America/Chicago)  
 **Parent:** [#124 — tenant-isolation security review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#403 — bind collaboration sync reads to transactional edit authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/403)
@@ -63,11 +63,14 @@ Exact pushed head `3c6d360e83933bd90f425d8a79ea189e8a3e36e3` passed [workflow #4
 
 The hosted F1.100 regression confirms the revoked request returns 403 without exposing a collaboration operation payload and prevents the protected collaboration-history query after revocation. Authorized site-wide and creator-only controls confirm the draft and operation-history reads use the same transaction queryable; foreign-owner access is denied.
 
-### Pending
+### PR and current validation state
 
-- Open the implementation PR against current main and require the PR-context workflow to pass on its exact head.
-- Keep the branch attestation skip distinct from the required post-merge exact-main signed attestation.
-- Record the final PR URL, PR workflow result, review state and clean worktree after the PR is ready.
+Implementation is in draft [PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404), linked to issue #403. The implementation-bearing pushed head passed [workflow #47043173056](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47043173056), including Node 22/24, hosted PostgreSQL/Memgraph, browser editor smoke, CodeQL and candidate evidence consolidation. Hosted integration passed 258/258 across 43 serialized files with zero skips; F1.100 passed 5/5 with zero skips.
+
+The first PR-context workflow [#47043803042](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47043803042) also passed all applicable jobs on the initial PR head. The docs synchronization in this follow-up commit changes the PR head; exact-current-head push and PR-context workflows must pass again before marking PR #404 ready. The branch attestation step is skipped by non-mainline policy; signed exact-main attestation remains post-merge.
+
+- Obtain human review/approval for PR #404; keep issue #403 and parent #124 open until merge.
+- Keep POST collaboration-operation mutation and broader realtime authorization as separate review work.
 
 ## Explicit coverage limits and assurance boundary
 
