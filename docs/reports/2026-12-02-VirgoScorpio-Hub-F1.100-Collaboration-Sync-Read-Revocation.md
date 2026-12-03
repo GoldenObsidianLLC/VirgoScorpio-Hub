@@ -1,6 +1,6 @@
 # F1.100 — Collaboration Sync Read Authorization Revocation
 
-**Status:** PR #404 ready for review; implementation-bearing code commit passed exact-head push and PR CI; human review/approval pending
+**Status:** F1.100 source merged with current mainline; regenerated inventory and exact-head push/PR CI pending before PR #404 can be considered merge-ready
 **Date:** 2 December 2026 (America/Chicago)  
 **Parent:** [#124 — tenant-isolation security review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#403 — bind collaboration sync reads to transactional edit authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/403)
@@ -63,16 +63,14 @@ Exact pushed head `3c6d360e83933bd90f425d8a79ea189e8a3e36e3` passed [workflow #4
 
 The hosted F1.100 regression confirms the revoked request returns 403 without exposing a collaboration operation payload and prevents the protected collaboration-history query after revocation. Authorized site-wide and creator-only controls confirm the draft and operation-history reads use the same transaction queryable; foreign-owner access is denied.
 
-### PR and current validation state
+### Current mainline synchronization
 
-Implementation is ready for review in [PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404), linked to issue #403. The implementation-bearing code commit was `fb3ecac53109df0b12a1e332e38553cf55d08e3c`; the final follow-on repository update is documentation-only.
+F1.98 / PR #400 and F1.99 / PR #402 have merged. Current mainline is `26f56331482c5392feaf4c7f0aa434f32636f5a5`. The F1.100 source changes merged automatically when main was incorporated; conflicts were restricted to the route inventory artifacts and current documentation. The security catalog and route map have been regenerated from the combined source tree.
 
-Exact-head push [workflow #47044774995](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47044774995) and PR-context [workflow #47044780882](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47044780882) both completed successfully for the implementation-bearing code head. All applicable Node 22.23.4 / 24.22.1 unit/security/dependency, PostgreSQL/Memgraph, CodeQL, browser editor smoke and candidate evidence-consolidation jobs passed. Each Node runtime passed **1,180/1,180 tests with zero failures and zero skips**; npm audit reported zero vulnerabilities in both. Hosted integration passed **258/258 across 43 serialized files, zero skips**; F1.100 regression passed **5/5 with zero skips**. Browser editor smoke passed **9/9**; this is not full WCAG or screen-reader acceptance.
+The previous implementation-bearing commit `01810a68d180b071e69f9393318c4e79d565dfa2` passed exact-head push and PR CI (258/258 hosted integration tests, F1.100 controls 5/5, zero skips). The new merge result is a different exact head and must pass fresh push and PR-context workflows before PR #404 is merge-ready. PR #406 remains stacked on the F1.100 branch and will need its base synchronized after this validation.
 
-The branch attestation job was skipped by non-mainline policy; signed exact-main attestation remains a post-merge gate.
-
-- Human review/approval and repository branch protections remain the merge gate; no merge has occurred.
-- Keep POST collaboration-operation mutation, broader realtime authorization and independent tenant/platform assessment as separate review obligations.
+- Do not merge PR #404 until the new exact-head required checks pass and human review/approval is recorded.
+- The independent tenant/platform assessment and full release gates remain separate.
 
 ## Explicit coverage limits and assurance boundary
 
