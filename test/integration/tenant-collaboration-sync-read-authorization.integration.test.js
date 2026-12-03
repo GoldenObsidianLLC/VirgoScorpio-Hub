@@ -39,26 +39,21 @@ test('tenant authorization: collaboration sync serializes with content edit revo
   };
   delete env.VIRGOSCORPIO_HUB_API_TOKEN;
 
-  // Keep instrumentation outside the frozen native store object while
-  // preserving its transaction-queryable capability marker and other methods.
-  const store = new Proxy(nativeStore, {
-    get(target, property, receiver) {
-      if (property === 'getById') {
-        return async options => {
-          if (options.queryable) contentQueryables.push(options.queryable);
-          return target.getById(options);
-        };
-      }
-      if (property === 'getCollaborationSync') {
-        return async options => {
-          syncReads += 1;
-          syncQueryables.push(options.queryable || null);
-          return target.getCollaborationSync(options);
-        };
-      }
-      return Reflect.get(target, property, receiver);
+  // The native store is frozen. Copy its enumerable adapter surface before
+  // replacing read methods so instrumentation respects Proxy invariants and
+  // retains the native transaction-queryable capability marker.
+  const store = {
+    ...nativeStore,
+    getById: async options => {
+      if (options.queryable) contentQueryables.push(options.queryable);
+      return nativeStore.getById(options);
+    },
+    getCollaborationSync: async options => {
+      syncReads += 1;
+      syncQueryables.push(options.queryable || null);
+      return nativeStore.getCollaborationSync(options);
     }
-  });
+  };
 
   const identity = createIdentityService({ pool, env });
   const apiIdentity = {

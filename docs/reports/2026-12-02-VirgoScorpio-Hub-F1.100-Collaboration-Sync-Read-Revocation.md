@@ -53,7 +53,7 @@ The local workstation has no disposable `DATABASE_URL`; local execution of this 
 - `node --check` passed for `apps/api/src/server.js`, `packages/community/src/workflows.js`, `packages/db/src/postgres-store.js`, and the new integration test.
 - Focused collaboration/community suite: **46 passed, 0 failed, 1 conditional PostgreSQL skip**.
 - `node scripts/verify.js`: **241 required paths passed; 327 JavaScript files syntax-checked**.
-- `node scripts/generate-tenant-isolation-route-inventory.js --check` passed: 28 families, 80 route patterns, 22 source files and 66 referenced test files. Source SHA-256: `22526e123b36fe48c15d1355c006358e4666b2864d0cbb42b426b381c7a3e843`; test SHA-256: `833977bb812002d2867401451039f5f602a935e3af6ded606ba0d1e5ad663`.
+- `node scripts/generate-tenant-isolation-route-inventory.js --check` passed: 28 families, 80 route patterns, 22 source files and 66 referenced test files. Source SHA-256: `22526e123b36fe48c15d1355c006358e4666b2864d0cbb42b426b381c7a3e843`; test SHA-256: `fd219d299515648d10c4818b2ea0fa690b12c00b56e83b4ed66a7384abf3274b`.
 - `git diff --check` passed.
 - Full serial unit suite after inventory regeneration: **1,177 passed, 0 failed, 3 platform-conditional skips (1,180 total)**. The earlier inventory-staleness failure is resolved.
 
