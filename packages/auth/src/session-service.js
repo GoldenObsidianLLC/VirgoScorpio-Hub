@@ -125,12 +125,16 @@ function createSessionService({
     };
   }
 
-  async function isSessionActive({ userId, sessionId }) {
+  async function isSessionActive({ userId, sessionId }, queryable = pool) {
     if (typeof userId !== 'string' || !userId || typeof sessionId !== 'string' || !sessionId) return false;
-    const result = await pool.query(
-      `SELECT 1 FROM auth_sessions s JOIN users u ON u.id=s.user_id
-       WHERE s.id=$1 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.expires_at>now()
-         AND s.last_seen_at>now()-($3 * interval '1 minute') AND u.status='active' LIMIT 1`,
+    if (!queryable || typeof queryable.query !== 'function') {
+      throw new TypeError('Session validation requires a PostgreSQL queryable.');
+    }
+    const result = await queryable.query(
+      'SELECT 1 FROM auth_sessions s JOIN users u ON u.id=s.user_id ' +
+      'WHERE s.id=$1 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() ' +
+      "AND s.last_seen_at>now()-($3 * interval '1 minute') AND u.status='active' " +
+      'LIMIT 1 FOR SHARE OF s',
       [sessionId, userId, sessionIdleTtlMinutes]
     );
     return result.rowCount > 0;

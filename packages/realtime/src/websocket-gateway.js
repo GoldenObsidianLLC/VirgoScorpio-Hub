@@ -27,6 +27,7 @@ function createWebSocketGateway({
   presence,
   store = null,
   authorizeDocument = null,
+  applyDocumentOperation = null,
   connectionLimiter = null,
   publishPresence = null,
   publishDocumentOperation = null,
@@ -45,6 +46,9 @@ function createWebSocketGateway({
   }
   if (authorizeDocument !== null && typeof authorizeDocument !== 'function') {
     throw new TypeError('authorizeDocument must be a function when provided.');
+  }
+  if (applyDocumentOperation !== null && typeof applyDocumentOperation !== 'function') {
+    throw new TypeError('applyDocumentOperation must be a function when provided.');
   }
   if (connectionLimiter && typeof connectionLimiter.acquire !== 'function') {
     throw new TypeError('connectionLimiter must expose acquire().');
@@ -431,12 +435,37 @@ function createWebSocketGateway({
               send({ type: 'document.error', contentId, code: 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN' });
               return;
             }
-            const result = await store.applyCollaborationOperation({
-              siteId,
-              contentId,
-              actorId: principal.isDeveloper ? null : principalId,
-              operation: command.operation
-            });
+            let result;
+            if (applyDocumentOperation) {
+              try {
+                result = await applyDocumentOperation({
+                  principal,
+                  sessionId,
+                  siteId,
+                  contentId,
+                  operation: command.operation
+                });
+              } catch (error) {
+                if (error?.statusCode === 403 ||
+                    error?.code === 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN') {
+                  await closeDocumentSubscription(contentId);
+                  send({
+                    type: 'document.error',
+                    contentId,
+                    code: 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN'
+                  });
+                  return;
+                }
+                throw error;
+              }
+            } else {
+              result = await store.applyCollaborationOperation({
+                siteId,
+                contentId,
+                actorId: principal.isDeveloper ? null : principalId,
+                operation: command.operation
+              });
+            }
             if (result.reloadRequired) {
               sendDocumentReload(contentId, result);
               return;
