@@ -510,8 +510,10 @@ test('F1.102 regression: WebSocket collaboration writes revalidate edit authoriz
     [roleId, 'content:edit']
   );
   assert.equal(await identity.authorizeSite(userId, siteId, 'content:edit'), false);
-  const invalidation = await realtimeHub.invalidateAuthorization({ siteId, principalId: userId });
-  assert.ok(invalidation.revoked >= 1, 'revocation invalidates the principal realtime subscriptions');
+  // Keep this in-flight connection open so the transaction-time authorization
+  // boundary, rather than hub teardown, must deny the operation after the
+  // earlier successful reauthorization goes stale. Realtime invalidation
+  // closing subscriptions is covered by the existing realtime test suite.
 
   releaseDocumentReauthorization.resolve();
   const denial = await withTimeout(nextMessage(socket, 5_000, 'revoked operation document.error'), 'denied WebSocket operation response');

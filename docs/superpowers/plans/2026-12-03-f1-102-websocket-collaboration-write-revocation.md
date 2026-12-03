@@ -17,8 +17,8 @@ Fix the reproduced WebSocket `document.operation` authorization/write TOCTOU by 
 | 7 | Replace the pre-fix characterization with positive site-wide, positive owner-only, foreign-owner, duplicate-idempotency, transaction-queryable, after-commit publication, and revocation/no-side-effect controls. | Implemented locally; the PostgreSQL fixture is conditionally skipped locally without DATABASE_URL; exact-head hosted test required. |
 | 8 | Run syntax, focused suite, full serial suite, artifact verifier, inventory freshness and Markdown link checks. | Complete — syntax 5/5; focused 62 passed / 0 failed / 1 expected local DB skip; full serial 1,181 passed / 0 failed / 3 platform skips; verifier 241 required paths / 330 JS; inventory test 2/2; 139 relative links across seven docs, zero missing; `git diff --check` clean. |
 | 9 | Regenerate inventory/catalog/JSON/map and synchronize README, both roadmaps, report, design and plan. | Complete — generated inventory 28 families / 80 routes / 25 sources / 72 tests; current documentation and generated map are synchronized. |
-| 10 | Commit and push the candidate branch, then require exact-head hosted push/PR workflows. | Pending — no implementation commit/push yet. |
-| 11 | Create/update a PR targeting main; merge only after all required exact-head checks and repository protections pass. | Pending — canonical issue #408 remains open; PR not created. |
+| 10 | Commit/push the candidate branch and require exact-head hosted push/PR workflows. | In progress — PR #409 exists against main; initial exact-head runs #47205679533/#47205692391 identified stale inventory and a teardown-masked regression assertion. Both corrections are included in the next local head; fresh workflows remain pending. |
+| 11 | Merge only after all required exact-head checks and repository protections pass. | Pending — PR #409 is open, not merged; no approval is recorded. Require green push and PR-context workflows and any required human review before merge. |
 
 ## Files changed
 
