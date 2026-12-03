@@ -413,6 +413,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     presence,
     store,
     authorizeDocument: authorizeCollaborationDocument,
+    applyDocumentOperation: applyAuthorizedCollaborationOperation,
     connectionLimiter: realtimeConnectionLimiter,
     publishPresence: realtimeBridge ? input => realtimeBridge.publish(input) : input => realtimeHub.publish(input),
     publishDocumentOperation: documentPublisher,
@@ -520,6 +521,84 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     if (await identity.authorizeSite(principal.id, siteId, 'content:edit')) return true;
     return document.created_by === principal.id &&
       Boolean(await identity.authorizeSite(principal.id, siteId, 'content:edit:own'));
+  }
+  async function applyAuthorizedCollaborationOperation({ principal, sessionId, siteId, contentId, operation }) {
+    if (!store || typeof store.getById !== 'function' ||
+        typeof store.applyCollaborationOperation !== 'function') {
+      throw fail(503, 'ERR_VIRGOSCORPIO_HUB_REALTIME_UNAVAILABLE', 'Transactional collaboration writes are unavailable.');
+    }
+    const developer = principal?.isDeveloper === true;
+    const actorId = developer ? null : principal?.id;
+    if (!developer) {
+      if (!actorId || !identity || !sessionId ||
+          typeof identity.isSessionActive !== 'function' ||
+          !(await identity.isSessionActive({ userId: actorId, sessionId }))) {
+        throw fail(403, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN', 'The authenticated session is no longer active.');
+      }
+    }
+
+    const append = async queryable => {
+      let ownOnly = false;
+      if (!developer) {
+        try {
+          const scope = await getContentEditScopeInTransaction(
+            queryable,
+            { actor: { isDeveloper: false, user: { id: actorId } }, fail },
+            siteId,
+            actorId
+          );
+          ownOnly = scope.ownOnly;
+        } catch (error) {
+          if (error?.statusCode === 403 || error?.code === 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN') {
+            throw fail(403, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN', 'The principal no longer has collaboration edit permission.');
+          }
+          throw error;
+        }
+        // Lock session revocation against the definitive append as well. The
+        // session row remains shared-locked until this transaction commits.
+        if (!(await identity.isSessionActive({ userId: actorId, sessionId }, queryable))) {
+          throw fail(403, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN', 'The authenticated session is no longer active.');
+        }
+      }
+
+      const document = await store.getById({
+        siteId,
+        id: contentId,
+        queryable,
+        forUpdate: true
+      });
+      if (!document || String(document.site_id).toLowerCase() !== String(siteId).toLowerCase() ||
+          document.content_type !== 'page') {
+        throw fail(404, 'ERR_VIRGOSCORPIO_HUB_CONTENT_NOT_FOUND', 'Page not found.');
+      }
+      if (document.status !== 'draft') {
+        throw fail(409, 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_NOT_DRAFT', 'Collaborative editing is available only while content is a draft.');
+      }
+      if (ownOnly && String(document.created_by).toLowerCase() !== String(actorId).toLowerCase()) {
+        throw fail(403, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN', 'The principal cannot edit another author draft.');
+      }
+
+      return store.applyCollaborationOperation({
+        siteId,
+        contentId,
+        actorId,
+        operation,
+        queryable
+      });
+    };
+
+    if (canUseTransactionalContentAccess()) {
+      return withTransaction(localPool, append);
+    }
+    if (env.NODE_ENV === 'production') {
+      throw fail(503, 'ERR_VIRGOSCORPIO_HUB_REALTIME_UNAVAILABLE', 'Production WebSocket collaboration writes require transaction-bound edit authorization.');
+    }
+    // Keep non-production injected-store compatibility, but do not mistake this
+    // pool-backed fallback for the production authorization boundary.
+    if (!(await authorizeCollaborationDocument({ principal, sessionId, siteId, contentId }))) {
+      throw fail(403, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN', 'The principal cannot edit this draft.');
+    }
+    return store.applyCollaborationOperation({ siteId, contentId, actorId, operation });
   }
   async function canEditContent(actor, siteId, content) {
     if (actor.isDeveloper) return;

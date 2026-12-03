@@ -4,11 +4,11 @@
   "purpose": "Maintainer-prepared route, capability, data-access, and regression-test navigation inventory for independent tenant/site-isolation review issue #14.",
   "status": "MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED",
   "notAnIndependentAssessment": true,
-  "scopeNote": "Current repository mainline and bounded maintainer read-path review — 2 December 2026: F1.97 / PR #396 merged at exact main SHA 15c4badfcb8bdf7f8dc4486702fc50c043a59c00, closing issue #395 under parent #124. Exact-main workflow #1838 / run 46994717588 passed 7/7 jobs on that SHA: Node.js 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 253/253 live integration tests across 42 serialized files with zero failures/skips; 22/22 migrations applied fresh and 22/22 passed idempotent re-entry; browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation passed. F1.97 transaction-binds definitive cloud:manage revalidation and provider metadata SELECT, then commits before provider I/O; the hosted two-site revocation barrier and active-provider positive control passed. The generated source/test digests identify only the declared anchors and references; they are not proof of exhaustive route discovery or independent assurance. Status remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; independent tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; parent #124 remains OPEN. Canonical mainline readiness artifact #15667082875 remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. Package 0.6.2 remains private/unreleased. No assessor engagement, paid spend, production deployment or release is authorized. F1.99 / issue #401 is a separate saved-page AI context authorization finding. Pre-fix hosted PostgreSQL workflow #1858 reproduced the race: after successful content:read preflight, a concurrent role revocation committed while ai:use remained active, but the route still read the selected page and invoked the provider with confidential text. The post-fix candidate reuses getContentReadScopeInTransaction and binds site-wide or owner-only selected-page reads to the same queryable; provider I/O remains after commit. The implementation is on security/f1-99-ai-context-read-revocation-2026-12-03; exact-head hosted validation of the post-fix commit is pending. This is maintainer evidence only and does not close independent review #14 or assessment #25.",
+  "scopeNote": "Mainline and bounded tenant-isolation review — 3 December 2026: GitHub main is cf6398fc49534db155cc19a22fa1419c58f4b321 after merged PRs #400 (F1.98), #402 (F1.99), #404 (F1.100) and #406 (F1.101). Exact-main merge workflow #47183272202 passed all 7/7 jobs, including signed dependency/SBOM attestation and source-bound candidate evidence consolidation. F1.100 transaction-binds REST GET collaboration sync reads; F1.101 transaction-binds REST POST operation writes and repaired the F1.99 saved-page AI context helper call after rebasing. F1.102 / issue #408 is a new WebSocket collaboration-operation write race reproduced on pre-fix branch commit 866dd5f503679fd6144f91bd95c2c18dbc9933d6, hosted workflow #47185978473: one deterministic PostgreSQL regression plus full live integration passed with zero skips. A transaction-bound WebSocket append fix is under implementation on security/f1-102-websocket-write-authorization-2026-12-03; active browser-session validation now shares/locks the session row in the append transaction. Exact-head post-fix validation is pending. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; tenant review #14 remains OPEN / NOT PERFORMED, platform assessment #25 remains OPEN / NOT PERFORMED, dependency/license review #23 remains PARTIAL, and parent #124 remains OPEN. This is curated maintainer navigation, not independent review or proof of exhaustive route coverage. Canonical release readiness remains NOT_PRODUCTION_CERTIFIED / NO-GO; package 0.6.2 remains private/unreleased. No release, production promotion or SemVer change is authorized.",
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
-    "fileCount": 23,
-    "sha256": "a31a09382faf1c437ca7c19e79ecb22883444c2f8146de8b79d0a99e3e8bc376",
+    "fileCount": 25,
+    "sha256": "520d088fc263ad77fcacde9671e67de17f9c42777b2d1c1f710230c84d988dd1",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -20,6 +20,7 @@
       "apps/api/src/site-membership-routes.js",
       "apps/worker/src/outbox-worker.js",
       "database/migrations/0001_initial.sql",
+      "packages/auth/src/session-service.js",
       "packages/community/src/workflows.js",
       "packages/db/src/ai-task-store.js",
       "packages/db/src/outbox-worker.js",
@@ -32,12 +33,13 @@
       "packages/realtime/src/event-contract.js",
       "packages/realtime/src/redis-presence.js",
       "packages/realtime/src/redis-realtime.js",
+      "packages/realtime/src/websocket-gateway.js",
       "scripts/reconcile-library-objects.js"
     ]
   },
   "testTree": {
-    "fileCount": 70,
-    "sha256": "ca9aced9b37bba5d201260c360a4ee78c569615acf1833f99d410e39923db4f5",
+    "fileCount": 72,
+    "sha256": "df9b0ea248d9d9803298c8e5bfefd51453dc831ed534efbb08683fa5f8ccde4f",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -94,6 +96,7 @@
       "test/integration/tenant-plugin-registry-isolation.integration.test.js",
       "test/integration/tenant-public-catalog-isolation.integration.test.js",
       "test/integration/tenant-public-query-loop-isolation.integration.test.js",
+      "test/integration/tenant-websocket-collaboration-operation-authorization.integration.test.js",
       "test/library-routes.test.js",
       "test/library-variant-route-version.test.js",
       "test/mega-menu-audit-atomicity.test.js",
@@ -106,6 +109,7 @@
       "test/release-hardening.test.js",
       "test/reusable-component-audit-atomicity.test.js",
       "test/security-boundaries.test.js",
+      "test/session-service.test.js",
       "test/site-invitation-audit-atomicity.test.js",
       "test/site-membership-routes.test.js",
       "test/tenant-route-capabilities.test.js"
@@ -116,13 +120,13 @@
     "httpRouteFamilyCount": 24,
     "nonHttpFamilyCount": 4,
     "declaredRoutePatternCount": 80,
-    "sourceFileCount": 23,
-    "testFileCount": 70
+    "sourceFileCount": 25,
+    "testFileCount": 72
   },
   "commonControls": [
     {
       "name": "Authentication and developer-token boundary",
-      "description": "Session authentication is backed by the identity store. Browser-cookie writes require same-origin and CSRF validation. Development tokens are disabled in production.",
+      "description": "Session authentication and active-session validation are backed by the identity store. The active-session helper can join a caller-owned transaction and takes a shared lock on the auth_sessions row, allowing protected writes to serialize against concurrent logout/revocation. Browser-cookie writes require same-origin and CSRF validation. Development tokens are disabled in production.",
       "sourceRefs": [
         {
           "file": "apps/api/src/server.js",
@@ -130,13 +134,30 @@
             {
               "anchor": "async function authenticate(req)",
               "lines": [
-                424
+                425
               ]
             },
             {
               "anchor": "if (env.NODE_ENV !== 'production' && devToken",
               "lines": [
-                451
+                452
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/auth/src/session-service.js",
+          "anchors": [
+            {
+              "anchor": "async function isSessionActive({ userId, sessionId }, queryable = pool)",
+              "lines": [
+                128
+              ]
+            },
+            {
+              "anchor": "LIMIT 1 FOR SHARE OF s",
+              "lines": [
+                137
               ]
             }
           ]
@@ -145,7 +166,8 @@
       "tests": [
         "test/auth-security.test.js",
         "test/auth-cookies.test.js",
-        "test/api.test.js"
+        "test/api.test.js",
+        "test/session-service.test.js"
       ]
     },
     {
@@ -158,13 +180,13 @@
             {
               "anchor": "async function siteIdFor(",
               "lines": [
-                462
+                463
               ]
             },
             {
               "anchor": "const selectorEntries = [",
               "lines": [
-                467
+                468
               ]
             }
           ]
@@ -184,13 +206,13 @@
             {
               "anchor": "async function requireCapability(",
               "lines": [
-                500
+                501
               ]
             },
             {
               "anchor": "async function requireRealtimeCapability(",
               "lines": [
-                505
+                506
               ]
             }
           ]
@@ -211,17 +233,18 @@
               "anchor": "authorizeCollaborationDocument",
               "lines": [
                 415,
-                513
+                514,
+                598
               ]
             },
             {
               "anchor": "canEditContent",
               "lines": [
-                524,
-                2068,
-                2099,
-                2246,
-                2278
+                603,
+                2147,
+                2178,
+                2325,
+                2357
               ]
             }
           ]
@@ -265,19 +288,19 @@
             {
               "anchor": "url.pathname === '/health'",
               "lines": [
-                929
+                1008
               ]
             },
             {
               "anchor": "url.pathname === '/ready'",
               "lines": [
-                965
+                1044
               ]
             },
             {
               "anchor": "url.pathname === '/metrics'",
               "lines": [
-                922
+                1001
               ]
             }
           ]
@@ -389,8 +412,8 @@
             {
               "anchor": "url.pathname === '/api/v1/sites'",
               "lines": [
-                1532,
-                1536
+                1611,
+                1615
               ]
             }
           ]
@@ -470,7 +493,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2308
+                2387
               ]
             }
           ]
@@ -536,55 +559,55 @@
             {
               "anchor": "const designSystemMatch",
               "lines": [
-                1543
+                1622
               ]
             },
             {
               "anchor": "const reusableCollectionMatch",
               "lines": [
-                1576
+                1655
               ]
             },
             {
               "anchor": "const auditMutation = async (action, component, queryable) =>",
               "lines": [
-                1581
+                1660
               ]
             },
             {
               "anchor": "const templateCollectionMatch",
               "lines": [
-                1637
+                1716
               ]
             },
             {
               "anchor": "const termsCollectionMatch",
               "lines": [
-                1674
+                1753
               ]
             },
             {
               "anchor": "const relationshipsCollectionMatch",
               "lines": [
-                1746
+                1825
               ]
             },
             {
               "anchor": "const menuCollectionMatch",
               "lines": [
-                1811
+                1890
               ]
             },
             {
               "anchor": "const aiPolicyMatch",
               "lines": [
-                1897
+                1976
               ]
             },
             {
               "anchor": "async function reconcileRouteSiteContext(routeSiteId, body = {})",
               "lines": [
-                1439
+                1518
               ]
             }
           ]
@@ -760,32 +783,32 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2186
+                2265
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2213
+                2292
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2242
+                2321
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2261
+                2340
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/pages/drafts'",
               "lines": [
-                2049,
-                2063
+                2128,
+                2142
               ]
             }
           ]
@@ -831,7 +854,7 @@
         "/api/v1/pages/{pageId}/collaboration/sync"
       ],
       "authentication": "Authenticated, active session.",
-      "siteContext": "Both authenticated REST collaboration operations and synchronization revalidate content:edit or content:edit:own within a site-first PostgreSQL transaction. GET sync binds the page and operation-history reads to that queryable; POST append binds the locked page and every durable append write (sequence/history, document update, revision, workflow event, outbox, operation record and idempotency key). Existing pool-backed store transactions remain the default for callers that do not supply a queryable. WebSocket/realtime session authorization is separate.",
+      "siteContext": "REST GET sync, REST POST operation append and WebSocket document.operation writes revalidate content:edit or content:edit:own inside a site-first PostgreSQL transaction. Each protected page read/lock and complete durable append share the transaction queryable. WebSocket subscription reauthorization and invalidation remain fast preflight controls; transaction-time scope is definitive for the append. Existing pool-backed store transactions remain the default for callers that omit a queryable.",
       "capabilities": [
         "content:edit",
         "content:edit:own"
@@ -853,53 +876,70 @@
             {
               "anchor": "const collaborationMatch",
               "lines": [
-                2081
+                2160
               ]
             },
             {
               "anchor": "authorizeCollaborationDocument",
               "lines": [
                 415,
-                513
+                514,
+                598
               ]
             },
             {
               "anchor": "getContentEditScopeInTransaction",
               "lines": [
                 14,
-                2112,
-                2167
+                544,
+                2191,
+                2246
               ]
             },
             {
               "anchor": "const sync = canUseTransactionalContentAccess()",
               "lines": [
-                2165
+                2244
               ]
             },
             {
               "anchor": "const result = canUseTransactionalContentAccess()",
               "lines": [
-                2110
+                2189
               ]
             },
             {
               "anchor": "store.applyCollaborationOperation({",
               "lines": [
-                2127,
-                2132
+                581,
+                601,
+                2206,
+                2211
               ]
             },
             {
               "anchor": "function canUseTransactionalContentAccess()",
               "lines": [
-                887
+                966
               ]
             },
             {
               "anchor": "if (canUseTransactionalContentAccess()) {",
               "lines": [
-                640
+                590,
+                719
+              ]
+            },
+            {
+              "anchor": "async function applyAuthorizedCollaborationOperation({ principal, sessionId, siteId, contentId, operation })",
+              "lines": [
+                525
+              ]
+            },
+            {
+              "anchor": "applyDocumentOperation: applyAuthorizedCollaborationOperation",
+              "lines": [
+                416
               ]
             }
           ]
@@ -943,6 +983,30 @@
               ]
             }
           ]
+        },
+        {
+          "file": "packages/realtime/src/websocket-gateway.js",
+          "anchors": [
+            {
+              "anchor": "async function submitDocumentOperation(command)",
+              "lines": [
+                413
+              ]
+            },
+            {
+              "anchor": "applyDocumentOperation({",
+              "lines": [
+                441
+              ]
+            },
+            {
+              "anchor": "await hub.reauthorize(entry.subscription)",
+              "lines": [
+                433,
+                651
+              ]
+            }
+          ]
         }
       ],
       "tests": [
@@ -951,11 +1015,12 @@
         "test/integration/tenant-content-object-isolation.integration.test.js",
         "test/integration/tenant-collaboration-sync-read-authorization.integration.test.js",
         "test/integration/tenant-collaboration-operation-write-authorization.integration.test.js",
-        "test/collaboration.test.js"
+        "test/collaboration.test.js",
+        "test/integration/tenant-websocket-collaboration-operation-authorization.integration.test.js"
       ],
       "coverage": {
-        "level": "targeted-two-site-unit-and-f1-100-get-plus-f1-101-post-hosted-revocation",
-        "limits": "F1.100 adds a deterministic PostgreSQL content:edit revocation barrier for GET collaboration sync, positive site-wide and content:edit:own controls, owner/foreign-owner enforcement, and proof that both protected reads share the transaction queryable. F1.101 separately adds a deterministic PostgreSQL content:edit revocation barrier for POST collaboration-operation append; site-wide and own-content positive controls; foreign-owner denial; duplicate idempotency; proof that page locking and every durable append write share the caller-owned transaction queryable; and proof publication occurs after commit. The PostgreSQL store retains its pool-backed transaction default when callers omit queryable. WebSocket/realtime session authorization, replay/reconnect and cross-instance delivery remain separate review concerns."
+        "level": "targeted-two-site-unit-and-f1-100-get-plus-f1-101-rest-post-plus-f1-102-websocket-post-hosted-revocation",
+        "limits": "F1.100 adds a deterministic PostgreSQL content:edit revocation barrier for GET collaboration sync, positive site-wide and content:edit:own controls, owner/foreign-owner enforcement, and proof that protected reads share the transaction queryable. F1.101 separately binds REST POST collaboration-operation append to transaction-time capability revalidation and a locked page read; its hosted regression covers site-wide and own-content positive controls, foreign-owner denial, duplicate idempotency, same-queryable page lock/append and post-commit publication. F1.102 separately reproduces a stale asynchronous WebSocket document reauthorization result after role capability revocation/invalidation, then transaction-binds active-session row locking, definitive edit-scope revalidation, locked page ownership/status and the durable WebSocket append. Post-fix hosted regression verifies denial without durable or publication effects, site-wide and own-content positive controls, foreign-owner denial, duplicate idempotency and shared queryable. WebSocket reconnect/replay, session revocation and cross-instance membership invalidation remain separate review concerns."
       },
       "methods": [
         "GET",
@@ -996,37 +1061,37 @@
             {
               "anchor": "async function ensureSiteCapabilityForAI(",
               "lines": [
-                536
+                615
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/page-draft'",
               "lines": [
-                1944
+                2023
               ]
             },
             {
               "anchor": "async function runGovernedAI({",
               "lines": [
-                707
+                786
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/content-assist'",
               "lines": [
-                1960
+                2039
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/seo'",
               "lines": [
-                1965
+                2044
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/translate'",
               "lines": [
-                1970
+                2049
               ]
             }
           ]
@@ -1061,19 +1126,19 @@
             {
               "anchor": "async function ensureSiteCapabilityForAI(",
               "lines": [
-                536
+                615
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/page-draft'",
               "lines": [
-                1944
+                2023
               ]
             },
             {
               "anchor": "async function prepareAIPageDraftContext(",
               "lines": [
-                567
+                646
               ]
             }
           ]
@@ -1136,13 +1201,13 @@
             {
               "anchor": "url.pathname === '/api/v1/media'",
               "lines": [
-                2001
+                2080
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/media/uploads'",
               "lines": [
-                2011
+                2090
               ]
             }
           ]
@@ -1290,31 +1355,31 @@
             {
               "anchor": "const publicSearchMatch",
               "lines": [
-                1039
+                1118
               ]
             },
             {
               "anchor": "const publicProductsMatch",
               "lines": [
-                1067
+                1146
               ]
             },
             {
               "anchor": "const publicPlansMatch",
               "lines": [
-                1076
+                1155
               ]
             },
             {
               "anchor": "const publicProductPath",
               "lines": [
-                1408
+                1487
               ]
             },
             {
               "anchor": "const publicPlansPath",
               "lines": [
-                1423
+                1502
               ]
             }
           ]
@@ -1362,19 +1427,19 @@
             {
               "anchor": "const mediaPublicMatch",
               "lines": [
-                1030
+                1109
               ]
             },
             {
               "anchor": "const libraryVariantMatch",
               "lines": [
-                1048
+                1127
               ]
             },
             {
               "anchor": "const libraryPublicMatch",
               "lines": [
-                1057
+                1136
               ]
             }
           ]
@@ -1546,7 +1611,7 @@
             {
               "anchor": "url.pathname === '/api/v1/billing/stripe/webhook'",
               "lines": [
-                1084
+                1163
               ]
             }
           ]
@@ -1752,19 +1817,19 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2325
+                2404
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2354
+                2433
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2396
+                2475
               ]
             }
           ]
@@ -1973,14 +2038,14 @@
             {
               "anchor": "const menuCollectionMatch",
               "lines": [
-                1811
+                1890
               ]
             },
             {
               "anchor": "withIdentityAuditTransaction(",
               "lines": [
-                1828,
-                1864
+                1907,
+                1943
               ]
             }
           ]
@@ -2033,13 +2098,13 @@
             {
               "anchor": "url.pathname === '/api/v1/billing/stripe/webhook'",
               "lines": [
-                1084
+                1163
               ]
             },
             {
               "anchor": "verifyStripeSignature(",
               "lines": [
-                1090
+                1169
               ]
             }
           ]
@@ -2093,25 +2158,25 @@
             {
               "anchor": "const presenceMatch",
               "lines": [
-                1443
+                1522
               ]
             },
             {
               "anchor": "const realtimeEventsMatch",
               "lines": [
-                1445
+                1524
               ]
             },
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2529
+                2608
               ]
             },
             {
               "anchor": "async function reconcileRouteSiteContext(routeSiteId, body = {})",
               "lines": [
-                1439
+                1518
               ]
             }
           ]

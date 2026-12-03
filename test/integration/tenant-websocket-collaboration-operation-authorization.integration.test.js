@@ -94,7 +94,7 @@ function nextMessage(socket, timeoutMs = 5_000) {
   });
 }
 
-test('F1.102 characterization: WebSocket append can commit after content:edit revocation wins', {
+test('F1.102 regression: WebSocket collaboration writes revalidate edit authorization transactionally', {
   skip: !enabled
 }, async t => {
   const pool = createPostgresPool({
@@ -107,6 +107,7 @@ test('F1.102 characterization: WebSocket append can commit after content:edit re
   const roleIds = [];
   let server = null;
   let socket = null;
+  let ownSocket = null;
   let siteId = null;
   let pageId = null;
   let gateArmed = false;
@@ -116,6 +117,8 @@ test('F1.102 characterization: WebSocket append can commit after content:edit re
   const appendCompleted = deferred();
   const publications = [];
   const appendCalls = [];
+  const contentQueryables = [];
+  const sessionQueryables = [];
 
   const env = {
     ...process.env,
@@ -166,18 +169,28 @@ test('F1.102 characterization: WebSocket append can commit after content:edit re
     get subscriberCount() { return baseHub.subscriberCount; }
   };
 
-  identity = createIdentityService({
+  const baseIdentity = createIdentityService({
     pool,
     env,
     onAuthorizationChange: async change => {
       await realtimeHub.invalidateAuthorization(change);
     }
   });
+  identity = Object.freeze({
+    ...baseIdentity,
+    async isSessionActive(input, queryable) {
+      if (queryable) sessionQueryables.push(queryable);
+      return baseIdentity.isSessionActive(input, queryable);
+    }
+  });
 
   const contentStore = {
     ...nativeStore,
     supportsTransactionQueryables: nativeStore.supportsTransactionQueryables,
-    getById: options => nativeStore.getById(options),
+    getById: options => {
+      if (options.queryable) contentQueryables.push(options.queryable);
+      return nativeStore.getById(options);
+    },
     getCollaborationSync: options => nativeStore.getCollaborationSync(options),
     async applyCollaborationOperation(options) {
       appendCalls.push(options);
@@ -196,6 +209,9 @@ test('F1.102 characterization: WebSocket append can commit after content:edit re
   t.after(async () => {
     gateArmed = false;
     releaseDocumentReauthorization.resolve();
+    if (ownSocket && ownSocket.readyState !== WebSocket.CLOSED) {
+      try { ownSocket.close(); } catch {}
+    }
     if (socket && socket.readyState !== WebSocket.CLOSED) {
       try { socket.close(); } catch {}
     }
@@ -234,6 +250,17 @@ test('F1.102 characterization: WebSocket append can commit after content:edit re
   const roleId = roleResult.rows[0].id;
   roleIds.push(roleId);
 
+  const ownRoleResult = await pool.query(
+    'INSERT INTO roles(slug,label,capabilities) VALUES($1,$2,$3::jsonb) RETURNING id',
+    [
+      'tenant-ws-own-' + randomUUID().slice(0, 10),
+      'Tenant WebSocket Own-Content Editor',
+      JSON.stringify(['content:read', 'content:edit:own'])
+    ]
+  );
+  const ownRoleId = ownRoleResult.rows[0].id;
+  roleIds.push(ownRoleId);
+
   const password = 'Tenant-WebSocket-Revocation-Password-2026';
   const userResult = await pool.query(
     "INSERT INTO users(email,display_name,password_hash,status) VALUES($1,$2,$3,'active') RETURNING id,email",
@@ -250,6 +277,44 @@ test('F1.102 characterization: WebSocket append can commit after content:edit re
     'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
     [siteId, userId, roleId]
   );
+
+  const ownUserResult = await pool.query(
+    "INSERT INTO users(email,display_name,password_hash,status) VALUES($1,$2,$3,'active') RETURNING id,email",
+    [
+      'tenant-ws-own-' + randomUUID() + '@example.test',
+      'Tenant WebSocket Own-Content Editor',
+      await hashPassword(password)
+    ]
+  );
+  const ownUserId = ownUserResult.rows[0].id;
+  userIds.push(ownUserId);
+  await pool.query(
+    'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
+    [siteId, ownUserId, ownRoleId]
+  );
+  const ownDraft = await nativeStore.saveDraft({
+    siteId,
+    title: 'F1.102 WebSocket own-content fixture',
+    slug: 'tenant-ws-own-' + randomUUID().slice(0, 12),
+    locale: 'en',
+    contentType: 'page',
+    authorId: ownUserId,
+    document: {
+      schemaVersion: 1,
+      documentId: 'f1-102-websocket-own-content-write',
+      type: 'page',
+      title: 'F1.102 WebSocket own-content fixture',
+      children: []
+    },
+    note: 'F1.102 owner-only WebSocket write fixture'
+  });
+  const ownLogin = await identity.login({
+    email: ownUserResult.rows[0].email,
+    password,
+    ip: '127.0.0.1',
+    userAgent: 'f1-102-websocket-own-content'
+  });
+  assert.equal(ownLogin.mfaRequired, false);
 
   const draft = await nativeStore.saveDraft({
     siteId,
@@ -317,22 +382,119 @@ test('F1.102 characterization: WebSocket append can commit after content:edit re
   const joined = await nextMessage(socket);
   assert.equal(joined.type, 'document.joined');
 
-  const operation = {
+  const positiveOperation = {
     schemaVersion: 1,
     opId: randomUUID(),
     clientId: 'f1-102-websocket-client',
     baseSequence: joined.sequence,
     type: 'document.set_title',
-    payload: { title: 'Committed after capability revocation' }
+    payload: { title: 'Authorized WebSocket collaboration write' }
+  };
+  socket.send(JSON.stringify({
+    type: 'document.operation',
+    contentId: pageId,
+    operation: positiveOperation
+  }));
+  const positiveAck = await withTimeout(nextMessage(socket), 'authorized WebSocket write acknowledgement');
+  assert.equal(positiveAck.type, 'document.operation.ack');
+  assert.equal(positiveAck.operationId, positiveOperation.opId);
+  assert.equal(positiveAck.sequence, 1);
+  assert.equal(appendCalls.length, 1, 'the authorized positive control reaches the native append exactly once');
+  const transactionQueryable = appendCalls[0].queryable;
+  assert.ok(transactionQueryable, 'the native WebSocket append receives its caller-owned transaction queryable');
+  assert.notStrictEqual(transactionQueryable, pool, 'the callback owns the transaction rather than opening a nested pool transaction');
+  assert.ok(contentQueryables.includes(transactionQueryable), 'the page lock and append share the same PostgreSQL queryable');
+  assert.ok(sessionQueryables.includes(transactionQueryable), 'active-session validation shares the append transaction queryable');
+  assert.equal(publications.length, 1);
+  assert.equal(publications[0].committedSequence, 1, "the positive publisher runs after the durable append commits");
+
+  ownSocket = await connectWebSocket(wsUrl, origin, ownLogin.token);
+  assert.equal((await nextMessage(ownSocket)).type, 'connection.ready');
+  ownSocket.send(JSON.stringify({
+    type: 'document.join',
+    contentId: ownDraft.id,
+    afterSequence: 0
+  }));
+  const ownJoined = await nextMessage(ownSocket);
+  assert.equal(ownJoined.type, 'document.joined', 'content:edit:own can join its own draft');
+  const ownOperation = {
+    schemaVersion: 1,
+    opId: randomUUID(),
+    clientId: 'f1-102-websocket-own-client',
+    baseSequence: ownJoined.sequence,
+    type: 'document.set_title',
+    payload: { title: 'Authorized owner-only WebSocket collaboration write' }
+  };
+  ownSocket.send(JSON.stringify({ type: 'document.operation', contentId: ownDraft.id, operation: ownOperation }));
+  const ownAck = await withTimeout(nextMessage(ownSocket), 'owner-only WebSocket write acknowledgement');
+  assert.equal(ownAck.type, 'document.operation.ack');
+  assert.equal(ownAck.sequence, 1);
+  assert.equal(appendCalls.length, 2);
+  const ownTransactionQueryable = appendCalls[1].queryable;
+  assert.ok(ownTransactionQueryable);
+  assert.ok(contentQueryables.includes(ownTransactionQueryable), 'owner-only page lock and append share one queryable');
+  assert.ok(sessionQueryables.includes(ownTransactionQueryable), 'owner-only active-session validation shares the append transaction queryable');
+  assert.equal(publications.length, 2);
+  assert.equal(publications[1].contentId, ownDraft.id);
+  assert.equal(publications[1].committedSequence, 1);
+
+  // A creator-only editor cannot join another member draft.
+  ownSocket.send(JSON.stringify({
+    type: 'document.join',
+    contentId: pageId,
+    afterSequence: 1
+  }));
+  const foreignJoin = await nextMessage(ownSocket);
+  assert.equal(foreignJoin.type, 'document.error');
+  assert.equal(foreignJoin.code, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN');
+
+  // Reusing an accepted opId returns the existing acknowledgement without
+  // publishing another event or applying another durable document update.
+  ownSocket.send(JSON.stringify({ type: 'document.operation', contentId: ownDraft.id, operation: ownOperation }));
+  const duplicateAck = await withTimeout(nextMessage(ownSocket), 'duplicate owner-only operation acknowledgement');
+  assert.equal(duplicateAck.type, 'document.operation.ack');
+  assert.equal(duplicateAck.duplicate, true);
+  assert.equal(duplicateAck.sequence, 1);
+  assert.equal(appendCalls.length, 3);
+  assert.equal(publications.length, 2, "duplicate operation does not publish a second event");
+
+
+  const beforePage = await pool.query(
+    'SELECT version,lock_version FROM content_items WHERE id=$1 AND site_id=$2',
+    [pageId, siteId]
+  );
+  const beforeSequence = await pool.query(
+    'SELECT sequence FROM content_collaboration_documents WHERE content_id=$1',
+    [pageId]
+  );
+  const beforeRevisions = await pool.query(
+    'SELECT count(*)::int AS count FROM content_revisions WHERE content_id=$1',
+    [pageId]
+  );
+  const beforeOperations = await pool.query(
+    'SELECT count(*)::int AS count FROM content_collaboration_operations WHERE content_id=$1',
+    [pageId]
+  );
+  const beforeKeys = await pool.query(
+    'SELECT count(*)::int AS count FROM content_collaboration_operation_keys WHERE content_id=$1',
+    [pageId]
+  );
+  const publicationCount = publications.length;
+  const revokedOperation = {
+    schemaVersion: 1,
+    opId: randomUUID(),
+    clientId: 'f1-102-websocket-client',
+    baseSequence: positiveAck.sequence,
+    type: 'document.set_title',
+    payload: { title: 'Must not be written after content edit revocation' }
   };
 
   gateArmed = true;
   socket.send(JSON.stringify({
     type: 'document.operation',
     contentId: pageId,
-    operation
+    operation: revokedOperation
   }));
-
   await withTimeout(documentReauthorizationEntered.promise, 'document subscription reauthorization');
 
   const beforeRevocation = await pool.query(
@@ -341,36 +503,54 @@ test('F1.102 characterization: WebSocket append can commit after content:edit re
   );
   assert.ok(beforeRevocation.rows[0].capabilities.includes('content:edit'));
 
-  // The document grant and hub reauthorization have already returned true.
-  // Commit a role-capability revocation, then deliver the same invalidation
-  // event used by production authorization-change callbacks.
+  // The hub reauthorization has returned true, but the WebSocket append has
+  // not yet crossed the definitive transaction-bound authorization boundary.
   await pool.query(
     'UPDATE roles SET capabilities=capabilities-$2 WHERE id=$1',
     [roleId, 'content:edit']
   );
   assert.equal(await identity.authorizeSite(userId, siteId, 'content:edit'), false);
-  const invalidation = await realtimeHub.invalidateAuthorization({
-    siteId,
-    principalId: userId
-  });
+  const invalidation = await realtimeHub.invalidateAuthorization({ siteId, principalId: userId });
   assert.ok(invalidation.revoked >= 1, 'revocation invalidates the principal realtime subscriptions');
 
   releaseDocumentReauthorization.resolve();
-  await withTimeout(appendStarted.promise, 'the pre-fix WebSocket append');
-  const result = await withTimeout(appendCompleted.promise, 'the durable collaboration append');
+  const denial = await withTimeout(nextMessage(socket), 'denied WebSocket operation response');
+  assert.equal(denial.type, 'document.error');
+  assert.equal(denial.code, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN');
+  assert.equal(appendCalls.length, 3, 'the revoked operation never reaches the PostgreSQL append store');
+  assert.equal(publications.length, publicationCount, 'the revoked write produces no realtime publication');
 
-  assert.equal(appendCalls.length, 1, 'the pre-fix WebSocket gateway reaches the store after revocation');
-  assert.equal(result.operation.opId, operation.opId);
-
-  const sync = await nativeStore.getCollaborationSync({
-    siteId,
-    contentId: pageId,
-    afterSequence: 0
-  });
-  const persisted = sync.operations.find(item =>
-    (item.appliedOperation || item.operation)?.opId === operation.opId
+  const afterPage = await pool.query(
+    'SELECT version,lock_version FROM content_items WHERE id=$1 AND site_id=$2',
+    [pageId, siteId]
   );
-  assert.ok(persisted, 'the operation remains durably persisted after content:edit revocation');
-  assert.equal(publications.length, 1, 'the stale write reaches the post-commit publisher');
-  assert.equal(publications[0].committedSequence, result.sequence);
+  const afterSequence = await pool.query(
+    'SELECT sequence FROM content_collaboration_documents WHERE content_id=$1',
+    [pageId]
+  );
+  const afterRevisions = await pool.query(
+    'SELECT count(*)::int AS count FROM content_revisions WHERE content_id=$1',
+    [pageId]
+  );
+  const afterOperations = await pool.query(
+    'SELECT count(*)::int AS count FROM content_collaboration_operations WHERE content_id=$1',
+    [pageId]
+  );
+  const afterKeys = await pool.query(
+    'SELECT count(*)::int AS count FROM content_collaboration_operation_keys WHERE content_id=$1',
+    [pageId]
+  );
+  assert.deepEqual(afterPage.rows[0], beforePage.rows[0]);
+  assert.deepEqual(afterSequence.rows[0], beforeSequence.rows[0]);
+  assert.equal(afterRevisions.rows[0].count, beforeRevisions.rows[0].count);
+  assert.equal(afterOperations.rows[0].count, beforeOperations.rows[0].count);
+  assert.equal(afterKeys.rows[0].count, beforeKeys.rows[0].count);
+  const sync = await nativeStore.getCollaborationSync({ siteId, contentId: pageId, afterSequence: 0 });
+  assert.deepEqual(sync.operations.map(item => (item.appliedOperation || item.operation)?.opId), [positiveOperation.opId]);
+  assert.equal(publications[0].committedSequence, 1);
+  const revokedCapability = await pool.query(
+    'SELECT capabilities FROM roles WHERE id=$1',
+    [roleId]
+  );
+  assert.equal(revokedCapability.rows[0].capabilities.includes('content:edit'), false);
 });

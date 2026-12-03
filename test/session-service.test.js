@@ -241,6 +241,31 @@ test('CSRF validation, active-session checks, and session listing preserve their
   assert.deepEqual(calls[2].values, [sessionId, userId, 60]);
 });
 
+test('active-session validation can lock the session row through a caller-owned transaction queryable', async () => {
+  const pool = {
+    async query() {
+      throw new Error('The caller-owned queryable must be used instead of the pool.');
+    }
+  };
+  const calls = [];
+  const transactionQueryable = {
+    async query(sql, values) {
+      calls.push({ sql, values });
+      return { rowCount: 1, rows: [{}] };
+    }
+  };
+  const { service } = createService(pool);
+
+  assert.equal(
+    await service.isSessionActive({ userId, sessionId }, transactionQueryable),
+    true
+  );
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].values, [sessionId, userId, 60]);
+  assert.match(calls[0].sql, /revoked_at IS NULL/);
+  assert.match(calls[0].sql, /FOR SHARE OF s/);
+});
+
 test('logout and explicit revocation emit principal/session-scoped authorization changes', async () => {
   const pool = {
     async query(sql, values) {
