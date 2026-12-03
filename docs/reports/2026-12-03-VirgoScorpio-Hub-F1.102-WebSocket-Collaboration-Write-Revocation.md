@@ -1,6 +1,6 @@
 # F1.102 — WebSocket Collaboration Write Authorization Revocation
 
-**Status:** Candidate implementation locally validated; exact-head hosted post-fix CI and PR review pending
+**Status:** PR #409 exact-head push and PR-context CI passed; ready for squash merge after final GitHub status/ruleset verification
 **Date:** 3 December 2026 (America/Chicago)
 **Parent:** [#124 — tenant-isolation security review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 **Finding:** [#408 — bind WebSocket collaboration writes to current edit authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/408)
@@ -75,15 +75,23 @@ The pre/post characterization now lives in the same integration test so the regr
 
 The source-anchored tenant inventory was regenerated after the runtime changes. Current generated counts are 28 families / 80 route patterns / 25 source files / 72 referenced test files. The catalog includes F1.102 source anchors, tests, characterization status and explicit scope limits. The generated map remains a maintainer review aid, not proof of exhaustive tenant isolation.
 
-README, ROADMAP and IMPLEMENTATION-ROADMAP current sections have been advanced to the post-F1.101 mainline and F1.102 status. The F1.102 design and plan accompany this report. Relative Markdown links and the artifact verifier still need their final pre-commit audit.
-
-Final documentation and artifact checks completed locally: `node scripts/verify.js` passed **241 required paths / 330 JavaScript files syntax-checked**; seven current documentation files contain **139 relative Markdown links with zero missing targets**; the tenant inventory freshness check and `git diff --check` passed.
+README, ROADMAP and IMPLEMENTATION-ROADMAP current sections, this report, the F1.102 design and implementation plan are synchronized. Final documentation checks: seven current Markdown files, 139 relative links resolved, zero missing targets; `git diff --check` and inventory freshness passed.
 
 ## Exact-head hosted validation and PR gate
 
-**Pending.** The candidate fix has not yet been committed or pushed. After commit/push, require exact-head push and PR-context workflows to pass the hosted PostgreSQL revocation test with zero skips, the full live PostgreSQL/Memgraph integration producer, Node 22/24 suites and audits, browser editor smoke, CodeQL, and candidate evidence consolidation. The dependency/SBOM attestation on a non-mainline branch may be skipped by policy; signed exact-main attestation remains a post-merge gate.
+Final source head `0036de2283cc34aa3aa46358fb2c31c7de8098d3` passed [push workflow #47225675035](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47225675035) and [PR workflow #47225683920](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47225683920). Both runs completed all required jobs successfully; the non-mainline dependency/SBOM attestation job was skipped by repository policy and remains a post-merge exact-main requirement.
 
-Create the implementation PR against current `main` only after local diff/documentation review. Merge only when all required checks and repository protections are satisfied. Do not use the earlier pre-fix workflow as post-fix evidence.
+- Node.js 22.23.4: **1,184/1,184 unit/security tests, zero failures/skips**.
+- Node.js 24.22.1: **1,184/1,184 unit/security tests, zero failures/skips**.
+- Both npm audit scopes: **zero vulnerabilities**.
+- Hosted PostgreSQL/Memgraph integration: **271/271 tests across 46 serialized files, zero skips**.
+- F1.102 WebSocket transaction-time revocation regression: **1/1, zero skips**.
+- Browser editor/accessibility smoke: **9/9**; PostgreSQL-backed collaboration browser qualification: **4/4**.
+- CodeQL analysis and candidate CI evidence consolidation: **passed**.
+
+The initial post-fix runs #47205679533/#47205692391 failed because the generated tenant inventory was stale and the regression expected a denial frame after realtime subscription invalidation had already closed the socket. The catalog/map were regenerated. The revised post-fix regression keeps the in-flight socket open so the definitive transaction-time authorization boundary is exercised directly; final exact-head hosted CI above confirms this corrected test passes.
+
+PR #409 is open against `main`, marked ready for review and has no unresolved review threads. The repository ruleset requires zero approving reviews and the required CI checks are green. Merge only the validated head `0036de2283cc34aa3aa46358fb2c31c7de8098d3`; after merge, rerun exact-main CI, signed dependency/SBOM attestation and canonical release-readiness evidence.
 
 ## Explicit scope and assurance limits
 
@@ -91,4 +99,4 @@ F1.102 addresses WebSocket collaboration-operation append authorization. It does
 
 Maintainer implementation, local tests and hosted CI are not independent assurance. Independent tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL. Parent #124 remains open. Production remains **NO-GO / NOT_PRODUCTION_CERTIFIED**.
 
-No schema/migration, dependency, lockfile, route, public API, WebSocket message-shape, response/protocol, package-version or SemVer change is intended. Package 0.6.2 remains private/unreleased. No release, tag, publication, deployment or production promotion is authorized.
+No schema/migration, dependency, lockfile, route, public API, WebSocket message-shape, response/protocol, package-version or SemVer change. Package 0.6.2 remains private/unreleased. No release, tag, publication, deployment or production promotion is authorized.
