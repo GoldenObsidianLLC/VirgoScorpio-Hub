@@ -18,8 +18,8 @@ Fix the reproduced `POST /api/v1/pages/:pageId/collaboration/operations` capabil
 | 8 | Run focused tests, full serial suite and artifact verifier. | Complete — focused collaboration/API/store 35 passed / 0 failed / 1 expected local PostgreSQL skip; saved-page AI context 6/6; full serial suite 1,180 passed / 0 failed / 3 platform skips; verifier 241 paths / 329 JS. |
 | 9 | Synchronize inventory catalog/JSON/Markdown map, README, roadmaps, report, design and plan. | Complete — 28 families / 80 routes / 23 source files / 70 referenced tests; 136 relative Markdown links across seven current docs resolve. |
 | 10 | Rebase the implementation onto current main after F1.100 merges and reconcile generated inventory/catalog/Markdown. | Complete — rebased onto main `2f83a863799a408359ef9410be88dd4121fedac5`; inventory regenerated at 28 families / 80 routes / 23 sources / 70 referenced tests. |
-| 11 | Require exact-head hosted PostgreSQL/Memgraph, Node 22/24, browser editor smoke, CodeQL and evidence consolidation. | Pending — rerun push and PR workflows on the rebased head; pre-rebase CI is not counted. |
-| 12 | Update PR and merge only after all required exact-head checks pass; keep #405/#124 open until merge. | Existing PR #406 is ready for review and was stacked on F1.100; retarget to `main`, require fresh exact-head CI, then merge after all required checks pass. |
+| 11 | Require exact-head hosted PostgreSQL/Memgraph, Node 22/24, browser editor smoke, CodeQL and evidence consolidation. | Push workflow #47180570103 passed on 81e6b5f08a04c2fa74ae0cf8aed9225fa66135d0: Node 22/24 each 1,183/1,183; hosted integration 270/270 across 45 files, zero skips; F1.101 6/6; F1.100 5/5; browser 9/9; CodeQL and evidence consolidation passed. PR-context workflow pending. |
+| 12 | Update PR and merge only after all required exact-head checks pass; keep #405/#124 open until merge. | PR #406 targets main and is ready for review. Merge only after exact-head PR-context checks pass and repository protections are satisfied. |
 
 ## Files expected to change
 

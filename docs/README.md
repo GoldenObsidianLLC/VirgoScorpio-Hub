@@ -1,10 +1,10 @@
 # VirgoScorpio Hub Documentation
 
-## Current development and security status — 3 December 2026 (main 2f83a863799a408359ef9410be88dd4121fedac5; F1.98–F1.100 merged; F1.101 rebased for validation)
+## Current development and security status — 3 December 2026 (main 2f83a863799a408359ef9410be88dd4121fedac5; F1.98–F1.100 merged; F1.101 push CI passed)
 
 - **Mainline:** `2f83a863799a408359ef9410be88dd4121fedac5`; F1.98 / PR #400, F1.99 / PR #402 and F1.100 / PR #404 are merged; issues #399, #401 and #403 are closed. Exact-main CI, signed attestation and refreshed readiness evidence remain required after the current PR sweep.
 - **F1.100 / issue #403:** [PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404) merged into main at `2f83a863799a408359ef9410be88dd4121fedac5` with transaction-bound GET collaboration-sync authorization and protected page/history reads. Issue #403 is closed.
-- **F1.101 / issue #405:** [PR #406](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/406) separately binds POST collaboration-operation authorization, locked page validation and every durable append write to one transaction. Its feature branch is rebased onto main `2f83a863799a408359ef9410be88dd4121fedac5`; inventory/roadmap are reconciled. Exact-head push and PR CI are pending before merge.
+- **F1.101 / issue #405:** [PR #406](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/406) now targets main and contains the transaction-bound POST collaboration-operation fix plus the F1.99 compatibility correction. Head 81e6b5f08a04c2fa74ae0cf8aed9225fa66135d0 passed [push workflow #47180570103](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47180570103): Node 22/24 each 1,183/1,183 tests; hosted PostgreSQL/Memgraph 270/270 across 45 files, zero skips; F1.101 controls 6/6; browser editor smoke 9/9; CodeQL and evidence consolidation passed. Exact PR-context CI is the remaining merge gate.
 - **Tenant inventory:** regenerated against merged main plus F1.101: 28 families, 80 route patterns, 23 source files and 70 referenced tests. This is a maintainer review aid, not independent coverage proof.
 - **Scope and assurance:** F1.100 GET sync and F1.101 REST POST operation append are separate changes. WebSocket/realtime session authorization remains separate. Parent #124 remains open; reviews #14/#25 remain NOT PERFORMED; dependency/license review #23 remains PARTIAL.
 - Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.

@@ -1,6 +1,6 @@
 # F1.101 — Collaboration Operation Write Authorization Revocation
 
-**Status:** implementation rebased onto main after F1.100 / PR #404 merged; inventory regenerated; exact-head push/PR CI pending
+**Status:** PR #406 targets main; exact-head push workflow passed; PR-context CI pending before merge
 **Date:** 3 December 2026 (America/Chicago)  
 **Parent:** [#124 — tenant-isolation security review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#405 — bind collaboration operation writes to transactional edit authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/405)  
@@ -62,6 +62,12 @@ The fresh full serial suite is green locally. The only PostgreSQL-specific post-
 ## Rebase compatibility validation
 
 The rebase exposed a stale F1.99 caller of the shared transaction-capability detector after F1.101 generalized its name for both collaboration reads and writes. The remaining saved-page AI context caller was updated to the shared `canUseTransactionalContentAccess` helper. All six `test/ai-context-api.test.js` cases pass, and the full serial suite now passes without regressions. This keeps the F1.99 transaction-bound read path operational alongside F1.100 and F1.101.
+
+## Exact-head push validation
+
+Pushed head 81e6b5f08a04c2fa74ae0cf8aed9225fa66135d0 passed [push workflow #47180570103](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47180570103). Node 22.23.4 and 24.22.1 each passed **1,183/1,183 unit/security tests with zero skips** and npm audit reported zero vulnerabilities. Hosted PostgreSQL/Memgraph integration passed **270/270 across 45 serialized files with zero skips**. The F1.101 revocation, site-wide/own-content positive controls, foreign-owner denial, idempotency and after-commit publisher suite passed **6/6 with zero skips**; the F1.100 GET sync regression passed **5/5**. Browser editor smoke passed **9/9**; CodeQL and candidate evidence consolidation passed.
+
+The dependency/SBOM attestation step was skipped by non-mainline policy; signed exact-main attestation remains a post-merge gate. The PR-context workflow has not yet completed on the current head and remains the next merge gate.
 
 ## Post-fix acceptance controls
 
