@@ -580,40 +580,70 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_CONTEXT_UNAVAILABLE', 'Saved-page context requires the site-scoped content store.');
     }
 
-    let canReadAll = actor.isDeveloper === true;
-    let canReadOwn = false;
-    if (!canReadAll) {
-      if (!identity || !actor.user?.id) {
-        throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'An authenticated site member is required to use saved-page context.');
+    const readSelectedPages = async queryable => {
+      let canReadAll = actor.isDeveloper === true;
+      let canReadOwn = false;
+      if (!canReadAll) {
+        if (!identity || !actor.user?.id) {
+          throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'An authenticated site member is required to use saved-page context.');
+        }
+        if (queryable) {
+          // Revalidate the selected-page capability in the same short, site-first
+          // transaction as the page reads. The initial request check is only a
+          // fast membership/preflight guard and must not authorize sensitive context.
+          const scope = await getContentReadScopeInTransaction(
+            queryable,
+            { actor, fail },
+            siteId,
+            actor.user.id
+          );
+          canReadAll = !scope.ownOnly;
+          canReadOwn = scope.ownOnly;
+        } else {
+          // Non-production injected-store compatibility path. Production never
+          // falls back to a separate authorization query followed by a page read.
+          canReadAll = await identity.authorizeSite(actor.user.id, siteId, 'content:read');
+          if (!canReadAll) canReadOwn = await identity.authorizeSite(actor.user.id, siteId, 'content:read:own');
+          if (!canReadAll && !canReadOwn) {
+            throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Reading saved-page AI context requires content:read or content:read:own.');
+          }
+        }
       }
-      canReadAll = await identity.authorizeSite(actor.user.id, siteId, 'content:read');
-      if (!canReadAll) canReadOwn = await identity.authorizeSite(actor.user.id, siteId, 'content:read:own');
-      if (!canReadAll && !canReadOwn) {
-        throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Reading saved-page AI context requires content:read or content:read:own.');
-      }
-    }
 
-    if (canReadAll && typeof store.getById !== 'function') {
-      throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_CONTEXT_UNAVAILABLE', 'The content store does not support site-scoped page reads.');
-    }
-    if (!canReadAll && typeof store.getByIdForOwner !== 'function') {
-      throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_CONTEXT_UNAVAILABLE', 'The content store does not support owner-scoped page reads.');
-    }
-
-    const sources = [];
-    for (const id of contentIds) {
-      const source = canReadAll
-        ? await store.getById({ siteId, id })
-        : await store.getByIdForOwner({ siteId, id, actorId: actor.user.id });
-      const siteMatches = source && String(source.site_id).toLowerCase() === String(siteId).toLowerCase();
-      const ownerMatches = canReadAll || (source && String(source.created_by).toLowerCase() === String(actor.user.id).toLowerCase());
-      if (!source || !siteMatches || !ownerMatches || source.content_type !== 'page') {
-        throw fail(404, 'ERR_VIRGOSCORPIO_HUB_AI_CONTEXT_SOURCE_NOT_FOUND', 'One or more selected pages were not found or are not readable.');
+      if (canReadAll && typeof store.getById !== 'function') {
+        throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_CONTEXT_UNAVAILABLE', 'The content store does not support site-scoped page reads.');
       }
-      sources.push({
-        title: source.title,
-        text: extractPageText(source.body, MAX_AI_CONTEXT_CHARS)
-      });
+      if (!canReadAll && typeof store.getByIdForOwner !== 'function') {
+        throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_CONTEXT_UNAVAILABLE', 'The content store does not support owner-scoped page reads.');
+      }
+
+      const sources = [];
+      for (const id of contentIds) {
+        const readOptions = { siteId, id, ...(queryable ? { queryable } : {}) };
+        const source = canReadAll
+          ? await store.getById(readOptions)
+          : await store.getByIdForOwner({ ...readOptions, actorId: actor.user.id });
+        const siteMatches = source && String(source.site_id).toLowerCase() === String(siteId).toLowerCase();
+        const ownerMatches = canReadAll || (source && String(source.created_by).toLowerCase() === String(actor.user.id).toLowerCase());
+        if (!source || !siteMatches || !ownerMatches || source.content_type !== 'page') {
+          throw fail(404, 'ERR_VIRGOSCORPIO_HUB_AI_CONTEXT_SOURCE_NOT_FOUND', 'One or more selected pages were not found or are not readable.');
+        }
+        sources.push({
+          title: source.title,
+          text: extractPageText(source.body, MAX_AI_CONTEXT_CHARS)
+        });
+      }
+      return sources;
+    };
+
+    let sources;
+    if (canUseTransactionalContentReads()) {
+      sources = await withTransaction(localPool, queryable => readSelectedPages(queryable));
+    } else {
+      if (env.NODE_ENV === 'production') {
+        throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_CONTEXT_UNAVAILABLE', 'Production saved-page AI context requires transaction-bound authorization and content reads.');
+      }
+      sources = await readSelectedPages(null);
     }
 
     const siteContext = buildAIPageContext({ siteContext: body.siteContext || '', sources });
