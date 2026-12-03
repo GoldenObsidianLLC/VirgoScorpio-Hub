@@ -1,6 +1,6 @@
 # F1.100 — Collaboration Sync Read Authorization Revocation
 
-**Status:** implementation PR #404 open as draft; post-docs-sync exact-head CI and human review pending
+**Status:** PR #404 ready for review; implementation-bearing code commit passed exact-head push and PR CI; human review/approval pending
 **Date:** 2 December 2026 (America/Chicago)  
 **Parent:** [#124 — tenant-isolation security review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#403 — bind collaboration sync reads to transactional edit authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/403)
@@ -65,12 +65,14 @@ The hosted F1.100 regression confirms the revoked request returns 403 without ex
 
 ### PR and current validation state
 
-Implementation is in draft [PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404), linked to issue #403. The implementation-bearing pushed head passed [workflow #47043173056](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47043173056), including Node 22/24, hosted PostgreSQL/Memgraph, browser editor smoke, CodeQL and candidate evidence consolidation. Hosted integration passed 258/258 across 43 serialized files with zero skips; F1.100 passed 5/5 with zero skips.
+Implementation is ready for review in [PR #404](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/404), linked to issue #403. The implementation-bearing code commit was `fb3ecac53109df0b12a1e332e38553cf55d08e3c`; the final follow-on repository update is documentation-only.
 
-The first PR-context workflow [#47043803042](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47043803042) also passed all applicable jobs on the initial PR head. The docs synchronization in this follow-up commit changes the PR head; exact-current-head push and PR-context workflows must pass again before marking PR #404 ready. The branch attestation step is skipped by non-mainline policy; signed exact-main attestation remains post-merge.
+Exact-head push [workflow #47044774995](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47044774995) and PR-context [workflow #47044780882](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47044780882) both completed successfully for the implementation-bearing code head. All applicable Node 22.23.4 / 24.22.1 unit/security/dependency, PostgreSQL/Memgraph, CodeQL, browser editor smoke and candidate evidence-consolidation jobs passed. Each Node runtime passed **1,180/1,180 tests with zero failures and zero skips**; npm audit reported zero vulnerabilities in both. Hosted integration passed **258/258 across 43 serialized files, zero skips**; F1.100 regression passed **5/5 with zero skips**. Browser editor smoke passed **9/9**; this is not full WCAG or screen-reader acceptance.
 
-- Obtain human review/approval for PR #404; keep issue #403 and parent #124 open until merge.
-- Keep POST collaboration-operation mutation and broader realtime authorization as separate review work.
+The branch attestation job was skipped by non-mainline policy; signed exact-main attestation remains a post-merge gate.
+
+- Human review/approval and repository branch protections remain the merge gate; no merge has occurred.
+- Keep POST collaboration-operation mutation, broader realtime authorization and independent tenant/platform assessment as separate review obligations.
 
 ## Explicit coverage limits and assurance boundary
 

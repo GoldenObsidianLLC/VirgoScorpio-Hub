@@ -18,7 +18,7 @@ Fix the reproduced `GET /api/v1/pages/:pageId/collaboration/sync` capability-rev
 | 8 | Regenerate tenant route inventory and keep design, report, readme and both roadmaps consistent. | Complete — 28 families / 80 route patterns / 22 source files / 66 test files; current source and test digests recorded in the report. |
 | 9 | Run the full serial unit suite, artifact verifier, generated-inventory check and focused regression suite. | Complete — 1,177 unit tests passed, zero failures, 3 conditional skips; focused collaboration/community suite 46 passed, zero failures, 1 local PostgreSQL skip; verifier 241 paths / 327 JavaScript files. |
 | 10 | Push exact implementation head and require hosted PostgreSQL/Memgraph, Node 22/24, browser/accessibility, CodeQL and evidence-consolidation success. | Complete — push workflow #47041687654 passed on 3c6d360e83933bd90f425d8a79ea189e8a3e36e3; 258/258 live integration tests, zero skips. |
-| 11 | Create and ready the PR only after exact-head hosted checks are green; keep issue #403 and parent #124 open until merge. | Draft PR #404 is open; the first PR-context run passed. Re-run exact-current-head push/PR CI after this docs sync, then obtain human review/approval. |
+| 11 | Create and ready the PR only after exact-head hosted checks are green; keep issue #403 and parent #124 open until merge. | PR #404 is ready for review. Implementation-bearing runtime code passed exact-head push and PR CI; this follow-on is documentation-only. Human review/approval and branch protections remain the merge gate. |
 
 ## Files expected to change
 
