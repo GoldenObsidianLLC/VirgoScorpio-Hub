@@ -6,35 +6,29 @@ const { randomUUID } = require('node:crypto');
 const { createPostgresPool, createPostgresStore } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
+const { assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
   process.env.VIRGOSCORPIO_HUB_RUN_POSTGRES_INTEGRATION === 'true'
 );
 
-test('pre-fix characterization: collaborative sync can disclose operations after content:edit revocation', {
+test('tenant authorization: collaboration sync serializes with content edit revocation and preserves own-content scope', {
   skip: !enabled
 }, async t => {
   const pool = createPostgresPool({
     DATABASE_URL: process.env.DATABASE_URL,
     DATABASE_POOL_MAX: '8'
   });
-  const store = createPostgresStore({ pool });
+  const nativeStore = createPostgresStore({ pool });
   const siteIds = [];
   const userIds = [];
   const roleIds = [];
   let server = null;
   let authorizeSiteInterceptor = null;
-  let revocationClient = null;
-  let revocationOpen = false;
-  let requestPromise = null;
-  let requestOutcome = null;
-  let resumePreflight = null;
-  let preflightCompleted = null;
-  const preflight = new Promise(resolve => { preflightCompleted = resolve; });
-  const preflightBarrier = new Promise(resolve => { resumePreflight = resolve; });
-  const marker = 'F1.100-CONFIDENTIAL-COLLABORATION-SYNC-' + randomUUID();
-
+  let syncReads = 0;
+  const contentQueryables = [];
+  const syncQueryables = [];
   const env = {
     ...process.env,
     NODE_ENV: 'test',
@@ -44,6 +38,27 @@ test('pre-fix characterization: collaborative sync can disclose operations after
     AI_PROVIDER: 'mock'
   };
   delete env.VIRGOSCORPIO_HUB_API_TOKEN;
+
+  // Keep instrumentation outside the frozen native store object while
+  // preserving its transaction-queryable capability marker and other methods.
+  const store = new Proxy(nativeStore, {
+    get(target, property, receiver) {
+      if (property === 'getById') {
+        return async options => {
+          if (options.queryable) contentQueryables.push(options.queryable);
+          return target.getById(options);
+        };
+      }
+      if (property === 'getCollaborationSync') {
+        return async options => {
+          syncReads += 1;
+          syncQueryables.push(options.queryable || null);
+          return target.getCollaborationSync(options);
+        };
+      }
+      return Reflect.get(target, property, receiver);
+    }
+  });
 
   const identity = createIdentityService({ pool, env });
   const apiIdentity = {
@@ -57,12 +72,6 @@ test('pre-fix characterization: collaborative sync can disclose operations after
 
   t.after(async () => {
     authorizeSiteInterceptor = null;
-    resumePreflight();
-    if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
-    if (requestPromise && !requestOutcome) {
-      requestOutcome = await requestPromise.catch(() => null);
-    }
-    if (revocationClient) revocationClient.release();
     if (server) {
       if (server.listening) await new Promise(resolve => server.close(resolve));
       await server.virgoScorpioHub.close().catch(() => {});
@@ -87,28 +96,40 @@ test('pre-fix characterization: collaborative sync can disclose operations after
   const siteId = siteResult.rows[0].id;
   siteIds.push(siteId);
 
-  const roleResult = await pool.query(
-    'INSERT INTO roles(slug,label,capabilities) VALUES($1,$2,$3::jsonb) RETURNING id',
-    ['tenant-collab-sync-' + randomUUID().slice(0, 10), 'Tenant Collaboration Sync Editor', JSON.stringify(['content:edit'])]
-  );
-  const roleId = roleResult.rows[0].id;
-  roleIds.push(roleId);
+  const makeRole = async (label, capabilities) => {
+    const result = await pool.query(
+      'INSERT INTO roles(slug,label,capabilities) VALUES($1,$2,$3::jsonb) RETURNING id',
+      ['tenant-collab-sync-' + randomUUID().slice(0, 10), label, JSON.stringify(capabilities)]
+    );
+    roleIds.push(result.rows[0].id);
+    return result.rows[0].id;
+  };
+  const editRoleId = await makeRole('Tenant Collaboration Sync Editor', ['content:edit']);
+  const ownEditRoleId = await makeRole('Tenant Collaboration Sync Own Editor', ['content:edit:own']);
 
   const password = 'Tenant-Collaboration-Sync-Password-2026';
-  const userResult = await pool.query(
-    "INSERT INTO users(email,display_name,password_hash,status) VALUES($1,$2,$3,'active') RETURNING id,email",
-    ['tenant-collab-sync-' + randomUUID() + '@example.test', 'Tenant Collaboration Sync Editor', await hashPassword(password)]
-  );
-  const actor = userResult.rows[0];
-  userIds.push(actor.id);
+  const makeUser = async label => {
+    const result = await pool.query(
+      "INSERT INTO users(email,display_name,password_hash,status) VALUES($1,$2,$3,'active') RETURNING id,email",
+      [
+        'tenant-collab-sync-' + randomUUID() + '@example.test',
+        label,
+        await hashPassword(password)
+      ]
+    );
+    userIds.push(result.rows[0].id);
+    return result.rows[0];
+  };
+  const editor = await makeUser('Tenant Collaboration Sync Editor');
+  const ownEditor = await makeUser('Tenant Collaboration Sync Own Editor');
   await pool.query(
-    'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
-    [siteId, actor.id, roleId]
+    'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3),($1,$4,$5)',
+    [siteId, editor.id, editRoleId, ownEditor.id, ownEditRoleId]
   );
 
-  const draft = await store.saveDraft({
+  const saveDraft = async (title, authorId, note) => nativeStore.saveDraft({
     siteId,
-    title: 'Collaboration sync authorization fixture',
+    title,
     slug: 'collab-sync-' + randomUUID().slice(0, 12),
     locale: 'en',
     contentType: 'page',
@@ -116,33 +137,55 @@ test('pre-fix characterization: collaborative sync can disclose operations after
       schemaVersion: 1,
       documentId: 'f1-100-collaboration-sync',
       type: 'page',
-      title: 'Collaboration sync authorization fixture',
+      title,
       children: []
     },
-    authorId: actor.id,
-    note: 'F1.100 pre-fix collaboration sync authorization characterization'
+    authorId,
+    note
   });
-  await store.applyCollaborationOperation({
+  const addOperation = async (contentId, actorId, title) => nativeStore.applyCollaborationOperation({
     siteId,
-    contentId: draft.id,
-    actorId: actor.id,
+    contentId,
+    actorId,
     operation: {
       schemaVersion: 1,
       opId: randomUUID(),
-      clientId: 'f1-100-characterization',
+      clientId: 'f1-100-collaboration-sync',
       baseSequence: 0,
       type: 'document.set_title',
-      payload: { title: marker }
+      payload: { title }
     }
   });
 
-  const session = await identity.login({
-    email: actor.email,
+  const editorMarker = 'F1.100-EDITOR-COLLAB-SYNC-' + randomUUID();
+  const ownMarker = 'F1.100-OWN-COLLAB-SYNC-' + randomUUID();
+  const editorDraft = await saveDraft(
+    'Collaboration sync editor fixture',
+    editor.id,
+    'F1.100 transaction-bound sync authorization fixture'
+  );
+  const ownDraft = await saveDraft(
+    'Collaboration sync own-editor fixture',
+    ownEditor.id,
+    'F1.100 own-content sync authorization fixture'
+  );
+  await addOperation(editorDraft.id, editor.id, editorMarker);
+  await addOperation(ownDraft.id, ownEditor.id, ownMarker);
+
+  const editorSession = await identity.login({
+    email: editor.email,
     password,
     ip: '127.0.0.1',
-    userAgent: 'f1-100-collaboration-sync-read'
+    userAgent: 'f1-100-collaboration-sync-editor'
   });
-  assert.equal(session.mfaRequired, false);
+  const ownSession = await identity.login({
+    email: ownEditor.email,
+    password,
+    ip: '127.0.0.1',
+    userAgent: 'f1-100-collaboration-sync-own-editor'
+  });
+  assert.equal(editorSession.mfaRequired, false);
+  assert.equal(ownSession.mfaRequired, false);
 
   server = createApiServer({
     env,
@@ -157,63 +200,70 @@ test('pre-fix characterization: collaborative sync can disclose operations after
   });
 
   const base = 'http://127.0.0.1:' + server.address().port;
-  const headers = {
-    authorization: 'Bearer ' + session.token,
+  const editorHeaders = {
+    authorization: 'Bearer ' + editorSession.token,
     'x-virgoscorpio-hub-site-id': siteId
   };
-  const path = '/api/v1/pages/' + draft.id + '/collaboration/sync?afterSequence=0';
-
-  const positive = await fetch(base + path, { headers });
-  assert.equal(positive.status, 200);
-  const positivePayload = await positive.json();
-  assert.ok(
-    positivePayload.operations.some(operation => operation.operation?.payload?.title === marker),
-    'the active editor positive control should return its collaboration operation'
-  );
-
-  let matchingAuthorizations = 0;
-  authorizeSiteInterceptor = async args => {
-    if (args[0] !== actor.id || args[1] !== siteId || args[2] !== 'content:edit') return;
-    matchingAuthorizations += 1;
-    if (matchingAuthorizations !== 1) return;
-    preflightCompleted();
-    await preflightBarrier;
+  const ownHeaders = {
+    authorization: 'Bearer ' + ownSession.token,
+    'x-virgoscorpio-hub-site-id': siteId
+  };
+  const editorPath = '/api/v1/pages/' + editorDraft.id + '/collaboration/sync?afterSequence=0';
+  const ownPath = '/api/v1/pages/' + ownDraft.id + '/collaboration/sync?afterSequence=0';
+  const assertBoundQueryables = () => {
+    const transactionQueryable = syncQueryables.at(-1);
+    assert.ok(transactionQueryable, 'the native synchronization read must receive a transaction queryable');
+    assert.notEqual(transactionQueryable, pool, 'the sync store must not fall back to its pool-level query path');
+    assert.strictEqual(
+      contentQueryables.at(-1),
+      transactionQueryable,
+      'the page and collaboration operation reads must share one transaction queryable'
+    );
   };
 
-  requestPromise = fetch(base + path, { headers })
-    .then(async response => ({ status: response.status, payload: await response.json() }));
+  await t.test('site-wide content:edit retains collaboration sync through the transaction queryable', async () => {
+    const response = await fetch(base + editorPath, { headers: editorHeaders });
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.ok(payload.operations.some(item => item.operation?.payload?.title === editorMarker));
+    assertBoundQueryables();
+  });
 
-  const preflightObserved = await Promise.race([
-    preflight.then(() => true),
-    new Promise(resolve => setTimeout(() => resolve(false), 5000))
-  ]);
-  assert.equal(preflightObserved, true, 'the route must reach its content:edit preflight');
+  await t.test('content:edit:own retains sync for the actor-owned draft', async () => {
+    const response = await fetch(base + ownPath, { headers: ownHeaders });
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.ok(payload.operations.some(item => item.operation?.payload?.title === ownMarker));
+    assertBoundQueryables();
+  });
 
-  revocationClient = await pool.connect();
-  await revocationClient.query('BEGIN');
-  revocationOpen = true;
-  await revocationClient.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [roleId]);
-  await revocationClient.query(
-    'UPDATE roles SET capabilities=capabilities-$2 WHERE id=$1',
-    [roleId, 'content:edit']
-  );
+  await t.test('content:edit:own cannot sync another author’s draft', async () => {
+    const response = await fetch(base + editorPath, { headers: ownHeaders });
+    assert.equal(response.status, 403);
+    const payload = await response.json();
+    assert.equal(Object.hasOwn(payload, 'operations'), false);
+  });
 
-  // Resume while revocation is uncommitted. The pre-fix sync SELECT does not
-  // lock/revalidate the role and should return the protected operation first.
-  resumePreflight();
-  const earlyOutcome = await Promise.race([
-    requestPromise,
-    new Promise(resolve => setTimeout(() => resolve(null), 500))
-  ]);
-  assert.ok(earlyOutcome, 'the pre-fix collaboration sync should not wait for role revocation');
-  assert.equal(earlyOutcome.status, 200);
-  assert.ok(
-    earlyOutcome.payload.operations.some(operation => operation.operation?.payload?.title === marker),
-    'the response should expose the collaboration operation after content:edit was concurrently revoked'
-  );
-
-  await revocationClient.query('COMMIT');
-  revocationOpen = false;
-  requestOutcome = earlyOutcome;
-  assert.equal(matchingAuthorizations, 1);
+  await t.test('GET collaboration sync waits for content:edit revocation and returns no operation payload', async () => {
+    const readsBeforeRevocation = syncReads;
+    const transactionalPageReadsBeforeRevocation = contentQueryables.length;
+    await assertCapabilityRevocationBlocksRead({
+      pool,
+      base,
+      siteId,
+      userId: editor.id,
+      roleId: editRoleId,
+      headers: editorHeaders,
+      path: editorPath,
+      capability: 'content:edit',
+      responseField: 'operations',
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; }
+    });
+    assert.equal(syncReads, readsBeforeRevocation, 'a revoked read must stop before the collaboration sync store query');
+    assert.equal(
+      contentQueryables.length,
+      transactionalPageReadsBeforeRevocation,
+      'a revoked read must stop before the transaction-bound page store read'
+    );
+  });
 });

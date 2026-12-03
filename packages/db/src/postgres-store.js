@@ -447,14 +447,14 @@ function createPostgresStore({ pool }) {
       }
     },
 
-    async getCollaborationSync({ siteId, contentId, afterSequence }) {
+    async getCollaborationSync({ siteId, contentId, afterSequence, queryable = pool }) {
       if (!Number.isSafeInteger(afterSequence) || afterSequence < 0) {
         const error = new Error('afterSequence must be a non-negative safe integer.');
         error.statusCode = 400;
         error.code = 'ERR_VIRGOSCORPIO_HUB_INVALID_COLLABORATION_SEQUENCE';
         throw error;
       }
-      const selected = await pool.query(
+      const selected = await queryable.query(
         `SELECT c.id,c.site_id,c.title,c.slug,c.locale,c.content_type,c.status,c.body,c.version,c.lock_version,
                 COALESCE(d.sequence,0)::text AS collaboration_sequence,
                 COALESCE(d.oldest_replay_sequence,0)::text AS oldest_replay_sequence,
