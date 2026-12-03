@@ -1,6 +1,6 @@
 # F1.100 — Collaboration Sync Read Authorization Revocation
 
-**Status:** local implementation and validation complete; exact-head hosted post-fix validation pending  
+**Status:** implementation and exact-head push CI validated; implementation PR and PR-context CI pending
 **Date:** 2 December 2026 (America/Chicago)  
 **Parent:** [#124 — tenant-isolation security review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#403 — bind collaboration sync reads to transactional edit authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/403)
@@ -57,11 +57,17 @@ The local workstation has no disposable `DATABASE_URL`; local execution of this 
 - `git diff --check` passed.
 - Full serial unit suite after inventory regeneration: **1,177 passed, 0 failed, 3 platform-conditional skips (1,180 total)**. The earlier inventory-staleness failure is resolved.
 
+### Post-fix hosted exact-head evidence
+
+Exact pushed head `3c6d360e83933bd90f425d8a79ea189e8a3e36e3` passed [workflow #47041687654](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47041687654): Node 22.23.4 and 24.22.1 unit/security/dependency jobs, PostgreSQL/Memgraph integration, browser/accessibility smoke, CodeQL, and candidate evidence consolidation all succeeded. Hosted integration passed **258/258 across 43 serialized files with zero skips**; the F1.100 collaboration-sync regression passed **5/5, zero skips**. Browser editor smoke passed 9/9; this is not full WCAG/screen-reader accessibility acceptance. npm audit reported zero vulnerabilities in both Node jobs. Fresh-database migration and idempotency verification passed. The branch attestation job was skipped by non-mainline policy; signed exact-main attestation remains a post-merge gate.
+
+The hosted F1.100 regression confirms the revoked request returns 403 without exposing a collaboration operation payload and prevents the protected collaboration-history query after revocation. Authorized site-wide and creator-only controls confirm the draft and operation-history reads use the same transaction queryable; foreign-owner access is denied.
+
 ### Pending
 
-- Run the post-fix barrier, positive site-wide edit control, own-content control, and foreign-owner denial on hosted PostgreSQL with zero skips.
-- Run exact-final-head push and pull-request workflows on supported Node runtimes, hosted PostgreSQL/Memgraph, browser/accessibility, CodeQL, and evidence consolidation.
-- Update this report with exact final commit and workflow evidence once those runs complete.
+- Open the implementation PR against current main and require the PR-context workflow to pass on its exact head.
+- Keep the branch attestation skip distinct from the required post-merge exact-main signed attestation.
+- Record the final PR URL, PR workflow result, review state and clean worktree after the PR is ready.
 
 ## Explicit coverage limits and assurance boundary
 

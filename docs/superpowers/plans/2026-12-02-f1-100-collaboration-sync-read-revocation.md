@@ -14,11 +14,11 @@ Fix the reproduced `GET /api/v1/pages/:pageId/collaboration/sync` capability-rev
 | 4 | Factor the existing content capability scope logic into a reusable helper and add the transaction-bound edit-scope wrapper. | Complete locally |
 | 5 | Allow `getCollaborationSync` to use an optional transaction queryable while preserving pool-backed defaults. | Complete locally |
 | 6 | Revalidate edit scope, draft state and creator ownership in the same transaction/queryable as the sync store read; fail closed in production if transactional capability is absent. | Complete locally |
-| 7 | Replace the pre-fix test with post-fix revocation, site-wide edit, own-content, foreign-owner and queryable-binding controls. | Complete locally; hosted execution pending |
+| 7 | Replace the pre-fix test with post-fix revocation, site-wide edit, own-content, foreign-owner and queryable-binding controls. | Complete — hosted PostgreSQL regression passed 5/5, zero skips, in workflow #47041687654. |
 | 8 | Regenerate tenant route inventory and keep design, report, readme and both roadmaps consistent. | Complete — 28 families / 80 route patterns / 22 source files / 66 test files; current source and test digests recorded in the report. |
 | 9 | Run the full serial unit suite, artifact verifier, generated-inventory check and focused regression suite. | Complete — 1,177 unit tests passed, zero failures, 3 conditional skips; focused collaboration/community suite 46 passed, zero failures, 1 local PostgreSQL skip; verifier 241 paths / 327 JavaScript files. |
-| 10 | Push exact implementation head and require hosted PostgreSQL/Memgraph, Node 22/24, browser/accessibility, CodeQL and evidence-consolidation success. | Pending |
-| 11 | Create and ready the PR only after exact-head hosted checks are green; keep issue #403 and parent #124 open until merge. | Pending |
+| 10 | Push exact implementation head and require hosted PostgreSQL/Memgraph, Node 22/24, browser/accessibility, CodeQL and evidence-consolidation success. | Complete — push workflow #47041687654 passed on 3c6d360e83933bd90f425d8a79ea189e8a3e36e3; 258/258 live integration tests, zero skips. |
+| 11 | Create and ready the PR only after exact-head hosted checks are green; keep issue #403 and parent #124 open until merge. | Pending — implementation PR not yet opened. |
 
 ## Files expected to change
 
