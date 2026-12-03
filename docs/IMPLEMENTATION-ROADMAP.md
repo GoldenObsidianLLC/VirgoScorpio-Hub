@@ -6,7 +6,9 @@
 
 **Local verification:** focused AI tests 49/49; full serial unit suite 1,177 passed, zero failed and 3 conditional skips on local Node 26.12.1; `node scripts/verify.js` passed 241 required paths / 326 syntax checks; tenant inventory generation and `--check` passed (28 families / 80 patterns / 22 source files / 65 test files); JS syntax and `git diff --check` passed. Workstation lacks `DATABASE_URL`, so the hosted PostgreSQL integration is not locally verified. Supported Node 22/24 and live PostgreSQL/Memgraph validation remain required.
 
-**Next:** finish local code/doc review, commit and push the focused branch, open PR linked to #399 and #124, require exact-head hosted post-fix race/positive control and all protected checks, then update evidence after merge. No bypass or premature release.
+**PR status:** draft [PR #400](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/400) is open, linked to #399; exact head `68e1687d4de5a61e6d05fc1e3a74ca25c0d493e9`. Push workflow #1846 is running and PR workflow #1847 is queued.
+
+**Next:** inspect exact-head workflow results, correct any failures, require the hosted post-fix PostgreSQL revocation barrier/positive control plus all protected checks and review, then merge only under repository protection. After merge, refresh exact-main release evidence. No bypass or premature release.
 
 ## Historical implementation baseline — F1.97 / PR #396 merged (2 December 2026; superseded by F1.98 candidate)
 

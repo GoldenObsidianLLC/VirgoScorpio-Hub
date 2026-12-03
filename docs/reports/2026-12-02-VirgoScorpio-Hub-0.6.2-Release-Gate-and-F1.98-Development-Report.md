@@ -83,8 +83,10 @@ F1.97 / PR #396 closed issue #395 under parent #124. These maintainer-led improv
 **Tracking issue:** [#399](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/399)
 **Parent tracker:** [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 **Candidate branch:** `security/f1-98-ai-generation-use-revocation-2026-12-03`
+**Candidate head:** `68e1687d4de5a61e6d05fc1e3a74ca25c0d493e9`
 **Branch base:** `a1b5c49c44d85256ad78bbf23f48cad28fe55ae0`
-**PR status at report drafting:** not yet opened; candidate changes are local and unmerged.
+**Pull request:** [#400](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/400) — open draft; unmerged.
+**Exact-head workflows:** push run [#1846](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47009161707) is in progress; PR run [#1847](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47009258590) is queued.
 
 ### Pre-fix evidence
 
