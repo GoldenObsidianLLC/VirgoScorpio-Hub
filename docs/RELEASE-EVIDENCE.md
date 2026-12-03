@@ -13,6 +13,10 @@ Source-bound readiness CI archive [#15669912813](https://github.com/GoldenObsidi
 
 Canonical readiness: **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; `readyForProduction=false`; `NOT_PRODUCTION_CERTIFIED` / NO-GO. Package 0.6.2 remains private/unreleased; no SemVer change, tag, publication, deployment or production promotion is authorized.
 
+## F1.98 candidate validation — PR #400 (not merged; 3 December 2026 UTC)
+
+Candidate head `d4993746a4019b6e6e7b93f8b40e65cd69296a44` is based on main `a1b5c49c44d85256ad78bbf23f48cad28fe55ae0`. Exact-head push [workflow #1852 / run 47010394150](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47010394150) and PR [workflow #1853 / run 47010400828](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47010400828) both completed successfully. Each Node 22.23.4 / 24.22.1 matrix job passed 1,180/1,180 Hub and 94/94 EnginEx tests; dependency audit/SBOM generation and evidence staging passed. Hosted PostgreSQL/Memgraph passed 255/255 live integration tests with zero failures/skips. The F1.98 `ai:use` revocation barrier returned 403 with zero provider calls, AI task inserts, daily quota reservations or AI-run audit writes; the active-capability positive control passed. Fresh migrations applied 22/22 and idempotent re-entry skipped 22/22. Browser/accessibility smoke, CodeQL, and candidate evidence consolidation passed. The branch-event lockfile/SBOM attestation job was skipped by workflow policy for non-mainline refs; signed attestation must be produced on exact main after merge. These results validate the unmerged candidate only and do not change the canonical exact-main readiness counts or production NO-GO.
+
 ## Historical exact-main evidence — run #1823 (2 December 2026 America/Chicago; superseded by #1843)
 
 Mainline: `44b6521073559211bd4398b7eeb49fc0225d4734`, after merged F1.96 / PR #393. Exact-main [workflow #1823 / run 46975529089](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46975529089) passed all 7/7 jobs:
