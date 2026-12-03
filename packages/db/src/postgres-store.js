@@ -2,6 +2,7 @@
 
 const { createHash, randomUUID } = require('node:crypto');
 const { instrumentPostgresPool } = require('../../observability/src/tracing');
+const { withTransaction } = require('./transaction');
 const {
   validateCollaborationOperation,
   transformCollaborationOperation,
@@ -205,7 +206,7 @@ function createPostgresStore({ pool }) {
       finally { client.release(); }
     },
 
-    async applyCollaborationOperation({ siteId, contentId, actorId = null, operation, correlationId = null }) {
+    async applyCollaborationOperation({ siteId, contentId, actorId = null, operation, correlationId = null, queryable = null }) {
       const validation = validateCollaborationOperation(operation);
       if (!validation.valid) {
         const error = new Error(validation.errors.join('; '));
@@ -228,63 +229,86 @@ function createPostgresStore({ pool }) {
         throw error;
       }
 
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        const selected = await client.query(
-          `SELECT id,site_id,title,slug,locale,content_type,status,body,version,lock_version,published_snapshot
-             FROM content_items
-            WHERE id=$1 AND site_id=$2 AND deleted_at IS NULL AND content_type='page'
-            FOR UPDATE`,
-          [contentId, siteId]
-        );
-        const row = selected.rows[0];
-        if (!row) {
-          const error = new Error('Content not found.');
-          error.statusCode = 404;
-          error.code = 'ERR_VIRGOSCORPIO_HUB_CONTENT_NOT_FOUND';
-          throw error;
-        }
-
-        await client.query(
-          `INSERT INTO content_collaboration_documents(content_id,sequence,oldest_replay_sequence)
-           VALUES($1,0,0) ON CONFLICT(content_id) DO NOTHING`,
-          [contentId]
-        );
-        const collaborationResult = await client.query(
-          'SELECT sequence,oldest_replay_sequence FROM content_collaboration_documents WHERE content_id=$1 FOR UPDATE',
-          [contentId]
-        );
-        const collaboration = collaborationResult.rows[0];
-        const sequence = Number(collaboration.sequence);
-        const oldestReplaySequence = Number(collaboration.oldest_replay_sequence);
-
-        const existing = await client.query(
-          `SELECT operation_hash,result,actor_id,client_id
-             FROM content_collaboration_operation_keys
-            WHERE content_id=$1 AND op_id=$2`,
-          [contentId, operation.opId]
-        );
-        if (existing.rows[0]) {
-          const accepted = existing.rows[0];
-          const sameActor = String(accepted.actor_id || '').toLowerCase() === String(actorId || '').toLowerCase();
-          const sameClient = accepted.client_id === operation.clientId;
-          const samePayload = accepted.operation_hash === collaborationOperationHash(operation);
-          if (!sameActor || !sameClient || !samePayload) {
-            throw conflict('The collaboration opId was already used by a different actor, client, or payload.', 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_OP_ID_REUSE');
+      const apply = async client => {
+        try {
+          const selected = await client.query(
+            `SELECT id,site_id,title,slug,locale,content_type,status,body,version,lock_version,published_snapshot
+               FROM content_items
+              WHERE id=$1 AND site_id=$2 AND deleted_at IS NULL AND content_type='page'
+              FOR UPDATE`,
+            [contentId, siteId]
+          );
+          const row = selected.rows[0];
+          if (!row) {
+            const error = new Error('Content not found.');
+            error.statusCode = 404;
+            error.code = 'ERR_VIRGOSCORPIO_HUB_CONTENT_NOT_FOUND';
+            throw error;
           }
-          const replayed = await client.query(
-            'SELECT applied_operation FROM content_collaboration_operations WHERE content_id=$1 AND op_id=$2',
+
+          await client.query(
+            `INSERT INTO content_collaboration_documents(content_id,sequence,oldest_replay_sequence)
+             VALUES($1,0,0) ON CONFLICT(content_id) DO NOTHING`,
+            [contentId]
+          );
+          const collaborationResult = await client.query(
+            'SELECT sequence,oldest_replay_sequence FROM content_collaboration_documents WHERE content_id=$1 FOR UPDATE',
+            [contentId]
+          );
+          const collaboration = collaborationResult.rows[0];
+          const sequence = Number(collaboration.sequence);
+          const oldestReplaySequence = Number(collaboration.oldest_replay_sequence);
+
+          const existing = await client.query(
+            `SELECT operation_hash,result,actor_id,client_id
+               FROM content_collaboration_operation_keys
+              WHERE content_id=$1 AND op_id=$2`,
             [contentId, operation.opId]
           );
-          if (!replayed.rows[0]) {
-            // The idempotency tombstone outlives the bounded replay record. Do
-            // not pretend the original transformed operation is still replayable:
-            // force the caller to install the canonical current document.
-            await client.query('COMMIT');
+          if (existing.rows[0]) {
+            const accepted = existing.rows[0];
+            const sameActor = String(accepted.actor_id || '').toLowerCase() === String(actorId || '').toLowerCase();
+            const sameClient = accepted.client_id === operation.clientId;
+            const samePayload = accepted.operation_hash === collaborationOperationHash(operation);
+            if (!sameActor || !sameClient || !samePayload) {
+              throw conflict('The collaboration opId was already used by a different actor, client, or payload.', 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_OP_ID_REUSE');
+            }
+            const replayed = await client.query(
+              'SELECT applied_operation FROM content_collaboration_operations WHERE content_id=$1 AND op_id=$2',
+              [contentId, operation.opId]
+            );
+            if (!replayed.rows[0]) {
+              // The idempotency tombstone outlives the bounded replay record. Do
+              // not pretend the original transformed operation is still replayable:
+              // force the caller to install the canonical current document.
+              return {
+                reloadRequired: true,
+                duplicate: true,
+                sequence,
+                oldestReplaySequence,
+                document: row.body,
+                title: row.title,
+                version: row.version,
+                lockVersion: row.lock_version
+              };
+            }
+            return {
+              ...accepted.result,
+              operation: replayed.rows[0].applied_operation,
+              appliedOperation: replayed.rows[0].applied_operation,
+              duplicate: true
+            };
+          }
+
+          if (row.status !== 'draft') {
+            throw conflict('Collaborative editing is available only while content is a draft.', 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_NOT_DRAFT');
+          }
+          if (operation.baseSequence > sequence) {
+            throw conflict('The collaboration base sequence is ahead of the server.', 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_FUTURE_SEQUENCE');
+          }
+          if (operation.baseSequence < oldestReplaySequence) {
             return {
               reloadRequired: true,
-              duplicate: true,
               sequence,
               oldestReplaySequence,
               document: row.body,
@@ -293,158 +317,129 @@ function createPostgresStore({ pool }) {
               lockVersion: row.lock_version
             };
           }
-          await client.query('COMMIT');
-          return {
-            ...accepted.result,
-            operation: replayed.rows[0].applied_operation,
-            appliedOperation: replayed.rows[0].applied_operation,
-            duplicate: true
-          };
-        }
 
-        if (row.status !== 'draft') {
-          throw conflict('Collaborative editing is available only while content is a draft.', 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_NOT_DRAFT');
-        }
-        if (operation.baseSequence > sequence) {
-          throw conflict('The collaboration base sequence is ahead of the server.', 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_FUTURE_SEQUENCE');
-        }
-        if (operation.baseSequence < oldestReplaySequence) {
-          await client.query('COMMIT');
-          return {
-            reloadRequired: true,
-            sequence,
-            oldestReplaySequence,
-            document: row.body,
-            title: row.title,
-            version: row.version,
-            lockVersion: row.lock_version
+          const acceptedHistory = await client.query(
+            `SELECT sequence,original_operation,applied_operation
+               FROM content_collaboration_operations
+              WHERE content_id=$1 AND sequence>$2
+              ORDER BY sequence ASC`,
+            [contentId, operation.baseSequence]
+          );
+          const history = acceptedHistory.rows.map(item => ({
+            sequence: Number(item.sequence),
+            operation: item.original_operation,
+            appliedOperation: item.applied_operation
+          }));
+          const transformed = transformCollaborationOperation(operation, history);
+          const applied = applyDocumentOperation(row.body, transformed);
+          const nextVersion = Number(row.version) + 1;
+          const nextSequence = sequence + 1;
+          const nextReplayFloor = Math.max(oldestReplaySequence, Math.max(0, nextSequence - 1000));
+          const updated = await client.query(
+            `UPDATE content_items
+                SET title=$3,
+                    body=$4::jsonb,
+                    version=$5,
+                    updated_by=$6,
+                    updated_at=now(),
+                    search_vector=to_tsvector('simple',$3 || ' ' || $7),
+                    lock_version=lock_version+1
+              WHERE id=$1 AND site_id=$2
+              RETURNING id,site_id,title,slug,locale,content_type,status,version,lock_version,body,published_version,updated_at`,
+            [
+              contentId,
+              siteId,
+              applied.document.title,
+              JSON.stringify(applied.document),
+              nextVersion,
+              actorId,
+              extractPageText(applied.document)
+            ]
+          );
+          const committed = updated.rows[0];
+          const snapshot = {
+            title: committed.title,
+            slug: row.slug,
+            locale: row.locale,
+            contentType: row.content_type,
+            status: 'draft',
+            document: applied.document
           };
-        }
-
-        const acceptedHistory = await client.query(
-          `SELECT sequence,original_operation,applied_operation
-             FROM content_collaboration_operations
-            WHERE content_id=$1 AND sequence>$2
-            ORDER BY sequence ASC`,
-          [contentId, operation.baseSequence]
-        );
-        const history = acceptedHistory.rows.map(item => ({
-          sequence: Number(item.sequence),
-          operation: item.original_operation,
-          appliedOperation: item.applied_operation
-        }));
-        const transformed = transformCollaborationOperation(operation, history);
-        const applied = applyDocumentOperation(row.body, transformed);
-        const nextVersion = Number(row.version) + 1;
-        const nextSequence = sequence + 1;
-        const nextReplayFloor = Math.max(oldestReplaySequence, Math.max(0, nextSequence - 1000));
-        const updated = await client.query(
-          `UPDATE content_items
-              SET title=$3,
-                  body=$4::jsonb,
-                  version=$5,
-                  updated_by=$6,
-                  updated_at=now(),
-                  search_vector=to_tsvector('simple',$3 || ' ' || $7),
-                  lock_version=lock_version+1
-            WHERE id=$1 AND site_id=$2
-            RETURNING id,site_id,title,slug,locale,content_type,status,version,lock_version,body,published_version,updated_at`,
-          [
-            contentId,
+          await client.query(
+            'INSERT INTO content_revisions(content_id,version,snapshot,author_id,change_summary) VALUES($1,$2,$3::jsonb,$4,$5)',
+            [contentId, nextVersion, JSON.stringify(snapshot), actorId, `Collaborative operation: ${operation.type}`]
+          );
+          await writeWorkflow(client, {
             siteId,
-            applied.document.title,
-            JSON.stringify(applied.document),
-            nextVersion,
+            id: contentId,
+            version: nextVersion,
+            action: 'collaboration_operation',
+            fromStatus: 'draft',
+            toStatus: 'draft',
             actorId,
-            extractPageText(applied.document)
-          ]
-        );
-        const committed = updated.rows[0];
-        const snapshot = {
-          title: committed.title,
-          slug: row.slug,
-          locale: row.locale,
-          contentType: row.content_type,
-          status: 'draft',
-          document: applied.document
-        };
-        await client.query(
-          'INSERT INTO content_revisions(content_id,version,snapshot,author_id,change_summary) VALUES($1,$2,$3::jsonb,$4,$5)',
-          [contentId, nextVersion, JSON.stringify(snapshot), actorId, `Collaborative operation: ${operation.type}`]
-        );
-        await writeWorkflow(client, {
-          siteId,
-          id: contentId,
-          version: nextVersion,
-          action: 'collaboration_operation',
-          fromStatus: 'draft',
-          toStatus: 'draft',
-          actorId,
-          note: `Collaborative operation ${operation.opId}`
-        });
-        await writeOutbox(client, {
-          id: contentId,
-          siteId,
-          version: nextVersion,
-          aggregateVersion: committed.lock_version,
-          eventType: 'content.upsert',
-          payload: { contentType: row.content_type, slug: row.slug, locale: row.locale, status: 'draft', title: committed.title },
-          actorId,
-          correlationId
-        });
+            note: `Collaborative operation ${operation.opId}`
+          });
+          await writeOutbox(client, {
+            id: contentId,
+            siteId,
+            version: nextVersion,
+            aggregateVersion: committed.lock_version,
+            eventType: 'content.upsert',
+            payload: { contentType: row.content_type, slug: row.slug, locale: row.locale, status: 'draft', title: committed.title },
+            actorId,
+            correlationId
+          });
 
-        const result = {
-          sequence: nextSequence,
-          oldestReplaySequence: nextReplayFloor,
-          version: nextVersion,
-          lockVersion: committed.lock_version,
-          title: committed.title
-        };
-        await client.query(
-          `INSERT INTO content_collaboration_operations(
-             content_id,sequence,op_id,actor_id,client_id,original_operation,applied_operation,result
-           ) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb)`,
-          [
-            contentId,
-            nextSequence,
-            operation.opId,
-            actorId,
-            operation.clientId,
-            JSON.stringify(operation),
-            JSON.stringify(transformed),
-            JSON.stringify(result)
-          ]
-        );
-        await client.query(
-          `INSERT INTO content_collaboration_operation_keys(
-             content_id,op_id,actor_id,client_id,operation_hash,result
-           ) VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
-          [contentId, operation.opId, actorId, operation.clientId, collaborationOperationHash(operation), JSON.stringify(result)]
-        );
-        await client.query(
-          `UPDATE content_collaboration_documents
-              SET sequence=$2,oldest_replay_sequence=$3,updated_at=now()
-            WHERE content_id=$1`,
-          [contentId, nextSequence, nextReplayFloor]
-        );
-        await client.query(
-          'DELETE FROM content_collaboration_operations WHERE content_id=$1 AND sequence<=$2',
-          [contentId, nextReplayFloor]
-        );
-        await client.query('COMMIT');
-        return {
-          ...result,
-          operation: transformed,
-          appliedOperation: transformed,
-          duplicate: false
-        };
-      } catch (error) {
-        await client.query('ROLLBACK').catch(() => {});
-        if (error.code === '23505') throw conflict('The collaboration operation conflicts with an existing operation.', 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_CONFLICT');
-        throw error;
-      } finally {
-        client.release();
-      }
+          const result = {
+            sequence: nextSequence,
+            oldestReplaySequence: nextReplayFloor,
+            version: nextVersion,
+            lockVersion: committed.lock_version,
+            title: committed.title
+          };
+          await client.query(
+            `INSERT INTO content_collaboration_operations(
+               content_id,sequence,op_id,actor_id,client_id,original_operation,applied_operation,result
+             ) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb)`,
+            [
+              contentId,
+              nextSequence,
+              operation.opId,
+              actorId,
+              operation.clientId,
+              JSON.stringify(operation),
+              JSON.stringify(transformed),
+              JSON.stringify(result)
+            ]
+          );
+          await client.query(
+            `INSERT INTO content_collaboration_operation_keys(
+               content_id,op_id,actor_id,client_id,operation_hash,result
+             ) VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
+            [contentId, operation.opId, actorId, operation.clientId, collaborationOperationHash(operation), JSON.stringify(result)]
+          );
+          await client.query(
+            `UPDATE content_collaboration_documents
+                SET sequence=$2,oldest_replay_sequence=$3,updated_at=now()
+              WHERE content_id=$1`,
+            [contentId, nextSequence, nextReplayFloor]
+          );
+          await client.query(
+            'DELETE FROM content_collaboration_operations WHERE content_id=$1 AND sequence<=$2',
+            [contentId, nextReplayFloor]
+          );
+          return {
+            ...result,
+            operation: transformed,
+            appliedOperation: transformed,
+            duplicate: false
+          };
+        } catch (error) {
+          if (error.code === '23505') throw conflict('The collaboration operation conflicts with an existing operation.', 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_CONFLICT');
+          throw error;
+        }
+      };
+      return queryable ? apply(queryable) : withTransaction(pool, apply);
     },
 
     async getCollaborationSync({ siteId, contentId, afterSequence, queryable = pool }) {
@@ -557,11 +552,16 @@ function createPostgresStore({ pool }) {
       return result.rows[0] || null;
     },
 
-    async getById({ siteId, id, queryable = pool }) {
-      const result = await queryable.query(
-        `SELECT id,site_id,content_type,slug,locale,title,status,body,schema_version,version,published_snapshot,published_version,published_at,scheduled_at,created_by,updated_by,created_at,updated_at,reviewed_by,reviewed_at
-         FROM content_items WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL`, [siteId, id]
-      );
+    async getById({ siteId, id, queryable = pool, forUpdate = false }) {
+      if (forUpdate && queryable === pool) {
+        throw new TypeError('FOR UPDATE content reads require a transaction queryable.');
+      }
+      const lockClause = forUpdate ? ' FOR UPDATE' : '';
+      const sql = [
+        'SELECT id,site_id,content_type,slug,locale,title,status,body,schema_version,version,published_snapshot,published_version,published_at,scheduled_at,created_by,updated_by,created_at,updated_at,reviewed_by,reviewed_at',
+        'FROM content_items WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL' + lockClause,
+      ].join(' ');
+      const result = await queryable.query(sql, [siteId, id]);
       return result.rows[0] || null;
     },
 

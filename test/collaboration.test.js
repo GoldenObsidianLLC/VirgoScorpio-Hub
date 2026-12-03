@@ -258,3 +258,146 @@ test('transformed collaboration operations retain the exact version-1 envelope',
   assert.deepEqual(Object.keys(transformed).sort(), [...expectedKeys].sort());
   assert.deepEqual(validateCollaborationOperation(transformed), { valid: true, errors: [] });
 });
+
+
+function collaborationAppendQueryRecorder({ contentId, siteId, body = fixture() }) {
+  const calls = [];
+  const queryable = {
+    async query(sql, params = []) {
+      const statement = String(sql);
+      calls.push({ statement, params });
+      if (statement.includes('FROM content_items') && statement.includes('FOR UPDATE')) {
+        return {
+          rows: [{
+            id: contentId,
+            site_id: siteId,
+            title: body.title,
+            slug: 'test-page',
+            locale: 'en',
+            content_type: 'page',
+            status: 'draft',
+            body,
+            version: 1,
+            lock_version: 1,
+            published_snapshot: null
+          }]
+        };
+      }
+      if (statement.includes('SELECT sequence,oldest_replay_sequence FROM content_collaboration_documents')) {
+        return { rows: [{ sequence: '0', oldest_replay_sequence: '0' }] };
+      }
+      if (statement.includes('SELECT operation_hash,result,actor_id,client_id')) return { rows: [] };
+      if (statement.includes('SELECT sequence,original_operation,applied_operation')) return { rows: [] };
+      if (statement.includes('UPDATE content_items')) {
+        return {
+          rows: [{
+            id: contentId,
+            site_id: siteId,
+            title: params[2],
+            slug: 'test-page',
+            locale: 'en',
+            content_type: 'page',
+            status: 'draft',
+            version: params[4],
+            lock_version: 2,
+            body: JSON.parse(params[3]),
+            published_version: null,
+            updated_at: new Date()
+          }]
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  };
+  return { calls, queryable };
+}
+
+test('PostgreSQL collaboration append joins a caller-owned transaction queryable without nesting transaction control', async () => {
+  const siteId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const contentId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const actorId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const { calls, queryable } = collaborationAppendQueryRecorder({ siteId, contentId });
+  const pool = {
+    async connect() {
+      throw new Error('caller-supplied queryable must prevent a nested pool connection');
+    }
+  };
+  const store = createPostgresStore({ pool });
+  const result = await store.applyCollaborationOperation({
+    siteId,
+    contentId,
+    actorId,
+    operation: op('document.set_title', { title: 'Caller transaction title' }),
+    queryable
+  });
+  assert.equal(result.sequence, 1);
+  assert.equal(result.duplicate, false);
+  assert.equal(result.operation.payload.title, 'Caller transaction title');
+  assert.ok(calls.some(call => call.statement.includes('FROM content_items') && call.statement.includes('FOR UPDATE')));
+  assert.ok(calls.some(call => call.statement.includes('INSERT INTO content_collaboration_operations')));
+  assert.ok(calls.some(call => call.statement.includes('INSERT INTO content_collaboration_operation_keys')));
+  assert.equal(
+    calls.some(call => /^(BEGIN|COMMIT|ROLLBACK)\\b/i.test(call.statement.trim())),
+    false,
+    'the outer transaction owns commit and rollback'
+  );
+});
+
+test('PostgreSQL collaboration append retains a store-owned transaction for existing callers', async () => {
+  const siteId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const contentId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const actorId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const { calls, queryable } = collaborationAppendQueryRecorder({ siteId, contentId });
+  let released = 0;
+  const pool = {
+    async connect() {
+      return {
+        query: queryable.query,
+        release() { released += 1; }
+      };
+    }
+  };
+  const store = createPostgresStore({ pool });
+  const result = await store.applyCollaborationOperation({
+    siteId,
+    contentId,
+    actorId,
+    operation: op('document.set_title', { title: 'Store-owned transaction title' })
+  });
+  assert.equal(result.sequence, 1);
+  assert.equal(result.duplicate, false);
+  assert.equal(calls[0].statement.trim(), 'BEGIN');
+  assert.equal(calls.at(-1).statement.trim(), 'COMMIT');
+  assert.equal(released, 1);
+});
+
+test('PostgreSQL getById uses FOR UPDATE only with an explicit transaction queryable', async () => {
+  const siteId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const contentId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const calls = [];
+  const queryable = {
+    async query(sql, params) {
+      calls.push({ sql: String(sql), params });
+      return { rows: [] };
+    }
+  };
+  const store = createPostgresStore({
+    pool: {
+      async query() {
+        throw new Error('this lookup must use the supplied transaction queryable');
+      },
+      async connect() {
+        throw new Error('FOR UPDATE lookup must not open an independent transaction');
+      }
+    }
+  });
+  await store.getById({ siteId, id: contentId, queryable });
+  await store.getById({ siteId, id: contentId, queryable, forUpdate: true });
+  assert.equal(calls.length, 2);
+  assert.doesNotMatch(calls[0].sql, /FOR UPDATE/i);
+  assert.match(calls[1].sql, /FOR UPDATE$/i);
+  await assert.rejects(
+    store.getById({ siteId, id: contentId, forUpdate: true }),
+    error => error instanceof TypeError && /transaction queryable/.test(error.message)
+  );
+});

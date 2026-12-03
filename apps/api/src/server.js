@@ -637,7 +637,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     };
 
     let sources;
-    if (canUseTransactionalContentReads()) {
+    if (canUseTransactionalContentAccess()) {
       sources = await withTransaction(localPool, queryable => readSelectedPages(queryable));
     } else {
       if (env.NODE_ENV === 'production') {
@@ -884,7 +884,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   async function hasContentRead(actor, siteId) {
     return (await getContentReadScope(actor, siteId)) !== null;
   }
-  function canUseTransactionalContentReads() {
+  function canUseTransactionalContentAccess() {
     return Boolean(localPool && store?.supportsTransactionQueryables === true);
   }
   async function handler(req, res) {
@@ -1993,7 +1993,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
             readSiteId,
             readActor.user.id,
           ),
-        supportsTransactionQueryables: canUseTransactionalContentReads(),
+        supportsTransactionQueryables: canUseTransactionalContentAccess(),
       });
       if (contentTypeHandled) return;
 
@@ -2027,7 +2027,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const siteId = await siteIdFor({ req, url, actor });
         const preflightScope = await getContentReadScope(actor, siteId);
         if (!preflightScope) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
-        if (!canUseTransactionalContentReads()) {
+        if (!canUseTransactionalContentAccess()) {
           // Preserve injected non-PostgreSQL store compatibility; the PostgreSQL-backed production path below
           // rechecks the effective scope and reads through the same transaction-bound queryable.
           return sendJson(res, 200, { items: await store.listContent({ siteId, status: url.searchParams.get('status'), contentType: 'page', limit: url.searchParams.get('limit') || 50, offset: url.searchParams.get('offset') || 0, actorId: preflightScope.ownOnly ? actor.user.id : null }), requestId });
@@ -2050,7 +2050,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         if (!store) return sendJson(res, 503, { error: 'PostgreSQL is not configured.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const siteId = await siteIdFor({ req, url, actor });
         await requireCapability(actor, siteId, 'content:read');
-        if (!canUseTransactionalContentReads()) {
+        if (!canUseTransactionalContentAccess()) {
           // Non-PostgreSQL injected stores retain the pre-existing adapter contract.
           return sendJson(res, 200, { drafts: await store.listContent({ siteId, status: 'draft', contentType: 'page', limit: url.searchParams.get('limit') || 50 }), requestId });
         }
@@ -2089,8 +2089,8 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
           throw fail(405, 'ERR_VIRGOSCORPIO_HUB_METHOD_NOT_ALLOWED', 'Use POST for operations and GET for collaboration sync.');
         }
         const siteId = await siteIdFor({ req, url, actor });
-        if (action === 'sync' && !canUseTransactionalContentReads() && env.NODE_ENV === 'production') {
-          throw fail(503, 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_UNAVAILABLE', 'Collaboration sync requires transaction-bound authorization and reads.');
+        if (!canUseTransactionalContentAccess() && env.NODE_ENV === 'production') {
+          throw fail(503, 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_UNAVAILABLE', 'Collaboration requires transaction-bound authorization and data access.');
         }
         const current = await store.getById({ siteId, id: contentId });
         if (!current || current.content_type !== 'page') {
@@ -2107,13 +2107,32 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
               Object.keys(body).length !== 1 || !Object.hasOwn(body, 'operation')) {
             throw fail(400, 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_BODY_INVALID', 'Only the operation field is accepted.');
           }
-          const result = await store.applyCollaborationOperation({
-            siteId,
-            contentId,
-            actorId: actor.user.id || null,
-            operation: body.operation,
-            correlationId: requestId
-          });
+          const result = canUseTransactionalContentAccess()
+            ? await withTransaction(localPool, async queryable => {
+              const scope = await getContentEditScopeInTransaction(
+                queryable, transactionAuthorizationContext, siteId, actor.user.id,
+              );
+              const transactionCurrent = await store.getById({
+                siteId, id: contentId, queryable, forUpdate: true,
+              });
+              if (!transactionCurrent || transactionCurrent.content_type !== 'page') {
+                throw fail(404, 'ERR_VIRGOSCORPIO_HUB_CONTENT_NOT_FOUND', 'Page not found.');
+              }
+              if (transactionCurrent.status !== 'draft') {
+                throw fail(409, 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_NOT_DRAFT', 'Collaborative editing is available only while the page is a draft.');
+              }
+              if (scope.ownOnly && transactionCurrent.created_by !== actor.user.id) {
+                throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'You cannot edit this content.');
+              }
+              return store.applyCollaborationOperation({
+                siteId, contentId, actorId: actor.user.id || null,
+                operation: body.operation, correlationId: requestId, queryable,
+              });
+            })
+            : await store.applyCollaborationOperation({
+              siteId, contentId, actorId: actor.user.id || null,
+              operation: body.operation, correlationId: requestId,
+            });
           if (result.reloadRequired) {
             return sendJson(res, 409, { ...result, code: 'ERR_VIRGOSCORPIO_HUB_COLLABORATION_RELOAD_REQUIRED', requestId });
           }
@@ -2143,7 +2162,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         if (!Number.isSafeInteger(afterSequence)) {
           throw fail(400, 'ERR_VIRGOSCORPIO_HUB_INVALID_COLLABORATION_SEQUENCE', 'afterSequence must be a safe integer.');
         }
-        const sync = canUseTransactionalContentReads()
+        const sync = canUseTransactionalContentAccess()
           ? await withTransaction(localPool, async queryable => {
             const scope = await getContentEditScopeInTransaction(
               queryable, transactionAuthorizationContext, siteId, actor.user.id,
@@ -2170,7 +2189,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const siteId = await siteIdFor({ req, url, actor });
         const scope = await getContentReadScope(actor, siteId);
         if (!scope) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
-        if (!canUseTransactionalContentReads()) {
+        if (!canUseTransactionalContentAccess()) {
           const current = await store.getById({ siteId, id: pageIdMatch[1] });
           if (scope.ownOnly && (!current || current.created_by !== actor.user.id)) {
             throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
@@ -2197,7 +2216,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const siteId = await siteIdFor({ req, url, actor });
         const scope = await getContentReadScope(actor, siteId);
         if (!scope) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'Content read permission is required.');
-        if (!canUseTransactionalContentReads()) {
+        if (!canUseTransactionalContentAccess()) {
           const current = assertPageContent(await store.getById({ siteId, id: revisionsMatch[1] }));
           if (scope.ownOnly && current.created_by !== actor.user.id) {
             throw fail(403, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN', 'You cannot read revisions for this content.');

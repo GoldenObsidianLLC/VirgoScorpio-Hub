@@ -3,9 +3,9 @@
 const assert = require('node:assert/strict');
 const { waitForDatabaseWriteLock } = require('./postgres-locks');
 
-async function assertCapabilityRevocationBlocksRead({
+async function assertCapabilityRevocationBlocksRequest({
   pool, base, siteId, userId, roleId, headers, path, capability,
-  responseField, authorizeCallOrdinal = 1, setAuthorizeSiteInterceptor,
+  responseField, method = 'GET', body, authorizeCallOrdinal = 1, setAuthorizeSiteInterceptor,
 }) {
   const roleSnapshot = await pool.query(
     'SELECT capabilities FROM roles WHERE id=$1',
@@ -34,7 +34,10 @@ async function assertCapabilityRevocationBlocksRead({
   });
 
   try {
-    requestPromise = fetch(base + path, { headers })
+    const requestInit = { headers };
+    if (method && method !== 'GET') requestInit.method = method;
+    if (body !== undefined) requestInit.body = JSON.stringify(body);
+    requestPromise = fetch(base + path, requestInit)
       .then(async response => ({ status: response.status, payload: await response.json() }));
     const preflightObserved = await Promise.race([
       preflight.then(() => true),
@@ -52,7 +55,7 @@ async function assertCapabilityRevocationBlocksRead({
     );
 
     // Resume the route while the independent role revocation is uncommitted.
-    // The protected SELECT must lock/re-read the role before disclosing data.
+    // The transaction-bound capability check must lock/re-read the role before any protected read or write.
     resumePreflight();
     const earlyOutcome = await Promise.race([
       requestPromise,
@@ -67,8 +70,8 @@ async function assertCapabilityRevocationBlocksRead({
     await revocationClient.query('COMMIT');
     revocationOpen = false;
     requestOutcome = earlyOutcome || await requestPromise;
-    assert.equal(earlyOutcome, null, 'the read must wait for the concurrent role change');
-    assert.equal(lockObserved, true, 'the read must serialize against the role row');
+    assert.equal(earlyOutcome, null, 'the protected request must wait for the concurrent role change');
+    assert.equal(lockObserved, true, 'the protected request must serialize against the role row');
     assert.equal(requestOutcome.status, 403);
     assert.equal(requestOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
     assert.equal(Object.hasOwn(requestOutcome.payload, responseField), false);
@@ -85,4 +88,7 @@ async function assertCapabilityRevocationBlocksRead({
   }
 }
 
-module.exports = { assertCapabilityRevocationBlocksRead };
+module.exports = {
+  assertCapabilityRevocationBlocksRequest,
+  assertCapabilityRevocationBlocksRead: assertCapabilityRevocationBlocksRequest,
+};
