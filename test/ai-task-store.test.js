@@ -254,7 +254,7 @@ test('AI task store rejects invalid list filters, limits, and cursors before que
   assert.equal(calls, 0);
 });
 
-test('native AI task store exposes transaction-queryable support for metadata list and detail reads', async () => {
+test('native AI task store exposes transaction-queryable support for create, list, and detail', async () => {
   const captured = [];
   const createdAt = new Date('2026-11-02T20:00:00.000Z');
   const row = {
@@ -295,11 +295,22 @@ test('native AI task store exposes transaction-queryable support for metadata li
   assert.equal(page.hasMore, false);
   const detail = await store.get({ taskId, siteId, actorId, queryable });
   assert.equal(detail.id, taskId);
+  const created = await store.create({
+    siteId,
+    actorId,
+    requestId: 'request-transactional-create',
+    taskType: 'page_draft',
+    inputChars: 10,
+    queryable
+  });
+  assert.equal(created.id, taskId);
 
-  assert.equal(captured.length, 2);
-  assert.ok(captured.every(({ sql }) => sql.includes('FROM ai_tasks')));
+  assert.equal(captured.length, 3);
+  assert.ok(captured.slice(0, 2).every(({ sql }) => sql.includes('FROM ai_tasks')));
+  assert.ok(captured[2].sql.includes('INSERT INTO ai_tasks'));
   assert.deepEqual(captured[0].values, [siteId, actorId, null, null, null, null, 6]);
   assert.deepEqual(captured[1].values, [taskId, siteId, actorId]);
-  assert.ok(captured.every(({ sql }) => sql.includes('site_id=')));
-  assert.ok(captured.every(({ sql }) => sql.includes('actor_id IS NOT DISTINCT FROM')));
+  assert.deepEqual(captured[2].values, [siteId, actorId, 'request-transactional-create', 'page_draft', 10]);
+  assert.ok(captured.slice(0, 2).every(({ sql }) => sql.includes('site_id=')));
+  assert.ok(captured.slice(0, 2).every(({ sql }) => sql.includes('actor_id IS NOT DISTINCT FROM')));
 });

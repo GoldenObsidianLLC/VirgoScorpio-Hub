@@ -625,18 +625,18 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   }
   const AI_PROVIDERS = new Set(['mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini']);
   const DATA_CLASSIFICATION_RANK = Object.freeze({ public: 0, internal: 1, confidential: 2 });
-  async function getSiteAIPolicy(siteId) {
-    if (!localPool) return null;
-    await localPool.query('INSERT INTO site_ai_policies(site_id) VALUES($1) ON CONFLICT(site_id) DO NOTHING', [siteId]);
-    const result = await localPool.query('SELECT site_id,enabled,allow_external_content,allowed_providers,max_data_classification,daily_request_limit,daily_input_chars_limit,require_human_review,updated_by,updated_at FROM site_ai_policies WHERE site_id=$1', [siteId]);
+  async function getSiteAIPolicy(siteId, queryable = localPool) {
+    if (!queryable) return null;
+    await queryable.query('INSERT INTO site_ai_policies(site_id) VALUES($1) ON CONFLICT(site_id) DO NOTHING', [siteId]);
+    const result = await queryable.query('SELECT site_id,enabled,allow_external_content,allowed_providers,max_data_classification,daily_request_limit,daily_input_chars_limit,require_human_review,updated_by,updated_at FROM site_ai_policies WHERE site_id=$1', [siteId]);
     return result.rows[0] || null;
   }
-  async function reserveAIUsage({ actor, siteId, body, action, inputChars }) {
-    if (!siteId || !localPool) {
+  async function reserveAIUsage({ actor, siteId, body, action, inputChars, queryable = localPool }) {
+    if (!siteId || !queryable) {
       if (env.NODE_ENV === 'production') throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_GOVERNANCE_UNAVAILABLE', 'AI governance requires a site-scoped PostgreSQL policy.');
       return { siteId: null, policy: null };
     }
-    const policy = await getSiteAIPolicy(siteId);
+    const policy = await getSiteAIPolicy(siteId, queryable);
     if (!policy || !policy.enabled) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_AI_DISABLED', 'AI assistance is disabled for this site.');
     const provider = ai.providerInfo().provider;
     const globalAllow = new Set(String(env.AI_ALLOWED_PROVIDERS || 'mock').split(',').map(item => item.trim()).filter(Boolean));
@@ -652,7 +652,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     const classification = provider !== 'mock' ? 'confidential' : declaredClassification;
     if (DATA_CLASSIFICATION_RANK[classification] > DATA_CLASSIFICATION_RANK[policy.max_data_classification]) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_AI_CLASSIFICATION_BLOCKED', `The site policy does not permit sending ${classification} data to the configured AI provider.`);
     const chars = Math.max(0, Math.min(100_000_000, Number(inputChars) || 0));
-    const reserved = await localPool.query(
+    const reserved = await queryable.query(
       `INSERT INTO ai_usage_daily(site_id,usage_date,requests,input_chars) VALUES($1,current_date,1,$2)
        ON CONFLICT(site_id,usage_date) DO UPDATE SET requests=ai_usage_daily.requests+1,input_chars=ai_usage_daily.input_chars+EXCLUDED.input_chars,updated_at=now()
        WHERE ai_usage_daily.requests < $3 AND ai_usage_daily.input_chars + EXCLUDED.input_chars <= $4
@@ -715,16 +715,56 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     try {
       throwIfCancelled();
       taskStore = await getAvailableAITaskStore();
-      if (taskStore && siteId) {
-        task = await taskStore.create({
-          siteId,
-          actorId: actor.user?.id || null,
-          requestId,
-          taskType: action,
-          inputChars: Math.max(0, Math.floor(Number(inputChars) || 0))
+      if (siteId && localPool && typeof localPool.connect === 'function') {
+        const admission = await withTransaction(localPool, async client => {
+          await assertSiteCapabilityInTransaction(
+            client,
+            { actor, fail },
+            siteId,
+            actor.user?.id || null,
+            'ai:use'
+          );
+          const reservedContext = await reserveAIUsage({
+            actor, siteId, body, action, inputChars, queryable: client
+          });
+          const reservedTask = taskStore?.supportsTransactionQueryables === true
+            ? await taskStore.create({
+              siteId,
+              actorId: actor.user?.id || null,
+              requestId,
+              taskType: action,
+              inputChars: Math.max(0, Math.floor(Number(inputChars) || 0)),
+              queryable: client
+            })
+            : null;
+          return { context: reservedContext, task: reservedTask };
         });
+        context = admission.context;
+        task = admission.task;
+        if (!task && taskStore) {
+          task = await taskStore.create({
+            siteId,
+            actorId: actor.user?.id || null,
+            requestId,
+            taskType: action,
+            inputChars: Math.max(0, Math.floor(Number(inputChars) || 0))
+          });
+        }
+      } else {
+        if (siteId && env.NODE_ENV === 'production') {
+          throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_GOVERNANCE_UNAVAILABLE', 'Site-scoped AI generation requires transactional PostgreSQL authorization and quota admission.');
+        }
+        if (taskStore && siteId) {
+          task = await taskStore.create({
+            siteId,
+            actorId: actor.user?.id || null,
+            requestId,
+            taskType: action,
+            inputChars: Math.max(0, Math.floor(Number(inputChars) || 0))
+          });
+        }
+        context = await reserveAIUsage({ actor, siteId, body, action, inputChars });
       }
-      context = await reserveAIUsage({ actor, siteId, body, action, inputChars });
       throwIfCancelled();
       if (task) {
         await taskStore.start({

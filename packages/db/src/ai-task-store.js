@@ -73,14 +73,14 @@ function createAITaskStore({ pool }) {
   }
 
   return Object.freeze({
-    // Native PostgreSQL list/get support caller-owned authorization transactions.
+    // Native PostgreSQL create/list/get support caller-owned authorization transactions.
     supportsTransactionQueryables: true,
     async isAvailable() {
       const result = await pool.query("SELECT to_regclass('ai_tasks') AS table_name");
       return Boolean(result.rows[0]?.table_name);
     },
 
-    async create({ siteId, actorId = null, requestId, taskType, inputChars = 0 }) {
+    async create({ siteId, actorId = null, requestId, taskType, inputChars = 0, queryable = pool }) {
       requireUuid(siteId, 'siteId');
       requireUuid(actorId, 'actorId', true);
       if (typeof requestId !== 'string' || requestId.length < 1 || requestId.length > 128) {
@@ -89,7 +89,7 @@ function createAITaskStore({ pool }) {
       if (!TASK_TYPES.has(taskType)) throw invalid('taskType is not supported.');
       requireNonNegativeInteger(inputChars, 'inputChars');
 
-      const result = await pool.query(
+      const result = await queryable.query(
         `INSERT INTO ai_tasks(site_id,actor_id,request_id,task_type,input_chars)
          VALUES($1,$2,$3,$4,$5)
          RETURNING id,site_id,request_id,task_type,status,provider,model,
