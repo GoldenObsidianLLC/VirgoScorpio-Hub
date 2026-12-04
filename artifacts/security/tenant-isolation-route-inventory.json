@@ -4,11 +4,11 @@
   "purpose": "Maintainer-prepared route, capability, data-access, and regression-test navigation inventory for independent tenant/site-isolation review issue #14.",
   "status": "MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED",
   "notAnIndependentAssessment": true,
-  "scopeNote": "Bounded tenant-isolation review — 4 December 2026 America/Chicago: F1.103 runtime PR #412 merged from final PR head ba6a55e8bc18fce5645178c4e57dfb446ef4b070 as signed/verified commit dfda97f5f910d21fcd481654f398613638d5cb7a, with prior main f27163c918e84e7f01c61a8195ca5c5e88bab7b0 as its parent. Documentation/inventory PR #413 then merged as f1be983408456d4df82738ba09a9656ff31a8b0b. The runtime fix reauthorizes WebSocket reconciliation after natural session expiry. Corrected pre-fix hosted PostgreSQL characterization on clean mainline test head 6c24131b57ac0007fe5ac4e7d512ed6073038beb, workflow #47255316197, passed 1/1 with zero skips and full live integration 272/272 across 47 files, zero skips; it expired the exact persisted auth_sessions row and reproduced pre-fix protected replay. Candidate exact-head push #47267468950 and PR-context #47267475131 passed all applicable jobs: Node 22/24, hosted PostgreSQL/Memgraph 272/272 across 47 files, F1.103 post-fix regression 1/1, browser/accessibility, CodeQL, npm audits with zero vulnerabilities and candidate evidence consolidation. Exact-main runtime workflow #47269599592 passed 7/7 jobs on dfda97f5f910d21fcd481654f398613638d5cb7a, including Node 22/24 1,184/1,184, hosted PostgreSQL/Memgraph 272/272, F1.103 regression 1/1, browser/accessibility 9/9, CodeQL, zero npm audit vulnerabilities, signed Sigstore lockfile/provenance and CycloneDX SBOM attestations, and canonical evidence consolidation (artifact #15810382434). Docs merge exact-main workflow #47272616534 passed 7/7 jobs on f1be983408456d4df82738ba09a9656ff31a8b0b, including hosted PostgreSQL/Memgraph 272/272 across 47 files, F1.103 regression 1/1, Node 22/24, browser/accessibility, CodeQL, signed lockfile/provenance and SBOM attestations, and canonical evidence consolidation (readiness #15812036524; supply-chain evidence #15812380657). This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; tenant review #14 remains OPEN / NOT PERFORMED, platform assessment #25 remains OPEN / NOT PERFORMED, dependency/license review #23 remains PARTIAL, and parent #124 remains OPEN. Curated maintainer navigation is not independent review or exhaustive coverage proof. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; package 0.6.2 remains private/unreleased. No SemVer change, publication, deployment or production promotion is authorized.",
+  "scopeNote": "Bounded tenant-isolation review — 4 December 2026 America/Chicago: F1.103 runtime PR #412 merged from final PR head ba6a55e8bc18fce5645178c4e57dfb446ef4b070 as signed/verified commit dfda97f5f910d21fcd481654f398613638d5cb7a, with prior main f27163c918e84e7f01c61a8195ca5c5e88bab7b0 as its parent. Documentation/inventory PR #413 then merged as f1be983408456d4df82738ba09a9656ff31a8b0b. The runtime fix reauthorizes WebSocket reconciliation after natural session expiry. Corrected pre-fix hosted PostgreSQL characterization on clean mainline test head 6c24131b57ac0007fe5ac4e7d512ed6073038beb, workflow #47255316197, passed 1/1 with zero skips and full live integration 272/272 across 47 files, zero skips; it expired the exact persisted auth_sessions row and reproduced pre-fix protected replay. Candidate exact-head push #47267468950 and PR-context #47267475131 passed all applicable jobs: Node 22/24, hosted PostgreSQL/Memgraph 272/272 across 47 files, F1.103 post-fix regression 1/1, browser/accessibility, CodeQL, npm audits with zero vulnerabilities and candidate evidence consolidation. Exact-main runtime workflow #47269599592 passed 7/7 jobs on dfda97f5f910d21fcd481654f398613638d5cb7a, including Node 22/24 1,184/1,184, hosted PostgreSQL/Memgraph 272/272, F1.103 regression 1/1, browser/accessibility 9/9, CodeQL, zero npm audit vulnerabilities, signed Sigstore lockfile/provenance and CycloneDX SBOM attestations, and canonical evidence consolidation (artifact #15810382434). Docs merge exact-main workflow #47272616534 passed 7/7 jobs on f1be983408456d4df82738ba09a9656ff31a8b0b, including hosted PostgreSQL/Memgraph 272/272 across 47 files, F1.103 regression 1/1, Node 22/24, browser/accessibility, CodeQL, signed lockfile/provenance and SBOM attestations, and canonical evidence consolidation (readiness #15812036524; supply-chain evidence #15812380657). This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; tenant review #14 remains OPEN / NOT PERFORMED, platform assessment #25 remains OPEN / NOT PERFORMED, dependency/license review #23 remains PARTIAL, and parent #124 remains OPEN. Curated maintainer navigation is not independent review or exhaustive coverage proof. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; package 0.6.2 remains private/unreleased. No SemVer change, publication, deployment or production promotion is authorized. Separately, [issue #415](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/415) tracks a source-backed candidate in authenticated media upload: the candidate revalidates media:manage on the metadata transaction queryable and adds local/S3 compensation tests plus a two-site PostgreSQL revocation barrier. Focused unit tests pass 15/15; hosted pre-fix characterization, hosted candidate integration, exact PR CI and merge evidence remain pending. This is not independent review #14/#25 and does not alter the production NO-GO release boundary.",
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
-    "fileCount": 25,
-    "sha256": "9e93dccdb464f8e5c99d6f9968418e7fa033b8d2ba0807d647da24a819a75f29",
+    "fileCount": 26,
+    "sha256": "89e829498c1d9b1fdeb62c8e07689d013c3e6d876ed45b72c2871c11fecbb614",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -30,6 +30,7 @@
       "packages/library/src/file-store.js",
       "packages/library/src/reconcile-local-objects.js",
       "packages/media/src/local-store.js",
+      "packages/media/src/s3-store.js",
       "packages/realtime/src/event-contract.js",
       "packages/realtime/src/redis-presence.js",
       "packages/realtime/src/redis-realtime.js",
@@ -38,8 +39,8 @@
     ]
   },
   "testTree": {
-    "fileCount": 73,
-    "sha256": "745762174da2f5483167cd28beac28d93f20b7053fcd95a74d8a1e069fdff94e",
+    "fileCount": 75,
+    "sha256": "b76ea7d17d1fae99e6c402b8375232aafc8138783c8c51243191a8c7a5996617",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -64,6 +65,7 @@
       "test/graph-projection-worker.test.js",
       "test/graph-rebuild.test.js",
       "test/graph.test.js",
+      "test/helpers/tenant-read-authorization.js",
       "test/identity-audit-queryable.test.js",
       "test/integration/community-feed-privacy.integration.test.js",
       "test/integration/community-workflows.integration.test.js",
@@ -100,6 +102,7 @@
       "test/integration/tenant-websocket-reconcile-session-expiry.integration.test.js",
       "test/library-routes.test.js",
       "test/library-variant-route-version.test.js",
+      "test/media-upload-audit-atomicity.test.js",
       "test/mega-menu-audit-atomicity.test.js",
       "test/memgraph-projector.test.js",
       "test/outbox-contract.test.js",
@@ -121,8 +124,8 @@
     "httpRouteFamilyCount": 24,
     "nonHttpFamilyCount": 4,
     "declaredRoutePatternCount": 80,
-    "sourceFileCount": 25,
-    "testFileCount": 73
+    "sourceFileCount": 26,
+    "testFileCount": 75
   },
   "commonControls": [
     {
@@ -242,10 +245,10 @@
               "anchor": "canEditContent",
               "lines": [
                 603,
-                2147,
-                2178,
-                2325,
-                2357
+                2165,
+                2196,
+                2343,
+                2375
               ]
             }
           ]
@@ -512,7 +515,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2387
+                2405
               ]
             }
           ]
@@ -802,32 +805,32 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2265
+                2283
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2292
+                2310
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2321
+                2339
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2340
+                2358
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/pages/drafts'",
               "lines": [
-                2128,
-                2142
+                2146,
+                2160
               ]
             }
           ]
@@ -895,7 +898,7 @@
             {
               "anchor": "const collaborationMatch",
               "lines": [
-                2160
+                2178
               ]
             },
             {
@@ -911,20 +914,20 @@
               "lines": [
                 14,
                 544,
-                2191,
-                2246
+                2209,
+                2264
               ]
             },
             {
               "anchor": "const sync = canUseTransactionalContentAccess()",
               "lines": [
-                2244
+                2262
               ]
             },
             {
               "anchor": "const result = canUseTransactionalContentAccess()",
               "lines": [
-                2189
+                2207
               ]
             },
             {
@@ -932,8 +935,8 @@
               "lines": [
                 581,
                 601,
-                2206,
-                2211
+                2224,
+                2229
               ]
             },
             {
@@ -1215,7 +1218,7 @@
         "/api/v1/media/uploads"
       ],
       "authentication": "Authenticated session.",
-      "siteContext": "Selected site passed through siteIdFor before media:manage checks and store access.",
+      "siteContext": "The selected site is passed through siteIdFor and checked with media:manage at request time; authenticated uploads repeat the definitive capability check with the existing site-first transaction helper on the same queryable as media metadata and audit writes.",
       "capabilities": [
         "media:manage"
       ],
@@ -1224,8 +1227,9 @@
         "local/S3 object storage"
       ],
       "sideEffects": [
-        "Object write followed by metadata write",
-        "Compensating object cleanup on metadata failure"
+        "Local/S3 object is staged before the metadata transaction",
+        "Transaction-time media:manage revalidation occurs before media_assets metadata and the correlated audit event",
+        "Compensating local-file/S3-object cleanup runs when authorization, metadata or audit work fails"
       ],
       "sourceRefs": [
         {
@@ -1242,6 +1246,12 @@
               "lines": [
                 2090
               ]
+            },
+            {
+              "anchor": "const authorizeUpload = identity && actor.user.id && !actor.isDeveloper",
+              "lines": [
+                2093
+              ]
             }
           ]
         },
@@ -1251,7 +1261,35 @@
             {
               "anchor": "async readPublic(",
               "lines": [
-                102
+                105
+              ]
+            },
+            {
+              "anchor": "if (typeof authorizeUpload === 'function') await authorizeUpload({ queryable });",
+              "lines": [
+                72
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/media/src/s3-store.js",
+          "anchors": [
+            {
+              "anchor": "if (typeof authorizeUpload === 'function') await authorizeUpload({ queryable });",
+              "lines": [
+                92
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/community/src/workflows.js",
+          "anchors": [
+            {
+              "anchor": "async function assertSiteCapabilityInTransaction(client, ctx, siteId, userId, capability) {",
+              "lines": [
+                129
               ]
             }
           ]
@@ -1260,11 +1298,13 @@
       "tests": [
         "test/api.test.js",
         "test/security-boundaries.test.js",
-        "test/integration/tenant-library-media-isolation.integration.test.js"
+        "test/integration/tenant-library-media-isolation.integration.test.js",
+        "test/media-upload-audit-atomicity.test.js",
+        "test/helpers/tenant-read-authorization.js"
       ],
       "coverage": {
-        "level": "targeted",
-        "limits": "File signature and storage safety tests exist; remote provider IAM, object key collisions, deletion/reconciliation and media-specific two-site byte access require independent/provider testing."
+        "level": "pre-fix-hosted-reproduced-candidate-postfix-hosted-revocation-barrier-pending",
+        "limits": "The pre-fix two-site hosted PostgreSQL characterization is complete: workflow #47301597100 used the real authenticated HTTP upload, paused after request-time media:manage authorization, revoked the role capability on an independent transaction and observed the old path return 201 with media metadata, correlated audit row and local object committed. The test passed with zero skips in its hosted integration job. The first workflow Node 22/24 jobs correctly failed inventory freshness after adding the new regression; the inventory was regenerated and corrected rerun #47302543742 passed Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL and evidence consolidation. The branch-policy lockfile/SBOM attestation was skipped because this is a non-mainline characterization branch. The candidate post-fix two-site barrier and exact PR-head/PR-context workflows have not yet run. Focused local unit tests pass 15/15; 80 targeted API/security tests passed with one local hosted-database skip. Remote provider IAM/cleanup, proxy behavior, media-specific public-byte access and independent review #14/#25 remain outside this maintainer increment."
       },
       "methods": [
         "GET",
@@ -1850,19 +1890,19 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2404
+                2422
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2433
+                2451
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2475
+                2493
               ]
             }
           ]
@@ -2203,7 +2243,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2608
+                2626
               ]
             },
             {

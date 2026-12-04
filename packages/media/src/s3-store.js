@@ -62,7 +62,7 @@ function createS3MediaStore({ pool, env = process.env, client: suppliedClient, c
     });
   }
 
-  async function upload({ siteId, actorId, dataBase64, mimeType, altText = '', isPublic = true, onAssetUploaded }) {
+  async function upload({ siteId, actorId, dataBase64, mimeType, altText = '', isPublic = true, authorizeUpload, onAssetUploaded }) {
     if (typeof dataBase64 !== 'string' || dataBase64.length > Math.ceil(MAX_FILE_BYTES * 4 / 3) + 8 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(dataBase64)) {
       throw mediaError('dataBase64 must be valid base64 image data up to 10 MiB.');
     }
@@ -87,6 +87,9 @@ function createS3MediaStore({ pool, env = process.env, client: suppliedClient, c
       }));
 
       return await withTransaction(pool, async queryable => {
+        // Revalidate the upload grant after staging the object but before committing metadata.
+        // A rejected authorization triggers the existing compensating object cleanup below.
+        if (typeof authorizeUpload === 'function') await authorizeUpload({ queryable });
         const inserted = await queryable.query(
           `INSERT INTO media_assets(id,site_id,storage_key,mime_type,byte_size,alt_text,metadata,created_by,publicly_accessible)
            VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)

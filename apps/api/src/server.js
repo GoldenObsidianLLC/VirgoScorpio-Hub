@@ -2090,13 +2090,31 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       if (req.method === 'POST' && url.pathname === '/api/v1/media/uploads') {
         if (!mediaStore) return sendJson(res, 503, { error: 'Media storage requires PostgreSQL.', code: 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', requestId });
         const body = await readJson(req, maxMediaBody); const siteId = await siteIdFor({ req, url, body, actor }); await requireCapability(actor, siteId, 'media:manage');
+        const authorizeUpload = identity && actor.user.id && !actor.isDeveloper
+          ? async ({ queryable }) => assertSiteCapabilityInTransaction(
+            queryable,
+            transactionAuthorizationContext,
+            siteId,
+            actor.user.id,
+            'media:manage',
+          )
+          : undefined;
         const onAssetUploaded = identity && actor.user.id
           ? async ({ queryable, result }) => identity.audit(
             { siteId, actorId: actor.user.id, action: 'media.uploaded', targetType: 'media', targetId: result.id, requestId, details: { mimeType: result.mime_type, byteSize: result.byte_size } },
             { queryable },
           )
           : undefined;
-        const asset = await mediaStore.upload({ siteId, actorId: actor.user.id, dataBase64: body.dataBase64, mimeType: body.mimeType, altText: body.altText || '', isPublic: body.public !== false, onAssetUploaded });
+        const asset = await mediaStore.upload({
+          siteId,
+          actorId: actor.user.id,
+          dataBase64: body.dataBase64,
+          mimeType: body.mimeType,
+          altText: body.altText || '',
+          isPublic: body.public !== false,
+          authorizeUpload,
+          onAssetUploaded,
+        });
         return sendJson(res, 201, { asset, url: mediaStore.publicUrl ? mediaStore.publicUrl(asset) : `/media/${asset.id}`, requestId });
       }
 

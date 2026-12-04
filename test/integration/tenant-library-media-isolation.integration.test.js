@@ -9,7 +9,7 @@ const path = require('node:path');
 const { createPostgresPool, createPostgresStore } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
-const { assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
+const { assertCapabilityRevocationBlocksRequest, assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
@@ -300,6 +300,82 @@ test(
         await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
       }
     });
+
+    await t.test('media uploads revalidate media:manage after storage and before metadata commit', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      const altText = 'revocation-upload-' + randomUUID();
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['media:manage'])]);
+      const mediaDirectory = path.join(mediaRoot, siteB);
+
+      try {
+        const positiveAltText = 'authorized-upload-' + randomUUID();
+        const positiveResponse = await fetch(base + '/api/v1/media/uploads', {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            dataBase64: mediaBytes.toString('base64'),
+            mimeType: 'image/png',
+            altText: positiveAltText,
+            public: false,
+          }),
+        });
+        const positivePayload = await positiveResponse.json();
+        assert.equal(positiveResponse.status, 201, JSON.stringify(positivePayload));
+        assert.equal(positivePayload.asset.site_id, siteB);
+        assert.equal(positivePayload.asset.publicly_accessible, false);
+        const positiveAudit = await pool.query(
+          'SELECT count(*)::int AS count FROM audit_events WHERE site_id=$1 AND action=$2 AND target_id=$3',
+          [siteB, 'media.uploaded', positivePayload.asset.id],
+        );
+        assert.equal(positiveAudit.rows[0].count, 1, 'active media:manage uploads must commit their audit event');
+        const auditsBefore = await pool.query(
+          'SELECT count(*)::int AS count FROM audit_events WHERE site_id=$1 AND action=$2',
+          [siteB, 'media.uploaded'],
+        );
+        const filesBefore = (await fs.readdir(mediaDirectory)).sort();
+
+        await assertCapabilityRevocationBlocksRequest({
+          pool, base, siteId: siteB, userId: actor.id, roleId,
+          headers: { ...headers, 'content-type': 'application/json' },
+          path: '/api/v1/media/uploads',
+          capability: 'media:manage',
+          responseField: 'asset',
+          method: 'POST',
+          body: {
+            dataBase64: mediaBytes.toString('base64'),
+            mimeType: 'image/png',
+            altText,
+            public: false,
+          },
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+        const auditsAfter = await pool.query(
+          'SELECT count(*)::int AS count FROM audit_events WHERE site_id=$1 AND action=$2',
+          [siteB, 'media.uploaded'],
+        );
+        assert.equal(
+          auditsAfter.rows[0].count,
+          auditsBefore.rows[0].count,
+          'a denied upload must not append a media.uploaded audit event',
+        );
+
+        const persisted = await pool.query(
+          'SELECT id FROM media_assets WHERE site_id=$1 AND alt_text=$2',
+          [siteB, altText],
+        );
+        assert.deepEqual(persisted.rows, [], 'a denied upload must not commit media metadata');
+        assert.deepEqual(
+          (await fs.readdir(mediaDirectory)).sort(),
+          filesBefore,
+          'a denied upload must compensate its private storage object',
+        );
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
     await t.test('library collection read serializes with concurrent capability revocation', async () => {
       const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       const originalCapabilities = saved.rows[0].capabilities;
