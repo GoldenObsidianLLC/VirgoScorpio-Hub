@@ -192,6 +192,12 @@ jobs:
         env:
           VIRGOSCORPIO_HUB_RUN_REDIS_OUTAGE_INTEGRATION: "true"
         run: npm run test:integration:live
+      - name: Verify F1.103 WebSocket session-expiry denial independently of the broad integration result
+        if: always()
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          VIRGOSCORPIO_HUB_RUN_POSTGRES_INTEGRATION: "true"
+        run: node --test test/integration/tenant-websocket-reconcile-session-expiry.integration.test.js
       - name: Install Chromium for PostgreSQL-backed collaboration browser qualification
         # Download the browser binary without invoking Playwright's apt-based OS dependency installer.
         # The --with-deps path failed when Ubuntu mirror DNS was unavailable; the following tests verify browser startup.
