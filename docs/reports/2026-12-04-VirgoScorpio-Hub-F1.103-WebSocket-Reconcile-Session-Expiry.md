@@ -1,11 +1,11 @@
 # F1.103 — WebSocket Reconciliation Session-Expiry Authorization
 
-**Status:** corrected pre-fix PostgreSQL reproduction confirmed; candidate runtime guard implemented in draft PR #412; post-fix hosted regression rerun pending after deterministic test-observation fix
+**Status:** corrected pre-fix issue reproduced; candidate post-fix exact-head CI passed; PR #412 ready for human review, not merged
 **Date:** 3 December 2026 (America/Chicago)
 **Parent:** [#124 — maintainer-led tenant-isolation hardening](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#411 — revalidate WebSocket reconciliation after session expiry](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411)  
 **Mainline base:** `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`  
-**Candidate code commit:** gateway authorization guard `f6763804380a616666112f1e8f855af8e4463af8`; subsequent test, documentation and CI commits are in draft PR #412.
+**Candidate gateway guard commit:** f6763804380a616666112f1e8f855af8e4463af8. Final validated PR head: 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62.
 
 ## Executive summary
 
@@ -70,12 +70,16 @@ The same integration test contains an active-session positive control and the po
 
 Existing unit coverage continues to exercise document-join grant revalidation, hub reauthorization, active-session behavior, sequence-gap reconciliation and single-flight sync.
 
-## First post-fix hosted attempt — test observation raced the async authorization
+## Candidate post-fix hosted acceptance and harness correction
 
-- Candidate source head: `10bc655511df55de4e63bfd68459d794a7cb2f27`; push [#47255427685](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47255427685) and PR-context [#47255431916](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47255431916) completed with failures.
-- The isolated PostgreSQL test expired the correct persisted session and released the deferred sync. It then immediately copied the session-check log without awaiting the reconciliation continuation. The assertion failed with `checks=[]` because the asynchronous hub authorization callback had not yet run. The test aborted before reaching the denial/no-payload assertions.
-- This is a test synchronization failure, not evidence that replay was delivered or that the runtime guard failed. The same workflow also reported stale generated inventory in Node 22/24 unit jobs.
-- The working-tree test now awaits a dedicated `expiredSessionCheckObserved` deferred resolved by the actual inactive-session authorization callback before inspecting recorded checks and asserting the generic denial/no-data outcome. This correction has passed local syntax and focused tests; fresh exact-head hosted PostgreSQL execution is pending.
+- The earlier candidate head 10bc655511df55de4e63bfd68459d794a7cb2f27 failed the test-observation assertion with checks=[] because the test inspected the callback log immediately after resolving the deferred sync read. It aborted before denial/no-payload assertions; this was a test synchronization defect, not evidence of a delivered replay or an ineffective runtime guard.
+- The test now awaits expiredSessionCheckObserved, resolved by the actual inactive-session authorization callback, before asserting the post-read session check and generic denial/no-sensitive-data outcome.
+- Final exact-head candidate source: 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62.
+- Push workflow [#47266356147](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47266356147) and PR-context workflow [#47266360425](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47266360425) both completed successfully across all applicable jobs.
+- Node.js 22.23.4 and 24.22.1: **1,184/1,184 tests each, zero failures and zero skips**; both npm audit scopes reported **zero vulnerabilities**.
+- Hosted PostgreSQL/Memgraph integration: **272/272 tests across 47 serialized files, zero skips**. The F1.103 regression passed **1/1, zero skips** on both exact-head push and PR runs: the active-session positive control delivered as authorized; after the real persisted session expired during a paused reconciliation read, the post-read hub/document checks observed the expired session, returned the generic forbidden document error, and delivered no protected replay/snapshot payload.
+- Browser editor/accessibility smoke: **9/9**; PostgreSQL-backed collaboration browser qualification: **4/4**; CodeQL and candidate CI evidence consolidation: **passed**.
+- Non-mainline dependency/SBOM attestation was skipped by repository policy. It remains an exact-main post-merge requirement.
 
 ## Local validation
 
@@ -88,11 +92,11 @@ Existing unit coverage continues to exercise document-join grant revalidation, h
 
 The local PostgreSQL characterization is conditionally skipped because this workstation has no disposable `DATABASE_URL`. That skip is not counted as a pass. Hosted post-fix PostgreSQL execution with zero skips remains the acceptance gate.
 
-## Exact-head validation and merge gate
+## Exact-head validation and review gate
 
-**Pending.** Push and PR-context workflows must run on the final rebased candidate head. The hosted post-fix regression must execute against PostgreSQL with zero skips and prove that the in-flight reconciliation is denied after expiry without protected data delivery. Require Node 22/24, hosted PostgreSQL/Memgraph, browser collaboration smoke, CodeQL and successful candidate evidence consolidation before merge.
+**PASS — final PR head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62.** The exact-head push #47266356147 and PR-context #47266360425 both passed all applicable required jobs. Node 22/24 each passed 1,184/1,184 with zero skips; npm audits reported zero vulnerabilities; hosted PostgreSQL/Memgraph passed 272/272 across 47 files with zero skips; F1.103 post-fix expiry regression passed 1/1 with zero skips; browser 9/9; collaboration browser 4/4; CodeQL passed; candidate evidence consolidation passed. The feature-branch attestation job was skipped by policy.
 
-After merge, rerun exact-main workflow, signed lockfile/SBOM attestation and canonical evidence consolidation on the resulting main SHA. Do not infer exact-main certification from candidate PR workflows.
+PR #412 is ready for human review and remains unmerged. No review approval is recorded. The repository ruleset currently requires zero approving reviews, but merging remains a separate maintainer decision. After merge, rerun exact-main CI, signed lockfile/SBOM attestation and canonical evidence consolidation on the resulting main SHA.
 
 ## Scope and assurance limits
 

@@ -5,7 +5,7 @@
 - Parent tracker: [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 - Finding: [#411](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411)
 - Mainline baseline: `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`
-- Current candidate: draft PR #412, issue #411. Gateway guard commit f6763804380a616666112f1e8f855af8e4463af8; latest pushed candidate head 10bc655511df55de4e63bfd68459d794a7cb2f27. A corrected post-fix test synchronization change is in the working tree and needs exact-head hosted rerun.
+- Current candidate: PR #412, ready for human review, exact validated head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62; not merged. Gateway authorization guard commit f6763804380a616666112f1e8f855af8e4463af8.
 - Finding class: authorization lifecycle / time-of-check-to-time-of-use
 - Affected flow: WebSocket document sequence-gap and heartbeat reconciliation, including replay operations and snapshot/reload delivery
 - Adjacent completed increments: F1.100 REST GET sync; F1.101 REST POST append; F1.102 WebSocket operation append
@@ -30,15 +30,17 @@ The accepted fixture runs on clean mainline branch head 6c24131b57ac0007fe5ac4e7
 
 The targeted PostgreSQL pre-fix test passed 1/1 with zero skips and the live integration producer passed 272/272 across 47 serialized files, zero skips. It observed protected replay after natural session expiry on the unmodified mainline gateway. The overall push workflow failed separately because the generated tenant inventory was stale in Node 22/24 unit jobs; this does not invalidate the passing isolated PostgreSQL characterization.
 
-### Post-fix candidate test status
+### Post-fix candidate acceptance — exact-head hosted CI passed
 
-The gateway guard was added in commit f6763804380a616666112f1e8f855af8e4463af8. The first corrected-fixture post-fix run on candidate head 10bc655511df55de4e63bfd68459d794a7cb2f27 (workflow #47255431916) failed an instrumentation assertion with checks=[]. The test read the log immediately after resolving the deferred store read, before the asynchronous reauthorization callback ran. It aborted before checking the expected denial/no-payload behavior; this is not evidence of a leaked payload or an ineffective gateway guard.
+The previous post-fix candidate head 10bc655511df55de4e63bfd68459d794a7cb2f27 failed a test observation assertion with checks=[] because the test inspected its log before the asynchronous authorization callback ran. It aborted before the denial/no-payload assertions; that was a test synchronization failure, not evidence of a leaked replay or ineffective guard.
 
-The test has now been corrected locally to await an expiredSessionCheckObserved deferred resolved by the actual inactive-session authorization callback, then assert the post-read check and generic denial. Focused local WebSocket tests pass; exact-head hosted post-fix PostgreSQL execution remains pending.
+The regression now awaits expiredSessionCheckObserved, resolved by the actual inactive-session authorization callback, before asserting the final session check and denial.
 
-## Candidate implementation status
+Final candidate head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62 passed exact-head push [#47266356147](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47266356147) and PR [#47266360425](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47266360425). Both passed Node 22/24 (1,184/1,184 each, zero skips), hosted PostgreSQL/Memgraph 272/272 across 47 files (zero skips), the F1.103 expiry regression 1/1 (zero skips), browser smoke 9/9, PostgreSQL-backed collaboration browser 4/4, CodeQL and candidate evidence consolidation. Both npm audit scopes found zero vulnerabilities. Feature-branch attestation was skipped by repository policy and remains a post-merge exact-main gate.
 
-The gateway-local reauthorizeDocumentSync helper is implemented. It reauthorizes the hub subscription, verifies the same document entry remains active, and invokes the narrower document/session/edit/owner check last. Do not mark the fix accepted until the corrected hosted post-fix test proves active-session delivery and expired-session denial with zero skips.
+The F1.103 PostgreSQL regression establishes an active-session positive control and then expires the actual persisted session row while a reconciliation read is pending. The candidate denies the expired-session replay, returns the generic forbidden document error, and discloses no protected operation/snapshot payload.
+
+PR #412 is ready for human review but remains unmerged. Exact-main CI and signed lockfile/SBOM attestation are post-merge requirements.
 ## Goals
 
 - Revalidate the live hub subscription after each awaited collaboration sync read that will be used for replay/snapshot delivery.
