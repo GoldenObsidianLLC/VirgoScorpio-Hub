@@ -4,8 +4,9 @@
 
 - Parent tracker: [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 - Finding: [#411](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411)
-- Mainline baseline: `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`
-- Current candidate: PR #412, ready for human review, exact validated head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62; not merged. Gateway authorization guard commit f6763804380a616666112f1e8f855af8e4463af8.
+- Pre-merge mainline baseline: `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`
+- Merged mainline commit: `dfda97f5f910d21fcd481654f398613638d5cb7a` (PR #412, final PR head `ba6a55e8bc18fce5645178c4e57dfb446ef4b070`)
+- Merged implementation: PR #412, final PR head `ba6a55e8bc18fce5645178c4e57dfb446ef4b070`, merge commit `dfda97f5f910d21fcd481654f398613638d5cb7a`. Gateway authorization guard commit f6763804380a616666112f1e8f855af8e4463af8; runtime/test head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62.
 - Finding class: authorization lifecycle / time-of-check-to-time-of-use
 - Affected flow: WebSocket document sequence-gap and heartbeat reconciliation, including replay operations and snapshot/reload delivery
 - Adjacent completed increments: F1.100 REST GET sync; F1.101 REST POST append; F1.102 WebSocket operation append
@@ -36,11 +37,11 @@ The previous post-fix candidate head 10bc655511df55de4e63bfd68459d794a7cb2f27 fa
 
 The regression now awaits expiredSessionCheckObserved, resolved by the actual inactive-session authorization callback, before asserting the final session check and denial.
 
-Final candidate head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62 passed exact-head push [#47266356147](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47266356147) and PR [#47266360425](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47266360425). Both passed Node 22/24 (1,184/1,184 each, zero skips), hosted PostgreSQL/Memgraph 272/272 across 47 files (zero skips), the F1.103 expiry regression 1/1 (zero skips), browser smoke 9/9, PostgreSQL-backed collaboration browser 4/4, CodeQL and candidate evidence consolidation. Both npm audit scopes found zero vulnerabilities. Feature-branch attestation was skipped by repository policy and remains a post-merge exact-main gate.
+Final runtime/test head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62 and final PR head ba6a55e8bc18fce5645178c4e57dfb446ef4b070 passed exact-head push #47267468950 and PR-context #47267475131. Both passed Node 22/24 (1,184/1,184 each, zero skips), hosted PostgreSQL/Memgraph 272/272 across 47 files (zero skips), the F1.103 expiry regression 1/1 (zero skips), browser/accessibility 9/9, PostgreSQL-backed collaboration browser 4/4, CodeQL, candidate evidence consolidation and npm audits (zero vulnerabilities). Non-mainline attestation was skipped by repository policy. PR #412 was squash-merged at dfda97f5f910d21fcd481654f398613638d5cb7a. Exact-main workflow [#47269599592](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47269599592) passed 7/7 jobs, including signed Sigstore lockfile/provenance and CycloneDX SBOM attestations plus canonical evidence consolidation (artifact [#15810382434](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47269599592/artifacts/15810382434)).
 
-The F1.103 PostgreSQL regression establishes an active-session positive control and then expires the actual persisted session row while a reconciliation read is pending. The candidate denies the expired-session replay, returns the generic forbidden document error, and discloses no protected operation/snapshot payload.
+The F1.103 PostgreSQL regression establishes an active-session positive control and then expires the actual persisted session row while a reconciliation read is pending. The merged implementation denies expired-session replay, returns the generic forbidden document error, and discloses no protected operation/snapshot payload; the hosted regression passed with zero skips on both the final PR head and merge SHA.
 
-PR #412 is ready for human review but remains unmerged. Exact-main CI and signed lockfile/SBOM attestation are post-merge requirements.
+PR #412 is merged. Exact-main workflow #47269599592 passed 7/7 jobs, including hosted PostgreSQL/Memgraph, the F1.103 regression, signed lockfile/SBOM attestations and canonical evidence consolidation.
 ## Goals
 
 - Revalidate the live hub subscription after each awaited collaboration sync read that will be used for replay/snapshot delivery.
