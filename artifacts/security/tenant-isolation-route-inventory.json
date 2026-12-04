@@ -4,11 +4,11 @@
   "purpose": "Maintainer-prepared route, capability, data-access, and regression-test navigation inventory for independent tenant/site-isolation review issue #14.",
   "status": "MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED",
   "notAnIndependentAssessment": true,
-  "scopeNote": "Mainline and bounded tenant-isolation review — 3 December 2026: GitHub main is c35b014be3ddcc2faa28e5c9f9c7594452e80415 after PRs #400 (F1.98), #402 (F1.99), #404 (F1.100), #406 (F1.101) and #409 (F1.102). Exact-main workflow #47228313694 passed all 7/7 jobs, including signed/verified lockfile provenance and CycloneDX SBOM attestations plus source-bound evidence consolidation. F1.100 transaction-binds REST GET collaboration sync reads; F1.101 transaction-binds REST POST operation writes; F1.102 transaction-binds WebSocket collaboration-operation appends and active-session revocation. F1.102 pre-fix race was reproduced by workflow #47185978473 (targeted 1/1; hosted integration 271/271 across 46 files, zero skips); merged PR #409 source head a289fe1014543ed35f257b226476bc975173a91d is in main at c35b014be3ddcc2faa28e5c9f9c7594452e80415. Exact-head push/PR workflows #47227143605/#47227155295 and exact-main workflow #47228313694 passed; F1.102 revocation 1/1, Node 22/24 1,184/1,184, hosted PG/Memgraph 271/271 with zero skips, browser 9/9, collaboration browser 4/4, CodeQL and evidence consolidation passed. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; tenant review #14 remains OPEN / NOT PERFORMED, platform assessment #25 remains OPEN / NOT PERFORMED, dependency/license review #23 remains PARTIAL, and parent #124 remains OPEN. Curated maintainer navigation is not independent review or exhaustive coverage proof. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; package 0.6.2 remains private/unreleased. No SemVer change, publication, deployment or promotion is authorized.",
+  "scopeNote": "Bounded tenant-isolation review — 4 December 2026: GitHub main is f27163c918e84e7f01c61a8195ca5c5e88bab7b0 after F1.102 runtime PR #409 and docs reconciliation PR #410. PR #409 source head a289fe1014543ed35f257b226476bc975173a91d merged as c35b014be3ddcc2faa28e5c9f9c7594452e80415; PR #410 docs-only source head ec657fb00951ffd2caa27ba8ac247eea6333a7d8 merged as f27163c918e84e7f01c61a8195ca5c5e88bab7b0. F1.100 transaction-binds REST GET collaboration sync reads; F1.101 transaction-binds REST POST operation writes; F1.102 transaction-binds WebSocket operation appends and active-session validation. Exact-main workflow #47236461433 after PR #410 had all producer jobs pass, including signed/verified lockfile and SBOM attestations, but final evidence aggregation failed because GitHub Actions API job metadata was unavailable; exact-main consolidated readiness needs a successful rerun. F1.103 / issue #411 is a separate WebSocket reconciliation/session-expiry finding. Pre-fix hosted PostgreSQL characterization on source SHA 1ad6bbb0d1ccd688a14633be6f66843e15455c0c passed on exact-head PR workflow #47237227447: targeted 1/1 and full live integration 272/272 across 47 files, zero skips; the in-flight reconciliation delivered protected operation data after the actual session expiry. Candidate source fix reauthorizes the live hub subscription and then the narrower document/session/owner grant after the awaited sync read and before replay/snapshot delivery. Post-fix hosted exact-head validation is pending. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; tenant review #14 remains OPEN / NOT PERFORMED, platform assessment #25 remains OPEN / NOT PERFORMED, dependency/license review #23 remains PARTIAL, and parent #124 remains OPEN. Curated maintainer navigation is not independent review or exhaustive coverage proof. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; package 0.6.2 remains private/unreleased. No SemVer change, publication, deployment or production promotion is authorized.",
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 25,
-    "sha256": "520d088fc263ad77fcacde9671e67de17f9c42777b2d1c1f710230c84d988dd1",
+    "sha256": "9e93dccdb464f8e5c99d6f9968418e7fa033b8d2ba0807d647da24a819a75f29",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -38,8 +38,8 @@
     ]
   },
   "testTree": {
-    "fileCount": 72,
-    "sha256": "f0bd56deac3ed13112b932d60e87161690d45a51954bdc83deab4a8adcbfae20",
+    "fileCount": 73,
+    "sha256": "75c4b54b137238cbb7374d9fc8f5b6030d9e5d638e5d9866006f5bec93976186",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -97,6 +97,7 @@
       "test/integration/tenant-public-catalog-isolation.integration.test.js",
       "test/integration/tenant-public-query-loop-isolation.integration.test.js",
       "test/integration/tenant-websocket-collaboration-operation-authorization.integration.test.js",
+      "test/integration/tenant-websocket-reconcile-session-expiry.integration.test.js",
       "test/library-routes.test.js",
       "test/library-variant-route-version.test.js",
       "test/mega-menu-audit-atomicity.test.js",
@@ -121,7 +122,7 @@
     "nonHttpFamilyCount": 4,
     "declaredRoutePatternCount": 80,
     "sourceFileCount": 25,
-    "testFileCount": 72
+    "testFileCount": 73
   },
   "commonControls": [
     {
@@ -854,7 +855,7 @@
         "/api/v1/pages/{pageId}/collaboration/sync"
       ],
       "authentication": "Authenticated, active session.",
-      "siteContext": "REST GET sync, REST POST operation append and WebSocket document.operation writes revalidate content:edit or content:edit:own inside a site-first PostgreSQL transaction. Each protected page read/lock and complete durable append share the transaction queryable. WebSocket subscription reauthorization and invalidation remain fast preflight controls; transaction-time scope is definitive for the append. Existing pool-backed store transactions remain the default for callers that omit a queryable.",
+      "siteContext": "REST GET sync, REST POST operation append and WebSocket document.operation writes revalidate content:edit or content:edit:own inside a site-first PostgreSQL transaction. Each protected page read/lock and complete durable append share the transaction queryable. WebSocket subscription reauthorization and invalidation remain fast preflight controls; transaction-time scope is definitive for the append. Existing pool-backed store transactions remain the default for callers that omit a queryable. F1.103 candidate: WebSocket reconciliation revalidates the live hub subscription and narrower document/session/owner grant after the awaited replay/snapshot read and before delivery; hosted post-fix proof is pending.",
       "capabilities": [
         "content:edit",
         "content:edit:own"
@@ -990,20 +991,33 @@
             {
               "anchor": "async function submitDocumentOperation(command)",
               "lines": [
-                413
+                455
               ]
             },
             {
               "anchor": "applyDocumentOperation({",
               "lines": [
-                441
+                483
               ]
             },
             {
               "anchor": "await hub.reauthorize(entry.subscription)",
               "lines": [
-                433,
-                651
+                264,
+                475,
+                693
+              ]
+            },
+            {
+              "anchor": "async function reauthorizeDocumentSync(contentId, entry)",
+              "lines": [
+                262
+              ]
+            },
+            {
+              "anchor": "async function reconcileDocument(contentId, entry)",
+              "lines": [
+                298
               ]
             }
           ]
@@ -1016,11 +1030,12 @@
         "test/integration/tenant-collaboration-sync-read-authorization.integration.test.js",
         "test/integration/tenant-collaboration-operation-write-authorization.integration.test.js",
         "test/collaboration.test.js",
-        "test/integration/tenant-websocket-collaboration-operation-authorization.integration.test.js"
+        "test/integration/tenant-websocket-collaboration-operation-authorization.integration.test.js",
+        "test/integration/tenant-websocket-reconcile-session-expiry.integration.test.js"
       ],
       "coverage": {
-        "level": "targeted-two-site-unit-and-f1-100-get-plus-f1-101-rest-post-plus-f1-102-websocket-post-hosted-revocation",
-        "limits": "F1.100 adds a deterministic PostgreSQL content:edit revocation barrier for GET collaboration sync, positive site-wide and content:edit:own controls, owner/foreign-owner enforcement, and proof that protected reads share the transaction queryable. F1.101 separately binds REST POST collaboration-operation append to transaction-time capability revalidation and a locked page read; its hosted regression covers site-wide and own-content positive controls, foreign-owner denial, duplicate idempotency, same-queryable page lock/append and post-commit publication. F1.102 separately reproduces a stale asynchronous WebSocket document reauthorization result after role capability revocation/invalidation, then transaction-binds active-session row locking, definitive edit-scope revalidation, locked page ownership/status and the durable WebSocket append. Post-fix hosted regression verifies denial without durable or publication effects, site-wide and own-content positive controls, foreign-owner denial, duplicate idempotency and shared queryable. WebSocket reconnect/replay, session revocation and cross-instance membership invalidation remain separate review concerns."
+        "level": "targeted-two-site-unit-and-f1-100-f1-101-f1-102-hosted-revocation-plus-f1-103-session-expiry-pre-fix-reproduced-postfix-validation-pending",
+        "limits": "F1.100 adds a deterministic PostgreSQL content:edit revocation barrier for GET collaboration sync, positive site-wide and content:edit:own controls, owner/foreign-owner enforcement, and proof that protected reads share the transaction queryable. F1.101 separately binds REST POST collaboration-operation append to transaction-time capability revalidation and a locked page read; its hosted regression covers site-wide and own-content positive controls, foreign-owner denial, duplicate idempotency, same-queryable page lock/append and post-commit publication. F1.102 separately reproduces a stale asynchronous WebSocket document reauthorization result after role capability revocation/invalidation, then transaction-binds active-session row locking, definitive edit-scope revalidation, locked page ownership/status and the durable WebSocket append. Post-fix hosted regression verifies denial without durable or publication effects, site-wide and own-content positive controls, foreign-owner denial, duplicate idempotency and shared queryable. WebSocket reconnect/replay, session revocation and cross-instance membership invalidation remain separate review concerns. F1.103 pre-fix PostgreSQL characterization on exact-head PR workflow #47237227447 reproduced protected operation replay after actual auth_sessions expiry while reconciliation was paused; hosted integration passed 272/272 across 47 files, zero skips. Candidate post-fix reauthorizes the live hub subscription and narrower document/session/owner grant after getCollaborationSync and before delivery; exact-head post-fix PostgreSQL regression remains pending."
       },
       "methods": [
         "GET",
@@ -2209,6 +2224,17 @@
               ]
             }
           ]
+        },
+        {
+          "file": "packages/realtime/src/websocket-gateway.js",
+          "anchors": [
+            {
+              "anchor": "async function reconcileDocument(contentId, entry)",
+              "lines": [
+                298
+              ]
+            }
+          ]
         }
       ],
       "tests": [
@@ -2216,11 +2242,12 @@
         "test/realtime-websocket.test.js",
         "test/redis-realtime.test.js",
         "test/integration/redis-presence.integration.test.js",
-        "test/e2e/collaboration-postgres-multinode.spec.js"
+        "test/e2e/collaboration-postgres-multinode.spec.js",
+        "test/integration/tenant-websocket-reconcile-session-expiry.integration.test.js"
       ],
       "coverage": {
         "level": "targeted-tenant-selector-and-cross-node-redis-pubsub-resubscription-hosted-validated",
-        "limits": "Realtime tenant-isolation tests exercise conflicting header/query selectors for presence, SSE and WebSocket upgrades plus heartbeat body mismatch. Tests assert rejected upgrades create no subscriptions and rejected heartbeat mismatch leaves the existing presence lease unchanged. F1.26 merged in PR #131 at main 0748f56e01421d13121ec08f7bc036579e5406835. Exact PR-head #580/#581 and exact-main #582 all executed the real Redis 7.4 stop/restore scenario: both API bridges re-subscribed, a newly published site-scoped authorization invalidation reached the remote API node exactly once, only the revoked Site A socket closed before the test-only heartbeat, and Site B remained usable. Each hosted live DB/graph suite passed 92/92 with zero failures/skips; collaboration Playwright passed 4/4. The test proves a new event after reconnection, not replay/durable delivery of messages missed during outage. PostgreSQL remains authoritative and command/heartbeat reauthorization fallbacks remain required. PR #131 has no formal review submission; evidence is maintainer/automation only. Production Redis ACL/failover, independent deployment review and production distributed quota assessment remain open."
+        "limits": "Realtime tenant-isolation tests exercise conflicting header/query selectors for presence, SSE and WebSocket upgrades plus heartbeat body mismatch. Tests assert rejected upgrades create no subscriptions and rejected heartbeat mismatch leaves the existing presence lease unchanged. F1.26 merged in PR #131 at main 0748f56e01421d13121ec08f7bc036579e5406835. Exact PR-head #580/#581 and exact-main #582 all executed the real Redis 7.4 stop/restore scenario: both API bridges re-subscribed, a newly published site-scoped authorization invalidation reached the remote API node exactly once, only the revoked Site A socket closed before the test-only heartbeat, and Site B remained usable. Each hosted live DB/graph suite passed 92/92 with zero failures/skips; collaboration Playwright passed 4/4. The test proves a new event after reconnection, not replay/durable delivery of messages missed during outage. PostgreSQL remains authoritative and command/heartbeat reauthorization fallbacks remain required. PR #131 has no formal review submission; evidence is maintainer/automation only. Production Redis ACL/failover, independent deployment review and production distributed quota assessment remain open. F1.103 separately characterizes natural auth-session expiry during WebSocket collaboration reconciliation. The hosted pre-fix PostgreSQL barrier reproduced replay after session expiry on #47237227447; post-fix delivery revalidation is awaiting exact-head hosted validation."
       },
       "methods": [
         "GET",

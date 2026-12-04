@@ -82,7 +82,7 @@ function nextMessage(socket, timeoutMs = 5_000) {
   });
 }
 
-test('F1.103 characterization: WebSocket reconciliation can deliver page operations after session expiry', {
+test('F1.103 regression: WebSocket reconciliation denies replay after session expiry', {
   skip: !enabled
 }, async t => {
   const pool = createPostgresPool({
@@ -236,12 +236,45 @@ test('F1.103 characterization: WebSocket reconciliation can deliver page operati
   assert.equal((await nextMessage(socket)).type, 'document.joined');
   assert.equal(syncCalls, 1, 'join performs its initial canonical sync');
 
+  // Positive control: an active session receives the next committed operation
+  // through the live document subscription before any natural expiry occurs.
+  const activeTitle = 'F1.103 active-session control ' + randomUUID();
+  const activeOperation = {
+    schemaVersion: 1,
+    opId: randomUUID(),
+    clientId: 'f1-103-active-session-control',
+    baseSequence: 0,
+    type: 'document.set_title',
+    payload: { title: activeTitle }
+  };
+  const activeAppend = await nativeStore.applyCollaborationOperation({
+    siteId,
+    contentId: draft.id,
+    actorId: userId,
+    operation: activeOperation
+  });
+  assert.equal(activeAppend.sequence, 1);
+  await server.virgoScorpioHub.realtimeHub.publish({
+    siteId,
+    topic: 'document:' + draft.id,
+    payload: {
+      kind: 'document.operation',
+      sequence: 1,
+      originConnectionId: null,
+      operation: activeOperation
+    }
+  });
+  const activeDelivery = await withTimeout(nextMessage(socket), 'the active-session operation control');
+  assert.equal(activeDelivery.type, 'document.operation');
+  assert.equal(activeDelivery.sequence, 1);
+  assert.equal(activeDelivery.operation.payload.title, activeTitle);
+
   const secretTitle = 'F1.103 post-expiry confidential collaboration content ' + randomUUID();
   const operation = {
     schemaVersion: 1,
     opId: randomUUID(),
     clientId: 'f1-103-expiry-characterization',
-    baseSequence: 0,
+    baseSequence: 1,
     type: 'document.set_title',
     payload: { title: secretTitle }
   };
@@ -251,22 +284,22 @@ test('F1.103 characterization: WebSocket reconciliation can deliver page operati
     actorId: userId,
     operation
   });
-  assert.equal(append.sequence, 1);
+  assert.equal(append.sequence, 2);
 
-  // The published sequence deliberately leaves a gap. The document pump
-  // starts a PostgreSQL replay query, which is paused after the event has
-  // already passed subscription reauthorization while the session is active.
+  // Sequence 4 deliberately leaves a gap after the socket's sequence 1.
+  // The database sync must replay sequence 2, and we pause that actual query
+  // after the incoming event already passed hub subscription authorization.
   await server.virgoScorpioHub.realtimeHub.publish({
     siteId,
     topic: 'document:' + draft.id,
     payload: {
       kind: 'document.operation',
-      sequence: 3,
+      sequence: 4,
       originConnectionId: null,
       operation: {
         ...operation,
         opId: randomUUID(),
-        baseSequence: 2,
+        baseSequence: 3,
         payload: { title: 'Sequence-gap trigger' }
       }
     }
