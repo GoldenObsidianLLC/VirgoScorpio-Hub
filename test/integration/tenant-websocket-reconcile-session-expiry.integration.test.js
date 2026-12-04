@@ -131,9 +131,11 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
 
   const identity = createIdentityService({ pool, env });
   const sessionAuthorizationChecks = [];
+  const expiredSessionCheckObserved = deferred();
   const checkSessionActive = async ({ userId, sessionId }) => {
     const active = await identity.isSessionActive({ userId, sessionId });
     sessionAuthorizationChecks.push({ userId, sessionId, active });
+    if (!active) expiredSessionCheckObserved.resolve({ userId, sessionId });
     return active;
   };
   const realtimeHub = createRealtimeHub({
@@ -365,7 +367,14 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
   releaseSync();
   releaseSync = null;
 
-  // Verify the gateway makes a fresh session decision after the read. The
+  // The store promise resolving only schedules the async reconciliation
+  // continuation. Wait for the authorization callback itself before inspecting
+  // the observed checks; otherwise the assertion can race that microtask.
+  await withTimeout(
+    expiredSessionCheckObserved.promise,
+    'post-read authorization to observe the expired session'
+  );
+  // Verify the gateway made a fresh session decision after the read. The
   // direct isSessionActive assertion above does not authorize the socket.
   const postReadChecks = sessionAuthorizationChecks.slice(checksBeforeResume);
   assert.ok(

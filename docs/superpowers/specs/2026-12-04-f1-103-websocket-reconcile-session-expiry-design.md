@@ -5,7 +5,7 @@
 - Parent tracker: [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 - Finding: [#411](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411)
 - Mainline baseline: `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`
-- Current candidate: [draft PR #412](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/412), issue #411. The first post-fix exact-head PostgreSQL regression failed on source SHA 26b220a67d5e301286784407d0a9e2a811f36afe (workflow #47245100193): replay was delivered instead of the generic denial. Candidate implementation is not validated.
+- Current candidate: draft PR #412, issue #411. Gateway guard commit f6763804380a616666112f1e8f855af8e4463af8; latest pushed candidate head 10bc655511df55de4e63bfd68459d794a7cb2f27. A corrected post-fix test synchronization change is in the working tree and needs exact-head hosted rerun.
 - Finding class: authorization lifecycle / time-of-check-to-time-of-use
 - Affected flow: WebSocket document sequence-gap and heartbeat reconciliation, including replay operations and snapshot/reload delivery
 - Adjacent completed increments: F1.100 REST GET sync; F1.101 REST POST append; F1.102 WebSocket operation append
@@ -18,19 +18,27 @@ The later `reconcileDocument` path had a different authorization boundary. It aw
 
 The hub reauthorization path checks cached expiry and the live subscription authorization callback. The API document callback checks page type/site/draft, the active database session, and the effective edit capability including owner-only semantics. Explicit logout/session revocation invalidates subscriptions, but a natural `auth_sessions.expires_at` transition does not trigger the same explicit invalidation. An in-flight replay read could therefore complete after the session expired and before the next heartbeat.
 
-### Hosted pre-fix evidence
+### Withdrawn characterization attempts
 
-Pre-fix source SHA: `1ad6bbb0d1ccd688a14633be6f66843e15455c0c`  
-Exact-head PR-context workflow: [#47237227447](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47237227447)
+The original test at head 1ad6bbb0d1ccd688a14633be6f66843e15455c0c (workflow #47237227447) passed an absent login.sessionId to the expiry UPDATE. That did not expire the WebSocket authenticated session; the subsequent isSessionActive=false result was for a missing ID. It is withdrawn as pre-fix security evidence.
 
-The test creates a real PostgreSQL site, role, user, session and draft; joins the document over an authenticated WebSocket; commits a collaboration operation; starts a sequence-gap reconciliation and pauses the sync read; expires the actual session row in PostgreSQL; then releases the read. The pre-fix test observed the protected operation being delivered after session expiry.
+A later corrected fixture proxied the frozen identity-service object and failed the WebSocket upgrade due JavaScript Proxy invariants (workflow #47253903326). That HTTP 500 is also withdrawn as security evidence.
 
-The target case passed 1/1 with zero skips; the complete hosted live integration producer passed 272/272 across 47 serialized files with zero skips. The exact-head PR-context workflow passed all seven jobs, including Node 22/24, dependency audits, browser/accessibility, CodeQL and evidence aggregation. The separate push-context aggregator failed due incomplete GitHub Actions API metadata, while its producer checks, including hosted integration, passed.
+### Corrected pre-fix characterization — reproduced
+
+The accepted fixture runs on clean mainline branch head 6c24131b57ac0007fe5ac4e7d512ed6073038beb in workflow #47255316197. It uses the real identity service, resolves the actual persisted session ID through identity.authenticate(login.token), asserts UPDATE auth_sessions ... RETURNING changes exactly one row, and verifies that same session is inactive before releasing the paused sync query.
+
+The targeted PostgreSQL pre-fix test passed 1/1 with zero skips and the live integration producer passed 272/272 across 47 serialized files, zero skips. It observed protected replay after natural session expiry on the unmodified mainline gateway. The overall push workflow failed separately because the generated tenant inventory was stale in Node 22/24 unit jobs; this does not invalidate the passing isolated PostgreSQL characterization.
+
+### Post-fix candidate test status
+
+The gateway guard was added in commit f6763804380a616666112f1e8f855af8e4463af8. The first corrected-fixture post-fix run on candidate head 10bc655511df55de4e63bfd68459d794a7cb2f27 (workflow #47255431916) failed an instrumentation assertion with checks=[]. The test read the log immediately after resolving the deferred store read, before the asynchronous reauthorization callback ran. It aborted before checking the expected denial/no-payload behavior; this is not evidence of a leaked payload or an ineffective gateway guard.
+
+The test has now been corrected locally to await an expiredSessionCheckObserved deferred resolved by the actual inactive-session authorization callback, then assert the post-read check and generic denial. Focused local WebSocket tests pass; exact-head hosted post-fix PostgreSQL execution remains pending.
 
 ## Candidate implementation status
 
-The gateway-local reauthorizeDocumentSync helper is implemented, but the first hosted post-fix regression still received a document.sync.operation frame after natural session expiry. A test-only identity proxy now records whether the post-read isSessionActive call occurs and its boolean result. The implementation is not accepted until a fresh hosted PostgreSQL run proves the final authorization decision observes the expired session and suppresses all replay/snapshot content.
-
+The gateway-local reauthorizeDocumentSync helper is implemented. It reauthorizes the hub subscription, verifies the same document entry remains active, and invokes the narrower document/session/edit/owner check last. Do not mark the fix accepted until the corrected hosted post-fix test proves active-session delivery and expired-session denial with zero skips.
 ## Goals
 
 - Revalidate the live hub subscription after each awaited collaboration sync read that will be used for replay/snapshot delivery.
