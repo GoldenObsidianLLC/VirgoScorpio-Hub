@@ -286,12 +286,21 @@ test('F1.103 characterization: WebSocket reconciliation can deliver page operati
   releaseSync();
   releaseSync = null;
 
-  // Pre-fix behavior: reconcileDocument checks only that the connection and
-  // document entry still exist after getCollaborationSync. It does not
-  // reauthorize the subscription/session after this awaited read.
-  const leaked = await withTimeout(nextMessage(socket), 'the replayed document operation after session expiry');
-  assert.equal(leaked.type, 'document.sync.operation');
-  assert.equal(leaked.sequence, 1);
-  assert.equal(leaked.operation.payload.title, secretTitle);
-  assert.equal(socket.readyState, WebSocket.OPEN, 'the heartbeat has not yet run to close the expired session');
+  // Reconciliation must revalidate the live session after its awaited
+  // PostgreSQL read, then deny before sending any protected replay data.
+  const denied = await withTimeout(nextMessage(socket), 'the generic denial after session expiry');
+  assert.equal(denied.type, 'document.error');
+  assert.equal(denied.contentId, draft.id);
+  assert.equal(denied.code, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN');
+  assert.equal(socket.readyState, WebSocket.OPEN, 'the denial is scoped to the expired document subscription');
+  await assert.rejects(
+    nextMessage(socket, 250),
+    /Timed out waiting for WebSocket message/,
+    'no replay operation or snapshot is delivered after the generic denial'
+  );
+  assert.equal(
+    socket.messages.some(message => message.toString().includes(secretTitle)),
+    false,
+    'the confidential replay payload is never queued for delivery'
+  );
 });
