@@ -4,24 +4,24 @@
 
 - Parent tracker: [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 - Canonical finding: [#408](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/408)
-- Mainline baseline: \x60cf6398fc49534db155cc19a22fa1419c58f4b321\x60 (F1.98–F1.101 merged)
+- Mainline baseline: c35b014be3ddcc2faa28e5c9f9c7594452e80415 (F1.98–F1.102 merged; PR #409 source head a289fe1014543ed35f257b226476bc975173a91d)
 - Finding class: authorization/write TOCTOU
-- Affected message: authenticated WebSocket \x60document.operation\x60
+- Affected message: authenticated WebSocket `document.operation`
 - Adjacent routes already protected: REST GET collaboration sync (F1.100 / PR #404); REST POST operation append (F1.101 / PR #406)
 
 ## Context and reproduced failure
 
-The WebSocket gateway performed an early document authorization check and awaited \x60hub.reauthorize(entry.subscription)\x60, then submitted the append. Hub authorization invalidation can close active subscriptions when a role capability changes, but it cannot retract an already-running asynchronous call whose successful authorization result has already been returned.
+The WebSocket gateway performed an early document authorization check and awaited `hub.reauthorize(entry.subscription)`, then submitted the append. Hub authorization invalidation can close active subscriptions when a role capability changes, but it cannot retract an already-running asynchronous call whose successful authorization result has already been returned.
 
-The hosted pre-fix PostgreSQL characterization paused immediately after successful document-subscription reauthorization, committed a real role capability revocation, invalidated the principal/site subscriptions, then released the handler. The old handler continued and committed the collaboration operation and publication after \x60content:edit\x60 had been revoked.
+The hosted pre-fix PostgreSQL characterization paused immediately after successful document-subscription reauthorization, committed a real role capability revocation, invalidated the principal/site subscriptions, then released the handler. The old handler continued and committed the collaboration operation and publication after `content:edit` had been revoked.
 
-Pre-fix evidence: commit \x60866dd5f503679fd6144f91bd95c2c18dbc9933d6\x60, [workflow #47185978473](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47185978473), targeted race 1/1 and full hosted integration 271/271 across 46 files, zero skips.
+Pre-fix evidence: commit `866dd5f503679fd6144f91bd95c2c18dbc9933d6`, [workflow #47185978473](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47185978473), targeted race 1/1 and full hosted integration 271/271 across 46 files, zero skips.
 
 ## Goals
 
 - Make current edit capability and active-session validation definitive inside the durable WebSocket append transaction.
 - Reuse F1.100/F1.101 site-first authorization and shared transaction lifecycle patterns.
-- Preserve site-wide \x60content:edit\x60 and creator-only \x60content:edit:own\x60 semantics.
+- Preserve site-wide `content:edit` and creator-only `content:edit:own` semantics.
 - Bind page row lock, session revocation lock and the existing operation append to one transaction/queryable.
 - Commit before publisher fanout or the WebSocket operation acknowledgement.
 - Preserve current WebSocket message shapes, error code namespace, sequence/reload behavior, idempotency and reconnect protocol.
@@ -41,11 +41,11 @@ Pre-fix evidence: commit \x60866dd5f503679fd6144f91bd95c2c18dbc9933d6\x60, [work
 
 1. The current authenticated user/session identity is bound to the WebSocket connection.
 2. Fast preflight and hub subscription reauthorization remain defense-in-depth, but neither is authoritative for an append that has not yet committed.
-3. For native PostgreSQL writes, reuse \x60getContentEditScopeInTransaction\x60 and its site-first lock ordering. The effective role set must still grant \x60content:edit\x60 or \x60content:edit:own\x60.
-4. Revalidate the active \x60auth_sessions\x60 row inside the transaction using a caller-owned queryable. A shared row lock is held through the append commit so logout/revocation serializes against the protected mutation.
+3. For native PostgreSQL writes, reuse `getContentEditScopeInTransaction` and its site-first lock ordering. The effective role set must still grant `content:edit` or `content:edit:own`.
+4. Revalidate the active `auth_sessions` row inside the transaction using a caller-owned queryable. A shared row lock is held through the append commit so logout/revocation serializes against the protected mutation.
 5. Lock and reread the page within that same transaction. Require a live page record in draft state, matching the selected site.
 6. If scope is own-only, require that the locked page's creator matches the authenticated actor.
-7. Pass the exact same queryable to \x60store.getById\x60, active-session validation and \x60store.applyCollaborationOperation\x60; do not open a nested pool transaction.
+7. Pass the exact same queryable to `store.getById`, active-session validation and `store.applyCollaborationOperation`; do not open a nested pool transaction.
 8. The store continues to own a transaction only when the optional queryable is omitted. Caller-owned clients are never committed, rolled back or released by the store.
 9. The transaction commits before the API callback returns to the WebSocket gateway. The gateway may then publish/fan out and send its acknowledgement.
 10. If transaction-time authorization denies, the gateway closes the document subscription, sends the generic existing forbidden frame, and produces no append/publisher/document side effects.
@@ -55,25 +55,25 @@ Pre-fix evidence: commit \x60866dd5f503679fd6144f91bd95c2c18dbc9933d6\x60, [work
 
 ### API-owned append callback
 
-The API injects an optional \x60applyDocumentOperation\x60 callback into \x60createWebSocketGateway\x60. It performs the definitive server-side policy rather than letting the transport layer own tenant authorization rules.
+The API injects an optional `applyDocumentOperation` callback into `createWebSocketGateway`. It performs the definitive server-side policy rather than letting the transport layer own tenant authorization rules.
 
 For a native store with transaction-queryable support, the callback:
 
-1. Begins a short transaction with shared \x60withTransaction(localPool, ...)\x60.
-2. Calls \x60getContentEditScopeInTransaction\x60 with the transaction queryable.
-3. Calls \x60identity.isSessionActive({ userId, sessionId }, queryable)\x60; the PostgreSQL session query locks the active session row with \x60FOR SHARE OF s\x60.
-4. Locks the page via \x60store.getById({ siteId, id: contentId, queryable, forUpdate: true })\x60.
+1. Begins a short transaction with shared `withTransaction(localPool, ...)`.
+2. Calls `getContentEditScopeInTransaction` with the transaction queryable.
+3. Calls `identity.isSessionActive({ userId, sessionId }, queryable)`; the PostgreSQL session query locks the active session row with `FOR SHARE OF s`.
+4. Locks the page via `store.getById({ siteId, id: contentId, queryable, forUpdate: true })`.
 5. Validates site, page type, draft state and creator when scope is own-only.
-6. Invokes \x60store.applyCollaborationOperation({ siteId, contentId, actorId, operation, queryable })\x60.
-7. Returns only after \x60withTransaction\x60 commits.
+6. Invokes `store.applyCollaborationOperation({ siteId, contentId, actorId, operation, queryable })`.
+7. Returns only after `withTransaction` commits.
 
 ### Session service
 
-\x60isSessionActive(input, queryable = pool)\x60 continues to work with its pool default. When a transaction queryable is supplied, it reads through that client and holds a shared lock on the active session row. This makes the session check part of the same protected append boundary rather than a second preflight-only read.
+`isSessionActive(input, queryable = pool)` continues to work with its pool default. When a transaction queryable is supplied, it reads through that client and holds a shared lock on the active session row. This makes the session check part of the same protected append boundary rather than a second preflight-only read.
 
 ### WebSocket gateway
 
-The gateway validates the optional callback contract. It retains the existing initial document authorization and hub reauthorization checks. When the callback is provided, it delegates the durable append to the API-owned transactional policy callback. Authorization denial closes the relevant document subscription and returns the established \x60ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN\x60 frame. The gateway retains its direct store fallback for external/standalone non-production callers that do not inject the callback.
+The gateway validates the optional callback contract. It retains the existing initial document authorization and hub reauthorization checks. When the callback is provided, it delegates the durable append to the API-owned transactional policy callback. Authorization denial closes the relevant document subscription and returns the established `ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN` frame. The gateway retains its direct store fallback for external/standalone non-production callers that do not inject the callback.
 
 The gateway's existing after-return publisher sequence is important: the callback does not return until commit has completed, so publication and acknowledgement remain outside the transaction.
 
@@ -89,7 +89,7 @@ The gateway's existing after-return publisher sequence is important: the callbac
 
 ## Verification design
 
-- Pre-fix hosted race: already reproduced; a stale write committed after \x60content:edit\x60 revocation.
+- Pre-fix hosted race: already reproduced; a stale write committed after `content:edit` revocation.
 - Post-fix hosted race: same paused reauthorization and real PostgreSQL revocation; WebSocket receives forbidden and the append/publisher/durable-state counters stay unchanged.
 - Positive site-wide edit, positive owner-only edit, foreign-owner denial, duplicate idempotency and publisher-after-commit controls.
 - Assert active-session query, page lock and append share the exact same caller-owned queryable.

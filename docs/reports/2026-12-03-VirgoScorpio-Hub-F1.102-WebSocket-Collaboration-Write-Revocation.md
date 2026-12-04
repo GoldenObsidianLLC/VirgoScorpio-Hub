@@ -1,10 +1,10 @@
 # F1.102 — WebSocket Collaboration Write Authorization Revocation
 
-**Status:** PR #409 exact-head push and PR-context CI passed; ready for squash merge after final GitHub status/ruleset verification
+**Status:** merged to protected main by squash PR #409; post-merge exact-main CI and signed supply-chain attestation passed
 **Date:** 3 December 2026 (America/Chicago)
 **Parent:** [#124 — tenant-isolation security review](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 **Finding:** [#408 — bind WebSocket collaboration writes to current edit authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/408)
-**Base:** `main` at `cf6398fc49534db155cc19a22fa1419c58f4b321`
+**Pre-merge base:** cf6398fc49534db155cc19a22fa1419c58f4b321 (F1.98–F1.101 merged)
 
 ## Executive summary
 
@@ -77,7 +77,7 @@ The source-anchored tenant inventory was regenerated after the runtime changes. 
 
 README, ROADMAP and IMPLEMENTATION-ROADMAP current sections, this report, the F1.102 design and implementation plan are synchronized. Final documentation checks: seven current Markdown files, 139 relative links resolved, zero missing targets; `git diff --check` and inventory freshness passed.
 
-## Exact-head hosted validation and PR gate
+## Exact-head hosted validation and post-merge mainline evidence
 
 Final source head `0036de2283cc34aa3aa46358fb2c31c7de8098d3` passed [push workflow #47225675035](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47225675035) and [PR workflow #47225683920](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47225683920). Both runs completed all required jobs successfully; the non-mainline dependency/SBOM attestation job was skipped by repository policy and remains a post-merge exact-main requirement.
 
@@ -91,7 +91,11 @@ Final source head `0036de2283cc34aa3aa46358fb2c31c7de8098d3` passed [push workfl
 
 The initial post-fix runs #47205679533/#47205692391 failed because the generated tenant inventory was stale and the regression expected a denial frame after realtime subscription invalidation had already closed the socket. The catalog/map were regenerated. The revised post-fix regression keeps the in-flight socket open so the definitive transaction-time authorization boundary is exercised directly; final exact-head hosted CI above confirms this corrected test passes.
 
-PR #409 is open against `main`, marked ready for review and has no unresolved review threads. The repository ruleset requires zero approving reviews and the required CI checks are green. Merge only the validated head `0036de2283cc34aa3aa46358fb2c31c7de8098d3`; after merge, rerun exact-main CI, signed dependency/SBOM attestation and canonical release-readiness evidence.
+PR #409 merged by squash on 3 December 2026 at 23:32:41 UTC / 17:32:41 America/Chicago. Final PR source head a289fe1014543ed35f257b226476bc975173a91d was merged as c35b014be3ddcc2faa28e5c9f9c7594452e80415; issue #408 closed automatically. The PR had no unresolved review threads; recorded review state was COMMENTED (no APPROVED review). The repository ruleset did not require an approving review; required CI checks passed.
+
+Post-merge exact-main workflow [#47228313694](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47228313694) completed all **7/7 jobs successfully** on c35b014be3ddcc2faa28e5c9f9c7594452e80415: Node 22/24 each 1,184/1,184 with zero skips; hosted PostgreSQL/Memgraph 271/271 across 46 serialized files with zero skips; browser editor/accessibility smoke 9/9; collaboration browser qualification 4/4; CodeQL passed; Sigstore lockfile/provenance and CycloneDX SBOM attestations were signed and verified; candidate evidence consolidation passed. Both npm audit scopes reported zero vulnerabilities.
+
+The exact-main workflow is the authoritative post-merge supply-chain evidence; candidate-branch attestation was skipped by repository policy. The post-merge open-PR search returned zero open pull requests.
 
 ## Explicit scope and assurance limits
 
