@@ -259,6 +259,42 @@ function createWebSocketGateway({
             return recoveredOperations;
           }
 
+          async function reauthorizeDocumentSync(contentId, entry) {
+            if (cleaned || documentSubscriptions.get(contentId) !== entry) return false;
+            if (!(await hub.reauthorize(entry.subscription))) {
+              await closeDocumentSubscription(contentId);
+              if (!cleaned) {
+                send({
+                  type: 'document.error',
+                  contentId,
+                  code: 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN'
+                });
+              }
+              return false;
+            }
+            if (cleaned || documentSubscriptions.get(contentId) !== entry) return false;
+            // Hub reauthorization can await; make the narrower document grant,
+            // including the active-session and owner checks, the final decision
+            // immediately before replay or snapshot delivery.
+            if (authorizeDocument && !(await authorizeDocument({
+              principal,
+              sessionId,
+              siteId,
+              contentId
+            }))) {
+              await closeDocumentSubscription(contentId);
+              if (!cleaned) {
+                send({
+                  type: 'document.error',
+                  contentId,
+                  code: 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN'
+                });
+              }
+              return false;
+            }
+            return !cleaned && documentSubscriptions.get(contentId) === entry;
+          }
+
           async function reconcileDocument(contentId, entry) {
             if (entry.reconcilePromise) return entry.reconcilePromise;
             const pending = (async () => {
@@ -270,6 +306,12 @@ function createWebSocketGateway({
                   afterSequence: entry.lastSequence
                 });
                 if (cleaned || documentSubscriptions.get(contentId) !== entry) {
+                  return { recoveredOperations: 0, reloadRequired: false, stale: true };
+                }
+                // The canonical read is awaited; the session or document grant
+                // may have changed while PostgreSQL was returning replay/snapshot
+                // data. Revalidate the live subscription before disclosing it.
+                if (!(await reauthorizeDocumentSync(contentId, entry))) {
                   return { recoveredOperations: 0, reloadRequired: false, stale: true };
                 }
                 const recoveredOperations = await deliverDocumentSync(contentId, entry, sync);

@@ -280,7 +280,9 @@ test(
         assert.equal(ordersOutcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
         assert.equal(Object.hasOwn(ordersOutcome.payload, 'orders'), false, 'the denied response must not contain an order collection');
         const deniedPayload = JSON.stringify(ordersOutcome.payload);
-        for (const marker of [orderB.id, orderB.email, String(orderB.total_minor)]) {
+        // A bare numeric amount can occur by chance inside an unrelated random request ID.
+        // The denied collection must be absent, and its unique order ID/email must not leak.
+        for (const marker of [orderB.id, orderB.email]) {
           assert.equal(deniedPayload.includes(marker), false, 'the denied response must not disclose order/customer marker: ' + marker);
         }
         const revokedCapabilities = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
