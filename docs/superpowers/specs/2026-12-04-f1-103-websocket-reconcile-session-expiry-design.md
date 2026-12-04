@@ -5,6 +5,7 @@
 - Parent tracker: [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 - Finding: [#411](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411)
 - Mainline baseline: `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`
+- Current candidate: [draft PR #412](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/412), issue #411. The first post-fix exact-head PostgreSQL regression failed on source SHA 26b220a67d5e301286784407d0a9e2a811f36afe (workflow #47245100193): replay was delivered instead of the generic denial. Candidate implementation is not validated.
 - Finding class: authorization lifecycle / time-of-check-to-time-of-use
 - Affected flow: WebSocket document sequence-gap and heartbeat reconciliation, including replay operations and snapshot/reload delivery
 - Adjacent completed increments: F1.100 REST GET sync; F1.101 REST POST append; F1.102 WebSocket operation append
@@ -25,6 +26,10 @@ Exact-head PR-context workflow: [#47237227447](https://github.com/GoldenObsidian
 The test creates a real PostgreSQL site, role, user, session and draft; joins the document over an authenticated WebSocket; commits a collaboration operation; starts a sequence-gap reconciliation and pauses the sync read; expires the actual session row in PostgreSQL; then releases the read. The pre-fix test observed the protected operation being delivered after session expiry.
 
 The target case passed 1/1 with zero skips; the complete hosted live integration producer passed 272/272 across 47 serialized files with zero skips. The exact-head PR-context workflow passed all seven jobs, including Node 22/24, dependency audits, browser/accessibility, CodeQL and evidence aggregation. The separate push-context aggregator failed due incomplete GitHub Actions API metadata, while its producer checks, including hosted integration, passed.
+
+## Candidate implementation status
+
+The gateway-local reauthorizeDocumentSync helper is implemented, but the first hosted post-fix regression still received a document.sync.operation frame after natural session expiry. A test-only identity proxy now records whether the post-read isSessionActive call occurs and its boolean result. The implementation is not accepted until a fresh hosted PostgreSQL run proves the final authorization decision observes the expired session and suppresses all replay/snapshot content.
 
 ## Goals
 

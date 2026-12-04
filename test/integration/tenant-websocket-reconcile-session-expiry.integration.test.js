@@ -126,6 +126,20 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
   };
 
   const identity = createIdentityService({ pool, env });
+  const sessionAuthorizationChecks = [];
+  const observedIdentity = new Proxy(identity, {
+    get(target, property) {
+      if (property === 'isSessionActive') {
+        return async input => {
+          const active = await target.isSessionActive(input);
+          sessionAuthorizationChecks.push({ userId: input.userId, sessionId: input.sessionId, active });
+          return active;
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    }
+  });
 
   t.after(async () => {
     if (releaseSync) releaseSync();
@@ -213,7 +227,7 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
     env,
     pool,
     contentStore,
-    identityService: identity,
+    identityService: observedIdentity,
     realtimeHeartbeatMs: 60_000,
     logger: { error() {} }
   });
@@ -316,8 +330,17 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
     'the same authenticated session is expired in PostgreSQL while reconciliation is pending'
   );
 
+  const checksBeforeResume = sessionAuthorizationChecks.length;
   releaseSync();
   releaseSync = null;
+
+  // Verify the gateway makes a fresh session decision after the read. The
+  // direct isSessionActive assertion above does not authorize the socket.
+  const postReadChecks = sessionAuthorizationChecks.slice(checksBeforeResume);
+  assert.ok(
+    postReadChecks.some(check => check.sessionId === login.sessionId && check.active === false),
+    'post-read reauthorization must observe the expired PostgreSQL session; checks=' + JSON.stringify(postReadChecks)
+  );
 
   // Reconciliation must revalidate the live session after its awaited
   // PostgreSQL read, then deny before sending any protected replay data.

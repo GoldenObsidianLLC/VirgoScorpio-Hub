@@ -1,11 +1,11 @@
 # F1.103 — WebSocket Reconciliation Session-Expiry Authorization
 
-**Status:** Candidate implementation committed; post-fix exact-head hosted validation pending  
+**Status:** Candidate implementation in draft PR #412; first post-fix hosted PostgreSQL regression fails; NOT READY FOR MERGE
 **Date:** 4 December 2026 (America/Chicago)  
 **Parent:** [#124 — maintainer-led tenant-isolation hardening](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#411 — revalidate WebSocket reconciliation after session expiry](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411)  
 **Mainline base:** `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`  
-**Candidate code commit after rebase:** `f6763804` (branch-local abbreviated SHA)
+**Candidate code commit after rebase:** f6763804380a616666112f1e8f855af8e4463af8 (gateway change); later test/docs/CI commits are on draft PR #412.
 
 ## Executive summary
 
@@ -13,7 +13,7 @@ A WebSocket document subscription could receive a protected collaboration operat
 
 The initial event authorization had succeeded while the session was active. Reconciliation then waited for `store.getCollaborationSync`. Before F1.103, the continuation checked only that the WebSocket and document-subscription entry were still current; it did not reauthorize the live hub subscription or the narrower document/session grant before disclosing the read result.
 
-A deterministic pre-fix hosted PostgreSQL test reproduced delivery of protected replay data after the actual `auth_sessions.expires_at` row had expired. The candidate implementation now reauthorizes the hub subscription after the read and performs the document-specific active-session, edit-capability and owner check last, immediately before replay or snapshot delivery. Post-fix hosted validation is still required.
+A deterministic pre-fix hosted PostgreSQL test reproduced delivery of protected replay data after the actual auth_sessions.expires_at row had expired. A candidate implementation was added to reauthorize the hub subscription after the read and perform the document-specific active-session, edit-capability and owner check last, immediately before replay or snapshot delivery. The first post-fix hosted regression did not pass: the socket still received a document.sync.operation frame after expiry. The candidate is not validated; further diagnosis is in progress.
 
 ## Source path and finding
 
@@ -58,7 +58,7 @@ The implementation preserves the existing single-flight `reconcilePromise`, sequ
 
 ## Regression coverage
 
-The same integration test now contains an active-session positive control and the post-fix denial expectation. Before expiry, it commits and publishes a real operation over the still-authorized subscription and asserts the socket receives sequence 1 with the expected title. It then commits a second, deliberately unpublished operation at sequence 2, triggers a sequence-4 gap, pauses the actual gap-recovery sync query, expires the PostgreSQL session during the read, resumes reconciliation and requires:
+The same integration test contains an active-session positive control and the post-fix denial expectation. It now also instruments identity.isSessionActive calls made through the API identity service after the paused read, so the next hosted run can show whether live session reauthorization was reached and what it returned.
 
 - one generic forbidden document error;
 - no replay operation or snapshot after the denial;
@@ -66,6 +66,16 @@ The same integration test now contains an active-session positive control and th
 - no teardown of the base socket merely to hide an authorization failure.
 
 Existing unit coverage continues to exercise document-join grant revalidation, hub reauthorization, active-session behavior, sequence-gap reconciliation and single-flight sync.
+
+## First post-fix hosted attempt — failed; candidate not accepted
+
+- Exact-head source SHA: 26b220a67d5e301286784407d0a9e2a811f36afe.
+- Push workflow [#47245093974](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47245093974) and PR-context workflow [#47245100193](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47245100193) both concluded failure.
+- The isolated F1.103 PostgreSQL step ran with the dedicated test database and zero skips. The regression failed at the denial assertion: expected document.error, observed document.sync.operation after expiry.
+- The same runs also failed Node 22/24 on stale generated tenant-inventory evidence because the commerce-test assertion edit had not yet been followed by inventory regeneration. The inventory has since been regenerated and its --check passes; fresh exact-head CI is still required.
+- Additional instrumentation now records every post-pause isSessionActive observation through the identity service injected into the API. The next dedicated PostgreSQL run must establish whether reauthorization is reached, for which session, and whether it sees active=false before any further runtime change is accepted.
+
+This is a failed post-fix attempt, not evidence that the candidate fix works. Do not mark the issue resolved or promote PR #412 out of draft until the hosted zero-skip test denies the disclosure and the full exact-head CI is green.
 
 ## Local validation
 

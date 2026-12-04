@@ -4,7 +4,7 @@
   "purpose": "Maintainer-prepared route, capability, data-access, and regression-test navigation inventory for independent tenant/site-isolation review issue #14.",
   "status": "MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED",
   "notAnIndependentAssessment": true,
-  "scopeNote": "Bounded tenant-isolation review — 4 December 2026: GitHub main is f27163c918e84e7f01c61a8195ca5c5e88bab7b0 after F1.102 runtime PR #409 and docs reconciliation PR #410. PR #409 source head a289fe1014543ed35f257b226476bc975173a91d merged as c35b014be3ddcc2faa28e5c9f9c7594452e80415; PR #410 docs-only source head ec657fb00951ffd2caa27ba8ac247eea6333a7d8 merged as f27163c918e84e7f01c61a8195ca5c5e88bab7b0. F1.100 transaction-binds REST GET collaboration sync reads; F1.101 transaction-binds REST POST operation writes; F1.102 transaction-binds WebSocket operation appends and active-session validation. Exact-main workflow #47236461433 after PR #410 had all producer jobs pass, including signed/verified lockfile and SBOM attestations, but final evidence aggregation failed because GitHub Actions API job metadata was unavailable; exact-main consolidated readiness needs a successful rerun. F1.103 / issue #411 is a separate WebSocket reconciliation/session-expiry finding. Pre-fix hosted PostgreSQL characterization on source SHA 1ad6bbb0d1ccd688a14633be6f66843e15455c0c passed on exact-head PR workflow #47237227447: targeted 1/1 and full live integration 272/272 across 47 files, zero skips; the in-flight reconciliation delivered protected operation data after the actual session expiry. Candidate source fix reauthorizes the live hub subscription and then the narrower document/session/owner grant after the awaited sync read and before replay/snapshot delivery. Post-fix hosted exact-head validation is pending. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; tenant review #14 remains OPEN / NOT PERFORMED, platform assessment #25 remains OPEN / NOT PERFORMED, dependency/license review #23 remains PARTIAL, and parent #124 remains OPEN. Curated maintainer navigation is not independent review or exhaustive coverage proof. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; package 0.6.2 remains private/unreleased. No SemVer change, publication, deployment or production promotion is authorized.",
+  "scopeNote": "Bounded tenant-isolation review — 4 December 2026: GitHub main is f27163c918e84e7f01c61a8195ca5c5e88bab7b0 after F1.102 runtime PR #409 and docs reconciliation PR #410. PR #409 source head a289fe1014543ed35f257b226476bc975173a91d merged as c35b014be3ddcc2faa28e5c9f9c7594452e80415; PR #410 docs-only source head ec657fb00951ffd2caa27ba8ac247eea6333a7d8 merged as f27163c918e84e7f01c61a8195ca5c5e88bab7b0. F1.100 transaction-binds REST GET collaboration sync reads; F1.101 transaction-binds REST POST operation writes; F1.102 transaction-binds WebSocket operation appends and active-session validation. Exact-main workflow #47236461433 after PR #410 had all producer jobs pass, including signed/verified lockfile and SBOM attestations, but final evidence aggregation failed because GitHub Actions API job metadata was unavailable; exact-main consolidated readiness still requires a successful rerun. F1.103 / issue #411 / draft PR #412 investigates WebSocket reconciliation/session expiry. Pre-fix hosted PostgreSQL characterization on source SHA 1ad6bbb0d1ccd688a14633be6f66843e15455c0c passed exact-head PR workflow #47237227447: targeted 1/1 and full live integration 272/272 across 47 files, zero skips; reconciliation delivered protected operation data after the actual session expiry. A candidate post-read hub/document reauthorization fix was added, but exact-head post-fix workflow #47245100193 on SHA 26b220a67d5e301286784407d0a9e2a811f36afe failed the targeted regression: it received a document.sync.operation frame where the test expected a generic document.error after expiry. The candidate fix is therefore NOT VALIDATED and additional regression instrumentation is in progress. This catalog remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED; tenant review #14 remains OPEN / NOT PERFORMED, platform assessment #25 remains OPEN / NOT PERFORMED, dependency/license review #23 remains PARTIAL, and parent #124 remains OPEN. Curated maintainer navigation is not independent review or exhaustive coverage proof. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; package 0.6.2 remains private/unreleased. No SemVer change, publication, deployment or production promotion is authorized.",
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 25,
@@ -39,7 +39,7 @@
   },
   "testTree": {
     "fileCount": 73,
-    "sha256": "75c4b54b137238cbb7374d9fc8f5b6030d9e5d638e5d9866006f5bec93976186",
+    "sha256": "d55c3a1de09b7136345874a2492805bb2b087b21f2c8c1da92f0129f355cc451",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -225,7 +225,7 @@
     },
     {
       "name": "Own-content and collaboration authorization",
-      "description": "Content read/edit scope and collaboration-document authorization include ownership, document type, site and active-session checks where applicable.",
+      "description": "Content read/edit scope and collaboration-document authorization include ownership, document type, site and active-session checks where applicable. F1.103 candidate review traces WebSocket reconcileDocument replay/snapshot reads after asynchronous store access; the dedicated PostgreSQL session-expiry regression is in progress and the current post-fix candidate is not yet validated.",
       "sourceRefs": [
         {
           "file": "apps/api/src/server.js",
@@ -249,12 +249,30 @@
               ]
             }
           ]
+        },
+        {
+          "file": "packages/realtime/src/websocket-gateway.js",
+          "anchors": [
+            {
+              "anchor": "async function reconcileDocument(contentId, entry)",
+              "lines": [
+                298
+              ]
+            },
+            {
+              "anchor": "async function reauthorizeDocumentSync(contentId, entry)",
+              "lines": [
+                262
+              ]
+            }
+          ]
         }
       ],
       "tests": [
         "test/content-type-routes.test.js",
         "test/collaboration-api.test.js",
-        "test/realtime-websocket.test.js"
+        "test/realtime-websocket.test.js",
+        "test/integration/tenant-websocket-reconcile-session-expiry.integration.test.js"
       ]
     }
   ],
