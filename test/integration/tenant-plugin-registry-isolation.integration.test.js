@@ -457,5 +457,94 @@ test(
     const finalState = await snapshot();
     assert.equal(finalState.find(row => row.id === pluginA.id).status, 'pending');
     assert.equal(finalState.find(row => row.id === pluginB.id).status, 'disabled');
+
+    // Pre-fix characterization: plugin lifecycle actions trust request-time
+    // plugins:manage even though their state change and audit happen later in
+    // a PostgreSQL transaction.
+    const originalRole = await pool.query(
+      'SELECT capabilities FROM roles WHERE id=$1',
+      [roleId],
+    );
+    const originalCapabilities = originalRole.rows[0].capabilities;
+    assert.ok(originalCapabilities.includes('plugins:manage'));
+
+    let preflightObserved = false;
+    let signalPreflight;
+    let releasePreflight;
+    const preflight = new Promise(resolve => { signalPreflight = resolve; });
+    const preflightBarrier = new Promise(resolve => { releasePreflight = resolve; });
+    let revocationClient = null;
+    let revocationOpen = false;
+    let lifecycleRequest = null;
+    let lifecycleOutcome = null;
+    authorizeSiteInterceptor = async args => {
+      if (args[0] !== actor.id || args[1] !== siteB || args[2] !== 'plugins:manage' || preflightObserved) return;
+      preflightObserved = true;
+      signalPreflight();
+      await preflightBarrier;
+    };
+
+    const beforeLifecycle = (await snapshot()).find(row => row.id === pluginB.id);
+    const beforeApprovalAudits = await auditRows('plugin.approve', pluginB.id);
+    try {
+      lifecycleRequest = actionRequest(
+        pluginB.id,
+        'approve',
+        { approvedCapabilities: ['content:read'] },
+        actorHeaders,
+      ).then(async response => ({ status: response.status, payload: await response.json() }));
+
+      const preflightReached = await Promise.race([
+        preflight.then(() => true),
+        new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+      ]);
+      assert.equal(preflightReached, true, 'the lifecycle request must reach its request-time plugins:manage check');
+
+      revocationClient = await pool.connect();
+      await revocationClient.query('BEGIN');
+      revocationOpen = true;
+      await revocationClient.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [roleId]);
+      await revocationClient.query(
+        'UPDATE roles SET capabilities=capabilities-$2 WHERE id=$1',
+        [roleId, 'plugins:manage'],
+      );
+
+      // Resume while the independent revocation is still uncommitted. The old
+      // route has no transaction-time role check and can finish its mutation.
+      releasePreflight();
+      const earlyOutcome = await Promise.race([
+        lifecycleRequest,
+        new Promise(resolve => setTimeout(() => resolve(null), 5000)),
+      ]);
+      assert.ok(earlyOutcome, 'pre-fix lifecycle action should complete without waiting for the role lock');
+      assert.equal(earlyOutcome.status, 200);
+      assert.equal(earlyOutcome.payload.plugin.status, 'approved');
+
+      await revocationClient.query('COMMIT');
+      revocationOpen = false;
+      lifecycleOutcome = earlyOutcome;
+
+      const afterLifecycle = (await snapshot()).find(row => row.id === pluginB.id);
+      assert.equal(beforeLifecycle.status, 'disabled');
+      assert.equal(afterLifecycle.status, 'approved');
+      assert.equal(afterLifecycle.approved_by, actor.id);
+      assert.equal(
+        (await auditRows('plugin.approve', pluginB.id)).length,
+        beforeApprovalAudits.length + 1,
+        'the stale lifecycle request must commit its correlated plugin.approve audit event',
+      );
+    } finally {
+      releasePreflight();
+      authorizeSiteInterceptor = null;
+      if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+      if (lifecycleRequest && !lifecycleOutcome) {
+        lifecycleOutcome = await lifecycleRequest.catch(() => null);
+      }
+      if (revocationClient) revocationClient.release();
+      await pool.query(
+        'UPDATE roles SET capabilities=$2::jsonb WHERE id=$1',
+        [roleId, JSON.stringify(originalCapabilities)],
+      ).catch(() => {});
+    }
   }
 );
