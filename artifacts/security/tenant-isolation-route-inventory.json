@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 26,
-    "sha256": "89e829498c1d9b1fdeb62c8e07689d013c3e6d876ed45b72c2871c11fecbb614",
+    "sha256": "302460809e99848579dc70f9b06f3faf108aa27f36b4e4f1f4a7c438691e3fc9",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -40,7 +40,7 @@
   },
   "testTree": {
     "fileCount": 75,
-    "sha256": "b76ea7d17d1fae99e6c402b8375232aafc8138783c8c51243191a8c7a5996617",
+    "sha256": "21d9954da08b849043b40d1c67bd7eb9c8a4a4318d5127deeb4690905b36b175",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -1902,7 +1902,7 @@
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2493
+                2501
               ]
             }
           ]
@@ -2243,7 +2243,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2626
+                2634
               ]
             },
             {
