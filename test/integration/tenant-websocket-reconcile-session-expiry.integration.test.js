@@ -7,6 +7,8 @@ const { randomUUID } = require('node:crypto');
 const { createPostgresPool, createPostgresStore } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
+const { createRealtimeHub } = require('../../packages/realtime/src/event-hub');
+const { createMemoryPresenceAdapter, createPresenceService } = require('../../packages/realtime/src/presence');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
@@ -130,19 +132,29 @@ test('F1.103 corrected pre-fix characterization: replay is delivered after real 
 
   const identity = createIdentityService({ pool, env });
   const sessionAuthorizationChecks = [];
-  const observedIdentity = new Proxy(identity, {
-    get(target, property) {
-      if (property === 'isSessionActive') {
-        return async input => {
-          const active = await target.isSessionActive(input);
-          sessionAuthorizationChecks.push({ userId: input.userId, sessionId: input.sessionId, active });
-          return active;
-        };
+  const checkSessionActive = async ({ userId, sessionId }) => {
+    const active = await identity.isSessionActive({ userId, sessionId });
+    sessionAuthorizationChecks.push({ userId, sessionId, active });
+    return active;
+  };
+  const realtimeHub = createRealtimeHub({
+    authorizeSubscribe: async ({ principal, sessionId, siteId, topic }) => {
+      if (!principal?.id || !sessionId) return false;
+      if (topic === 'presence') {
+        if (!(await checkSessionActive({ userId: principal.id, sessionId }))) return false;
+        return Boolean(await identity.authorizeSite(principal.id, siteId, 'content:read'));
       }
-      const value = Reflect.get(target, property, target);
-      return typeof value === 'function' ? value.bind(target) : value;
+      const match = /^document:([0-9a-f-]{36})$/i.exec(topic);
+      if (!match) return false;
+      const document = await nativeStore.getById({ siteId, id: match[1] }).catch(() => null);
+      if (!document || document.content_type !== 'page' || document.status !== 'draft') return false;
+      if (!(await checkSessionActive({ userId: principal.id, sessionId }))) return false;
+      if (await identity.authorizeSite(principal.id, siteId, 'content:edit')) return true;
+      return document.created_by === principal.id &&
+        Boolean(await identity.authorizeSite(principal.id, siteId, 'content:edit:own'));
     }
   });
+  const presenceService = createPresenceService({ adapter: createMemoryPresenceAdapter() });
 
   t.after(async () => {
     if (releaseSync) releaseSync();
@@ -237,7 +249,9 @@ test('F1.103 corrected pre-fix characterization: replay is delivered after real 
     env,
     pool,
     contentStore,
-    identityService: observedIdentity,
+    identityService: identity,
+    realtimeHub,
+    presenceService,
     realtimeHeartbeatMs: 60_000,
     logger: { error: record => serverLogs.push(record), warn: record => serverLogs.push(record), info() {}, debug() {} }
   });
