@@ -2468,6 +2468,14 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         if (signatureResult.valid && (!body.sbomReference || !body.sbomDigest)) throw fail(400, 'ERR_VIRGOSCORPIO_HUB_PLUGIN_SBOM_REQUIRED', 'Signed plugin registration must include a verifiable SBOM reference and SHA-256 digest.');
         const provenance = { ...(body.provenance || {}), signingKeyId: signatureResult.valid ? body.keyId : null, signatureVerification: signatureResult.valid ? 'verified' : 'not-verified', signatureReason: signatureResult.valid ? null : signatureResult.reason };
         const plugin = await withTransaction(localPool, async client => {
+          // Revalidate before acquiring the plugin quota lock or changing registry state.
+          await assertSiteCapabilityInTransaction(
+            client,
+            transactionAuthorizationContext,
+            siteId,
+            actor.user.id,
+            'plugins:manage',
+          );
           // Cumulative per-site quota: serialize concurrent registrations for the site, then
           // refuse new plugin names once the quota is reached. Re-registration of an existing name is unaffected.
           await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plugin_installs:${siteId}`]);

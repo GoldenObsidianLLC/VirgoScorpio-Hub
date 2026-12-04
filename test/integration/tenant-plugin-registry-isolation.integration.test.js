@@ -234,6 +234,40 @@ test(
     assert.equal(registrationAudits.length, 1, 'successful registration retry must create exactly one audit row');
     assert.equal(registrationAudits[0].actor_id, actor.id);
 
+    const registrationStateBeforeRevocation = await pool.query(
+      'SELECT id,version,status,source_type,package_sha256,artifact_digest,updated_at FROM plugin_installs WHERE site_id=$1 AND id=$2',
+      [siteB, registeredPlugin.id]
+    );
+    const registrationAuditBeforeRevocation = await auditRows('plugin.registered', registeredPlugin.id);
+    await assertCapabilityRevocationBlocksRead({
+      pool,
+      base,
+      siteId: siteB,
+      userId: actor.id,
+      roleId,
+      headers: { ...actorHeaders, 'content-type': 'application/json' },
+      path: '/api/v1/plugins/register',
+      capability: 'plugins:manage',
+      responseField: 'plugin',
+      method: 'POST',
+      body: registrationBody,
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+    const registrationStateAfterRevocation = await pool.query(
+      'SELECT id,version,status,source_type,package_sha256,artifact_digest,updated_at FROM plugin_installs WHERE site_id=$1 AND id=$2',
+      [siteB, registeredPlugin.id]
+    );
+    assert.deepEqual(
+      registrationStateAfterRevocation.rows,
+      registrationStateBeforeRevocation.rows,
+      'revoked plugin registration must not alter registry metadata'
+    );
+    assert.deepEqual(
+      await auditRows('plugin.registered', registeredPlugin.id),
+      registrationAuditBeforeRevocation,
+      'revoked plugin registration must not append a correlated audit event'
+    );
+
     const listed = await fetch(base + '/api/v1/plugins', { headers: actorHeaders });
     assert.equal(listed.status, 200);
     const listedPayload = await listed.json();
