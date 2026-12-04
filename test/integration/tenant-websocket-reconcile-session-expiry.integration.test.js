@@ -47,13 +47,15 @@ function connectWebSocket(url, origin, token) {
       resolve(socket);
     });
     socket.once('unexpected-response', (_request, response) => {
-      const error = new Error('WebSocket upgrade rejected with ' + response.statusCode);
-      error.statusCode = response.statusCode;
+      const chunks = [];
+      response.on('data', chunk => chunks.push(Buffer.from(chunk)));
+      response.on('end', () => {
+        const detail = Buffer.concat(chunks).toString('utf8');
+        const error = new Error('WebSocket upgrade rejected with ' + response.statusCode + ': ' + detail);
+        error.statusCode = response.statusCode;
+        if (!settled) { settled = true; reject(error); }
+      });
       response.resume();
-      if (!settled) {
-        settled = true;
-        reject(error);
-      }
     });
     socket.once('error', error => {
       if (!settled) {
@@ -222,14 +224,21 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
     userAgent: 'f1-103-websocket-expiry'
   });
   assert.equal(login.mfaRequired, false);
+  // login() returns the opaque bearer token and expiry, not the database session ID.
+  // Resolve the exact server-side row through the same authentication path used by the WebSocket upgrade.
+  const authenticatedSession = await identity.authenticate(login.token);
+  assert.ok(authenticatedSession?.sessionId, 'the issued bearer token resolves to a persisted session ID');
+  assert.equal(authenticatedSession.user.id, userId);
+  const sessionId = authenticatedSession.sessionId;
 
+  const serverLogs = [];
   server = createApiServer({
     env,
     pool,
     contentStore,
     identityService: observedIdentity,
     realtimeHeartbeatMs: 60_000,
-    logger: { error() {} }
+    logger: { error: record => serverLogs.push(record), warn: record => serverLogs.push(record), info() {}, debug() {} }
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -239,7 +248,12 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
   const origin = 'http://127.0.0.1:' + server.address().port;
   const wsUrl = 'ws://127.0.0.1:' + server.address().port +
     '/api/v1/sites/' + siteId + '/realtime/ws';
-  socket = await connectWebSocket(wsUrl, origin, login.token);
+  try {
+    socket = await connectWebSocket(wsUrl, origin, login.token);
+  } catch (error) {
+    error.message += '; structured server events=' + JSON.stringify(serverLogs);
+    throw error;
+  }
   assert.equal((await nextMessage(socket)).type, 'connection.ready');
 
   socket.send(JSON.stringify({
@@ -282,6 +296,7 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
   assert.equal(activeDelivery.type, 'document.operation');
   assert.equal(activeDelivery.sequence, 1);
   assert.equal(activeDelivery.operation.payload.title, activeTitle);
+  assert.equal(socket.messages.length, 0, 'the active-session positive control leaves no buffered WebSocket frames');
 
   const secretTitle = 'F1.103 post-expiry confidential collaboration content ' + randomUUID();
   const operation = {
@@ -320,15 +335,17 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
   });
   await withTimeout(syncStarted.promise, 'the deferred collaboration replay query');
 
-  await pool.query(
-    "UPDATE auth_sessions SET expires_at=now()-interval '1 second' WHERE id=$1",
-    [login.sessionId]
+  const expired = await pool.query(
+    "UPDATE auth_sessions SET expires_at=now()-interval '1 second' WHERE id=$1 RETURNING id",
+    [sessionId]
   );
+  assert.equal(expired.rowCount, 1, 'the exact session used by the WebSocket is updated in PostgreSQL');
   assert.equal(
-    await identity.isSessionActive({ userId, sessionId: login.sessionId }),
+    await identity.isSessionActive({ userId, sessionId }),
     false,
     'the same authenticated session is expired in PostgreSQL while reconciliation is pending'
   );
+  assert.equal(socket.messages.length, 0, 'no protected frame may arrive while the replay read is paused and the session is expired');
 
   const checksBeforeResume = sessionAuthorizationChecks.length;
   releaseSync();
@@ -338,7 +355,7 @@ test('F1.103 regression: WebSocket reconciliation denies replay after session ex
   // direct isSessionActive assertion above does not authorize the socket.
   const postReadChecks = sessionAuthorizationChecks.slice(checksBeforeResume);
   assert.ok(
-    postReadChecks.some(check => check.sessionId === login.sessionId && check.active === false),
+    postReadChecks.some(check => check.sessionId === sessionId && check.active === false),
     'post-read reauthorization must observe the expired PostgreSQL session; checks=' + JSON.stringify(postReadChecks)
   );
 
