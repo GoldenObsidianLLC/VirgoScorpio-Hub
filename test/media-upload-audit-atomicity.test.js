@@ -21,6 +21,12 @@ function createPool({ connectError = null, insertError = null, commitError = nul
       const statement = String(sql).trim();
       events.push({ type: 'query', statement, values });
       if (statement === 'BEGIN') return { rows: [] };
+      if (statement === 'SELECT id FROM sites WHERE id=$1 FOR KEY SHARE') {
+        return { rowCount: 1, rows: [{ id: values[0] }] };
+      }
+      if (statement.startsWith('SELECT r.capabilities FROM users u JOIN site_memberships m')) {
+        return { rowCount: 1, rows: [{ capabilities: ['media:manage'] }] };
+      }
       if (statement === 'COMMIT') {
         if (commitError) throw commitError;
         return { rows: [] };
@@ -110,6 +116,10 @@ test('local media upload awaits its audit callback on the transaction client bef
     mimeType: 'image/png',
     altText: 'A safe alt description',
     isPublic: false,
+    authorizeUpload: async context => {
+      pool.events.push({ type: 'authorization-callback' });
+      assert.equal(context.queryable, pool.client);
+    },
     onAssetUploaded: async context => {
       callbackContext = context;
       pool.events.push({ type: 'audit-callback' });
@@ -124,7 +134,7 @@ test('local media upload awaits its audit callback on the transaction client bef
   assert.equal(asset.site_id, SITE_ID);
   assert.equal(asset.publicly_accessible, false);
   assert.deepEqual(pool.events.map(event => event.type === 'query' ? (event.statement.startsWith('INSERT INTO media_assets') ? 'INSERT INTO media_assets' : event.statement) : event.type), [
-    'connect', 'BEGIN', 'INSERT INTO media_assets', 'audit-callback',
+    'connect', 'BEGIN', 'authorization-callback', 'INSERT INTO media_assets', 'audit-callback',
     'INSERT INTO audit_events(site_id, actor_id, action) VALUES($1,$2,$3)', 'COMMIT', 'release'
   ]);
   assert.deepEqual(await filesBelow(root), [asset.storage_key.split('/').join(path.sep)]);
@@ -134,6 +144,38 @@ test('local media upload awaits its audit callback on the transaction client bef
 function assetIdFromStorageKey(storageKey) {
   return path.basename(storageKey).replace(/\.png$/, '');
 }
+
+test('local media upload rolls back and compensates its object when transaction-bound authorization fails', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'virgoscorpio-hub-media-authorization-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const pool = createPool();
+  const store = createLocalMediaStore({ pool, root });
+  const authorizationError = Object.assign(new Error('media capability revoked'), {
+    statusCode: 403,
+    code: 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN',
+  });
+
+  await assert.rejects(
+    store.upload({
+      siteId: SITE_ID,
+      actorId: ACTOR_ID,
+      dataBase64: DATA_BASE64,
+      mimeType: 'image/png',
+      authorizeUpload: async ({ queryable }) => {
+        assert.equal(queryable, pool.client);
+        pool.events.push({ type: 'authorization-callback' });
+        throw authorizationError;
+      },
+    }),
+    error => error === authorizationError,
+  );
+
+  assert.deepEqual(
+    pool.events.map(event => event.type === 'query' ? event.statement : event.type),
+    ['connect', 'BEGIN', 'authorization-callback', 'ROLLBACK', 'release'],
+  );
+  assert.deepEqual(await filesBelow(root), [], 'denied uploads must compensate the staged local object');
+});
 
 test('local media upload rolls back and compensates its object when the audit callback fails', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'virgoscorpio-hub-media-rollback-'));
@@ -250,6 +292,10 @@ test('S3 media upload passes the same transaction queryable to its audit callbac
     dataBase64: DATA_BASE64,
     mimeType: 'image/png',
     isPublic: false,
+    authorizeUpload: async context => {
+      pool.events.push({ type: 'authorization-callback' });
+      assert.equal(context.queryable, pool.client);
+    },
     onAssetUploaded: async context => {
       callbackContext = context;
       assert.equal(context.queryable, pool.client);
@@ -264,9 +310,46 @@ test('S3 media upload passes the same transaction queryable to its audit callbac
   assert.equal(s3.events[0].input.ContentType, 'image/png');
   assert.equal(s3.events.length, 1, 'a successful transaction must not delete the object');
   assert.deepEqual(pool.events.map(event => event.type === 'query' ? (event.statement.startsWith('INSERT INTO media_assets') ? 'INSERT INTO media_assets' : event.statement) : event.type), [
-    'connect', 'BEGIN', 'INSERT INTO media_assets',
+    'connect', 'BEGIN', 'authorization-callback', 'INSERT INTO media_assets',
     'INSERT INTO audit_events(site_id, actor_id, action) VALUES($1,$2,$3)', 'COMMIT', 'release'
   ]);
+});
+
+test('S3 media upload rolls back and compensates its object when transaction-bound authorization fails', async () => {
+  const pool = createPool();
+  const s3 = createS3Harness();
+  const store = createS3MediaStore({
+    pool,
+    client: s3.client,
+    commands: s3.commands,
+    env: { S3_BUCKET: 'virgoscorpio-hub-assets' },
+  });
+  const authorizationError = Object.assign(new Error('media capability revoked'), {
+    statusCode: 403,
+    code: 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN',
+  });
+
+  await assert.rejects(
+    store.upload({
+      siteId: SITE_ID,
+      actorId: ACTOR_ID,
+      dataBase64: DATA_BASE64,
+      mimeType: 'image/png',
+      authorizeUpload: async ({ queryable }) => {
+        assert.equal(queryable, pool.client);
+        pool.events.push({ type: 'authorization-callback' });
+        throw authorizationError;
+      },
+    }),
+    error => error === authorizationError,
+  );
+
+  assert.deepEqual(s3.events.map(event => event.command), ['PutObjectCommand', 'DeleteObjectCommand']);
+  assert.equal(s3.events[1].input.Key, s3.events[0].input.Key);
+  assert.deepEqual(
+    pool.events.map(event => event.type === 'query' ? event.statement : event.type),
+    ['connect', 'BEGIN', 'authorization-callback', 'ROLLBACK', 'release'],
+  );
 });
 
 test('S3 media upload attempts object cleanup when PutObject returns an ambiguous transport failure', async () => {
@@ -401,9 +484,22 @@ test('media upload route writes media.uploaded through the store transaction bef
     assert.equal(audits[0].event.details.mimeType, 'image/png');
     assert.equal(audits[0].event.details.byteSize, PNG.length);
     assert.equal(audits[0].queryable, pool.client);
-    const auditQueryIndex = pool.events.findIndex(event => event.type === 'query' && event.statement.startsWith('INSERT INTO audit_events'));
-    const commitIndex = pool.events.findIndex(event => event.type === 'query' && event.statement === 'COMMIT');
-    assert.ok(auditQueryIndex >= 0 && commitIndex > auditQueryIndex);
+    const siteLockIndex = pool.events.findIndex(event =>
+      event.type === 'query' && event.statement === 'SELECT id FROM sites WHERE id=$1 FOR KEY SHARE');
+    const capabilityIndex = pool.events.findIndex(event =>
+      event.type === 'query' && event.statement.startsWith('SELECT r.capabilities FROM users u JOIN site_memberships m'));
+    const insertIndex = pool.events.findIndex(event =>
+      event.type === 'query' && event.statement.startsWith('INSERT INTO media_assets'));
+    const auditQueryIndex = pool.events.findIndex(event =>
+      event.type === 'query' && event.statement.startsWith('INSERT INTO audit_events'));
+    const commitIndex = pool.events.findIndex(event =>
+      event.type === 'query' && event.statement === 'COMMIT');
+    assert.ok(
+      siteLockIndex >= 0 && siteLockIndex < capabilityIndex &&
+      capabilityIndex < insertIndex && insertIndex < auditQueryIndex &&
+      auditQueryIndex < commitIndex,
+      'site and media:manage authorization must serialize before the metadata and audit writes',
+    );
   } finally {
     await new Promise(resolve => server.close(resolve));
     await server.virgoScorpioHub.close();
