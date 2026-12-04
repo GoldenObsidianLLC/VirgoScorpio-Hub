@@ -6,7 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { createPostgresPool } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
-const { assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
+const { assertCapabilityRevocationBlocksRequest } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
@@ -239,7 +239,7 @@ test(
       [siteB, registeredPlugin.id]
     );
     const registrationAuditBeforeRevocation = await auditRows('plugin.registered', registeredPlugin.id);
-    await assertCapabilityRevocationBlocksRead({
+    await assertCapabilityRevocationBlocksRequest({
       pool,
       base,
       siteId: siteB,
@@ -274,12 +274,40 @@ test(
     assert.ok(listedPayload.plugins.some(plugin => plugin.id === pluginB.id));
     assert.equal(listedPayload.plugins.some(plugin => plugin.id === pluginA.id), false);
 
-    await assertCapabilityRevocationBlocksRead({
+    await assertCapabilityRevocationBlocksRequest({
       pool, base, siteId: siteB, userId: actor.id, roleId, headers: actorHeaders,
       path: '/api/v1/plugins', capability: 'plugins:read', responseField: 'plugins',
       setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
     });
 
+    // Administrative lifecycle changes must revalidate plugins:manage in the
+    // same transaction as the locked plugin row, update, and correlated audit.
+    const lifecycleStateBeforeRevocation = await snapshot();
+    const lifecycleAuditBeforeRevocation = await auditRows('plugin.approve', pluginB.id);
+    await assertCapabilityRevocationBlocksRequest({
+      pool,
+      base,
+      siteId: siteB,
+      userId: actor.id,
+      roleId,
+      headers: { ...actorHeaders, 'content-type': 'application/json' },
+      path: '/api/v1/plugins/' + pluginB.id + '/approve',
+      capability: 'plugins:manage',
+      responseField: 'plugin',
+      method: 'POST',
+      body: { siteId: siteB, approvedCapabilities: ['content:read'] },
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+    assert.deepEqual(
+      await snapshot(),
+      lifecycleStateBeforeRevocation,
+      'revoked plugin lifecycle action must not change registry metadata',
+    );
+    assert.deepEqual(
+      await auditRows('plugin.approve', pluginB.id),
+      lifecycleAuditBeforeRevocation,
+      'revoked plugin lifecycle action must not append a correlated audit event',
+    );
 
     const beforeForeignActions = await snapshot();
     const foreignActions = [

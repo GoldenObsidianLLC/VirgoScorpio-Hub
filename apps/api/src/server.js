@@ -2520,6 +2520,15 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         }
 
         const plugin = await withTransaction(localPool, async client => {
+          // Revalidate authorization before acquiring the plugin row lock. This preserves
+          // site-first lock ordering and prevents a stale request-time grant from authorizing mutation.
+          await assertSiteCapabilityInTransaction(
+            client,
+            transactionAuthorizationContext,
+            siteId,
+            actor.user.id,
+            'plugins:manage',
+          );
           // Validate current state only after locking the site-scoped row.
           // Re-registration and lifecycle actions therefore cannot race stale validation.
           const current = await getPlugin(siteId, pluginId, { queryable: client, forUpdate: true });
