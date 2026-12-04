@@ -1,6 +1,6 @@
 # Plugin Registration Authorization Revocation — 4 December 2026
 
-**Status:** Merged implementation in [PR #418](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/418) / [issue #417](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/417), under parent [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124). Tested PR head `8051b03b03353abf7fb26d06e565152c20d1b3a6` merged to main as `1db9d06c0342e0c5305755500fcefd918a881ace` on 4 December 2026. Exact-main workflow [#47412656830](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47412656830) is the post-merge verification run and was still running when this report was reconciled. This report is maintainer implementation evidence, not an independent assessment or production approval.
+**Status:** Merged implementation in [PR #418](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/418) / [issue #417](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/417), under parent [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124). Tested PR head `8051b03b03353abf7fb26d06e565152c20d1b3a6` merged to main as `1db9d06c0342e0c5305755500fcefd918a881ace` on 4 December 2026. Exact-main workflow [#47412656830](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47412656830) passed 7/7 jobs, including Node 22/24, hosted PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed Sigstore provenance/SBOM and canonical evidence consolidation (readiness #15881644467; supply-chain #15882892401). This report is maintainer implementation evidence, not an independent assessment or production approval.
 
 ## Finding and scope
 
@@ -42,6 +42,6 @@ No schema, migration, dependency, lockfile, public API, package-version or SemVe
 
 ## Assurance and release boundary
 
-PR #418 is merged. Candidate branch CI is maintainer/automation evidence only; branch-policy signed attestation was skipped. Exact-main workflow #47412656830 is the post-merge signed provenance/SBOM and canonical readiness gate; its final result is recorded in the current README/roadmap once complete.
+PR #418 is merged. Candidate branch CI is maintainer/automation evidence only; branch-policy signed attestation was skipped. Exact-main workflow #47412656830 passed the post-merge signed provenance/SBOM and canonical readiness gates (readiness #15881644467; supply-chain #15882892401).
 
 Independent tenant/site review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED. Dependency/license review #23 remains PARTIAL. Parent #124 remains open. Production remains **NO-GO / NOT_PRODUCTION_CERTIFIED**. No tag, publication, deployment or production promotion is authorized.
