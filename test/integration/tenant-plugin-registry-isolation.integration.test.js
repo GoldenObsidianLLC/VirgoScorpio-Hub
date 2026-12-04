@@ -246,6 +246,91 @@ test(
       setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
     });
 
+    // Pre-fix characterization: request-time plugins:manage authorization is
+    // followed by a separate plugin registration transaction with no role recheck.
+    const staleRegistrationName = 'plugin-stale-auth-' + randomUUID().slice(0, 12);
+    const staleRegistrationBody = {
+      siteId: siteB,
+      sourceType: 'npm-archive',
+      packageSha256: 'e'.repeat(64),
+      manifest: { ...registrationBody.manifest, name: staleRegistrationName },
+    };
+    const roleSnapshot = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+    assert.equal(roleSnapshot.rowCount, 1);
+    const originalCapabilities = roleSnapshot.rows[0].capabilities;
+    assert.ok(originalCapabilities.includes('plugins:manage'));
+
+    let preflightReached;
+    let releasePreflight;
+    let revocationClient = null;
+    let revocationOpen = false;
+    let staleRegistrationPromise = null;
+    const preflight = new Promise(resolve => { preflightReached = resolve; });
+    const preflightBarrier = new Promise(resolve => { releasePreflight = resolve; });
+    let staleRegistrationOutcome = null;
+
+    authorizeSiteInterceptor = async args => {
+      if (args[0] !== actor.id || args[1] !== siteB || args[2] !== 'plugins:manage') return;
+      preflightReached();
+      await preflightBarrier;
+    };
+
+    try {
+      staleRegistrationPromise = fetch(base + '/api/v1/plugins/register', {
+        method: 'POST',
+        headers: { ...actorHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify(staleRegistrationBody),
+      }).then(async response => ({ status: response.status, payload: await response.json() }));
+
+      const preflightObserved = await Promise.race([
+        preflight.then(() => true),
+        new Promise(resolve => setTimeout(() => resolve(false), 5000)),
+      ]);
+      assert.equal(preflightObserved, true, 'registration must reach request-time plugins:manage authorization');
+
+      revocationClient = await pool.connect();
+      await revocationClient.query('BEGIN');
+      revocationOpen = true;
+      await revocationClient.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [roleId]);
+      await revocationClient.query(
+        'UPDATE roles SET capabilities=capabilities-$2 WHERE id=$1',
+        [roleId, 'plugins:manage'],
+      );
+
+      // Resume after revocation is written but still uncommitted. The vulnerable
+      // route can commit registration and audit without waiting on the role row.
+      releasePreflight();
+      staleRegistrationOutcome = await Promise.race([
+        staleRegistrationPromise,
+        new Promise(resolve => setTimeout(() => resolve(null), 1500)),
+      ]);
+
+      await revocationClient.query('COMMIT');
+      revocationOpen = false;
+      assert.ok(staleRegistrationOutcome, 'pre-fix registration should complete before revocation commits');
+      assert.equal(staleRegistrationOutcome.status, 201);
+      assert.equal(staleRegistrationOutcome.payload.plugin.name, staleRegistrationName);
+
+      const stalePlugin = await pool.query(
+        'SELECT id FROM plugin_installs WHERE site_id=$1 AND name=$2',
+        [siteB, staleRegistrationName],
+      );
+      assert.equal(stalePlugin.rowCount, 1, 'stale request-time grant must persist plugin metadata');
+      const staleAudits = await auditRows('plugin.registered', stalePlugin.rows[0].id);
+      assert.equal(staleAudits.length, 1, 'stale request-time grant must commit its correlated audit row');
+    } finally {
+      releasePreflight();
+      authorizeSiteInterceptor = null;
+      if (revocationOpen) await revocationClient.query('ROLLBACK').catch(() => {});
+      if (staleRegistrationPromise && !staleRegistrationOutcome) {
+        staleRegistrationOutcome = await staleRegistrationPromise.catch(() => null);
+      }
+      if (revocationClient) revocationClient.release();
+      await pool.query(
+        'UPDATE roles SET capabilities=$2::jsonb WHERE id=$1',
+        [roleId, JSON.stringify(originalCapabilities)],
+      ).catch(() => {});
+    }
 
     const beforeForeignActions = await snapshot();
     const foreignActions = [
