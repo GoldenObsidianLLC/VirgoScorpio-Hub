@@ -9,7 +9,7 @@ const path = require('node:path');
 const { createPostgresPool, createPostgresStore } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
 const { createApiServer } = require('../../apps/api/src/server');
-const { assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
+const { assertCapabilityRevocationBlocksRead, assertUploadCommitsWithStaleGrant } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
   process.env.DATABASE_URL &&
@@ -300,6 +300,57 @@ test(
         await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
       }
     });
+    await t.test('pre-fix characterization: media upload commits with a stale request-time media:manage grant', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      const altText = 'prefx-stale-grant-' + randomUUID();
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['media:manage'])]);
+      const mediaDirectory = path.join(mediaRoot, siteB);
+      const filesBefore = (await fs.readdir(mediaDirectory)).sort();
+
+      try {
+        const outcome = await assertUploadCommitsWithStaleGrant({
+          pool, base, siteId: siteB, userId: actor.id, roleId,
+          headers: { ...headers, 'content-type': 'application/json' },
+          path: '/api/v1/media/uploads',
+          body: {
+            dataBase64: mediaBytes.toString('base64'),
+            mimeType: 'image/png',
+            altText,
+            public: false,
+          },
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+
+        assert.equal(outcome.status, 201);
+        assert.equal(outcome.payload.asset.site_id, siteB);
+        assert.equal(outcome.payload.asset.publicly_accessible, false);
+
+        const revoked = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+        assert.equal(revoked.rows[0].capabilities.includes('media:manage'), false);
+
+        const persisted = await pool.query(
+          'SELECT id,storage_key FROM media_assets WHERE site_id=$1 AND alt_text=$2',
+          [siteB, altText],
+        );
+        assert.equal(persisted.rowCount, 1, 'pre-fix request-time grant must leave committed metadata');
+        assert.equal(persisted.rows[0].id, outcome.payload.asset.id);
+
+        const audit = await pool.query(
+          'SELECT count(*)::int AS count FROM audit_events WHERE site_id=$1 AND action=$2 AND target_id=$3',
+          [siteB, 'media.uploaded', outcome.payload.asset.id],
+        );
+        assert.equal(audit.rows[0].count, 1, 'pre-fix upload commits its correlated audit record');
+
+        const storagePath = path.join(mediaRoot, ...persisted.rows[0].storage_key.split('/'));
+        assert.deepEqual(await fs.readFile(storagePath), mediaBytes, 'pre-fix upload leaves the staged local object');
+        assert.notDeepEqual((await fs.readdir(mediaDirectory)).sort(), filesBefore);
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
     await t.test('library collection read serializes with concurrent capability revocation', async () => {
       const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       const originalCapabilities = saved.rows[0].capabilities;
