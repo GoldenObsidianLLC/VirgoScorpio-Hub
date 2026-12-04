@@ -5,7 +5,8 @@
 - Parent tracker: [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 - Finding: [#411](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411)
 - Pre-merge mainline baseline: `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`
-- Merged mainline commit: `dfda97f5f910d21fcd481654f398613638d5cb7a` (PR #412, final PR head `ba6a55e8bc18fce5645178c4e57dfb446ef4b070`)
+- Runtime PR #412 merge commit: `dfda97f5f910d21fcd481654f398613638d5cb7a` (final PR head `ba6a55e8bc18fce5645178c4e57dfb446ef4b070`).
+- Documentation/inventory PR #413 merge commit: `f1be983408456d4df82738ba09a9656ff31a8b0b`; exact-main workflow #47272616534 passed 7/7 jobs, including hosted PostgreSQL/Memgraph and signed lockfile/SBOM attestations.
 - Merged implementation: PR #412, final PR head `ba6a55e8bc18fce5645178c4e57dfb446ef4b070`, merge commit `dfda97f5f910d21fcd481654f398613638d5cb7a`. Gateway authorization guard commit f6763804380a616666112f1e8f855af8e4463af8; runtime/test head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62.
 - Finding class: authorization lifecycle / time-of-check-to-time-of-use
 - Affected flow: WebSocket document sequence-gap and heartbeat reconciliation, including replay operations and snapshot/reload delivery
