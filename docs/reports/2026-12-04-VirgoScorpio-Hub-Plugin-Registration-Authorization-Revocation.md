@@ -6,7 +6,7 @@
 
 On mainline baseline `f4ee5e00ddb89d4723f69d641cfb7c9c12e7e70a`, authenticated `POST /api/v1/plugins/register` checked `plugins:manage` before entering the PostgreSQL transaction. The transaction then serialized the per-site registration quota, upserted `plugin_installs`, and wrote the correlated `plugin.registered` audit event, but did not revalidate the effective capability before those protected operations.
 
-This left a time-of-check/time-of-use window: role capability revocation could commit after request-time authorization while the upload/registration request continued using its stale preflight result. The finding is limited to plugin registration. The distinct plugin-listing read race was already addressed by PR #379 / issue #378. This candidate does not assert that every plugin lifecycle or invocation path has received independent review.
+This left a time-of-check/time-of-use window: role capability revocation could commit after request-time authorization while the upload/registration request continued using its stale preflight result. The finding is limited to plugin registration. The distinct plugin-listing read race was already addressed by PR #379 / issue #378. This PR did not claim that every plugin lifecycle or invocation path had been addressed. The separate administrative lifecycle revocation race was later fixed by PR #421 / issue #420; plugin invocation remains out of scope pending separately reviewed fencing semantics.
 
 ## Pre-fix reproduction
 
