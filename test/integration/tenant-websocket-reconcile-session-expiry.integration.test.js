@@ -104,6 +104,7 @@ test('F1.103 corrected pre-fix characterization: replay is delivered after real 
   const env = {
     ...process.env,
     NODE_ENV: 'test',
+    VIRGOSCORPIO_HUB_TEST_CAPTURE_UPGRADE_STACK: 'true',
     DATABASE_URL: process.env.DATABASE_URL,
     VIRGOSCORPIO_HUB_REALTIME_ENABLED: 'true',
     VIRGOSCORPIO_HUB_PRESENCE_STORE: 'memory',

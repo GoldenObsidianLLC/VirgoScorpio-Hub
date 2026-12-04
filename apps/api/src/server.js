@@ -2660,6 +2660,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       structuredLogger.requestCompleted({ requestId, method: req.method, route: requestMetrics.normalizeRoute(upgradePath), statusCode: 101, elapsedMs: Date.now() - started });
     } catch (error) {
       const status = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+      if (env.NODE_ENV === 'test' && env.VIRGOSCORPIO_HUB_TEST_CAPTURE_UPGRADE_STACK === 'true') logger.error(error.stack || error.message);
       setHttpStatus(upgradeSpan, status);
       structuredLogger.emit('warn', 'virgoscorpio_hub.http.websocket_upgrade_rejected', {
         requestId,
