@@ -1,11 +1,11 @@
 # F1.103 — WebSocket Reconciliation Session-Expiry Authorization
 
-**Status:** corrected pre-fix issue reproduced; candidate post-fix exact-head CI passed; PR #412 ready for human review, not merged
-**Date:** 3 December 2026 (America/Chicago)
+**Status:** F1.103 merged; exact-head acceptance and exact-main CI, signed attestations and evidence consolidation passed
+**Date:** 4 December 2026 (America/Chicago)
 **Parent:** [#124 — maintainer-led tenant-isolation hardening](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  
 **Finding:** [#411 — revalidate WebSocket reconciliation after session expiry](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411)  
-**Mainline base:** `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`  
-**Candidate gateway guard commit:** f6763804380a616666112f1e8f855af8e4463af8. Final validated PR head: 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62.
+**Mainline base before merge:** `f27163c918e84e7f01c61a8195ca5c5e88bab7b0`
+**Candidate gateway guard commit:** f6763804380a616666112f1e8f855af8e4463af8. Runtime/test head: 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62. Final PR head: ba6a55e8bc18fce5645178c4e57dfb446ef4b070. Merged mainline commit: dfda97f5f910d21fcd481654f398613638d5cb7a.
 
 ## Executive summary
 
@@ -79,7 +79,7 @@ Existing unit coverage continues to exercise document-join grant revalidation, h
 - Node.js 22.23.4 and 24.22.1: **1,184/1,184 tests each, zero failures and zero skips**; both npm audit scopes reported **zero vulnerabilities**.
 - Hosted PostgreSQL/Memgraph integration: **272/272 tests across 47 serialized files, zero skips**. The F1.103 regression passed **1/1, zero skips** on both exact-head push and PR runs: the active-session positive control delivered as authorized; after the real persisted session expired during a paused reconciliation read, the post-read hub/document checks observed the expired session, returned the generic forbidden document error, and delivered no protected replay/snapshot payload.
 - Browser editor/accessibility smoke: **9/9**; PostgreSQL-backed collaboration browser qualification: **4/4**; CodeQL and candidate CI evidence consolidation: **passed**.
-- Non-mainline dependency/SBOM attestation was skipped by repository policy. It remains an exact-main post-merge requirement.
+- Non-mainline dependency/SBOM attestation was skipped by repository policy. Exact-main signed Sigstore lockfile/provenance and CycloneDX SBOM attestations subsequently passed on workflow #47269599592.
 
 ## Local validation
 
@@ -90,13 +90,15 @@ Existing unit coverage continues to exercise document-join grant revalidation, h
 - Tenant-isolation inventory generator and freshness check passed: **28 families, 80 route patterns, 25 source files, 73 referenced test files**.
 - `git diff --check` passed.
 
-The local PostgreSQL characterization is conditionally skipped because this workstation has no disposable `DATABASE_URL`. That skip is not counted as a pass. Hosted post-fix PostgreSQL execution with zero skips remains the acceptance gate.
+The local PostgreSQL characterization is conditionally skipped because this workstation has no disposable `DATABASE_URL`. That local skip is not counted as a pass. Hosted post-fix PostgreSQL execution passed 1/1 with zero skips on exact PR head and exact mainline.
 
-## Exact-head validation and review gate
+## Exact-head validation, merge and exact-main post-merge evidence
 
-**PASS — final PR head 1a3e651d855ec65c1c13a0fbf4d0f587bca52d62.** The exact-head push #47266356147 and PR-context #47266360425 both passed all applicable required jobs. Node 22/24 each passed 1,184/1,184 with zero skips; npm audits reported zero vulnerabilities; hosted PostgreSQL/Memgraph passed 272/272 across 47 files with zero skips; F1.103 post-fix expiry regression passed 1/1 with zero skips; browser 9/9; collaboration browser 4/4; CodeQL passed; candidate evidence consolidation passed. The feature-branch attestation job was skipped by policy.
+**PASS — final PR head ba6a55e8bc18fce5645178c4e57dfb446ef4b070.** Exact-head push #47267468950 and PR-context #47267475131 passed all applicable jobs. Node 22/24 each passed 1,184/1,184 with zero skips; npm audits reported zero vulnerabilities; hosted PostgreSQL/Memgraph passed 272/272 across 47 files with zero skips; F1.103 post-fix expiry regression passed 1/1 with zero skips; browser 9/9; collaboration browser 4/4; CodeQL and candidate evidence consolidation passed. Non-mainline attestation was skipped by policy.
 
-PR #412 is ready for human review and remains unmerged. No review approval is recorded. The repository ruleset currently requires zero approving reviews, but merging remains a separate maintainer decision. After merge, rerun exact-main CI, signed lockfile/SBOM attestation and canonical evidence consolidation on the resulting main SHA.
+**MERGED — main commit dfda97f5f910d21fcd481654f398613638d5cb7a.** PR #412 was squash-merged from final head ba6a55e8bc18fce5645178c4e57dfb446ef4b070; the signed GitHub merge commit has prior main f27163c918e84e7f01c61a8195ca5c5e88bab7b0 as its parent. No formal approval was recorded; the repository ruleset required zero approving reviews and the required checks passed.
+
+**PASS — exact-main workflow [#47269599592](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47269599592).** The merge-SHA workflow passed **7/7 jobs**: Node 22/24 each passed 1,184/1,184 with zero failures/skips; hosted PostgreSQL/Memgraph passed 272/272 across 47 serialized files with zero skips; the dedicated F1.103 regression passed 1/1 with zero skips; browser/accessibility smoke passed 9/9; CodeQL passed; both npm audit scopes reported zero vulnerabilities; Sigstore signed lockfile/provenance and CycloneDX SBOM attestations were uploaded and verified ([attestation #76194593](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/attestations/76194593)); canonical CI evidence consolidation passed and published readiness artifact [#15810382434](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47269599592/artifacts/15810382434).
 
 ## Scope and assurance limits
 
