@@ -47,13 +47,15 @@ function connectWebSocket(url, origin, token) {
       resolve(socket);
     });
     socket.once('unexpected-response', (_request, response) => {
-      const error = new Error('WebSocket upgrade rejected with ' + response.statusCode);
-      error.statusCode = response.statusCode;
+      const chunks = [];
+      response.on('data', chunk => chunks.push(Buffer.from(chunk)));
+      response.on('end', () => {
+        const detail = Buffer.concat(chunks).toString('utf8');
+        const error = new Error('WebSocket upgrade rejected with ' + response.statusCode + ': ' + detail);
+        error.statusCode = response.statusCode;
+        if (!settled) { settled = true; reject(error); }
+      });
       response.resume();
-      if (!settled) {
-        settled = true;
-        reject(error);
-      }
     });
     socket.once('error', error => {
       if (!settled) {
@@ -229,13 +231,14 @@ test('F1.103 corrected pre-fix characterization: replay is delivered after real 
   assert.equal(authenticatedSession.user.id, userId);
   const sessionId = authenticatedSession.sessionId;
 
+  const serverLogs = [];
   server = createApiServer({
     env,
     pool,
     contentStore,
     identityService: observedIdentity,
     realtimeHeartbeatMs: 60_000,
-    logger: { error() {} }
+    logger: { error: record => serverLogs.push(record), warn: record => serverLogs.push(record), info() {}, debug() {} }
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -245,7 +248,12 @@ test('F1.103 corrected pre-fix characterization: replay is delivered after real 
   const origin = 'http://127.0.0.1:' + server.address().port;
   const wsUrl = 'ws://127.0.0.1:' + server.address().port +
     '/api/v1/sites/' + siteId + '/realtime/ws';
-  socket = await connectWebSocket(wsUrl, origin, login.token);
+  try {
+    socket = await connectWebSocket(wsUrl, origin, login.token);
+  } catch (error) {
+    error.message += '; structured server events=' + JSON.stringify(serverLogs);
+    throw error;
+  }
   assert.equal((await nextMessage(socket)).type, 'connection.ready');
 
   socket.send(JSON.stringify({
