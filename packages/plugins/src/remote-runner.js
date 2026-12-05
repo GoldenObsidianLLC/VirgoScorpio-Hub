@@ -2,6 +2,51 @@
 
 const { getTraceContext, getTraceparent } = require('../../observability/src/trace-context');
 const { withClientSpan } = require('../../observability/src/tracing');
+const { MAX_OUTPUT_BYTES } = require('./runner-limits');
+
+function outputLimitError() {
+  const error = new Error('Plugin runner response exceeded its output limit.');
+  error.code = 'ERR_VIRGOSCORPIO_HUB_PLUGIN_OUTPUT_LIMIT';
+  return error;
+}
+
+async function readBoundedResponseBody(response) {
+  const contentLength = Number(response.headers?.get?.('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > MAX_OUTPUT_BYTES) {
+    try { await response.body?.cancel?.(); } catch {}
+    throw outputLimitError();
+  }
+
+  if (!response.body) return Buffer.alloc(0);
+  if (typeof response.body.getReader !== 'function') {
+    // Do not fall back to json()/arrayBuffer(): either could allocate an unbounded body.
+    throw new Error('Plugin runner response does not expose a readable byte stream.');
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array)) {
+        throw new Error('Plugin runner response stream returned a non-byte chunk.');
+      }
+      const chunkBytes = value.byteLength;
+      if (chunkBytes > MAX_OUTPUT_BYTES - totalBytes) {
+        try { await reader.cancel(); } catch {}
+        throw outputLimitError();
+      }
+      // Reuse the bounded Uint8Array backing store instead of copying before the size check.
+      chunks.push(Buffer.from(value.buffer, value.byteOffset, chunkBytes));
+      totalBytes += chunkBytes;
+    }
+    return Buffer.concat(chunks, totalBytes);
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+}
 
 function createRemotePluginRunner({
   url = process.env.VIRGOSCORPIO_HUB_PLUGIN_RUNNER_URL,
@@ -51,7 +96,9 @@ function createRemotePluginRunner({
             headers,
             body: JSON.stringify(payload)
           });
-          const data = await response.json().catch(() => ({}));
+          const responseBody = await readBoundedResponseBody(response);
+          let data = {};
+          try { data = JSON.parse(responseBody.toString('utf8')); } catch { /* Preserve the existing empty-body/invalid-JSON fallback. */ }
           if (!response.ok) {
             const error = new Error(data.error || 'Plugin runner rejected the invocation.');
             error.code = data.code || 'ERR_VIRGOSCORPIO_HUB_PLUGIN_RUNNER';
