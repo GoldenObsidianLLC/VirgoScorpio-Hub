@@ -1,6 +1,21 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Current exact-main evidence — 5 December 2026 UTC (main f31e9298e563993e01e99b96a56ef8429bbbfa3d; PR #439)
+## Latest exact-main validation after documentation-only PR #440 — source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78
+
+Post-merge [workflow #47553399284](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284) passed **7/7 jobs** on main source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78. PR #440 was documentation-only; the latest runtime-bearing implementation remains F1.106 / PR #433.
+
+- Node.js 22.23.4 and 24.22.1 each passed **1,199/1,199 Hub tests** and **94/94 EnginEx tests**, with zero failures or skips in these suites.
+- Hosted PostgreSQL/Memgraph/Redis integration passed **273/273** with zero failures/skips. Fresh migrations applied **22/22**; the idempotent second pass passed **22/22**.
+- Browser editor/accessibility smoke, CodeQL, signed lockfile/SLSA provenance, CycloneDX SBOM attestation and exact-source evidence consolidation all passed.
+- Full and production npm audit scopes reported zero vulnerabilities. CycloneDX SBOM contains **200 components / 201 dependency records**; lockfile SHA-256 remains 2161e973aa69dd39bff238fbc6815b29511fbf636ca5ada5242b5860229adc72.
+- Exact-source artifacts: [release-readiness CI archive #15946404334](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284/artifacts/15946404334); [hosted PostgreSQL/Memgraph integration #15947066716](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284/artifacts/15947066716); [CodeQL/static analysis #15946442406](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284/artifacts/15946442406); [signed supply-chain evidence #15946214911](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284/artifacts/15946214911).
+- The current canonical readiness result remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, readyForProduction=false, NOT_PRODUCTION_CERTIFIED / NO-GO. Hosted live integration is PASS. Service-less diagnostics remain PARTIAL (1 pass / 66 conditional skips per runtime); the workflow aggregator's separate production-certification BLOCKED check is not the canonical release-gate classification.
+- PR #440 changed Markdown only: no runtime, dependency, schema, migration, lockfile or package-version changes. PR #440's PR-context CI passed all functional jobs; candidate-only attestation was skipped under mainline-only policy. The post-merge mainline attestation then passed.
+- Aikido findings remain unreconciled to vendor fingerprints: #234/#235/#277 stay OPEN. Independent #14/#25 remain NOT PERFORMED and #23 remains PARTIAL. No release/tag/publication/deployment or production promotion is authorized.
+
+---
+
+## Historical exact-main evidence after PR #439 — 5 December 2026 UTC (main f31e9298e563993e01e99b96a56ef8429bbbfa3d; PR #439)
 
 Exact-main [workflow #47546255136](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47546255136) passed all **7/7 jobs** on current main after documentation-only PRs #437, #438 and #439. The latest runtime-bearing change remains F1.106 / PR #433 at 71c53ec7c196fc94622671564e3c56bde97f1032; these later PRs changed Markdown and the Aikido evidence runbook only.
 

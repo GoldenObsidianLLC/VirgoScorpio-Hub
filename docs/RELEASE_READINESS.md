@@ -1,6 +1,21 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (5 December 2026 UTC; exact-main readiness source SHA f31e9298e563993e01e99b96a56ef8429bbbfa3d after docs-only PR #439; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (5 December 2026 UTC; latest exact-main evidence source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78 after docs-only PR #440; production NO-GO)
 
-## Latest exact-main baseline after documentation-only PR #439 — f31e9298e563993e01e99b96a56ef8429bbbfa3d
+## Latest exact-main evidence after documentation-only PR #440 — source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78
+
+Post-merge [workflow #47553399284](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284) passed **7/7 jobs** on exact main source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78. PR #440 was Markdown-only; F1.106 / PR #433 remains the latest runtime-bearing implementation. PR #440 did not alter runtime source, dependencies, schema, migrations, lockfile or package version.
+
+Node.js 22.23.4 and 24.22.1 each passed **1,199/1,199 Hub tests** and **94/94 EnginEx tests**, with zero failures or skips in those suites. Hosted PostgreSQL/Memgraph/Redis passed **273/273** with zero failures/skips; 22/22 migrations applied fresh and 22/22 passed the idempotent second pass. Browser/accessibility smoke, CodeQL, signed lockfile/SLSA provenance, signed CycloneDX SBOM and exact-source evidence consolidation passed. Full and production npm audit scopes reported zero vulnerabilities.
+
+Exact-source artifacts: [release-readiness CI archive #15946404334](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284/artifacts/15946404334); [hosted PostgreSQL/Memgraph evidence #15947066716](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284/artifacts/15947066716); [CodeQL/static-analysis evidence #15946442406](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284/artifacts/15946442406); [signed supply-chain evidence #15946214911](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284/artifacts/15946214911). The CycloneDX SBOM contains 200 components / 201 dependency records; lockfile SHA-256 is 2161e973aa69dd39bff238fbc6815b29511fbf636ca5ada5242b5860229adc72.
+
+The canonical readiness artifact remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, readyForProduction=false, NOT_PRODUCTION_CERTIFIED / NO-GO. Hosted database integration is PASS. Service-less diagnostics remain PARTIAL (1 pass / 66 conditional skips per runtime) and are not substituted for hosted evidence. The workflow aggregator reports a separate production-certification check as BLOCKED; it is not the canonical gate classification.
+
+Aikido proposal reconciliation remains limited to 40 generated proposals (27 merged / 13 closed without merge / 0 open); it does not establish vendor finding identity or closure. #234/#235/#277 remain OPEN; independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. The missing-evidence gates below have not been waived by CI.
+
+Package virgoscorpio-hub@0.6.2 remains private/unreleased. No SemVer increment, tag, GitHub Release, publication, deployment, production-data test or production promotion is authorized.
+
+
+## Historical exact-main baseline after documentation-only PR #439 (superseded by validated post-PR #440 source below) — f31e9298e563993e01e99b96a56ef8429bbbfa3d
 
 Documentation-only [PR #437](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/437) merged at eee3c126fc74e4f28720fa70b2e18b582ffcc7e0; [PR #438](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/438) merged at ff3af9456c5e49850bb4abda086e5c8aa7804e46; and [PR #439](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/439) merged at current main f31e9298e563993e01e99b96a56ef8429bbbfa3d. These were Markdown/runbook reconciliation changes only. F1.106 / PR #433 remains the latest runtime-bearing baseline; no code, dependency, schema, migration, lockfile or package-version changes were introduced by #437–#439.
 
