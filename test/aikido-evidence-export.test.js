@@ -1,0 +1,186 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+
+const {
+  AikidoClient,
+  fetchAutoFixHistory,
+  fetchPages,
+  isRelevantIssue,
+  parseArgs,
+  restrictedEvidenceDirectory,
+  safeIssueSummary,
+  verifyRepository
+} = require('../scripts/aikido-evidence-export');
+
+const REPOSITORY = 'GoldenObsidianLLC/VirgoScorpio-Hub';
+
+test('OAuth uses client credentials and protected bearer token for GET requests', async () => {
+  const calls = [];
+  const client = new AikidoClient({
+    clientId: 'test-client',
+    clientSecret: 'test-secret',
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      if (String(url).includes('/oauth/token')) {
+        return new Response(JSON.stringify({ access_token: 'opaque-access-token', expires_in: 3600 }), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      return new Response(JSON.stringify([{ id: 42 }]), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+
+  const response = await client.get('/repositories/code', { page: 0 });
+  assert.deepEqual(response.data, [{ id: 42 }]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.headers.authorization,
+    'Basic ' + Buffer.from('test-client:test-secret').toString('base64'));
+  assert.match(calls[0].options.body, /grant_type=client_credentials/);
+  assert.equal(calls[1].options.headers.authorization, 'Bearer opaque-access-token');
+});
+
+test('401 refreshes the OAuth token once and retries the read request', async () => {
+  let tokenRequests = 0;
+  let apiRequests = 0;
+  const client = new AikidoClient({
+    clientId: 'test-client',
+    clientSecret: 'test-secret',
+    fetchImpl: async url => {
+      if (String(url).includes('/oauth/token')) {
+        tokenRequests += 1;
+        return new Response(JSON.stringify({ access_token: 'token-' + tokenRequests, expires_in: 3600 }), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      apiRequests += 1;
+      if (apiRequests === 1) return new Response('{}', { status: 401 });
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+
+  const result = await client.get('/issues/export');
+  assert.deepEqual(result.data, { ok: true });
+  assert.equal(tokenRequests, 2);
+  assert.equal(apiRequests, 2);
+});
+
+test('repository selection requires explicit repository confirmation and matching identity', () => {
+  const repositories = [{
+    id: 17,
+    name: 'VirgoScorpio-Hub',
+    remote_url: 'https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub.git'
+  }];
+  assert.equal(verifyRepository(repositories, '17', REPOSITORY), repositories[0]);
+  assert.throws(() => verifyRepository(repositories, '17', 'another/repository'), /Explicitly confirm/);
+  assert.throws(() => verifyRepository(repositories, '18', REPOSITORY), /was not listed/);
+  assert.throws(() => verifyRepository([{
+    id: 19,
+    name: 'VirgoScorpio-Hub',
+    remote_url: 'https://github.com/another-owner/VirgoScorpio-Hub.git'
+  }], '19', REPOSITORY), /remote does not match/);
+});
+
+test('AutoFix history follows X-Has-Next-Page and fails closed on ambiguous full pages', async () => {
+  let page = 0;
+  const client = {
+    get: async (_endpoint, params) => {
+      page = params.page;
+      return {
+        data: [{ id: page + 1 }],
+        headers: new Headers({ 'x-has-next-page': page === 0 ? 'true' : 'false' })
+      };
+    }
+  };
+  const tasks = await fetchAutoFixHistory(client);
+  assert.deepEqual(tasks, [{ id: 1 }, { id: 2 }]);
+
+  const ambiguousClient = {
+    get: async () => ({
+      data: Array.from({ length: 20 }, (_, index) => ({ id: index + 1 })),
+      headers: new Headers()
+    })
+  };
+  await assert.rejects(() => fetchAutoFixHistory(ambiguousClient, { maxPages: 1 }), /omitted X-Has-Next-Page/);
+});
+
+test('paged repository enumeration stops only after a short page', async () => {
+  const calls = [];
+  const client = {
+    get: async (_endpoint, params) => {
+      calls.push(params.page);
+      return { data: params.page === 0 ? [{ id: 1 }, { id: 2 }] : [{ id: 3 }] };
+    }
+  };
+  const result = await fetchPages(client, '/repositories/code', {}, 2);
+  assert.deepEqual(result, [{ id: 1 }, { id: 2 }, { id: 3 }]);
+  assert.deepEqual(calls, [0, 1]);
+});
+
+test('SAST and secret issue types are included without depending on one vendor spelling', () => {
+  assert.equal(isRelevantIssue({ type: 'sast' }), true);
+  assert.equal(isRelevantIssue({ type: 'leaked_secret' }), true);
+  assert.equal(isRelevantIssue({ type: 'secret_history' }), true);
+  assert.equal(isRelevantIssue({ type: 'dependency' }), false);
+  assert.equal(isRelevantIssue({ type: undefined }), false);
+});
+
+test('redacted summary excludes arbitrary evidence and secret-bearing fields', () => {
+  const summary = safeIssueSummary({
+    id: 5,
+    group_id: 9,
+    type: 'sast',
+    severity: 'High',
+    affected_file: 'packages/example.js',
+    start_line: 12,
+    evidence: 'source excerpt that must not be included',
+    leaked_secret: 'must-not-be-included',
+    description: 'may contain scanner code excerpts'
+  });
+  assert.deepEqual(summary, {
+    id: 5,
+    group_id: 9,
+    type: 'sast',
+    affected_file: 'packages/example.js',
+    start_line: 12,
+    severity: 'High'
+  });
+  assert.equal(JSON.stringify(summary).includes('must-not-be-included'), false);
+});
+
+test('evidence output must be outside the repository and already exist', t => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'aikido-export-test-'));
+  const repo = path.join(parent, 'repo');
+  const externalEvidence = path.join(parent, 'restricted-evidence');
+  fs.mkdirSync(repo);
+  fs.mkdirSync(externalEvidence);
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+
+  assert.equal(restrictedEvidenceDirectory(repo, externalEvidence), fs.realpathSync(externalEvidence));
+  fs.mkdirSync(path.join(repo, 'artifacts'));
+  assert.throws(() => restrictedEvidenceDirectory(repo, path.join(repo, 'artifacts')), /outside the Git working tree/);
+  assert.throws(() => restrictedEvidenceDirectory(repo, path.join(parent, 'does-not-exist')), /ENOENT/);
+});
+
+test('CLI requires an explicit repository ID and exact repository confirmation', () => {
+  assert.throws(() => parseArgs([]), /--repo-id/);
+  assert.deepEqual(parseArgs(['--help']), {
+    list: false, repoId: null, confirmation: null, help: true
+  });
+  assert.deepEqual(parseArgs(['--list-repositories']), {
+    list: true, repoId: null, confirmation: null, help: false
+  });
+  assert.deepEqual(parseArgs(['--repo-id', '17', '--confirm-repo', REPOSITORY]), {
+    list: false, repoId: '17', confirmation: REPOSITORY, help: false
+  });
+  assert.throws(() => parseArgs(['--list-repositories', '--repo-id', '17']), /cannot be combined/);
+});

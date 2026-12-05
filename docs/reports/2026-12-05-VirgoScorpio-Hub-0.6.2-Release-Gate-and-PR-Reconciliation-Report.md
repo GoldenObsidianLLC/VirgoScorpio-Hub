@@ -6,8 +6,9 @@
 **Main after docs-only PR #437:** eee3c126fc74e4f28720fa70b2e18b582ffcc7e0<br>
 **Main after docs-only PR #438:** ff3af9456c5e49850bb4abda086e5c8aa7804e46<br>
 **Main after docs-only PR #439:** f31e9298e563993e01e99b96a56ef8429bbbfa3d<br>
-**Latest exact-main validated source after docs-only PR #440:** 1726e835cdc324a66ecb90ef0c90858183f90b78<br>
-**Latest exact-main workflow:** [#47553399284](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284) — **PASS, 7/7 jobs** on validated source SHA above<br>
+**Main after docs-only PR #440:** 1726e835cdc324a66ecb90ef0c90858183f90b78<br>
+**Current main after docs-only PR #441:** caf1c34e3d44b3d4cf61d6aad819828d3165ded2<br>
+**Latest exact-main workflow:** [#47554942750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47554942750) — **PASS, 7/7 jobs** on validated source SHA above<br>
 **Package:** virgoscorpio-hub@0.6.2, private and unreleased<br>
 **Formal disposition:** **NOT_PRODUCTION_CERTIFIED / NO-GO**
 
@@ -20,9 +21,9 @@ This maintenance increment improves a demonstrable response-resource boundary. I
 
 No release tag, version increment, publication, deployment, production promotion or production-data testing is authorized.
 
-## Latest exact-main validation after documentation-only PR #440 — source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78
+## Latest exact-main validation after documentation-only PR #441 — source SHA caf1c34e3d44b3d4cf61d6aad819828d3165ded2
 
-Post-merge [workflow #47553399284](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284) passed **7/7 jobs** on main source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78. PR #440 was documentation-only; the latest runtime-bearing implementation remains F1.106 / PR #433.
+Post-merge [workflow #47554942750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47554942750) passed **7/7 jobs** on main source SHA caf1c34e3d44b3d4cf61d6aad819828d3165ded2. PR #441 was documentation-only; the latest runtime-bearing implementation remains F1.106 / PR #433.
 
 - Node.js 22.23.4 and 24.22.1 each passed **1,199/1,199 Hub tests** and **94/94 EnginEx tests**, with zero failures or skips in these suites.
 - Hosted PostgreSQL/Memgraph/Redis integration passed **273/273** with zero failures/skips. Fresh migrations applied **22/22**; the idempotent second pass passed **22/22**.
@@ -47,8 +48,9 @@ Post-merge [workflow #47553399284](https://github.com/GoldenObsidianLLC/VirgoSco
 | Current-main evidence reconciliation | Markdown-only release/roadmap and Aikido runbook link synchronization | [PR #438](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/438) | Merged at ff3af9456c5e49850bb4abda086e5c8aa7804e46; no runtime, dependency, schema or package-version change. |
 | Aikido evidence export runbook | Markdown-only security procedure for authorized repository/issues/AutoFix/activity/domain evidence export | [PR #439](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/439) | Merged at current main f31e9298e563993e01e99b96a56ef8429bbbfa3d; no runtime, dependency, schema or package-version change. |
 | Release-gate documentation and exact-main evidence refresh | Markdown-only alignment of README, roadmaps, release-readiness and evidence snapshots to post-#439 mainline | [PR #440](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/440) | Merged at 1726e835cdc324a66ecb90ef0c90858183f90b78; no runtime, dependency, schema, migration, lockfile or package-version change. Post-merge exact-main workflow #47553399284 passed 7/7 jobs. |
+| Release-evidence refresh | Markdown-only synchronization of current evidence and report snapshots | [PR #441](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/441) | Merged at caf1c34e3d44b3d4cf61d6aad819828d3165ded2; no runtime, dependency, schema, migration, lockfile or package-version change. Post-merge exact-main workflow #47554942750 passed 7/7 jobs. |
 
-The post-merge PR sweep after documentation PR #440 returned **zero open PRs**. Parent issue [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124) remains OPEN by design. Exact-main workflow #47553399284 validates source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78 after PR #440; PR #440 is documentation-only and does not change runtime-bearing source or independent assurance disposition.
+The post-merge PR sweep after documentation PR #441 returned **zero open PRs before the current Aikido collector workstream was opened**. Parent issue [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124) remains OPEN by design. Exact-main workflow #47554942750 validates source SHA caf1c34e3d44b3d4cf61d6aad819828d3165ded2 after PR #441; PR #441 is documentation-only and does not change runtime-bearing source or independent assurance disposition.
 
 ## F1.106 — completed implementation
 

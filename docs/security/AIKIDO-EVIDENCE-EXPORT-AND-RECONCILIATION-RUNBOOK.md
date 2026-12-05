@@ -118,3 +118,40 @@ The package is complete only when all 12 SAST findings and the one secret-histor
 As of this runbook's preparation, the repository holds the 20 November aggregate Aikido PDF and GitHub proposal/issue records, but not the per-finding export, AutoFix history, activity log, or domain scan history. No Aikido credential was supplied or connected, no API export or new domain scan was performed, and no Aikido finding is declared remediated by this runbook.
 
 The proposal-to-source inventory is documented in [the 5 December AutoFix proposal audit](../reports/2026-12-05-VirgoScorpio-Hub-Aikido-Autofix-Proposal-Audit.md). Current scanner evidence remains blocked on authorized workspace access and exact finding records under #234/#235/#277.
+
+## 9. Read-only evidence export CLI
+
+The repository now includes `scripts/aikido-evidence-export.js`. It automates the read-only repository, all-status issue, issue/group detail, AutoFix history/detail, and activity-log collection described above. It does not call the domain-scan endpoint or any other write endpoint.
+
+Before running it:
+
+1. Have the Aikido workspace administrator provision least-privilege OAuth client credentials directly to the authorized operator. Never put the client secret in source, Git, an issue, a command-line argument, transcript, or chat.
+2. Create a directory outside the repository and apply/verify the organization's restricted Windows ACL. Set `AIKIDO_EVIDENCE_DIR` to that existing directory. The CLI checks that the directory exists, is writable, and resolves outside the Git working tree; it does not inspect or certify the Windows ACL.
+3. Supply `AIKIDO_CLIENT_ID` and `AIKIDO_CLIENT_SECRET` through the approved secret manager or a short-lived process environment. Do not echo the environment or print request headers.
+
+First list connected repositories and review the restricted repository index:
+
+```powershell
+node scripts/aikido-evidence-export.js --list-repositories
+```
+
+Verify the exact provider remote in `repository-index.json` with the workspace owner, then use only that record's numeric ID:
+
+```powershell
+node scripts/aikido-evidence-export.js --repo-id <Aikido-repository-id> --confirm-repo GoldenObsidianLLC/VirgoScorpio-Hub
+```
+
+The second command requires both the selected numeric ID and the exact repository confirmation string. It writes raw responses, per-record details, a redacted summary, and a SHA-256 file manifest to a uniquely named subdirectory under `AIKIDO_EVIDENCE_DIR`. Raw issue/detail/activity data may contain sensitive vendor evidence and must remain restricted. Review `summary-redacted.json` before sharing; do not attach raw exports to GitHub or commit them. The collector fails closed on malformed record arrays, missing issue/task identifiers, ambiguous AutoFix pagination, failed API responses, or output paths inside the repository.
+
+Run the local focused tests before use:
+
+```powershell
+node --check scripts/aikido-evidence-export.js
+node --test test/aikido-evidence-export.test.js
+```
+
+The script has not been run against Aikido: no credentials or authorized workspace connection were available when this change was prepared. No vendor records have been exported, no findings have been marked resolved, and no domain scan was initiated.
+
+## 10. Current evidence boundary
+
+As of 5 December 2026, the repository contains the 20 November aggregate Aikido PDF, the GitHub proposal/source audit, this runbook, and a tested read-only export helper. It does not yet contain the authorized per-finding export, AutoFix history/activity export, or domain scan history. The remaining work is to obtain authorized workspace credentials, execute the collector into the restricted evidence directory, correlate all 13 SAST/secret-history records and 40 proposal tasks, then perform source-mapped triage and exact-revision rescan.
