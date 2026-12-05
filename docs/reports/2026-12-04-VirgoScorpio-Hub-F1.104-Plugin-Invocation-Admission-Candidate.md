@@ -4,7 +4,7 @@
 **Parent:** [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 **Tracking issue:** [#426](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426)
 **Candidate base:** `96758e251a4406a0c87dd259da7349e2b2e1859a`
-**State:** Local implementation candidate; not yet pushed, opened as a PR, merged, or CI-accepted.
+**State:** Committed and pushed as [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427); exact-head hosted CI is in progress. Not merged or CI-accepted.
 
 ## 1. Security invariant
 

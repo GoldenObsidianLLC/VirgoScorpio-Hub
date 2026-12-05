@@ -12,7 +12,7 @@
 
 ## 1. Executive decision
 
-The latest merged change at the time of this review is documentation/evidence PR [#425](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/425). It refreshed the dependency pre-review and signed SBOM/source evidence without changing runtime behavior. The pull-request sweep found **zero open pull requests**.
+The latest merged change at the time of this review is documentation/evidence PR [#425](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/425). It refreshed the dependency pre-review and signed SBOM/source evidence without changing runtime behavior. The baseline pull-request sweep found **zero open pull requests** before this continuation opened the F1.104 candidate. That candidate is now submitted as [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427), the sole open PR, with exact-head hosted CI pending.
 
 Exact-main workflow #47460108243 completed successfully on source `96758e251a4406a0c87dd259da7349e2b2e1859a`, with **7/7 jobs passing**. The run validated the supported Node.js matrix, the hosted PostgreSQL/Memgraph suite, migration application and idempotent re-entry, browser/accessibility smoke, CodeQL, lockfile/provenance/SBOM attestations, and exact-source evidence consolidation.
 
@@ -27,7 +27,8 @@ The canonical readiness artifact reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 M
 | Default branch | `main` |
 | Exact main SHA | `96758e251a4406a0c87dd259da7349e2b2e1859a` |
 | Latest merged PR | [#425 — dependency review and signed SBOM evidence](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/425) |
-| Open PRs at sweep | **0** |
+| Open PRs at initial baseline sweep | **0** |
+| Current open PR after candidate submission | [#427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427) — sole open PR; hosted CI pending |
 | New follow-up issue | [#426 — plugin invocation admission authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426) |
 | Parent security-hardening issue | [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124), still open |
 | Package state | `0.6.2`, `private: true`, unreleased |
@@ -42,7 +43,7 @@ Merged PRs relevant to the latest security and evidence tranche:
 - [#424](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/424) — documentation/assurance hand-off reconciliation.
 - [#425](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/425) — dependency review/SBOM evidence refresh.
 
-The current sweep required no existing PR merge action. The follow-up work in this report is tracked separately under issue #426; it must not be represented as an already-open or merged PR.
+The initial sweep required no existing PR merge action. Follow-up work is tracked under issue #426 and now submitted as PR #427. It remains open until its exact-head required checks and review acceptance complete.
 
 ## 3. Exact-main CI and supply-chain evidence
 
@@ -120,9 +121,9 @@ A bounded follow-up is now tracked as [issue #426](https://github.com/GoldenObsi
 4. Treat the transaction commit as the invocation-admission boundary. An invocation admitted before a later revocation/disable is already in flight; this change does not claim remote cancellation or stronger fencing.
 5. Prove the revocation race with a deterministic PostgreSQL barrier: 403, zero runner calls, zero `plugin_invocations` writes. Retain an active-plugin positive control proving one invocation and one outcome record.
 
-An implementation candidate and regression test have been prepared locally in the isolated worktree. The candidate's local Node test suite passed **1,186 tests, 0 failures, 3 platform-conditional skips**; JavaScript syntax checks, generated tenant-inventory freshness and `git diff --check` passed. The actual PostgreSQL revocation barrier is not claimed as locally executed: this Windows checkout has no configured `DATABASE_URL`. Exact-head hosted CI is therefore required before review/merge. The npm-script wrapper check was not run because the local execution policy rejected that command; no permissions were bypassed.
+The implementation candidate and regression test have been committed and pushed in isolated branch `security/f1-104-plugin-invocation-admission-2026-12-05` as [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427). The candidate's local Node test suite passed **1,186 tests, 0 failures, 3 platform-conditional skips**; JavaScript syntax checks, generated tenant-inventory freshness and `git diff --check` passed. The actual PostgreSQL revocation barrier is not claimed as locally executed: this Windows checkout has no configured `DATABASE_URL`. Exact-head hosted CI is therefore required before review/merge. The npm-script wrapper check was not run because the local execution policy rejected that command; no permissions were bypassed.
 
-Candidate details and test scope are in [the F1.104 implementation-candidate report](2026-12-04-VirgoScorpio-Hub-F1.104-Plugin-Invocation-Admission-Candidate.md). Until the PR's hosted evidence is green, the candidate is not merged, CI-accepted, or part of the exact-main readiness snapshot.
+Candidate details and test scope are in [the F1.104 implementation-candidate report](2026-12-04-VirgoScorpio-Hub-F1.104-Plugin-Invocation-Admission-Candidate.md). The PR #427 workflows are running. Until all required exact-head checks pass and the PR is reviewed/merged, the candidate is not CI-accepted or part of the exact-main readiness snapshot.
 
 ## 6. SemVer, compatibility and release controls
 
@@ -144,4 +145,4 @@ Candidate details and test scope are in [the F1.104 implementation-candidate rep
 
 ## 8. Final disposition
 
-**CI status: PASS (7/7). Release readiness: NO-GO.** The repository's main branch is internally consistent at the reviewed SHA, all existing open PRs were cleared (none open at sweep), and the next concrete authorization invariant is tracked under issue #426. Fourteen evidence gates remain missing and two checks remain partial. The project is **NOT_PRODUCTION_CERTIFIED**. No release, publication, deployment, production promotion, or SemVer change is authorized.
+**CI status: PASS (7/7). Release readiness: NO-GO.** The repository's main branch is internally consistent at the reviewed SHA; the initial sweep found no existing open PRs, and the next concrete authorization invariant is now submitted as the sole open PR #427 under issue #426. Fourteen evidence gates remain missing and two checks remain partial. The project is **NOT_PRODUCTION_CERTIFIED**. No release, publication, deployment, production promotion, or SemVer change is authorized.
