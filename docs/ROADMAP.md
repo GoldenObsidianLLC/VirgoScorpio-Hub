@@ -1,4 +1,15 @@
-## Current authoritative status — 4 December 2026 America/Chicago (main 62af7bef0036368c9808bbe9b6842c7943a5db9c; exact-main CI passed 7/7; production NO-GO)
+## Current authoritative status — 4 December 2026 America/Chicago (main 96758e251a4406a0c87dd259da7349e2b2e1859a; PR #425 merged; exact-main CI passed 7/7; production NO-GO)
+
+- Current main `96758e251a4406a0c87dd259da7349e2b2e1859a` is validated by exact-main [workflow #47460108243](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47460108243), all 7/7 jobs green: Node 22/24 1,189/1,189 Hub and 94/94 EnginEx each; hosted PostgreSQL/Memgraph 273/273 with zero skips; 22/22 fresh/idempotent migrations; browser/accessibility; CodeQL; signed lockfile/SLSA provenance; CycloneDX SBOM; canonical evidence consolidation. Canonical readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`.
+- Pull request sweep: no open PRs. PR #425 is the latest merged PR and made documentation/evidence-only changes.
+- F1.104 / issue [#426](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426) is the next bounded maintainer candidate: revalidate `plugins:manage` and lock the site-scoped plugin row in a short transaction, commit before external runner I/O, and test the role-revocation barrier plus active-runner positive control. The implementation and regression candidate are prepared locally; PR submission and hosted exact-head CI are pending. It is not merged or accepted, and no hosted CI claims are made yet.
+- Keep the transaction commit as the invocation-admission boundary. Do not hold database locks across sandbox execution or promise cancellation of already-admitted invocations; a remote cancellation/fencing contract needs separate evidence and design.
+- Priority after the candidate is exact-head hosted acceptance, then independent tenant review #14, platform assessment #25 and qualified dependency/license review #23. These reviews remain NOT PERFORMED / PARTIAL, not replaced by maintainer automation.
+- Package 0.6.2 remains private/unreleased. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; no SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+---
+
+## Historical authoritative status — 4 December 2026 America/Chicago (main 62af7bef0036368c9808bbe9b6842c7943a5db9c; superseded by PR #425)
 
 - Current GitHub main is `62af7bef0036368c9808bbe9b6842c7943a5db9c` after PRs #416, #418, #421, #422, #423 and docs-only PR #424. Exact-main [workflow #47456603181](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47456603181) passed all 7/7 jobs, including both Node matrices (1,189/1,189 Hub and 94/94 EnginEx each), hosted PostgreSQL/Memgraph (273/273, zero skips), 22/22 fresh/idempotent migrations, browser/accessibility, CodeQL, signed lockfile/SLSA provenance, signed CycloneDX SBOM and canonical evidence consolidation.
 - The latest runtime security tranche remains three bounded fixes: media upload authorization (PR #416 / issue #415), plugin registration authorization (PR #418 / issue #417), and plugin lifecycle revocation (PR #421 / issue #420). Their implementation reports and exact-main evidence are linked from [docs index](README.md).

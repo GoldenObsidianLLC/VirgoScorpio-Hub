@@ -36,6 +36,14 @@ test(
     };
     delete env.VIRGOSCORPIO_HUB_API_TOKEN;
 
+    let runnerInvocations = 0;
+    const pluginRunner = {
+      invoke: async ({ imageDigest, action, input, requestId }) => {
+        runnerInvocations += 1;
+        return { imageDigest, action, input, requestId };
+      },
+    };
+
     const identity = createIdentityService({ pool, env });
     const apiIdentity = {
       ...identity,
@@ -128,7 +136,7 @@ test(
     assert.equal(actorSession.mfaRequired, false);
     assert.equal(reviewerSession.mfaRequired, false);
 
-    server = createApiServer({ env, pool, identityService: apiIdentity, logger: { error() {} } });
+    server = createApiServer({ env, pool, identityService: apiIdentity, pluginRunner, logger: { error() {} } });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', resolve);
@@ -519,5 +527,56 @@ test(
     const finalState = await snapshot();
     assert.equal(finalState.find(row => row.id === pluginA.id).status, 'pending');
     assert.equal(finalState.find(row => row.id === pluginB.id).status, 'disabled');
+
+    // Invocation admission must serialize with capability revocation before any
+    // runner side effect. The transaction is intentionally short; external
+    // sandbox I/O remains outside the database lock/transaction boundary.
+    env.VIRGOSCORPIO_HUB_PLUGIN_EXECUTION_ENABLED = 'true';
+    await pool.query(
+      "UPDATE plugin_installs SET status='active',security_reviewed_at=now(),security_reviewed_by=$3 WHERE site_id=$1 AND id=$2",
+      [siteB, pluginB.id, reviewer.id],
+    );
+    await assertCapabilityRevocationBlocksRequest({
+      pool,
+      base,
+      siteId: siteB,
+      userId: actor.id,
+      roleId,
+      headers: { ...actorHeaders, 'content-type': 'application/json' },
+      path: '/api/v1/plugins/' + pluginB.id + '/invoke',
+      capability: 'plugins:manage',
+      responseField: 'result',
+      method: 'POST',
+      body: { siteId: siteB, action: 'run', input: {} },
+      setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+    });
+    assert.equal(runnerInvocations, 0, 'revoked invocation must not reach the external runner');
+    assert.equal(await invocationCount(), 0, 'revoked invocation must not persist an invocation outcome');
+    assert.equal(
+      (await snapshot()).find(row => row.id === pluginB.id).status,
+      'active',
+      'rejected invocation must not alter plugin lifecycle state',
+    );
+
+    // Positive control: after the helper restores the role capability, a
+    // reviewed active plugin is admitted and dispatched exactly once.
+    const successfulInvocation = await actionRequest(
+      pluginB.id,
+      'invoke',
+      { action: 'run', input: { probe: true } },
+      actorHeaders,
+    );
+    assert.equal(successfulInvocation.status, 200);
+    const invocationPayload = await successfulInvocation.json();
+    assert.equal(invocationPayload.result.action, 'run');
+    assert.equal(invocationPayload.result.input.probe, true);
+    assert.equal(runnerInvocations, 1);
+    assert.equal(await invocationCount(), 1);
+
+    env.VIRGOSCORPIO_HUB_PLUGIN_EXECUTION_ENABLED = 'false';
+    await pool.query(
+      "UPDATE plugin_installs SET status='disabled' WHERE site_id=$1 AND id=$2",
+      [siteB, pluginB.id],
+    );
   }
 );

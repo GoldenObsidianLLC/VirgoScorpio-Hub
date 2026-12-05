@@ -2503,8 +2503,18 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const body = await readJson(req, Math.min(maxBody, 256_000)); const siteId = await siteIdFor({ req, url, body, actor }); await requireCapability(actor, siteId, 'plugins:manage');
         const [, pluginId, action] = pluginActionMatch;
         if (action === 'invoke') {
-          // External runner work must not hold a PostgreSQL transaction or row lock.
-          const plugin = await getPlugin(siteId, pluginId);
+          // Admission is serialized with role revocation and plugin lifecycle changes.
+          // Commit this short transaction before any external runner I/O.
+          const plugin = await withTransaction(localPool, async client => {
+            await assertSiteCapabilityInTransaction(
+              client,
+              transactionAuthorizationContext,
+              siteId,
+              actor.user.id,
+              'plugins:manage',
+            );
+            return getPlugin(siteId, pluginId, { queryable: client, forUpdate: true });
+          });
           if (!plugin) return sendJson(res, 404, { error: 'Plugin not found.', code: 'ERR_VIRGOSCORPIO_HUB_PLUGIN_NOT_FOUND', requestId });
           if (env.VIRGOSCORPIO_HUB_PLUGIN_EXECUTION_ENABLED !== 'true') throw fail(503, 'ERR_VIRGOSCORPIO_HUB_PLUGIN_EXECUTION_DISABLED', 'Plugin execution is disabled by policy.');
           if (plugin.status !== 'active' || !validatePinnedImageDigest(plugin.image_digest) || plugin.signature_verified !== true || !plugin.security_reviewed_at) throw fail(409, 'ERR_VIRGOSCORPIO_HUB_PLUGIN_INACTIVE', 'Only reviewed, signed, active plugins with pinned images may execute.');
