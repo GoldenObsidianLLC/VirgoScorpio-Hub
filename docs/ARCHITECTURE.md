@@ -106,6 +106,12 @@ Use this map to find representative source files and tests for a focused contrib
 | AI providers | [`packages/ai/src/`](../packages/ai/src/) | [`test/ai.test.js`](../test/ai.test.js), [`test/providers.test.js`](../test/providers.test.js) |
 | Plugin validation and security | [`packages/plugins/src/`](../packages/plugins/src/) | [`test/domain-plugins-media.test.js`](../test/domain-plugins-media.test.js), [`test/security-boundaries.test.js`](../test/security-boundaries.test.js) |
 
+### Plugin-runner response bounds
+
+Both packages/plugins/src/container-runner.js and packages/plugins/src/remote-runner.js use the canonical MAX_OUTPUT_BYTES constant from [packages/plugins/src/runner-limits.js](../packages/plugins/src/runner-limits.js) (1 MiB). The remote adapter streams response bytes and checks the cumulative actual byte count before buffering or JSON parsing; Content-Length is an early-rejection hint only. The same ceiling applies to successful and non-2xx responses, and overflow cancels/releases the response reader with ERR_VIRGOSCORPIO_HUB_PLUGIN_OUTPUT_LIMIT. Focused coverage lives in [test/remote-runner-security.test.js](../test/remote-runner-security.test.js) and [test/container-runner-security.test.js](../test/container-runner-security.test.js).
+
+This is a response-resource bound, not proof of container isolation, runtime egress restrictions, or independent platform assurance. It does not change F1.104's short authorization-admission transaction and does not retroactively cancel an invocation admitted before a later revocation.
+
 ### How to validate a change
 
 Run a focused unit test first, then the repository checks:

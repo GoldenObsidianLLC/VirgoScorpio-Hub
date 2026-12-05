@@ -1,0 +1,131 @@
+# VirgoScorpio Hub 0.6.2 — release-gate and PR reconciliation report
+
+**Report date:** 5 December 2026 UTC<br>
+**Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)<br>
+**Exact main source:** 71c53ec7c196fc94622671564e3c56bde97f1032 (F1.106 / PR #433)<br>
+**Exact-main workflow:** [#47499034922](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47499034922) — **PASS, 7/7 jobs**<br>
+**Package:** virgoscorpio-hub@0.6.2, private and unreleased<br>
+**Formal disposition:** **NOT_PRODUCTION_CERTIFIED / NO-GO**
+
+## Executive release decision
+
+F1.106 is merged to main and issue #432 is closed. It bounds remote plugin-runner response bodies using the same shared 1 MiB output limit already enforced by the container adapter. Candidate push and PR-context checks passed, followed by the exact-main workflow for merge SHA 71c53ec7c196fc94622671564e3c56bde97f1032.
+
+This maintenance increment improves a demonstrable response-resource boundary. It does not satisfy independent tenant/site review, independent platform security assessment, qualified dependency/license review, production provider qualification, operational readiness, resilience testing or the other missing release evidence. The release gate therefore remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; readyForProduction=false.
+
+No release tag, version increment, publication, deployment, production promotion or production-data testing is authorized.
+
+## Current merged baseline and PR disposition
+
+| Increment | Scope | PR / issue | Mainline disposition |
+|---|---|---|---|
+| F1.104 | Plugin invocation authorization admission | [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427) / [#426](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426) | Merged; transaction-time plugins:manage revalidation and site-scoped plugin-row lock; commits before runner I/O. |
+| F1.105 | Realtime event queue revocation | [PR #430](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/430) / [#429](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/429) | Merged; discards queued events on authorization close and checks subscription liveness at final WebSocket/SSE delivery boundaries. |
+| F1.106 | Remote plugin-runner response byte ceiling | [PR #433](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/433) / [#432](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/432) | Merged at 71c53ec7c196fc94622671564e3c56bde97f1032; issue #432 CLOSED. |
+
+The post-merge code PR sweep returned **zero open PRs**. Parent issue [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124) remains OPEN by design. A separate documentation-only reconciliation PR follows this code merge.
+
+## F1.106 — completed implementation
+
+The pre-fix remote runner called response.json() without bounding bytes. A local reproduction against pre-fix main accepted a valid JSON result carrying 1,048,608 bytes (1 MiB + 32 bytes). The container adapter already used a 1 MiB output cap.
+
+F1.106 adds packages/plugins/src/runner-limits.js as the single source of truth for MAX_OUTPUT_BYTES = 1024 * 1024, shared by remote and container adapters. Remote responses are streamed and counted using actual byte chunks before buffering/parsing; Content-Length is only an early hint; both success and error bodies are bounded; oversized streams are cancelled/released and fail with ERR_VIRGOSCORPIO_HUB_PLUGIN_OUTPUT_LIMIT. In-limit result/error handling and timeout/abort behavior are preserved.
+
+Local regressions cover absent and understated Content-Length, oversized 2xx/non-2xx bodies, cancellation, exact-boundary acceptance, structured error compatibility and timeout/abort. The focused remote/container suite passed 15/15 after the final refinement. The full local serial suite passed 1,196 tests with zero failures and three conditional skips before that final micro-optimization; a fresh focused run passed after it. The repository verifier passed 241 required paths and syntax-checked 335 JavaScript files; tenant inventory remained current at 28 families.
+
+See the [F1.106 post-merge engineering report](2026-12-05-VirgoScorpio-Hub-F1.106-Remote-Plugin-Runner-Output-Bound-Post-Merge.md).
+
+## Exact-source CI evidence
+
+### Candidate validation
+
+- Push: [workflow #47498545502](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47498545502).
+- PR-context: [workflow #47498569070](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47498569070).
+- Both candidate runs passed Node.js 22.23.4 and 24.22.1 unit/security/dependency jobs, hosted PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL and candidate evidence consolidation. Candidate-only attestation was skipped under mainline-only policy.
+
+### Exact-main validation
+
+- Main SHA: 71c53ec7c196fc94622671564e3c56bde97f1032.
+- Exact-main run: [#47499034922](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47499034922), **7/7 jobs passed**.
+- Node.js 22.23.4 and 24.22.1 each passed **1,199/1,199 Hub tests** and **94/94 EnginEx tests**, with zero failures, cancellations or skips in these suites.
+- The service-less integration diagnostic reports **1 pass / 66 conditional skips** on each runtime and remains PARTIAL; these skips are not live-integration evidence.
+- Hosted PostgreSQL/Memgraph/Redis integration passed **273/273**, with zero failures/skips. Fresh migrations passed **22/22** and the idempotent second pass **22/22**.
+- Browser editor/accessibility smoke, CodeQL, signed mainline lockfile/SBOM attestation and canonical evidence consolidation passed.
+- Full and production npm audit scopes each reported zero vulnerabilities.
+- Both runtime CycloneDX SBOMs contain 200 components / 201 dependency records with matching dependency-graph parity. Lockfile SHA-256: 2161e973aa69dd39bff238fbc6815b29511fbf636ca5ada5242b5860229adc72.
+
+Exact-source artifacts:
+
+- [Canonical release-readiness archive #15923269993](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47499034922/artifacts/15923269993).
+- [Signed supply-chain attestations #15923902370](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47499034922/artifacts/15923902370).
+- [Hosted PostgreSQL/Memgraph integration evidence #15924340681](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47499034922/artifacts/15924340681).
+- [Live integration producer evidence #15924275841](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47499034922/artifacts/15924275841).
+
+Do not substitute candidate branch evidence for exact-main results. A successful CI workflow is not production certification.
+
+## Formal release readiness
+
+| Classification | Count | Meaning |
+|---|---:|---|
+| PASS | 8 | Existing automated/maintainer evidence gates accepted within their stated scope. |
+| PARTIAL | 2 | Qualified dependency/lockfile/license review (#23); service-less integration diagnostics with intentional conditional skips. |
+| BLOCKED | 0 | No gate is classified as BLOCKED. |
+| MISSING_EVIDENCE | 14 | Required independent/product/operational evidence has not been supplied. |
+| NOT_RUN | 0 | Formal tracker classification. |
+
+readyForProduction=false. Final status: **NOT_PRODUCTION_CERTIFIED / NO-GO**.
+
+The 14 missing-evidence gates remain:
+
+1. Independent tenant/site isolation review (#14).
+2. Identity-provider end-to-end qualification.
+3. Live ClamAV corpus validation.
+4. Live cloud-provider qualification.
+5. Stripe live lifecycle validation.
+6. Formal browser/WCAG acceptance.
+7. Commerce product-parity acceptance.
+8. Community product-parity acceptance.
+9. Plugin-container isolation assessment.
+10. Human dependency/SBOM/security and license review (#23).
+11. Load, backup and restore testing (#24).
+12. Independent platform security assessment (#25).
+13. Operations and release-owner approval (#26).
+14. Production observability evidence.
+
+The two PARTIAL classifications are not converted to PASS by a clean npm audit or hosted CI. Issue #23 remains open pending individual dependency finding reconciliation, qualified GPL/LGPL distribution compatibility review, optional Sharp/libvips notice review and independent SBOM completeness acceptance. Service-less integration skips are not live-database passes; hosted integration is a separate producer.
+
+## Open assurance and governance work
+
+| Issue | Required evidence / disposition | Current status |
+|---|---|---|
+| [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124) | Parent maintainer-led tenant-isolation tracker; continue only from a concrete, reproducible invariant. | OPEN |
+| [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) | Independent tenant/site isolation review. | OPEN / NOT PERFORMED |
+| [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25) | Independent platform-wide security assessment. | OPEN / NOT PERFORMED |
+| [#23](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/23) | Qualified dependency, license, lockfile and SBOM review. | OPEN / PARTIAL |
+| [#234](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/234) | Detailed Aikido SAST and secret-history exports for source/finding reconciliation. | OPEN |
+| [#235](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/235) | Domain scan freshness and evidence mapping. | OPEN |
+| [#277](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277) | Map all 40 Aikido autofix proposals to individual fingerprints/dispositions (27 merged, 13 closed without merge, 0 open proposals). | OPEN pending fingerprint mapping |
+| [#13](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/13) | Product/provider scope and live provider acceptance. | OPEN |
+| [#24](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/24) | Load/soak, backup and restore evidence. | OPEN |
+| [#26](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/26) | Operations, incident response and release-owner approval. | OPEN |
+| [#32](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/32) | Funding and governance decision record. | OPEN |
+
+Do not bulk-merge scanner proposals, infer a fingerprint match from a repository PR title, close an assurance issue based on maintainer tests, or represent automated output as an independent reviewer conclusion.
+
+## Next recommended engineering and assurance step
+
+No speculative F1.107 runtime change is justified by the present evidence. Continue with **source/finding reconciliation**: obtain the detailed Aikido SAST and secret-history exports (#234), freshness material (#235), and map the 40 autofix proposals to exact scanner fingerprints and final dispositions (#277). Reconcile package, advisory/CVE, installed version, dependency path, fixed version and source location against the current lockfile and signed SBOM.
+
+Then schedule independent tenant/site review #14 and platform assessment #25, and complete the qualified dependency/license review #23. Preserve the established engineering discipline: source-anchored claims, one concrete invariant per runtime issue, deterministic regression before implementation, reusable authorization/transaction patterns, generated inventory only when source paths change, and source/docs/architecture reconciliation in one reviewable change.
+
+## Version and distribution policy
+
+- Package: virgoscorpio-hub@0.6.2, private: true.
+- No public API/schema/migration/dependency/lockfile change in F1.106.
+- No SemVer increment is warranted by this internal security fix.
+- No tag, release, publication, deployment, production-data testing or production promotion is authorized.
+- Production readiness remains NO-GO until every required missing independent/product/operational evidence gate is satisfied and formally approved.
+
+## Method and evidence limitations
+
+The merge and hosted CI are maintainer/repository automation evidence. PR #433 had no formal independent review submission; the maintainer self-review comment is not an independent approval. The local npm run check wrapper was blocked by workstation command policy, so the underlying verifier, tenant inventory check and Node test commands were executed directly. No local permission control was bypassed.
