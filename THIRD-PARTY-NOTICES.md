@@ -1,5 +1,9 @@
 # Third-Party Notices
 
+## VirgoScorpio Hub root package
+
+The root package virgoscorpio-hub declares GPL-2.0-or-later, matching package.json, the root entry in package-lock.json, and RELEASE-MANIFEST.json. The identifier describes the intended license for original project materials; it is not a qualified compatibility or distribution-obligations determination for separately licensed dependencies, optional native binaries, the EnginEx submodule, or bundled transitive libraries. See the maintainer pre-review at docs/reports/2026-12-02-VirgoScorpio-Hub-Dependency-SBOM-Maintainer-PreReview.md; formal dependency/license review issue #23 remains OPEN / PARTIAL.
+
 ## EnginEx 7.0.0
 
 VirgoScorpio Hub links EnginEx 7.0.0 as a Git submodule at **vendor/enginex/**. The canonical source repository is [GoldenObsidianLLC/EnginEx](https://github.com/GoldenObsidianLLC/EnginEx). Current original EnginEx project materials controlled by the maintainers are licensed under GNU GPL-2.0-or-later; see the submodule's LICENSE, COPYRIGHT, and NOTICE.md files.

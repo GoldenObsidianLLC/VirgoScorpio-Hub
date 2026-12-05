@@ -23,6 +23,22 @@ function normalizeSbom(sbom, manifest = packageInfo) {
     throw new Error('SBOM root package URL does not match package.json.');
   }
 
+  // Keep the root component SPDX expression aligned with package metadata.
+  // Dependency component licenses are reviewed separately; this validates only the project root.
+  if (typeof manifest.license === 'string' && manifest.license.trim()) {
+    const rootLicenses = (Array.isArray(component.licenses) ? component.licenses : [])
+      .map(entry => {
+        if (typeof entry?.expression === 'string') return entry.expression.trim();
+        if (typeof entry?.license?.id === 'string') return entry.license.id.trim();
+        if (typeof entry?.license?.name === 'string') return entry.license.name.trim();
+        return null;
+      })
+      .filter(Boolean);
+    if (!rootLicenses.includes(manifest.license)) {
+      throw new Error('CycloneDX root license does not match package.json.');
+    }
+  }
+
   // npm derives this display name from the working-directory basename, which
   // differs between CI and developer worktrees. Normalize only the root name;
   // component identities, hashes, dependency edges and provenance remain intact.

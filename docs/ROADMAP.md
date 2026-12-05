@@ -1,4 +1,22 @@
-## Current development and release posture — 4 December 2026 America/Chicago (plugin lifecycle authorization merged)
+## Current authoritative status — 4 December 2026 America/Chicago (main 6b506842f288c0a384d95857723e59504d796738; production NO-GO)
+
+- Current GitHub main is `6b506842f288c0a384d95857723e59504d796738` after security PRs #416, #418 and #421 and documentation-only PR #422. Exact-main [workflow #47427437388](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47427437388) passed all 7/7 jobs on that exact SHA, including Node 22/24, hosted PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed lockfile/provenance, CycloneDX SBOM and evidence consolidation.
+- The latest runtime security tranche remains three bounded fixes: media upload authorization (PR #416 / issue #415), plugin registration authorization (PR #418 / issue #417), and plugin lifecycle revocation (PR #421 / issue #420). Their implementation reports and exact-main evidence are linked from [docs index](README.md).
+- Docs-only PR #422 reconciled the README, architecture/roadmap and generated tenant-isolation review inventory after PR #421. It did not change runtime, schema, migration, dependency or package version.
+- Current bounded maintenance candidate: `security/dependency-root-license-metadata-2026-12-04`. It adds explicit root SPDX metadata and validates consistency with the CycloneDX root component; local targeted tests (12/12), full unit suite (1,186 passed / 0 failed / 3 skipped), and `scripts/verify.js` passed. Hosted exact-head CI is still required; candidate is not merged. No dependency versions or SemVer changed.
+- Issue #23 remains OPEN / PARTIAL: individual Aikido dependency finding records and qualified GPL/LGPL distribution/SBOM review remain outstanding. Tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED. Do not equate automated audit/CI evidence with independent or legal sign-off.
+- Package 0.6.2 remains private/unreleased. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO. No SemVer increment, tag, publication, deployment, production data test or promotion is authorized.
+
+### Next engineering and assurance priorities
+
+1. Complete hosted exact-head CI for the root SPDX/SBOM consistency candidate before merge; verify npm-generated CycloneDX root metadata includes the declared expression and signed provenance/SBOM are generated from the exact merged SHA.
+2. Obtain the four individual Aikido dependency records and reconcile package, advisory/CVE, resolved version, dependency path and fix version against the exact current lockfile and SBOM.
+3. Complete qualified dependency/license review #23 and independently execute tenant/site review #14 and platform assessment #25; record the exact reviewed SHA and reviewer-owned conclusions.
+4. Continue issue #124 only when source inspection identifies a concrete remaining invariant and a deterministic regression; preserve site-first transactions and release database locks before network, provider, object-store or runner I/O.
+
+---
+
+## Historical development and release posture — 4 December 2026 America/Chicago (plugin lifecycle merged; superseded by current mainline snapshot below)
 
 - **Merged chronology:** F1.98–F1.103 are integrated. F1.103 runtime PR #412 merged as dfda97f5f910d21fcd481654f398613638d5cb7a; its documentation/inventory reconciliation PR #413 merged as f1be983408456d4df82738ba09a9656ff31a8b0b; chronology correction PR #414 merged as `f4ee5e00ddb89d4723f69d641cfb7c9c12e7e70a`; media-upload PR #416 merged as `122d13f77d9808ce54c572578fb4c08b7d4cb23a`; plugin-registration PR #418 merged as `1db9d06c0342e0c5305755500fcefd918a881ace`; and plugin-lifecycle authorization PR #421 / issue #420 merged as current main `2913b7a019502c6c771f181032be14049caca427`. Exact-head push #47416814809 and PR-context #47416963931 passed the required Node 22/24, hosted PostgreSQL/Memgraph zero-skip, browser/accessibility, CodeQL and evidence-consolidation jobs; feature-branch signing attestation was skipped by policy. Exact-main workflow [#47424374254](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47424374254) passed 7/7 jobs on this SHA, including signed lockfile/provenance and CycloneDX SBOM (supply-chain #15888074307; readiness #15888019694).
 - **F1.103 / [issue #411](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/411) / [PR #412](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/412):** merged from final PR head ba6a55e8bc18fce5645178c4e57dfb446ef4b070 as dfda97f5f910d21fcd481654f398613638d5cb7a. The fix reauthorizes the hub subscription and narrower document/session/edit/owner capability after the awaited sync read and before replay or snapshot disclosure.

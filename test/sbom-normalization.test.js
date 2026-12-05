@@ -113,6 +113,28 @@ test('SBOM serialization normalizes the root identity before its bytes are hashe
   assert.deepEqual(normalized.dependencies, [{ ref: 'virgoscorpio-hub@0.6.2', dependsOn: ['dependency-a@1.2.3'] }]);
 });
 
+test('CycloneDX root license metadata must match package.json', () => {
+  const packageInfo = { name: 'virgoscorpio-hub', version: '0.6.2', license: 'GPL-2.0-or-later' };
+  const sbom = {
+    metadata: {
+      component: {
+        type: 'library',
+        name: 'virgoscorpio-hub',
+        version: '0.6.2',
+        'bom-ref': 'virgoscorpio-hub@0.6.2',
+        purl: 'pkg:npm/virgoscorpio-hub@0.6.2',
+        licenses: [{ license: { id: 'GPL-2.0-or-later' } }]
+      }
+    },
+    components: [],
+    dependencies: [{ ref: 'virgoscorpio-hub@0.6.2', dependsOn: [] }]
+  };
+
+  assert.doesNotThrow(() => normalizeSbom(sbom, packageInfo));
+  const mismatched = structuredClone(sbom);
+  mismatched.metadata.component.licenses = [{ license: { id: 'MIT' } }];
+  assert.throws(() => normalizeSbom(mismatched, packageInfo), /root license does not match package.json/);
+});
 test('CycloneDX normalization rejects a mismatched root package identity', () => {
   const sbom = {
     metadata: {

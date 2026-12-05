@@ -34,6 +34,10 @@ function summarizeSbom(bom, packageManifest = null) {
   const licenseCounts = new Map();
   const unidentified = [];
   const lgplComponents = [];
+  const rootComponent = bom.metadata && bom.metadata.component;
+  const rootLicenses = (Array.isArray(rootComponent && rootComponent.licenses) ? rootComponent.licenses : [])
+    .map(licenseLabel).filter(Boolean);
+  const rootLicense = rootLicenses.join(' AND ') || null;
   for (const component of bom.components) {
     const labels = (Array.isArray(component.licenses) ? component.licenses : [])
       .map(licenseLabel).filter(Boolean);
@@ -56,6 +60,7 @@ function summarizeSbom(bom, packageManifest = null) {
     specVersion: bom.specVersion || 'unspecified',
     rootName: packageManifest && packageManifest.name || bom.metadata && bom.metadata.component && bom.metadata.component.name || 'unspecified',
     rootVersion: packageManifest && packageManifest.version || bom.metadata && bom.metadata.component && bom.metadata.component.version || 'unspecified',
+    rootLicense,
     components: bom.components.length,
     dependencies: bom.dependencies.length,
     licenseCounts: Object.fromEntries([...licenseCounts.entries()].sort(([a], [b]) => a.localeCompare(b))),
@@ -89,6 +94,7 @@ function renderGenerationLog(input) {
     'npm user-agent: ' + (npmUserAgent || 'unavailable'),
     'Host: ' + input.platform + '/' + input.architecture,
     'Package: ' + summary.rootName + '@' + summary.rootVersion,
+    'Root package license: ' + (summary.rootLicense || 'unidentified'),
     'Format: ' + summary.format + ' ' + summary.specVersion,
     'Components: ' + summary.components,
     'Dependency records: ' + summary.dependencies,
