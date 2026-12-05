@@ -1,4 +1,4 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (5 December 2026 UTC; latest readiness source SHA 7228c566f9eba7a96f0640fcb042c11d1e166973 after docs-only PR #434; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (5 December 2026 UTC; latest readiness source SHA 7e542ea50e40ae02cd9660a94a79afb35fdc4c96 after docs-only PRs #434/#435; production NO-GO)
 
 ## F1.106 code-bearing merge baseline — PR #433 / 71c53ec7c196fc94622671564e3c56bde97f1032 (5 December 2026 UTC)
 
@@ -6,13 +6,21 @@ Mainline 71c53ec7c196fc94622671564e3c56bde97f1032 includes F1.106 / [PR #433](ht
 
 F1.106 adds a canonical shared 1 MiB plugin-runner response ceiling. The remote adapter streams and bounds actual response bytes before JSON parsing; Content-Length is an early hint only. Oversized success/error responses are cancelled and rejected. Both remote and container adapters reuse the shared constant. See the [F1.106 post-merge report](reports/2026-12-05-VirgoScorpio-Hub-F1.106-Remote-Plugin-Runner-Output-Bound-Post-Merge.md).
 
-## Latest exact-main baseline after documentation-only PR #434 — current main 7228c566f9eba7a96f0640fcb042c11d1e166973
+## Historical exact-main baseline after documentation-only PR #434 — 7228c566f9eba7a96f0640fcb042c11d1e166973 (superseded by PR #435 below)
 
 Documentation-only [PR #434](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/434) merged at 7228c566f9eba7a96f0640fcb042c11d1e166973. Exact-main [workflow #47500658585](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585) passed **7/7 jobs** on that current main SHA. This merge changed Markdown only; the latest runtime-bearing source remains F1.106 / PR #433 at 71c53ec7c196fc94622671564e3c56bde97f1032.
 
 Node.js 22.23.4 and 24.22.1 each passed 1,199/1,199 Hub tests and 94/94 EnginEx tests. Hosted PostgreSQL/Memgraph/Redis passed 273/273 with zero failures/skips; fresh migrations and idempotent second-pass checks each passed 22/22. Browser editor/accessibility smoke, CodeQL, signed mainline supply-chain attestations and canonical evidence consolidation passed.
 
 The current-main readiness artifact [#15924697240](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585/artifacts/15924697240) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED / NO-GO. Signed supply-chain attestations are artifact [#15925085132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585/artifacts/15925085132); hosted PostgreSQL/Memgraph/Redis evidence is artifact [#15925085238](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585/artifacts/15925085238). The documentation-only merge does not close any independent assurance or provider-acceptance gate.
+
+## Latest exact-main baseline after documentation-only PR #435 — current main 7e542ea50e40ae02cd9660a94a79afb35fdc4c96
+
+Documentation-only [PR #435](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/435) merged at 7e542ea50e40ae02cd9660a94a79afb35fdc4c96. Exact-main [workflow #47502948759](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47502948759) passed **7/7 jobs** on that current main SHA. PR #435 updated Markdown only; the runtime-bearing baseline remains F1.106 / PR #433 at 71c53ec7c196fc94622671564e3c56bde97f1032.
+
+Node.js 22.23.4 and 24.22.1 each passed 1,199/1,199 Hub tests and 94/94 EnginEx tests. Hosted PostgreSQL/Memgraph/Redis passed 273/273 with zero failures/skips; fresh migrations and idempotent second-pass checks each passed 22/22. Browser editor/accessibility smoke, CodeQL, signed mainline lockfile/SBOM attestation and evidence consolidation passed.
+
+The current-main readiness artifact [#15925906509](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47502948759/artifacts/15925906509) remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. Hosted integration evidence in the finalized artifact confirms 273/273 live tests passed with zero skips, plus 22/22 fresh and 22/22 idempotent migrations. This documentation-only merge does not close any independent assurance, provider-acceptance or scanner-fingerprint gate.
 
 Node.js 22.23.4 and 24.22.1 each passed 1,199/1,199 Hub tests and 94/94 EnginEx tests. Hosted PostgreSQL/Memgraph/Redis passed 273/273 live integration tests with zero failures/skips; 22/22 fresh migrations and 22/22 idempotent second-pass re-entry checks passed. Browser editor/accessibility smoke, CodeQL, signed lockfile/SLSA provenance, signed CycloneDX SBOM and exact-source evidence consolidation passed. Full and production npm audit scopes each reported zero vulnerabilities.
 
