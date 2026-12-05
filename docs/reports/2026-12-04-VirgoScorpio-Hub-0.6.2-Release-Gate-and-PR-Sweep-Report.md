@@ -3,14 +3,28 @@
 **Report date:** 4 December 2026 (America/Chicago)
 **Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)
 **Reviewed branch:** `main`
-**Exact reviewed source:** `96758e251a4406a0c87dd259da7349e2b2e1859a`
-**Canonical CI:** [workflow run #47460108243](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47460108243)
+**Exact reviewed source:** `fc571f59d96c4e5435015bf23e2419a6e358c614`
+**Canonical CI:** [workflow run #47476797604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604)
 **Release decision:** **NO-GO — NOT_PRODUCTION_CERTIFIED**
 **Package:** `virgoscorpio-hub@0.6.2` (private, unreleased)
 
 > This report separates exact-main CI evidence from release certification. Passing automation is not independent security review, legal/license approval, operational approval, or authorization to deploy.
 
-## 1. Executive decision
+## Current post-merge addendum — 5 December 2026 UTC / 4 December 2026 America/Chicago
+
+The latest merged change is F1.104 / [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427), merged as fc571f59d96c4e5435015bf23e2419a6e358c614 at 2026-12-05T04:05:54Z. Tracking issue [#426](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426) is CLOSED; parent #124 remains open. The post-merge PR sweep found **zero open pull requests**.
+
+Exact-main workflow [#47476797604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604) completed with **7/7 jobs successful** on the exact merge SHA. Node 22.23.4 and 24.22.1 each passed 1,189/1,189 Hub tests and 94/94 EnginEx tests. Hosted PostgreSQL/Memgraph passed **273/273** live tests with zero failures/skips. The fresh migration database applied 22/22 migrations and passed 22/22 idempotent re-entry checks. Browser/accessibility, CodeQL, signed lockfile/SLSA provenance, signed CycloneDX SBOM and canonical exact-source evidence consolidation passed. The new tenant plugin registry integration test passed the invocation role-revocation barrier and active-plugin positive control.
+
+The first F1.104 candidate workflow pair exposed incomplete fixture metadata at the authorized positive control (409 instead of 200); after correcting the fixture with the approved signed OCI digest, artifact digest, SBOM reference/digest and reviewer state, exact-head push [#47476261013](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476261013) and PR-context [#47476268308](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476268308) passed the required candidate jobs. The exact-main merge workflow then passed all seven jobs, including the mainline signing/attestation job.
+
+Source-bound artifacts: readiness [#15914426242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604/artifacts/15914426242); signed supply-chain evidence [#15914189603](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604/artifacts/15914189603); live PostgreSQL/Memgraph producer [#15914665387](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604/artifacts/15914665387). The lockfile SHA-256 remains 2161e973aa69dd39bff238fbc6815b29511fbf636ca5ada5242b5860229adc72; the Node 22/24 CycloneDX SBOMs each contain 200 components and 201 dependency records, with matching dependency graphs. Both full and production npm audits reported zero vulnerabilities.
+
+Canonical readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. The two PARTIAL gates remain qualified dependency/lockfile/license review (#23) and service-less integration diagnostics (1 pass / 66 conditional skips per runtime); those conditional skips are separate from the 273/273 hosted integration PASS. The 14 missing-evidence gates remain unchanged. Independent tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED. Package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment, production-data test or production promotion is authorized.
+
+F1.104 implementation and final acceptance details are in the [post-merge verification report](2026-12-05-VirgoScorpio-Hub-F1.104-Plugin-Invocation-Admission-Post-Merge.md). The earlier sections below preserve the 4 December pre-merge analysis and first-attempt failure chronology; this addendum is the current authoritative disposition.
+
+## Historical pre-merge executive decision — 4 December 2026
 
 The latest merged change at the time of this review is documentation/evidence PR [#425](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/425). It refreshed the dependency pre-review and signed SBOM/source evidence without changing runtime behavior. The baseline pull-request sweep found **zero open pull requests** before this continuation opened the F1.104 candidate. That candidate is now submitted as [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427), the sole open PR, with exact-head hosted CI pending.
 
@@ -20,7 +34,7 @@ The canonical readiness artifact reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 M
 
 **Do not release, tag, publish, deploy, promote to production, or increment SemVer.** The 0.6.2 package version remains private and unreleased. There is no approved basis for a version bump.
 
-## 2. Source and pull-request disposition
+## Historical pre-merge source and pull-request disposition
 
 | Item | Result |
 |---|---|
@@ -28,7 +42,7 @@ The canonical readiness artifact reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 M
 | Exact main SHA | `96758e251a4406a0c87dd259da7349e2b2e1859a` |
 | Latest merged PR | [#425 — dependency review and signed SBOM evidence](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/425) |
 | Open PRs at initial baseline sweep | **0** |
-| Current open PR after candidate submission | [#427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427) — sole open PR; hosted CI pending |
+| Open PR at the pre-merge report snapshot | [#427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427) — sole candidate PR at that time; subsequently merged |
 | New follow-up issue | [#426 — plugin invocation admission authorization](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426) |
 | Parent security-hardening issue | [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124), still open |
 | Package state | `0.6.2`, `private: true`, unreleased |
@@ -43,9 +57,9 @@ Merged PRs relevant to the latest security and evidence tranche:
 - [#424](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/424) — documentation/assurance hand-off reconciliation.
 - [#425](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/425) — dependency review/SBOM evidence refresh.
 
-The initial sweep required no existing PR merge action. Follow-up work is tracked under issue #426 and now submitted as PR #427. It remains open until its exact-head required checks and review acceptance complete.
+At the original report snapshot, the baseline sweep found no pre-existing PRs and F1.104 had just been submitted as PR #427 under issue #426. The later post-fix exact-head checks passed, the PR merged at fc571f59d96c4e5435015bf23e2419a6e358c614, and issue #426 is now closed.
 
-## 3. Exact-main CI and supply-chain evidence
+## Historical pre-F1.104 exact-main CI and supply-chain evidence
 
 Workflow [#47460108243](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47460108243) ran on the exact main SHA above and completed **7/7 jobs successfully**:
 
@@ -70,7 +84,7 @@ Workflow [#47460108243](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/ac
 
 The Node 22 and Node 24 SBOMs have matching CycloneDX 1.5 component/dependency graphs: **200 components and 201 dependency records**. The root package license is consistently identified as `GPL-2.0-or-later`. Full and production npm audit scopes each reported zero vulnerabilities. These automated results do not satisfy the separate human dependency/license review.
 
-## 4. Canonical release-gate disposition
+## Historical pre-F1.104 canonical release-gate disposition
 
 The source-bound readiness artifact records the following check-level statuses.
 
@@ -109,7 +123,7 @@ The separate live PostgreSQL/Memgraph evidence gate is **PASS**: 273/273 tests, 
 
 The two PARTIAL statuses remain the reviewed-lockfile and service-less integration checks. The fourteen MISSING_EVIDENCE entries remain missing; no maintainer-generated inventory, local test, or automated CI result may be used to mark an independent gate accepted.
 
-## 5. New engineering work recommended under parent #124
+## Historical F1.104 engineering plan — now completed
 
 A source review found a remaining plugin invocation admission race. The invocation endpoint performs a request-time `plugins:manage` preflight and reads the plugin before external runner dispatch, but did not revalidate that capability in the same short database transaction used to establish the current site-scoped plugin state. Registration and lifecycle mutations already use the shared site-first transaction authorization pattern.
 
@@ -121,9 +135,9 @@ A bounded follow-up is now tracked as [issue #426](https://github.com/GoldenObsi
 4. Treat the transaction commit as the invocation-admission boundary. An invocation admitted before a later revocation/disable is already in flight; this change does not claim remote cancellation or stronger fencing.
 5. Prove the revocation race with a deterministic PostgreSQL barrier: 403, zero runner calls, zero `plugin_invocations` writes. Retain an active-plugin positive control proving one invocation and one outcome record.
 
-The implementation candidate and regression test have been committed and pushed in isolated branch `security/f1-104-plugin-invocation-admission-2026-12-05` as [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427). The candidate's local Node test suite passed **1,186 tests, 0 failures, 3 platform-conditional skips**; JavaScript syntax checks, generated tenant-inventory freshness and `git diff --check` passed. The actual PostgreSQL revocation barrier is not claimed as locally executed: this Windows checkout has no configured `DATABASE_URL`. Exact-head hosted CI is therefore required before review/merge. The npm-script wrapper check was not run because the local execution policy rejected that command; no permissions were bypassed.
+The implementation candidate and regression test were submitted on branch security/f1-104-plugin-invocation-admission-2026-12-05 as PR #427. The initial hosted pair exposed a positive-control fixture missing approved signed OCI/SBOM/reviewer metadata (409 instead of 200); the fixture was corrected and committed as 5139a38409b9edd53a5ea138e8e94363ce71ceb5. Post-fix exact-head push/PR-context workflows #47476261013/#47476268308 passed. PR #427 subsequently merged to main at fc571f59d96c4e5435015bf23e2419a6e358c614, closing issue #426. Exact-main workflow #47476797604 passed 7/7. The local suite passed 1,186 tests, 0 failures and 3 platform-conditional skips; JavaScript syntax checks, generated tenant-inventory freshness and git diff --check passed. The actual PostgreSQL revocation barrier was not executed locally because this Windows checkout had no configured DATABASE_URL; the hosted producer passed 273/273 with zero skips and proves the barrier. The npm-script wrapper check was not run because the local execution policy rejected it; no permissions were bypassed.
 
-Candidate details and test scope are in [the F1.104 implementation-candidate report](2026-12-04-VirgoScorpio-Hub-F1.104-Plugin-Invocation-Admission-Candidate.md). The first PR #427 workflows completed and failed overall: PR run #47465755683 and push run #47465751177 passed Node 22/24, browser/accessibility and CodeQL, but PostgreSQL/Memgraph integration failed at the authorized positive control with HTTP 409 rather than 200 because the fixture lacked the approved signed OCI artifact, SBOM and independent-review metadata required by the invocation guard. Candidate evidence consolidation failed because the live integration artifacts were not produced. The fixture has since been corrected and local checks pass; a fresh exact-head hosted run is required. Until its required checks pass and the PR is reviewed/merged, the candidate is not CI-accepted or part of the exact-main readiness snapshot. Until all required exact-head checks pass and the PR is reviewed/merged, the candidate is not CI-accepted or part of the exact-main readiness snapshot.
+Candidate details and test scope are in [the F1.104 implementation-candidate report](2026-12-04-VirgoScorpio-Hub-F1.104-Plugin-Invocation-Admission-Candidate.md). The first PR #427 workflows completed and failed overall: PR run #47465755683 and push run #47465751177 passed Node 22/24, browser/accessibility and CodeQL, but PostgreSQL/Memgraph integration failed at the authorized positive control with HTTP 409 rather than 200 because the fixture lacked the approved signed OCI artifact, SBOM and independent-review metadata required by the invocation guard. Candidate evidence consolidation also failed because the live integration artifacts were not produced. After the fixture correction, exact-head push #47476261013 and PR-context #47476268308 passed the required candidate jobs. PR #427 then merged as fc571f59d96c4e5435015bf23e2419a6e358c614; exact-main workflow #47476797604 passed 7/7, including the hosted PostgreSQL/Memgraph suite, signed supply-chain attestations and evidence consolidation. The original candidate is now accepted on main; independent assurance gates remain separate.
 
 ## 6. SemVer, compatibility and release controls
 
@@ -137,12 +151,14 @@ Candidate details and test scope are in [the F1.104 implementation-candidate rep
 
 ## 7. Prioritized next actions
 
-1. Complete the issue #426 F1.104 implementation candidate, update its generated inventory, and run exact-head Node 22/24, PostgreSQL/Memgraph zero-skip integration, browser/accessibility, CodeQL, and candidate evidence-consolidation workflows.
-2. Review any CI findings and security comments; merge only when all required checks pass and the final diff is reviewed. Then run exact-main CI and refresh this report with the merge SHA and final canonical artifact.
-3. Obtain the four individual Aikido dependency findings and reconcile package, advisory, resolved version, dependency path and fix version against the signed lockfile/SBOM. Complete qualified GPL/LGPL compatibility and nested libvips notice review under #23.
-4. Commission independent tenant review #14 and independent platform assessment #25 using a clean checkout and exact reviewed SHA.
-5. Complete operational resilience/load/restore and release-owner evidence before making any production-readiness decision.
+1. Obtain independent tenant/site-isolation review #14 against a clean checkout of exact main fc571f59d96c4e5435015bf23e2419a6e358c614; require reviewer-owned scope, findings and reproducible evidence.
+2. Complete the independent platform security assessment #25 and remediation/retest of severe findings.
+3. Complete qualified dependency/license review #23: obtain the four underlying Aikido finding records and resolve GPL/LGPL distribution compatibility and nested SBOM/notice obligations.
+4. Close remaining external release gates: identity/provider acceptance, live ClamAV, Stripe lifecycle, full WCAG/product-parity review, plugin-container isolation, load/backup/restore, operational/release-owner approval and production observability.
+5. Regenerate exact-source readiness after each accepted evidence producer. Do not infer a SemVer bump or release approval from green CI.
 
 ## 8. Final disposition
 
-**Mainline baseline CI: PASS (7/7) on the reviewed main SHA. F1.104 candidate CI: first attempt FAILED (Node 22/24, browser/accessibility and CodeQL passed; PostgreSQL integration and dependent evidence consolidation failed); its positive-control fixture is corrected and awaits a fresh hosted run. Release readiness: NO-GO.** The repository's main branch is internally consistent at the reviewed SHA; the initial sweep found no existing open PRs, and the next concrete authorization invariant is now submitted as the sole open PR #427 under issue #426. Fourteen evidence gates remain missing and two checks remain partial. The project is **NOT_PRODUCTION_CERTIFIED**. No release, publication, deployment, production promotion, or SemVer change is authorized.
+**F1.104 is merged and exact-main CI is PASS (7/7) on fc571f59d96c4e5435015bf23e2419a6e358c614.** Hosted PostgreSQL/Memgraph passed 273/273 with zero skips; both supported Node runtimes passed 1,189 Hub tests and 94 EnginEx tests; migrations, browser/accessibility, CodeQL, signed provenance/SBOM and canonical evidence consolidation all passed. No pull requests remain open.
+
+**Release readiness remains NO-GO / NOT_PRODUCTION_CERTIFIED.** Canonical readiness reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and readyForProduction=false. Independent tenant review #14 and security assessment #25 remain NOT PERFORMED; dependency/license review #23 remains PARTIAL. Package 0.6.2 remains private/unreleased. No release, SemVer increment, tag, publication, deployment, production-data test or production promotion is authorized.
