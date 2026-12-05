@@ -2,6 +2,7 @@
   "name": "VirgoScorpio Hub",
   "packageName": "virgoscorpio-hub",
   "version": "0.6.2",
+  "license": "GPL-2.0-or-later",
   "description": "AI-integrated headless CMS, visual builder, publishing runtime, libraries, commerce/community workflows and cloud-integrated services for Node.js; 0.6.2 unreleased developer-preview candidate, not production-certified.",
   "releaseState": "EXPANDED_DEVELOPER_PREVIEW_NOT_PRODUCTION_CERTIFIED",
   "runtime": {

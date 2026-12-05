@@ -8,19 +8,20 @@ test('CycloneDX summary reflects the actual component and dependency records', (
   const summary = summarizeSbom({
     bomFormat: 'CycloneDX',
     specVersion: '1.5',
-    metadata: { component: { name: 'VirgoScorpio Hub', version: '0.5.1' } },
+    metadata: { component: { name: 'VirgoScorpio Hub', version: '0.5.1', licenses: [{ license: { id: 'GPL-2.0-or-later' } }] } },
     components: [
       { name: 'sharp', version: '0.35.5', licenses: [{ license: { id: 'Apache-2.0' } }] },
       { name: '@img/sharp-libvips-linux-x64', version: '1.3.4', licenses: [{ license: { id: 'LGPL-3.0-or-later' } }] },
       { name: '@img/sharp-wasm32', version: '0.35.5', licenses: [{ expression: 'Apache-2.0 AND LGPL-3.0-or-later AND MIT' }] }
     ],
     dependencies: [{ ref: 'pkg:npm/virgoscorpio-hub@0.5.1', dependsOn: [] }, { ref: 'pkg:npm/sharp@0.35.5', dependsOn: [] }]
-  }, { name: 'virgoscorpio_hub', version: '0.5.1' });
+  }, { name: 'virgoscorpio_hub', version: '0.5.1', license: 'GPL-2.0-or-later' });
 
   assert.equal(summary.format, 'CycloneDX');
   assert.equal(summary.specVersion, '1.5');
   assert.equal(summary.rootName, 'virgoscorpio_hub');
   assert.equal(summary.rootVersion, '0.5.1');
+  assert.equal(summary.rootLicense, 'GPL-2.0-or-later');
   assert.equal(summary.components, 3);
   assert.equal(summary.dependencies, 2);
   assert.deepEqual(summary.licenseCounts, {
@@ -45,6 +46,7 @@ test('SBOM generation log records exact counts, lockfile/SBOM hashes, host and l
       specVersion: '1.5',
       rootName: 'VirgoScorpio Hub',
       rootVersion: '0.5.1',
+      rootLicense: 'GPL-2.0-or-later',
       components: 167,
       dependencies: 168,
       licenseCounts: { 'LGPL-3.0-or-later': 2, 'MIT': 107 },
@@ -61,6 +63,7 @@ test('SBOM generation log records exact counts, lockfile/SBOM hashes, host and l
   });
 
   assert.match(log, /Components: 167/);
+  assert.match(log, /Root package license: GPL-2.0-or-later/);
   assert.match(log, /Dependency records: 168/);
   assert.match(log, /npm: 10\.9\.4/);
   assert.match(log, /package-lock\.json SHA-256: lock-hash/);
