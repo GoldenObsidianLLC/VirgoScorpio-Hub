@@ -94,6 +94,8 @@ test('repository selection requires exact GitHub identity and explicit confirmat
     remote_url: 'https://github.com.evil/GoldenObsidianLLC/VirgoScorpio-Hub.git'
   }], '20', REPOSITORY), /does not exactly match/);
   assert.throws(() => verifyRepository([{ id: 21, name: 'VirgoScorpio-Hub' }], '21', REPOSITORY), /identity cannot be verified/);
+  assert.throws(() => verifyRepository([{ id: 24, remote_url: 'https://operator:secret@github.com/GoldenObsidianLLC/VirgoScorpio-Hub.git' }], '24', REPOSITORY), /does not exactly match/);
+  assert.throws(() => verifyRepository([{ id: 25, remote_url: 'https://github.com:8443/GoldenObsidianLLC/VirgoScorpio-Hub.git' }], '25', REPOSITORY), /does not exactly match/);
   assert.equal(verifyRepository([{
     id: 22,
     full_name: REPOSITORY

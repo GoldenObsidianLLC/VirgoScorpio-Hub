@@ -152,7 +152,7 @@ function isCanonicalRepositoryRemote(value) {
   }
   try {
     const url = new URL(candidate);
-    if (url.hostname.toLowerCase() !== 'github.com' || !['https:', 'git:'].includes(url.protocol)) return false;
+    if (url.hostname.toLowerCase() !== 'github.com' || url.protocol !== 'https:' || url.port || url.username || url.password || url.search || url.hash) return false;
     const repositoryPath = decodeURIComponent(url.pathname).replace(/\/+$/,'').replace(/\.git$/i,'').toLowerCase();
     return repositoryPath === '/' + REPOSITORY.toLowerCase();
   } catch {
