@@ -3,14 +3,15 @@
 **Report date:** 5 December 2026 UTC<br>
 **Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)<br>
 **Runtime-bearing code merge:** 71c53ec7c196fc94622671564e3c56bde97f1032 (F1.106 / PR #433)<br>
-**Current main after docs-only PR #434:** 7228c566f9eba7a96f0640fcb042c11d1e166973<br>
-**Latest exact-main workflow:** [#47500658585](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585) — **PASS, 7/7 jobs** on current main<br>
+**Main after docs-only PR #434:** 7228c566f9eba7a96f0640fcb042c11d1e166973<br>
+**Current main after docs-only PR #435:** 7e542ea50e40ae02cd9660a94a79afb35fdc4c96<br>
+**Latest exact-main workflow:** [#47502948759](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47502948759) — **PASS, 7/7 jobs** on current main<br>
 **Package:** virgoscorpio-hub@0.6.2, private and unreleased<br>
 **Formal disposition:** **NOT_PRODUCTION_CERTIFIED / NO-GO**
 
 ## Executive release decision
 
-F1.106 is merged to main and issue #432 is closed. It bounds remote plugin-runner response bodies using the same shared 1 MiB output limit already enforced by the container adapter. Candidate push and PR-context checks passed, followed by exact-main workflow #47499034922 on runtime merge SHA 71c53ec7c196fc94622671564e3c56bde97f1032. Documentation-only PR #434 then merged at current main SHA 7228c566f9eba7a96f0640fcb042c11d1e166973; current-main workflow #47500658585 passed 7/7 jobs on that SHA.
+F1.106 is merged to main and issue #432 is closed. It bounds remote plugin-runner response bodies using the same shared 1 MiB output limit already enforced by the container adapter. Candidate push and PR-context checks passed, followed by exact-main workflow #47499034922 on runtime merge SHA 71c53ec7c196fc94622671564e3c56bde97f1032. Documentation-only PR #434 merged at 7228c566f9eba7a96f0640fcb042c11d1e166973; documentation-only PR #435 then merged at current main SHA 7e542ea50e40ae02cd9660a94a79afb35fdc4c96. Exact-main workflow #47502948759 passed 7/7 jobs on that latest SHA.
 
 This maintenance increment improves a demonstrable response-resource boundary. It does not satisfy independent tenant/site review, independent platform security assessment, qualified dependency/license review, production provider qualification, operational readiness, resilience testing or the other missing release evidence. The release gate therefore remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; readyForProduction=false.
 
@@ -23,9 +24,10 @@ No release tag, version increment, publication, deployment, production promotion
 | F1.104 | Plugin invocation authorization admission | [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427) / [#426](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426) | Merged; transaction-time plugins:manage revalidation and site-scoped plugin-row lock; commits before runner I/O. |
 | F1.105 | Realtime event queue revocation | [PR #430](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/430) / [#429](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/429) | Merged; discards queued events on authorization close and checks subscription liveness at final WebSocket/SSE delivery boundaries. |
 | F1.106 | Remote plugin-runner response byte ceiling | [PR #433](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/433) / [#432](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/432) | Merged at runtime SHA 71c53ec7c196fc94622671564e3c56bde97f1032; issue #432 CLOSED. |
-| Documentation/evidence reconciliation | Markdown-only release-gate, roadmap, architecture and report synchronization | [PR #434](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/434) | Merged at current main SHA 7228c566f9eba7a96f0640fcb042c11d1e166973; no runtime, dependency, schema or package-version change. |
+| Documentation/evidence reconciliation | Markdown-only release-gate, roadmap, architecture and report synchronization | [PR #434](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/434) | Merged at 7228c566f9eba7a96f0640fcb042c11d1e166973; no runtime, dependency, schema or package-version change. |
+| Aikido proposal inventory and source-status audit | Markdown-only reconciliation of 40 autofix proposals, superseded implementation successors, and scanner-evidence limitations | [PR #435](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/435) | Merged at current main SHA 7e542ea50e40ae02cd9660a94a79afb35fdc4c96; no runtime, dependency, schema or package-version change. Vendor finding fingerprints remain unresolved. |
 
-The post-merge PR sweep after documentation PR #434 returned **zero open PRs**. Parent issue [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124) remains OPEN by design. Exact-main workflow #47500658585 validates the current docs merge SHA; it does not change the runtime-bearing source or any independent assurance disposition.
+The post-merge PR sweep after documentation PR #435 returned **zero open PRs**. Parent issue [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124) remains OPEN by design. Exact-main workflow #47502948759 validates current main after both documentation-only PRs; it does not change the runtime-bearing source or any independent assurance disposition.
 
 ## F1.106 — completed implementation
 
@@ -63,12 +65,20 @@ Exact-source artifacts:
 - [Hosted PostgreSQL/Memgraph integration evidence #15924340681](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47499034922/artifacts/15924340681).
 - [Live integration producer evidence #15924275841](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47499034922/artifacts/15924275841).
 
-### Latest current-main verification after documentation-only PR #434
+### Historical current-main verification after documentation-only PR #434 (superseded by PR #435 below)
 
 - Current main SHA: 7228c566f9eba7a96f0640fcb042c11d1e166973; [workflow #47500658585](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585) passed 7/7 jobs.
 - Node 22.23.4 and 24.22.1 each passed 1,199/1,199 Hub tests and 94/94 EnginEx tests. Hosted PostgreSQL/Memgraph/Redis passed 273/273 with zero failures/skips; fresh and idempotent migrations passed 22/22 each.
 - Browser editor/accessibility smoke, CodeQL, signed mainline lockfile/SBOM attestation and evidence consolidation passed. The current-main readiness artifact [#15924697240](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585/artifacts/15924697240) preserves 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and readyForProduction=false.
 - Evidence artifacts: [signed supply-chain attestations #15925085132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585/artifacts/15925085132), [hosted PostgreSQL/Memgraph/Redis #15925085238](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585/artifacts/15925085238), [browser/accessibility #15924656820](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585/artifacts/15924656820), and [CodeQL #15924537786](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47500658585/artifacts/15924537786).
+
+### Latest current-main verification after documentation-only PR #435
+
+- Current main SHA: 7e542ea50e40ae02cd9660a94a79afb35fdc4c96; exact-main [workflow #47502948759](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47502948759) passed 7/7 jobs.
+- Node.js 22.23.4 and 24.22.1 each passed 1,199/1,199 Hub tests and 94/94 EnginEx tests. Hosted PostgreSQL/Memgraph/Redis passed 273/273 with zero failures/skips; fresh and idempotent migrations passed 22/22 each.
+- Browser editor/accessibility smoke, CodeQL, signed mainline lockfile/SBOM attestation and evidence consolidation passed.
+- The current-main readiness artifact [#15925906509](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47502948759/artifacts/15925906509) preserves 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and `readyForProduction=false`. The run's live integration evidence confirms 273/273 tests passed with zero skips and 22/22 fresh plus 22/22 idempotent migrations.
+- PR #435 includes the Aikido proposal/source audit. It maps the 13 closed proposals to merged successors and verifies the proposal batch's 27 merged / 13 closed-without-merge / 0 open state, but it does not establish vendor scanner-fingerprint identity or close any Aikido finding. See [the standalone audit](2026-12-05-VirgoScorpio-Hub-Aikido-Autofix-Proposal-Audit.md).
 
 Do not substitute candidate branch evidence for exact-main results. A successful CI workflow is not production certification.
 
