@@ -533,9 +533,29 @@ test(
     // sandbox I/O remains outside the database lock/transaction boundary.
     env.VIRGOSCORPIO_HUB_PLUGIN_EXECUTION_ENABLED = 'true';
     await pool.query(
-      "UPDATE plugin_installs SET status='active',security_reviewed_at=now(),security_reviewed_by=$3 WHERE site_id=$1 AND id=$2",
-      [siteB, pluginB.id, reviewer.id],
+      "UPDATE plugin_installs SET status='active',approved_by=$3,approved_capabilities=$4::jsonb,source_type='oci-image',image_digest=$5,artifact_digest=$6,sbom_reference=$7,sbom_digest=$8,signature_verified=true,security_reviewed_at=now(),security_reviewed_by=$9 WHERE site_id=$1 AND id=$2",
+      [
+        siteB,
+        pluginB.id,
+        actor.id,
+        JSON.stringify(['content:read']),
+        imageDigest,
+        'b'.repeat(64),
+        'artifact://tenant-plugin.sbom.json',
+        sbomDigest,
+        reviewer.id,
+      ],
     );
+    const invocationFixture = await pool.query(
+      'SELECT status,image_digest,signature_verified,security_reviewed_at FROM plugin_installs WHERE site_id=$1 AND id=$2',
+      [siteB, pluginB.id],
+    );
+    assert.equal(invocationFixture.rowCount, 1);
+    assert.equal(invocationFixture.rows[0].status, 'active');
+    assert.equal(invocationFixture.rows[0].image_digest, imageDigest);
+    assert.equal(invocationFixture.rows[0].signature_verified, true);
+    assert.ok(invocationFixture.rows[0].security_reviewed_at);
+
     await assertCapabilityRevocationBlocksRequest({
       pool,
       base,
@@ -566,8 +586,12 @@ test(
       { action: 'run', input: { probe: true } },
       actorHeaders,
     );
-    assert.equal(successfulInvocation.status, 200);
     const invocationPayload = await successfulInvocation.json();
+    assert.equal(
+      successfulInvocation.status,
+      200,
+      'authorized active-plugin invocation should succeed: ' + JSON.stringify(invocationPayload),
+    );
     assert.equal(invocationPayload.result.action, 'run');
     assert.equal(invocationPayload.result.input.probe, true);
     assert.equal(runnerInvocations, 1);
