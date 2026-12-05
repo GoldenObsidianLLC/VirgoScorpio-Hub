@@ -143,18 +143,38 @@ function repositoryId(item) {
   return String((item && (item.id ?? item.code_repo_id)) ?? '');
 }
 
+function isCanonicalRepositoryRemote(value) {
+  let candidate = String(value || '').trim();
+  if (/^git@github\.com:/i.test(candidate)) {
+    candidate = 'https://github.com/' + candidate.replace(/^git@github\.com:/i, '');
+  } else if (/^ssh:\/\/git@github\.com\//i.test(candidate)) {
+    candidate = candidate.replace(/^ssh:\/\/git@github\.com\//i, 'https://github.com/');
+  }
+  try {
+    const url = new URL(candidate);
+    if (url.hostname.toLowerCase() !== 'github.com' || !['https:', 'git:'].includes(url.protocol)) return false;
+    const repositoryPath = decodeURIComponent(url.pathname).replace(/\/+$/,'').replace(/\.git$/i,'').toLowerCase();
+    return repositoryPath === '/' + REPOSITORY.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 function verifyRepository(items, id, confirmation = REPOSITORY) {
   if (confirmation !== REPOSITORY) throw new Error('Explicitly confirm ' + REPOSITORY + '.');
   if (!/^[1-9]\d*$/.test(String(id))) throw new Error('--repo-id must be a positive numeric ID.');
   const selected = items.find(item => repositoryId(item) === String(id));
   if (!selected) throw new Error('The selected Aikido repository ID was not listed.');
-  const nameMatches = String(selected.name || '').toLowerCase() === 'virgoscorpio-hub' ||
-    String(selected.full_name || '').toLowerCase() === REPOSITORY.toLowerCase();
+  const canonicalFullName = String(selected.full_name || '').toLowerCase() === REPOSITORY.toLowerCase();
   const remotes = [selected.remote_url, selected.clone_url, selected.git_url, selected.repository_url, selected.ssh_url]
-    .filter(value => typeof value === 'string');
-  const remoteMatches = remotes.some(value => value.toLowerCase().includes(REPOSITORY.toLowerCase()));
-  if (remotes.length && !remoteMatches) throw new Error('The selected Aikido repository remote does not match the requested GitHub repository.');
-  if (!nameMatches && !remoteMatches) throw new Error('The selected Aikido repository could not be matched to VirgoScorpio-Hub.');
+    .filter(value => typeof value === 'string' && value.trim());
+  const remoteMatches = remotes.some(isCanonicalRepositoryRemote);
+  if (remotes.length > 0 && !remoteMatches) {
+    throw new Error('The selected Aikido repository remote does not exactly match the requested GitHub owner/repository.');
+  }
+  if (!remoteMatches && !canonicalFullName) {
+    throw new Error('Aikido did not provide a canonical full_name or matching GitHub remote; repository identity cannot be verified.');
+  }
   return selected;
 }
 

@@ -74,7 +74,7 @@ test('401 refreshes the OAuth token once and retries the read request', async ()
   assert.equal(apiRequests, 2);
 });
 
-test('repository selection requires explicit repository confirmation and matching identity', () => {
+test('repository selection requires exact GitHub identity and explicit confirmation', () => {
   const repositories = [{
     id: 17,
     name: 'VirgoScorpio-Hub',
@@ -87,7 +87,21 @@ test('repository selection requires explicit repository confirmation and matchin
     id: 19,
     name: 'VirgoScorpio-Hub',
     remote_url: 'https://github.com/another-owner/VirgoScorpio-Hub.git'
-  }], '19', REPOSITORY), /remote does not match/);
+  }], '19', REPOSITORY), /does not exactly match/);
+  assert.throws(() => verifyRepository([{
+    id: 20,
+    name: 'VirgoScorpio-Hub',
+    remote_url: 'https://github.com.evil/GoldenObsidianLLC/VirgoScorpio-Hub.git'
+  }], '20', REPOSITORY), /does not exactly match/);
+  assert.throws(() => verifyRepository([{ id: 21, name: 'VirgoScorpio-Hub' }], '21', REPOSITORY), /identity cannot be verified/);
+  assert.equal(verifyRepository([{
+    id: 22,
+    full_name: REPOSITORY
+  }], '22', REPOSITORY).full_name, REPOSITORY);
+  assert.equal(verifyRepository([{
+    id: 23,
+    remote_url: 'git@github.com:GoldenObsidianLLC/VirgoScorpio-Hub.git'
+  }], '23', REPOSITORY).id, 23);
 });
 
 test('AutoFix history follows X-Has-Next-Page and fails closed on ambiguous full pages', async () => {
