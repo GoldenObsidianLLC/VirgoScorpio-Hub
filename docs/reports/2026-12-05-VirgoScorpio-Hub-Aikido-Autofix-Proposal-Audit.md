@@ -68,6 +68,8 @@ No exact Aikido issue/group/fingerprint-to-PR/source mapping is established by t
 
 ## 5. Required next evidence
 
+Use the [Aikido evidence export and reconciliation runbook](../security/AIKIDO-EVIDENCE-EXPORT-AND-RECONCILIATION-RUNBOOK.md) for endpoint parameters, credential handling, pagination, AutoFix/activity correlation, and domain-scan safety boundaries.
+
 1. Export all 12 open SAST records and the one Low secret-history record from Aikido for the exact repository. Preserve Aikido issue ID and group ID, type, rule ID/CWE, severity, status, repository/branch, affected path and line range, first-detected/actionable/closed timestamps, evidence/data-flow excerpt and remediation guidance. Record a separate scanner fingerprint only when the individual issue detail exposes one. Redact secret values.
 2. Retrieve each issue/group detail; map vendor identifiers to exact current source and the proposal/successor matrix above. Correlate Aikido AutoFix task history and activity-log “autofix_pr_created” events to GitHub PR URLs. Reproduce where practical; assign a technical owner and one of: confirmed, false positive, accepted risk, duplicate, or stale/not present. False-positive and accepted-risk decisions require a rationale and authorized reviewer.
 3. Prioritize the three reported High SAST records. Verify source-to-sink path and security boundary before implementing a narrow shared fix and regression test. Rescan the exact remediation revision.
