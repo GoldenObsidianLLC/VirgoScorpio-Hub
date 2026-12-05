@@ -1,7 +1,7 @@
 # Real-Time Foundation 1: Presence and Collaborative Document Previews
 
-**Status:** Implemented developer-preview foundation through F1.10 collaboration proofs and F1.60 outbox consumer identity hardening; not production-certified
-**Current mainline baseline:** VirgoScorpio Hub 0.6.2 at `70e800ad33a6d376388576ce76a608f35c595b64` (F1.59 merged); P2 issue #233 / F1.60 candidate is developed separately on an isolated worktree
+**Status:** Developer-preview real-time foundation; F1.105 authorization-revocation delivery fix merged; not production-certified
+**Current mainline baseline:** VirgoScorpio Hub 0.6.2 at `0d106fa16f06d6d618060d21d451a0eb0a284c61` (F1.105 / PR #430 merged; exact-main workflow #47488947846 passed 7/7); preview only, not production-certified
 **Baseline:** VirgoScorpio Hub 0.6.2
 **Scope:** Foundation 1 process-local event fan-out, lease-based presence and authenticated presence SSE; Foundation 1.1 canonical durable event contract; Foundation 1.2 PostgreSQL consumer-group delivery ledger; Foundation 1.3 shared Redis presence leases; Foundation 1.4 cross-instance presence Pub/Sub; Foundation 1.5 authorization invalidation and session-bound SSE revocation; Foundation 1.6 bounded realtime observability; Foundation 1.7 collaborative CMS architecture spike; Foundation 1.8 authenticated WebSocket presence, shared connection quotas and bounded snapshot-refresh recovery; Foundation 1.9 draft-only semantic OT, PostgreSQL operation sequencing, authenticated document REST/WebSocket protocol and two-session browser proof; Foundation 1.10 bounded Redis document-operation hints, shared REST/WebSocket publication, cross-instance heartbeat repair and two-node 2/5/10-editor browser proof.
 
@@ -227,6 +227,8 @@ F1.5 extends the ephemeral Redis bridge with targeted authorization invalidation
 The standalone API remains unavailable for production real-time startup. A production host must inject a distributed event hub that implements `invalidateAuthorization()`, a distributed presence service, and an identity service whose authorization callback publishes invalidations and whose session validation is checked by the injected hub. The production host must also verify that all replicas use the same session, idle-timeout and site-capability semantics. This slice does not certify production topology or Redis availability.
 
 ## F1.105 authorization-revocation delivery contract (5 December 2026)
+F1.105 merged through [PR #430](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/430) at main commit `0d106fa16f06d6d618060d21d451a0eb0a284c61`, closing [issue #429](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/429). Exact-main [workflow #47488947846](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47488947846) passed 7/7 jobs; the post-merge report records exact-head and mainline evidence.
+
 
 F1.105 / [issue #429](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/429) hardens the final delivery boundary after authorization changes. A subscription exposes synchronous isActive() state. Authorization invalidation, denied reauthorization and natural session expiry close the subscription and discard queued events. WebSocket document replay, WebSocket presence events and SSE events each recheck the active state immediately before writing so an event already resolved from an async iterator cannot cross the revocation boundary.
 

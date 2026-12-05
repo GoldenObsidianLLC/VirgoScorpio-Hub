@@ -166,6 +166,8 @@ Authorization-driven closure (site, principal, session, capability denial or ses
 Slow-consumer overflow remains a distinct bounded reconnect condition: the hub may retain its already-accepted bounded frame for iterator-level diagnostics, but inactive gateways never forward that frame after closure. Reconnect uses the canonical REST snapshot/replay path; it does not replay a revoked subscription queue. Do not hold database locks during WebSocket/SSE writes, reconciliation network I/O or provider calls.
 
 The in-process queue policy does not certify distributed invalidation delivery. Production still requires the injected distributed hub, presence and quota adapters, cross-instance invalidation, failover/load tests and independent security review.
+F1.105 is implemented on main through [PR #430](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/430). Exact-main workflow #47488947846 passed 7/7 jobs on `0d106fa16f06d6d618060d21d451a0eb0a284c61`. This maintainer-led queue/transport correction does not close independent tenant review #14 or platform security assessment #25.
+
 ## External service boundaries
 
 External AI, Stripe, email, object storage, and malware-scanning interfaces may require environment configuration, credentials, SDKs, networking, and provider accounts. Unit tests commonly mock remote calls. A mock-backed test is evidence of local behavior, not proof that the real provider works in production.
