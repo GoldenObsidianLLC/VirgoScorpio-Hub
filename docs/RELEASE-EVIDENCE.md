@@ -1,6 +1,23 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Current exact-main evidence — run #1843 (2 December 2026 America/Chicago)
+## Current exact-main evidence — 5 December 2026 UTC (main f31e9298e563993e01e99b96a56ef8429bbbfa3d; PR #439)
+
+Exact-main [workflow #47546255136](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47546255136) passed all **7/7 jobs** on current main after documentation-only PRs #437, #438 and #439. The latest runtime-bearing change remains F1.106 / PR #433 at 71c53ec7c196fc94622671564e3c56bde97f1032; these later PRs changed Markdown and the Aikido evidence runbook only.
+
+- Node.js 22.23.4 and 24.22.1 each passed 1,199/1,199 Hub tests and 94/94 EnginEx tests, with zero failures or skips in those suites.
+- Hosted PostgreSQL/Memgraph/Redis integration passed 273/273 with zero failures/skips. Fresh migrations applied 22/22; the idempotent second pass passed 22/22.
+- Browser editor/accessibility smoke, CodeQL, signed mainline lockfile/SLSA provenance, CycloneDX SBOM attestation and exact-source evidence consolidation passed. Full and production npm audit scopes each reported zero vulnerabilities.
+- CycloneDX SBOM: 200 components / 201 dependency records. Lockfile SHA-256: 2161e973aa69dd39bff238fbc6815b29511fbf636ca5ada5242b5860229adc72.
+- The consolidated canonical readiness artifact reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less diagnostics remain PARTIAL (1 pass / 66 conditional skips per runtime); those skips are separate from hosted live integration.
+
+Retained exact-main artifacts: [release-readiness CI archive #15943951211](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47546255136/artifacts/15943951211); [hosted PostgreSQL/Memgraph integration #15943761375](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47546255136/artifacts/15943761375); [CodeQL/static analysis #15943935859](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47546255136/artifacts/15943935859); [signed supply-chain bundle #15943544175](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47546255136/artifacts/15943544175).
+
+The formal readiness gate remains NO-GO. The Aikido proposal inventory is not vendor finding closure; #234/#235/#277 remain open pending issue-level export, authorized asset/scan history, and source/proposal correlation. Independent #14/#25 remain NOT PERFORMED and #23 remains PARTIAL. Package 0.6.2 remains private/unreleased; no tag, version increment, publication or deployment is authorized.
+
+---
+
+
+## Historical exact-main evidence — run #1843 (2 December 2026 America/Chicago; superseded by current 5 December evidence)
 
 Mainline: `a1b5c49c44d85256ad78bbf23f48cad28fe55ae0`, after documentation-only PR #398. Exact-main [workflow #1843 / run 47000681929](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47000681929) passed all 7/7 jobs:
 - Node 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub and 94/94 EnginEx tests; zero failures/skips.
