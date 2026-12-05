@@ -157,6 +157,15 @@ No separate transaction helper is introduced. A new operation should first verif
 - **Memgraph** receives graph projection data for relationship-oriented operations. Treat graph state as a projection unless a specific module documents a different source-of-truth contract.
 - Outbox and reconciliation workflows are tested for selected retry, idempotency, and concurrency scenarios. A test pass does not replace production load, failure-recovery, and restore exercises.
 
+## Long-lived real-time authorization and delivery
+
+A real-time subscription is both an authorization lease and a bounded delivery queue. Every event-hub adapter used by the WebSocket or SSE gateway must return a subscription with a synchronous `isActive()` method that returns true only while that subscription is registered and authorized for delivery. It must become false immediately when `close()` or authorization invalidation completes. Unknown adapter state fails closed.
+
+Authorization-driven closure (site, principal, session, capability denial or session expiry) discards all events still waiting in the subscription queue. The gateways also check isActive() immediately before sending an event, including after awaited reconciliation or transport backpressure, because an event may already have been handed to an iterator when a concurrent invalidation occurs.
+
+Slow-consumer overflow remains a distinct bounded reconnect condition: the hub may retain its already-accepted bounded frame for iterator-level diagnostics, but inactive gateways never forward that frame after closure. Reconnect uses the canonical REST snapshot/replay path; it does not replay a revoked subscription queue. Do not hold database locks during WebSocket/SSE writes, reconciliation network I/O or provider calls.
+
+The in-process queue policy does not certify distributed invalidation delivery. Production still requires the injected distributed hub, presence and quota adapters, cross-instance invalidation, failover/load tests and independent security review.
 ## External service boundaries
 
 External AI, Stripe, email, object storage, and malware-scanning interfaces may require environment configuration, credentials, SDKs, networking, and provider accounts. Unit tests commonly mock remote calls. A mock-backed test is evidence of local behavior, not proof that the real provider works in production.

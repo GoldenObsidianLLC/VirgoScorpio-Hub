@@ -826,6 +826,80 @@ test('WebSocket join replays accepted operations and isolates delivery by docume
   );
 });
 
+test('WebSocket refuses buffered document events when the subscription is revoked during join', async t => {
+  const contentId = '22222222-2222-4222-8222-222222222222';
+  const staleOperation = {
+    schemaVersion: 1,
+    opId: '55555555-5555-4555-8555-555555555555',
+    clientId: 'revocation-race',
+    baseSequence: 0,
+    type: 'document.set_title',
+    payload: { title: 'Must not be disclosed after revocation' }
+  };
+  const baseHub = createRealtimeHub({ authorizeSubscribe: async () => true });
+  let invalidatedDuringJoin = false;
+  const realtimeHub = {
+    subscribe: input => baseHub.subscribe(input),
+    async reauthorize(subscription) {
+      const authorized = await baseHub.reauthorize(subscription);
+      if (authorized && subscription.topic === 'document:' + contentId && !invalidatedDuringJoin) {
+        invalidatedDuringJoin = true;
+        const publication = await baseHub.publish({
+          siteId: SITE_ID,
+          topic: subscription.topic,
+          payload: {
+            kind: 'document.operation',
+            sequence: 1,
+            originConnectionId: null,
+            operation: staleOperation
+          }
+        });
+        assert.equal(publication.delivered, 1, 'the event is buffered while the join is completing its initial sync');
+        // Model a concurrent document-subscription revocation after this
+        // successful authorization check but before the gateway starts its pump.
+        subscription.close();
+      }
+      return authorized;
+    },
+    publish: input => baseHub.publish(input),
+    invalidateAuthorization: scope => baseHub.invalidateAuthorization(scope),
+    close: () => baseHub.close()
+  };
+  const store = {
+    async getById({ siteId, id }) {
+      return siteId === SITE_ID && id === contentId
+        ? {
+          id,
+          site_id: SITE_ID,
+          content_type: 'page',
+          status: 'draft',
+          created_by: null,
+          body: { schemaVersion: 1, documentId: 'revocation-race-doc', type: 'page', title: 'Before', children: [] }
+        }
+        : null;
+    },
+    async getCollaborationSync() {
+      return { reloadRequired: false, sequence: 0, oldestReplaySequence: 0, operations: [] };
+    }
+  };
+  const { url, origin } = await createServer(t, { contentStore: store, realtimeHub });
+  const socket = await connect(url, { authorization: 'Bearer ' + TOKEN, origin });
+  t.after(() => socket.close());
+  await nextMessage(socket);
+
+  socket.send(JSON.stringify({ type: 'document.join', contentId, afterSequence: 0 }));
+  const response = await nextMessage(socket);
+  assert.equal(response.type, 'document.error');
+  assert.equal(response.code, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN');
+  await assert.rejects(
+    nextMessage(socket, 150),
+    /Timed out waiting for WebSocket message/,
+    'a closed document subscription must not drain its already-buffered protected operation'
+  );
+  assert.equal(invalidatedDuringJoin, true);
+  assert.equal(socket.readyState, WebSocket.OPEN, 'revoking only the document subscription need not close the presence connection');
+});
+
 test('WebSocket disconnect releases both the base and document subscriptions', async t => {
   const contentId = '22222222-2222-4222-8222-222222222222';
   const store = {

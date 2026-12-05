@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 
 const { UUID_RE: SITE_ID_RE } = require('../../domain/src/identifiers');
+const REALTIME_SLOW_CONSUMER_ERROR_CODE = 'ERR_VIRGOSCORPIO_HUB_REALTIME_SLOW_CONSUMER';
 const TOPIC_RE = /^[a-z][a-z0-9]*(?:[._:-][a-z0-9]+)*$/;
 
 function realtimeError(statusCode, code, message) {
@@ -18,7 +19,9 @@ function createAsyncQueue(maxItems) {
   let closed = false;
   let closeError = null;
 
-  function close(error = null) {
+  function close(error = null, { discardPending = true } = {}) {
+    // Authorization changes must not leave protected backlog available to a later iterator read.
+    if (discardPending) items.length = 0;
     if (closed) return;
     closed = true;
     closeError = error;
@@ -145,6 +148,7 @@ function createRealtimeHub({
     const id = randomUUID();
     const queue = createAsyncQueue(maxQueueSize);
     let active = true;
+    let closeErrorCode = null;
     const subscription = {
       id,
       principal: safePrincipal,
@@ -153,10 +157,21 @@ function createRealtimeHub({
       siteId: scope.siteId,
       topic: scope.topic,
       enqueue: event => queue.push(event),
-      close(error = null) {
-        if (!active) return;
+      isActive() {
+        return active && subscriptions.has(id);
+      },
+      getCloseErrorCode() {
+        return closeErrorCode;
+      },
+      close(error = null, { discardPending = true } = {}) {
+        if (active && typeof error?.code === 'string') closeErrorCode = error.code;
+        // Permit a later security close to discard backlog even after another close reason.
+        if (!active) {
+          if (discardPending) queue.close(null, { discardPending: true });
+          return;
+        }
         active = false;
-        queue.close(error);
+        queue.close(error, { discardPending });
         subscriptions.delete(id);
         const remaining = (principalCounts.get(scope.principalId) || 1) - 1;
         if (remaining > 0) principalCounts.set(scope.principalId, remaining);
@@ -189,7 +204,7 @@ function createRealtimeHub({
     if (subscription.expiresAtMs !== null && subscription.expiresAtMs <= now()) {
       incrementMetric('session_expirations_total');
       incrementMetric('authorization_revocations_total');
-      subscription.close();
+      subscription.close(null, { discardPending: true });
       return false;
     }
     let authorized = false;
@@ -207,7 +222,7 @@ function createRealtimeHub({
     if (!authorized) {
       incrementMetric('authorization_denials_total');
       incrementMetric('authorization_revocations_total');
-      subscription.close();
+      subscription.close(null, { discardPending: true });
       return false;
     }
     return subscriptions.has(subscription.id);
@@ -234,7 +249,7 @@ function createRealtimeHub({
       if (normalizedSiteId !== null && subscription.siteId !== normalizedSiteId) continue;
       if (normalizedPrincipalId !== null && subscription.principal.id !== normalizedPrincipalId) continue;
       if (normalizedSessionId !== null && subscription.sessionId !== normalizedSessionId) continue;
-      subscription.close();
+      subscription.close(null, { discardPending: true });
       revoked += 1;
     }
     incrementMetric('authorization_revocations_total', revoked);
@@ -282,7 +297,9 @@ function createRealtimeHub({
         continue;
       }
       if (!subscription.enqueue(event)) {
-        subscription.close(realtimeError(429, 'ERR_VIRGOSCORPIO_HUB_REALTIME_SLOW_CONSUMER', 'The subscription fell behind and must reconnect.'));
+        // Preserve the bounded already-accepted frame for the slow-consumer reconnect contract.
+        // Gateway active-state checks prevent this closed subscription from sending it later.
+        subscription.close(realtimeError(429, REALTIME_SLOW_CONSUMER_ERROR_CODE, 'The subscription fell behind and must reconnect.'), { discardPending: false });
         incrementMetric('queue_overflows_total');
         dropped += 1;
       } else {
@@ -312,4 +329,4 @@ function createRealtimeHub({
   });
 }
 
-module.exports = { createRealtimeHub, realtimeError, SITE_ID_RE };
+module.exports = { createRealtimeHub, realtimeError, SITE_ID_RE, REALTIME_SLOW_CONSUMER_ERROR_CODE };

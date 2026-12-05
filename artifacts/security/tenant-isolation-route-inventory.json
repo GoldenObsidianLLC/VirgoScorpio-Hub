@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 26,
-    "sha256": "4ec3832a6fc86e0d082991acaea45c0c50569e93b144bd456152273467e2f17d",
+    "sha256": "bb735de1c85e06ee6d36a6cc4519226290c9beeac28da098abe1f13a41e9d494",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -40,7 +40,7 @@
   },
   "testTree": {
     "fileCount": 75,
-    "sha256": "c93416fbbc5c6ec6b6fc9adb772561f57fa9cc9b749cc8b2ef060caad7182be2",
+    "sha256": "3f5b244a2d701d6a6e1dbe67330676101ea7defe78c677c964d64c6e175b517c",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -259,13 +259,13 @@
             {
               "anchor": "async function reconcileDocument(contentId, entry)",
               "lines": [
-                298
+                306
               ]
             },
             {
               "anchor": "async function reauthorizeDocumentSync(contentId, entry)",
               "lines": [
-                262
+                270
               ]
             }
           ]
@@ -1012,33 +1012,33 @@
             {
               "anchor": "async function submitDocumentOperation(command)",
               "lines": [
-                455
+                474
               ]
             },
             {
               "anchor": "applyDocumentOperation({",
               "lines": [
-                483
+                502
               ]
             },
             {
               "anchor": "await hub.reauthorize(entry.subscription)",
               "lines": [
-                264,
-                475,
-                693
+                272,
+                494,
+                713
               ]
             },
             {
               "anchor": "async function reauthorizeDocumentSync(contentId, entry)",
               "lines": [
-                262
+                270
               ]
             },
             {
               "anchor": "async function reconcileDocument(contentId, entry)",
               "lines": [
-                298
+                306
               ]
             }
           ]
@@ -2307,7 +2307,7 @@
             {
               "anchor": "async function reconcileDocument(contentId, entry)",
               "lines": [
-                298
+                306
               ]
             }
           ]

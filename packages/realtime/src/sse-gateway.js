@@ -2,6 +2,7 @@
 
 const { realtimeError } = require('./event-hub');
 const { createConnectionReadyPayload } = require('./realtime-protocol');
+const { isRealtimeSubscriptionActive } = require('./subscription-state');
 
 function waitForDrainOrClose(response) {
   return new Promise(resolve => {
@@ -59,6 +60,10 @@ function createSseGateway({ hub, heartbeatMs = 15_000, metrics = null, connectio
     let subscription;
     try {
       subscription = await hub.subscribe({ principal, siteId, topic, sessionId, expiresAt });
+      if (!isRealtimeSubscriptionActive(subscription)) {
+        subscription?.close?.();
+        throw realtimeError(503, 'ERR_VIRGOSCORPIO_HUB_REALTIME_SUBSCRIPTION_INVALID', 'The real-time hub returned an inactive or unsupported subscription.');
+      }
     } catch (error) {
       if (lease) await lease.release().catch(() => {});
       throw error;
@@ -155,11 +160,13 @@ function createSseGateway({ hub, heartbeatMs = 15_000, metrics = null, connectio
     try {
       for await (const event of subscription.events) {
         if (closed || res.destroyed || res.writableEnded) break;
+        if (!isRealtimeSubscriptionActive(subscription)) break;
         const frame = 'id: ' + event.eventId + '\nevent: ' + event.topic + '\ndata: ' + JSON.stringify(event) + '\n\n';
         if (blocked) {
           if (!(await waitForDrainOrClose(res))) break;
           blocked = false;
         }
+        if (!isRealtimeSubscriptionActive(subscription)) break;
         if (!res.write(frame)) {
           blocked = true;
           incrementMetric('sse_backpressure_waits_total');

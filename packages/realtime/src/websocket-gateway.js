@@ -2,8 +2,9 @@
 
 const { randomUUID } = require('node:crypto');
 const { WebSocketServer, WebSocket } = require('ws');
-const { realtimeError } = require('./event-hub');
+const { realtimeError, REALTIME_SLOW_CONSUMER_ERROR_CODE } = require('./event-hub');
 const { createConnectionReadyPayload } = require('./realtime-protocol');
+const { isRealtimeSubscriptionActive } = require('./subscription-state');
 
 const MAX_MESSAGE_BYTES = 16_384;
 const MAX_BUFFERED_BYTES = 1_048_576;
@@ -103,6 +104,10 @@ function createWebSocketGateway({
     try {
       if (connectionLimiter) lease = await connectionLimiter.acquire({ siteId, principalId });
       subscription = await hub.subscribe({ principal, siteId, topic, sessionId, expiresAt });
+      if (!isRealtimeSubscriptionActive(subscription)) {
+        subscription?.close?.();
+        throw realtimeError(503, 'ERR_VIRGOSCORPIO_HUB_REALTIME_SUBSCRIPTION_INVALID', 'The real-time hub returned an inactive or unsupported subscription.');
+      }
     } catch (error) {
       if (lease) await lease.release().catch(() => {});
       throw error;
@@ -190,6 +195,7 @@ function createWebSocketGateway({
           }
 
           function sendDocumentOperation(contentId, entry, operation, sequence, messageType = 'document.sync.operation') {
+            if (!isRealtimeSubscriptionActive(entry.subscription)) return false;
             if (!Number.isSafeInteger(Number(sequence)) || Number(sequence) <= entry.lastSequence) return false;
             const sent = send({
               type: messageType,
@@ -212,7 +218,8 @@ function createWebSocketGateway({
             }
           }
 
-          function sendDocumentReload(contentId, sync) {
+          function sendDocumentReload(contentId, entry, sync) {
+            if (!isRealtimeSubscriptionActive(entry.subscription)) return false;
             const snapshot = {
               type: 'document.reload',
               contentId,
@@ -235,15 +242,16 @@ function createWebSocketGateway({
           }
 
           async function deliverDocumentSync(contentId, entry, sync) {
+            if (!isRealtimeSubscriptionActive(entry.subscription)) return 0;
             if (sync.reloadRequired) {
-              sendDocumentReload(contentId, sync);
+              sendDocumentReload(contentId, entry, sync);
               entry.lastSequence = Number(sync.sequence);
               incrementMetric(metrics, 'document_sync_reload_required_total');
               return 0;
             }
             let recoveredOperations = 0;
             for (const item of sync.operations || []) {
-              if (documentSubscriptions.get(contentId) !== entry || cleaned) return recoveredOperations;
+              if (cleaned || documentSubscriptions.get(contentId) !== entry || !isRealtimeSubscriptionActive(entry.subscription)) return recoveredOperations;
               const operation = item.appliedOperation || item.operation;
               if (typeof operation?.opId === 'string' && entry.localOperationIds.has(operation.opId.toLowerCase())) {
                 // This socket already received the matching post-commit ack.
@@ -260,7 +268,7 @@ function createWebSocketGateway({
           }
 
           async function reauthorizeDocumentSync(contentId, entry) {
-            if (cleaned || documentSubscriptions.get(contentId) !== entry) return false;
+            if (cleaned || documentSubscriptions.get(contentId) !== entry || !isRealtimeSubscriptionActive(entry.subscription)) return false;
             if (!(await hub.reauthorize(entry.subscription))) {
               await closeDocumentSubscription(contentId);
               if (!cleaned) {
@@ -272,7 +280,7 @@ function createWebSocketGateway({
               }
               return false;
             }
-            if (cleaned || documentSubscriptions.get(contentId) !== entry) return false;
+            if (cleaned || documentSubscriptions.get(contentId) !== entry || !isRealtimeSubscriptionActive(entry.subscription)) return false;
             // Hub reauthorization can await; make the narrower document grant,
             // including the active-session and owner checks, the final decision
             // immediately before replay or snapshot delivery.
@@ -292,12 +300,13 @@ function createWebSocketGateway({
               }
               return false;
             }
-            return !cleaned && documentSubscriptions.get(contentId) === entry;
+            return !cleaned && documentSubscriptions.get(contentId) === entry && isRealtimeSubscriptionActive(entry.subscription);
           }
 
           async function reconcileDocument(contentId, entry) {
             if (entry.reconcilePromise) return entry.reconcilePromise;
             const pending = (async () => {
+              if (!isRealtimeSubscriptionActive(entry.subscription)) return { recoveredOperations: 0, reloadRequired: false, stale: true };
               incrementMetric(metrics, 'document_sync_reconciliations_total');
               try {
                 const sync = await store.getCollaborationSync({
@@ -305,7 +314,7 @@ function createWebSocketGateway({
                   contentId,
                   afterSequence: entry.lastSequence
                 });
-                if (cleaned || documentSubscriptions.get(contentId) !== entry) {
+                if (cleaned || documentSubscriptions.get(contentId) !== entry || !isRealtimeSubscriptionActive(entry.subscription)) {
                   return { recoveredOperations: 0, reloadRequired: false, stale: true };
                 }
                 // The canonical read is awaited; the session or document grant
@@ -336,7 +345,7 @@ function createWebSocketGateway({
           }
 
           function notifyDocumentSyncDegraded(contentId, entry) {
-            if (entry.syncDegradedNotified) return;
+            if (!isRealtimeSubscriptionActive(entry.subscription) || entry.syncDegradedNotified) return;
             entry.syncDegradedNotified = true;
             send({
               type: 'document.sync.degraded',
@@ -349,7 +358,7 @@ function createWebSocketGateway({
             entry.pump = (async () => {
               try {
                 for await (const event of entry.subscription.events) {
-                  if (cleaned || documentSubscriptions.get(contentId) !== entry) break;
+                  if (cleaned || documentSubscriptions.get(contentId) !== entry || !isRealtimeSubscriptionActive(entry.subscription)) break;
                   if (event.payload?.kind !== 'document.operation') continue;
                   const eventSequence = Number(event.payload.sequence);
                   if (!Number.isSafeInteger(eventSequence) || eventSequence <= entry.lastSequence) continue;
@@ -362,7 +371,7 @@ function createWebSocketGateway({
                       continue;
                     }
                   }
-                  if (eventSequence <= entry.lastSequence || documentSubscriptions.get(contentId) !== entry) continue;
+                  if (eventSequence <= entry.lastSequence || documentSubscriptions.get(contentId) !== entry || !isRealtimeSubscriptionActive(entry.subscription)) continue;
                   if (event.payload.originConnectionId === connectionId) {
                     entry.lastSequence = eventSequence;
                     continue;
@@ -374,6 +383,15 @@ function createWebSocketGateway({
                     eventSequence,
                     'document.operation'
                   );
+                }
+                if (!cleaned && documentSubscriptions.get(contentId) === entry && !isRealtimeSubscriptionActive(entry.subscription)) {
+                  documentSubscriptions.delete(contentId);
+                  const closeErrorCode = entry.subscription.getCloseErrorCode?.();
+                  if (closeErrorCode) {
+                    send({ type: 'document.reload.required', contentId, syncPath: '/api/v1/pages/' + contentId + '/collaboration/sync' });
+                  } else {
+                    send({ type: 'document.error', contentId, code: 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN' });
+                  }
                 }
               } catch {
                 if (!cleaned && documentSubscriptions.get(contentId) === entry) {
@@ -417,6 +435,7 @@ function createWebSocketGateway({
                 sessionId,
                 expiresAt
               });
+              if (!isRealtimeSubscriptionActive(documentSubscription)) throw realtimeError(403, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN', 'The document subscription is no longer authorized.');
               const entry = { subscription: documentSubscription, lastSequence: command.afterSequence, pump: null, reconcilePromise: null, syncDegradedNotified: false, localOperationIds: new Set(), localOperationOrder: [] };
               documentSubscriptions.set(contentId, entry);
               const sync = await store.getCollaborationSync({
@@ -427,11 +446,11 @@ function createWebSocketGateway({
               if (cleaned || documentSubscriptions.get(contentId) !== entry) return;
               // The hub reauthorization can itself await. Run the narrower document
               // grant check last, immediately before delivering the join or snapshot.
-              if (!(await hub.reauthorize(documentSubscription))) {
+              if (!(await hub.reauthorize(documentSubscription)) || !isRealtimeSubscriptionActive(documentSubscription)) {
                 throw realtimeError(403, 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN', 'The principal cannot edit this draft.');
               }
               await assertDocumentAuthorization(contentId);
-              if (cleaned || documentSubscriptions.get(contentId) !== entry) return;
+              if (cleaned || documentSubscriptions.get(contentId) !== entry || !isRealtimeSubscriptionActive(documentSubscription)) return;
               send({
                 type: 'document.joined',
                 contentId,
@@ -509,7 +528,7 @@ function createWebSocketGateway({
               });
             }
             if (result.reloadRequired) {
-              sendDocumentReload(contentId, result);
+              sendDocumentReload(contentId, entry, result);
               return;
             }
             // Mark before fan-out: another instance's higher-sequence hint can
@@ -541,6 +560,7 @@ function createWebSocketGateway({
                 fanoutDegraded = true;
               }
             }
+            if (!isRealtimeSubscriptionActive(entry.subscription)) return;
             send({
               type: 'document.operation.ack',
               contentId,
@@ -690,7 +710,7 @@ function createWebSocketGateway({
                   siteId,
                   contentId
                 });
-                if (!allowed || !(await hub.reauthorize(entry.subscription))) {
+                if (!allowed || !(await hub.reauthorize(entry.subscription)) || !isRealtimeSubscriptionActive(entry.subscription)) {
                   documentSubscriptions.delete(contentId);
                   entry.subscription.close();
                   send({ type: 'document.error', contentId, code: 'ERR_VIRGOSCORPIO_HUB_REALTIME_FORBIDDEN' });
@@ -699,7 +719,7 @@ function createWebSocketGateway({
                 try {
                   await reconcileDocument(contentId, entry);
                 } catch {
-                  if (!cleaned && documentSubscriptions.get(contentId) === entry) {
+                  if (!cleaned && documentSubscriptions.get(contentId) === entry && isRealtimeSubscriptionActive(entry.subscription)) {
                     notifyDocumentSyncDegraded(contentId, entry);
                   }
                 }
@@ -724,6 +744,17 @@ function createWebSocketGateway({
             try {
               for await (const event of subscription.events) {
                 if (cleaned || ws.readyState !== WebSocket.OPEN) break;
+                if (!isRealtimeSubscriptionActive(subscription)) {
+                  const closeErrorCode = subscription.getCloseErrorCode?.();
+                  if (closeErrorCode === REALTIME_SLOW_CONSUMER_ERROR_CODE) {
+                    close(1013, 'slow-consumer');
+                  } else if (closeErrorCode) {
+                    close(1011, 'subscription-error');
+                  } else {
+                    close(1008, 'authorization-expired');
+                  }
+                  break;
+                }
                 if (ws.bufferedAmount > maxBufferedBytes) {
                   incrementMetric(metrics, 'websocket_backpressure_closes_total');
                   incrementMetric(metrics, 'websocket_reconnect_required_total');
