@@ -1,6 +1,21 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (4 December 2026 America/Chicago; readiness source SHA fc571f59d96c4e5435015bf23e2419a6e358c614; latest docs main 41370b022dda5ccda713ce87c0ad2ee0659be934; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (5 December 2026 UTC; readiness source SHA 0d106fa16f06d6d618060d21d451a0eb0a284c61; production NO-GO)
 
-## Current exact-main baseline after F1.104 / PR #427 — 5 December 2026 UTC
+## Current exact-main baseline after F1.105 / PR #430 — 5 December 2026 UTC
+
+Mainline `0d106fa16f06d6d618060d21d451a0eb0a284c61` includes F1.105 / [PR #430](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/430), closing [issue #429](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/429). Candidate head `d153d441b24f26c1fbc477bde06e94977627c5f7` passed exact-head push [#47488367315](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47488367315) and PR-context [#47488391925](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47488391925) functional validation; the branch-only attestation was skipped by design. Exact-main [workflow #47488947846](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47488947846) passed all **7/7 jobs** on the merge SHA.
+
+Node.js 22.23.4 and 24.22.1 each passed 1,193/1,193 Hub tests and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 273/273 live integration tests with zero failures/skips; 22/22 fresh migrations and 22/22 idempotent second-pass re-entry checks passed. Browser/accessibility, CodeQL, signed lockfile/SLSA provenance, signed CycloneDX SBOM and exact-source evidence consolidation passed. Full and production npm audit scopes each report zero vulnerabilities.
+
+Exact-source artifacts: [readiness archive #15920165272](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47488947846/artifacts/15920165272); [signed supply-chain attestations #15919562263](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47488947846/artifacts/15919562263); [live PostgreSQL/Memgraph integration evidence #15919637379](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47488947846/artifacts/15919637379). Lockfile SHA-256 remains `2161e973aa69dd39bff238fbc6815b29511fbf636ca5ada5242b5860229adc72`; Node 22/24 CycloneDX root/dependency graph parity passed; Node 22 SBOM SHA-256 `a7b0a50f9b126a57c2fe3ed58379874ff15ff3b0520d57b6e70e2001cf710d1f`.
+
+Formal readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; `readyForProduction=false`; NOT_PRODUCTION_CERTIFIED / NO-GO. The PARTIAL gates remain qualified dependency/lockfile/license review (#23) and service-less integration diagnostics (1 pass / 66 conditional skips per supported Node runtime); they are not substitutes for the separate hosted 273/273 zero-skip database producer. Fourteen missing-evidence gates remain unchanged, including independent tenant review #14, independent platform assessment #25, provider/identity/ClamAV/Stripe evidence, full accessibility/product-parity acceptance, plugin-container isolation, load/restore, operations approval and production observability.
+
+GitHub shows no formal review submission on PR #430; exact-head CI, maintainer regressions and mainline attestations are maintainer/automation evidence only. The PR sweep after the merge had zero open PRs. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
+
+---
+
+
+## Historical exact-main baseline after F1.104 / PR #427 — 5 December 2026 UTC (superseded by F1.105 / PR #430)
 
 Mainline fc571f59d96c4e5435015bf23e2419a6e358c614 includes F1.104 / [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427), closing [issue #426](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426). Exact-main [workflow #47476797604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604) passed all **7/7 jobs** on this exact source. Node 22.23.4 and 24.22.1 each passed 1,189/1,189 Hub tests and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 273/273 live integration tests with zero failures/skips; 22/22 fresh migrations and 22/22 idempotent second-pass re-entry checks passed; browser/accessibility, CodeQL, signed lockfile/SLSA provenance, signed CycloneDX SBOM and exact-source evidence consolidation passed.
 
@@ -8,11 +23,11 @@ The exact-source readiness archive is [artifact #15914426242](https://github.com
 
 Formal readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO. The PARTIAL gates are qualified dependency/lockfile/license review (#23) and service-less integration diagnostics (1 pass / 66 conditional skips per supported Node runtime); the hosted live DB result is a separate 273/273 zero-skip PASS. The fourteen missing-evidence gates remain unchanged, including independent tenant review #14, independent platform assessment #25, live provider/identity/ClamAV/Stripe evidence, full accessibility/product-parity acceptance, plugin-container isolation, load/restore, operational approval and production observability. The post-merge PR sweep found **zero open PRs**. Package 0.6.2 remains private/unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
 
-## Mainline documentation and F1.105 candidate status — 5 December 2026 UTC
+## Historical documentation-only PR #428 baseline and F1.105 candidate-stage note — 5 December 2026 UTC (superseded by the F1.105 post-merge snapshot above)
 
 Documentation-only [PR #428](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/428) advanced GitHub main to `41370b022dda5ccda713ce87c0ad2ee0659be934`; exact-main [workflow #47483740501](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47483740501) passed 7/7 jobs. The readiness archive and full release-gate counts above remain bound to the code-bearing F1.104 runtime source `fc571f59d96c4e5435015bf23e2419a6e358c614` and workflow #47476797604. The documentation-only merge did not change that runtime source or the 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE NO-GO disposition.
 
-F1.105 / [issue #429](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/429) is an unmerged candidate based on main `41370b022dda5ccda713ce87c0ad2ee0659be934`. It addresses a reproduced real-time event-queue revocation gap. Candidate local hub/WebSocket/SSE tests pass 42/42; exact-head CI, review and merge are still pending. This candidate is not part of the source-bound readiness archive, does not close independent reviews #14 or #25 or qualified dependency/license review #23, and does not authorize release or production use. See the [F1.105 candidate report](reports/2026-12-05-VirgoScorpio-Hub-F1.105-Realtime-Queue-Revocation-Candidate.md).
+F1.105 candidate-stage note: issue #429 was subsequently closed by PR #430; the post-merge exact-source baseline is recorded at the top of this file and in the [F1.105 post-merge report](reports/2026-12-05-VirgoScorpio-Hub-F1.105-Realtime-Queue-Revocation-Post-Merge.md).
 
 ---
 ## Historical exact-main baseline after documentation PR #425 — 4 December 2026 (superseded by F1.104 / PR #427)
