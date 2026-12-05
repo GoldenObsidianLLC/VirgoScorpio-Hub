@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRealtimeHub } = require('../packages/realtime/src/event-hub');
 const { createMemoryPresenceAdapter, createPresenceService } = require('../packages/realtime/src/presence');
+const { createSseGateway } = require('../packages/realtime/src/sse-gateway');
 const { createApiServer } = require('../apps/api/src/server');
 
 const SITE_A = '11111111-1111-4111-8111-111111111111';
@@ -123,6 +124,34 @@ test('authorization invalidation revokes only the matching site, principal, or s
   hub.close();
 });
 
+test('authorization invalidation discards buffered events before closing the subscription', async () => {
+  const hub = createRealtimeHub({ authorizeSubscribe: async () => true });
+  const subscription = await hub.subscribe({
+    principal: { id: 'user-a' },
+    siteId: SITE_A,
+    topic: 'document:22222222-2222-4222-8222-222222222222',
+    sessionId: 'session-a'
+  });
+  const iterator = subscription.events[Symbol.asyncIterator]();
+
+  const publication = await hub.publish({
+    siteId: SITE_A,
+    topic: 'document:22222222-2222-4222-8222-222222222222',
+    payload: {
+      kind: 'document.operation',
+      sequence: 1,
+      operation: { opId: 'secret-op', payload: { title: 'Protected content' } }
+    }
+  });
+  assert.equal(publication.delivered, 1);
+
+  assert.deepEqual(hub.invalidateAuthorization({ sessionId: 'session-a' }), { revoked: 1 });
+  assert.equal(hub.subscriberCount, 0);
+  assert.equal((await iterator.next()).done, true, 'an invalidated stream must not yield buffered protected events');
+
+  hub.close();
+});
+
 test('long-lived subscriptions close when the session expires or authorization is lost', async () => {
   let now = 1_000;
   let allowed = true;
@@ -144,6 +173,47 @@ test('long-lived subscriptions close when the session expires or authorization i
   expiredHub.close();
 });
 
+test('reauthorization denial and natural expiry discard buffered events', async () => {
+  let allowed = true;
+  const deniedHub = createRealtimeHub({ authorizeSubscribe: async () => allowed });
+  const denied = await deniedHub.subscribe({
+    principal: { id: 'user-a' },
+    siteId: SITE_A,
+    topic: 'document:22222222-2222-4222-8222-222222222222',
+    sessionId: 'session-denied'
+  });
+  const deniedIterator = denied.events[Symbol.asyncIterator]();
+  await deniedHub.publish({
+    siteId: SITE_A,
+    topic: denied.topic,
+    payload: { kind: 'document.operation', sequence: 1, operation: { payload: { title: 'Denied backlog' } } }
+  });
+  allowed = false;
+  assert.equal(await deniedHub.reauthorize(denied), false);
+  assert.equal((await deniedIterator.next()).done, true);
+  deniedHub.close();
+
+  let now = 1_000;
+  const expiredHub = createRealtimeHub({ authorizeSubscribe: async () => true, now: () => now });
+  const expired = await expiredHub.subscribe({
+    principal: { id: 'user-b' },
+    siteId: SITE_A,
+    topic: 'document:33333333-3333-4333-8333-333333333333',
+    sessionId: 'session-expired',
+    expiresAt: new Date(2_000)
+  });
+  const expiredIterator = expired.events[Symbol.asyncIterator]();
+  await expiredHub.publish({
+    siteId: SITE_A,
+    topic: expired.topic,
+    payload: { kind: 'document.operation', sequence: 1, operation: { payload: { title: 'Expired backlog' } } }
+  });
+  now = 2_000;
+  assert.equal(await expiredHub.reauthorize(expired), false);
+  assert.equal((await expiredIterator.next()).done, true);
+  expiredHub.close();
+});
+
 test('real-time hub disconnects slow consumers rather than growing an unbounded queue', async () => {
   const hub = createRealtimeHub({ authorizeSubscribe: async () => true, maxQueueSize: 1 });
   const subscription = await hub.subscribe({ principal: { id: 'user-a' }, siteId: SITE_A, topic: 'presence' });
@@ -153,9 +223,78 @@ test('real-time hub disconnects slow consumers rather than growing an unbounded 
   const overflow = await hub.publish({ siteId: SITE_A, topic: 'presence', payload: { sequence: 2 } });
   assert.equal(overflow.dropped, 1);
   assert.equal(hub.subscriberCount, 0);
+  assert.equal(subscription.isActive(), false);
+  assert.equal(subscription.getCloseErrorCode(), 'ERR_VIRGOSCORPIO_HUB_REALTIME_SLOW_CONSUMER');
   assert.equal((await iterator.next()).value.payload.sequence, 1);
   await assert.rejects(iterator.next(), error => error.code === 'ERR_VIRGOSCORPIO_HUB_REALTIME_SLOW_CONSUMER');
   hub.close();
+});
+
+test('SSE does not write an event already dequeued when authorization is invalidated', async () => {
+  const baseHub = createRealtimeHub({ authorizeSubscribe: async () => true });
+  let subscription;
+  let releaseDelivery;
+  let signalIteratorStarted;
+  let signalEventDequeued;
+  const deliveryGate = new Promise(resolve => { releaseDelivery = resolve; });
+  const iteratorStarted = new Promise(resolve => { signalIteratorStarted = resolve; });
+  const eventDequeued = new Promise(resolve => { signalEventDequeued = resolve; });
+  const hub = {
+    async subscribe(input) {
+      subscription = await baseHub.subscribe(input);
+      const iterator = subscription.events[Symbol.asyncIterator]();
+      return {
+        ...subscription,
+        events: {
+          [Symbol.asyncIterator]() {
+            return {
+              async next() {
+                signalIteratorStarted();
+                const result = await iterator.next();
+                if (!result.done) {
+                  signalEventDequeued();
+                  await deliveryGate;
+                }
+                return result;
+              },
+              return() { return iterator.return(); }
+            };
+          }
+        }
+      };
+    },
+    reauthorize: value => baseHub.reauthorize(value)
+  };
+  const gateway = createSseGateway({ hub });
+  const req = new (require('node:events').EventEmitter)();
+  const writes = [];
+  const res = new (require('node:events').EventEmitter)();
+  res.destroyed = false;
+  res.writableEnded = false;
+  res.writeHead = () => {};
+  res.flushHeaders = () => {};
+  res.write = value => { writes.push(String(value)); return true; };
+  res.end = () => { res.writableEnded = true; res.emit('finish'); };
+
+  const handling = gateway.handle(req, res, {
+    principal: { id: 'user-a' },
+    siteId: SITE_A,
+    topic: 'presence',
+    sessionId: 'session-a'
+  });
+  await iteratorStarted;
+  await baseHub.publish({ siteId: SITE_A, topic: 'presence', payload: { kind: 'presence.refresh' } });
+  await eventDequeued;
+
+  assert.deepEqual(baseHub.invalidateAuthorization({ sessionId: 'session-a' }), { revoked: 1 });
+  releaseDelivery();
+  await handling;
+
+  assert.equal(subscription.isActive(), false);
+  assert.doesNotMatch(writes.join(''), /event: presence/, 'the queued event must be discarded before SSE delivery');
+  assert.equal(res.writableEnded, true);
+  await gateway.close();
+  baseHub.close();
 });
 
 test('presence aggregates multiple sessions, honors hidden state, and expires leases', async () => {

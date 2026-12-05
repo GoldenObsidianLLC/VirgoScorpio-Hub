@@ -226,6 +226,13 @@ F1.5 extends the ephemeral Redis bridge with targeted authorization invalidation
 
 The standalone API remains unavailable for production real-time startup. A production host must inject a distributed event hub that implements `invalidateAuthorization()`, a distributed presence service, and an identity service whose authorization callback publishes invalidations and whose session validation is checked by the injected hub. The production host must also verify that all replicas use the same session, idle-timeout and site-capability semantics. This slice does not certify production topology or Redis availability.
 
+## F1.105 authorization-revocation delivery contract (5 December 2026)
+
+F1.105 / [issue #429](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/429) hardens the final delivery boundary after authorization changes. A subscription exposes synchronous isActive() state. Authorization invalidation, denied reauthorization and natural session expiry close the subscription and discard queued events. WebSocket document replay, WebSocket presence events and SSE events each recheck the active state immediately before writing so an event already resolved from an async iterator cannot cross the revocation boundary.
+
+Queue closure remains intentionally policy-aware. Authorization closure discards pending entries even when a subscription was previously closed for another reason. Slow-consumer overflow retains its pre-existing bounded accepted-frame behavior for hub-level backpressure diagnostics; transport gateways still refuse to send from an inactive subscription. Reconnect obtains canonical state through the existing REST snapshot/replay contract.
+
+Injected real-time hub adapters must implement the same subscription contract: each subscribe() result must include synchronous isActive() and an idempotent close() that immediately marks the subscription inactive. Gateways fail closed when this status cannot be established. This change does not certify the distributed Redis invalidation channel, production multi-instance topology, or the separate release gates. No schema, migration, dependency, public HTTP contract or SemVer change is expected.
 ## 10. Real-Time Observability (F1.6)
 
 F1.6 adds process-local, low-cardinality telemetry for the event hub, SSE gateway, presence services and Redis Pub/Sub adapters. It extends the existing protected Prometheus endpoint; it does not add a new public diagnostics route or persist realtime data.
