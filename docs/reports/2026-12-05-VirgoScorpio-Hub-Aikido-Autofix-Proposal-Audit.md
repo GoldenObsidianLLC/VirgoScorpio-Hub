@@ -2,7 +2,8 @@
 
 **Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)  
 **Audit source baseline (main before PR #436):** `7e542ea50e40ae02cd9660a94a79afb35fdc4c96`
-**Exact-main CI:** [workflow #47502948759](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47502948759) — **7/7 jobs passed**  
+**Post-audit exact-main CI:** [workflow #47535823374](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47535823374) — **7/7 jobs passed**
+
 **Vendor evidence baseline:** Aikido Security report generated 20 November 2026; see the [historical aggregate triage report](2026-11-20-AIKIDO-SECURITY-AUDIT-TRIAGE-REPORT.md).  
 **Disposition:** PR-proposal inventory and successor review completed; vendor-finding correlation remains incomplete. This report does not mark any Aikido finding resolved.
 
@@ -80,6 +81,6 @@ Independent tenant/site review [#14](https://github.com/GoldenObsidianLLC/VirgoS
 
 This is a documentation and proposal-inventory audit only. No runtime code, tests, dependencies, lockfiles, schema, migrations, API contracts, or architecture behavior were changed. Package `virgoscorpio-hub@0.6.2` remains private and unreleased; no SemVer increment, tag, publication, deployment or production promotion is authorized.
 
-Current-main CI [#47502948759](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47502948759) passed 7/7 jobs on `7e542ea50e40ae02cd9660a94a79afb35fdc4c96`. Readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, **NOT_PRODUCTION_CERTIFIED / NO-GO**.
+The audit's pre-merge source baseline was `7e542ea50e40ae02cd9660a94a79afb35fdc4c96`. Aikido audit PR #436 then merged documentation-only at `5f1ac384e361dabfba28d2795641f780afd01ade`; exact-main [workflow #47535823374](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47535823374) passed **7/7 jobs** on that post-audit mainline. The exact-source readiness artifact [#15938613945](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47535823374/artifacts/15938613945) remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, **NOT_PRODUCTION_CERTIFIED / NO-GO**.
 
 **Tracking:** [#234 SAST/secret-history](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/234), [#235 domain scan freshness](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/235), [#277 proposal batch](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277), [#124 parent security tracker](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124).
