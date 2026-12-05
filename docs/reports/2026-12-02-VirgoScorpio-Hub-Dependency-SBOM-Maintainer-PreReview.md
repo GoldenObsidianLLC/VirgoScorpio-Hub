@@ -151,3 +151,32 @@ Current mainline supply-chain [artifact #15581240658](https://github.com/GoldenO
 - Node 24 SBOM has an identical sorted component/dependency graph (200 components / 201 dependency records), with a different UUID serial and file hash `f0164678e278aefc6fe76160c4ba9d74b8c939d294f8ee2b780fc37ff110f315`.
 
 Current canonical readiness [artifact #15581295468](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46832602310/artifacts/15581295468) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, `NOT_PRODUCTION_CERTIFIED` / NO-GO. This revalidation strengthens exact-main provenance for the maintainer pre-review; it does not replace the four missing Aikido finding-level records, qualified license/distribution assessment, nested-SBOM completeness decision, or named human sign-off. Issue #23 therefore remains OPEN / PARTIAL.
+
+
+## 10. Latest exact-main revalidation after documentation-only PR #424
+
+The dependency-bearing source and dependency graph remain those reviewed above. Documentation-only PR #424 merged as current main `62af7bef0036368c9808bbe9b6842c7943a5db9c`; it did not change package.json, package-lock.json, runtime source, migrations, schema, public API or the EnginEx submodule gitlink. The exact-main [workflow #47456603181](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47456603181) completed **7/7 jobs successfully** on that exact SHA.
+
+- Node 22.23.4 and Node 24.22.1 each passed 1,189/1,189 Hub unit/security tests and 94/94 EnginEx tests, with zero failures or skips.
+- Full and production `npm audit` scopes each reported zero vulnerabilities on both Node runtimes.
+- Hosted PostgreSQL/Memgraph integration passed 273/273 tests with zero skips; 22/22 migrations applied to a fresh disposable database and 22/22 idempotently skipped on re-entry. The run also exercised Redis outage/recovery, Memgraph outage/outbox recovery, canonical graph rebuild and PostgreSQL-backed multi-node collaboration.
+- Browser/accessibility and CodeQL jobs passed.
+- Exact-main signed lockfile/SLSA provenance and CycloneDX SBOM attestations passed; candidate evidence consolidation passed.
+
+### Exact-main supply-chain identity
+
+Supply-chain attestation artifact [#15903544577](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47456603181/artifacts/15903544577) contains `verification-summary.json` binding both `package-lock.json` and `virgoscorpio-hub.sbom.cdx.json` to source revision `62af7bef0036368c9808bbe9b6842c7943a5db9c`, repository `GoldenObsidianLLC/VirgoScorpio-Hub`, workflow `.github/workflows/ci.yml`, and package `virgoscorpio-hub@0.6.2`. It records `sbomPredicateMatchesGeneratedFile=true`.
+
+- `package-lock.json` SHA-256: `2161e973aa69dd39bff238fbc6815b29511fbf636ca5ada5242b5860229adc72`.
+- Node 22.23.4 CycloneDX 1.5 SBOM SHA-256: `9b9bcdf9da31955d6e23250f56dca412dd2de3ab71b14306c0628165de9c3b85`.
+- Node 24.22.1 CycloneDX 1.5 SBOM SHA-256: `2e47e55f97dd42d0294e36996c3157168fbe569f6048272313c215402413a81f`.
+- Both SBOMs contain 200 components and 201 dependency records; their sorted component and dependency arrays are identical. Every component has identified license metadata.
+- The root component remains `virgoscorpio-hub@0.6.2` / `GPL-2.0-or-later`; required `enginex@7.0.0` remains `GPL-2.0-or-later`; the same 14 optional LGPL-bearing Sharp/libvips platform packages remain in the inventory.
+
+### Readiness boundary and disposition
+
+The exact-source release-readiness report [artifact #15904594412](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47456603181/artifacts/15904594412) records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, and `NOT_PRODUCTION_CERTIFIED` / NO-GO. The two PARTIAL areas include the service-less integration diagnostic (66 conditional skips) and human review of the committed lockfile; live hosted integration is a separate passing result.
+
+This revalidation confirms the exact-main dependency graph and source-bound attestations after PR #424. It does not provide the four missing Aikido finding-level records, a qualified GPL/LGPL distribution and compatibility determination, a decision on nested libvips component/notice completeness, or a named human reviewer/date/sign-off. **Issue #23 remains OPEN / PARTIAL.** Tenant/site review #14 and platform assessment #25 remain separate NOT PERFORMED gates. The source pointer here is a maintainer hand-off; an independent reviewer must fetch and record their own exact revision and conclusions.
+
+Package 0.6.2 remains private/unreleased. No dependency changes, SemVer increment, tag, publication, deployment or production promotion were made or authorized.
