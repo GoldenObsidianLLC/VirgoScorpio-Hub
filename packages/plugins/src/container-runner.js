@@ -3,9 +3,9 @@
 const { spawn } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const { validatePinnedImageDigest } = require('./manifest');
+const { MAX_OUTPUT_BYTES } = require('./runner-limits');
 
 const MAX_INPUT_BYTES = 256 * 1024;
-const MAX_OUTPUT_BYTES = 1024 * 1024;
 
 function createContainerPluginRunner({ runtime = process.env.VIRGOSCORPIO_HUB_CONTAINER_RUNTIME || 'docker', timeoutMs = 5000, memory = '128m', cpus = '0.50', pidsLimit = 32, allowedImages = [], maxConcurrent = 8, spawnProcess = spawn } = {}) {
   const allowlist = new Set(allowedImages);
