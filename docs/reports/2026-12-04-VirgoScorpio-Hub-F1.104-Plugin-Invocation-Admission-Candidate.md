@@ -1,10 +1,11 @@
-# F1.104 — Plugin Invocation Admission Authorization (Implementation Candidate)
+# F1.104 — Plugin Invocation Admission Authorization (Merged Implementation Report)
 
 **Date:** 4 December 2026 (America/Chicago)
 **Parent:** [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)
 **Tracking issue:** [#426](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426)
-**Candidate base:** `96758e251a4406a0c87dd259da7349e2b2e1859a`
-**State:** Committed and pushed as [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427); first exact-head hosted checks passed Node 22/24, browser/accessibility and CodeQL but PostgreSQL integration failed at the positive control because the fixture omitted approved signed OCI/SBOM/reviewer metadata (409 instead of 200). The fixture correction is now committed locally; post-fix hosted CI and review remain pending. Not merged or CI-accepted.
+**Original development base:** `96758e251a4406a0c87dd259da7349e2b2e1859a`
+**Merged main:** `fc571f59d96c4e5435015bf23e2419a6e358c614`
+**State:** Merged in [PR #427](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/427) at main fc571f59d96c4e5435015bf23e2419a6e358c614 on 5 December 2026 UTC; tracking issue [#426](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/426) is CLOSED. The first exact-head attempt exposed an incomplete positive-control fixture (409 instead of 200); after correcting its approved signed OCI/SBOM/reviewer metadata, the exact-head candidate jobs passed. Exact-main workflow [#47476797604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604) then passed 7/7 jobs, including live PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed attestations and evidence consolidation.
 
 ## 1. Security invariant
 
@@ -44,7 +45,7 @@ The existing helper and site-first authorization/locking pattern are reused; no 
 - `test/integration/tenant-plugin-registry-isolation.integration.test.js` — add runner injection, role-revocation barrier assertions and positive dispatch control.
 - `artifacts/security/tenant-isolation-route-inventory.json` — regenerated from the repository's existing source-anchored catalog after the API source changed.
 - `docs/security/TENANT-ISOLATION-ROUTE-CAPABILITY-MAP-2026-11-14.md` — regenerated line anchors/source digest; it remains maintainer-prepared navigation, not independent acceptance.
-- Release, architecture and roadmap documentation now identify F1.104 as a candidate only.
+- The original candidate-phase release, architecture and roadmap documentation identified F1.104 as candidate-only; those records have since been reconciled to the merged PR #427 and exact-main acceptance.
 
 The source change adds no database migration, dependency, lockfile, public API, protocol, package-version or SemVer change.
 
@@ -63,25 +64,21 @@ Executed in the isolated worktree based on the exact main SHA shown above:
 
 The local full-suite command runs the top-level `test/*.test.js` suite; the hosted integration job remains the authoritative PostgreSQL/Memgraph producer.
 
-### Not yet validated
+### Final hosted and post-merge acceptance
 
-- No local PostgreSQL `DATABASE_URL` was configured in this Windows checkout, so the new two-site revocation barrier was not executed locally.
-- Initial exact PR-head push/PR runs #47465751177 and #47465755683 completed. Node 22.23.4, Node 24.22.1, browser/accessibility and CodeQL passed. PostgreSQL/Memgraph integration failed at the authorized positive control: it returned 409 because the fixture had set `status='active'` and reviewer fields but omitted the approved signed OCI artifact, matching artifact digest, SBOM reference/digest, and independent reviewer metadata required by the existing route guard. Dependent evidence consolidation failed because the live integration producer did not complete and its required outage/rebuild artifacts were not produced. The fixture correction now supplies the full state and asserts it before invocation; rerun exact-head PostgreSQL/Memgraph, evidence consolidation and full workflow acceptance.
-- The local npm-script wrapper check was not run: the host execution policy rejected the `npm run check` command. No command permission was bypassed.
-- Formal human approval, required exact-head post-fix hosted checks, protected-branch approval and merge are pending. The only submitted review is `COMMENTED` with body `done`, not an approving review.
+The first exact PR-head pair (#47465751177 / #47465755683) identified an incomplete positive-control fixture, not a production-route regression: the fixture omitted the approved signed OCI artifact, matching artifact digest, SBOM reference/digest and independent reviewer state required by the existing invocation guard. The corrected fixture was committed as 5139a38409b9edd53a5ea138e8e94363ce71ceb5.
 
-The mainline exact-main workflow [#47460108243](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47460108243) is **baseline evidence only**; it predates F1.104 and does not validate this candidate.
+Post-fix exact-head push [#47476261013](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476261013) and PR-context [#47476268308](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476268308) passed Node 22/24, hosted PostgreSQL/Memgraph, browser/accessibility, CodeQL and candidate evidence consolidation. The corrected PostgreSQL plugin regression passed with zero skips.
 
-## 6. Review and acceptance requirements
+PR #427 merged as fc571f59d96c4e5435015bf23e2419a6e358c614. Exact-main workflow [#47476797604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604) passed 7/7 jobs, including mainline signed lockfile/provenance and SBOM attestation. Node 22 and Node 24 each passed 1,189 Hub tests and 94 EnginEx tests; the hosted database/graph producer passed 273/273 with zero failures/skips; fresh/idempotent migrations passed 22/22 each; browser/accessibility, CodeQL and canonical evidence consolidation passed. Readiness artifact [#15914426242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604/artifacts/15914426242); supply-chain artifact [#15914189603](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604/artifacts/15914189603); live integration evidence [#15914665387](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604/artifacts/15914665387).
 
-Do not merge this candidate until the exact PR head demonstrates all of the following:
+The Windows worktree had no local PostgreSQL DATABASE_URL, so the new revocation barrier was not claimed as locally executed. Its authoritative proof is the hosted PostgreSQL producer. The local npm run check wrapper was not run because the host execution policy rejected it; no permissions were bypassed.
 
-1. Node.js 22.23.4 and 24.22.1 jobs pass with no failed tests.
-2. Hosted PostgreSQL/Memgraph integration passes with zero skips, including the new deterministic revocation barrier and active-runner control.
-3. The rejected invocation returns 403, invokes the runner zero times and writes no invocation outcome; the positive control invokes exactly once and persists one outcome.
-4. Browser/accessibility, CodeQL, and candidate evidence-consolidation checks pass.
-5. Diff review confirms the authorization transaction commits before runner I/O and no existing status/error/audit semantics regress.
-6. The exact merged main SHA receives the required post-merge workflow, supply-chain attestations and canonical release-readiness consolidation.
+## 6. Final acceptance disposition
+
+All merge requirements were satisfied: the tested diff preserves transaction-before-runner-I/O ordering and existing response/audit semantics; the role-revocation barrier returns 403 with zero runner calls and zero invocation writes; the authorized positive control invokes once and records one outcome; exact-head push/PR-context jobs passed; and exact-main workflow #47476797604 passed 7/7 with signed supply-chain attestations and canonical evidence consolidation. This is maintainer-led implementation and automation evidence only, not independent assurance.
+
+The exact-main workflow [#47476797604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47476797604) is the post-merge verification for F1.104; it supersedes the earlier baseline-only workflow reference in the original candidate-stage history.
 
 ## 7. Release impact
 
