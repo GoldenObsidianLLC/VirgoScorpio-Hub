@@ -30,11 +30,11 @@ The collector reads the complete all-status repository issue export, SAST/secret
 
 - `node --check scripts/aikido-evidence-export.js`: PASS.
 - `node --check test/aikido-evidence-export.test.js`: PASS.
-- `node --test test/aikido-evidence-export.test.js`: **11/11 tests passed**, zero failures and skips.
+- `node --test test/aikido-evidence-export.test.js`: **14/14 tests passed**, zero failures and skips.
 - `node scripts/aikido-evidence-export.js --help`: PASS.
 - `git diff --check`: PASS.
 
-Tests cover OAuth client-credentials headers, Bearer use, 401 token refresh, Public API request pacing, task-to-issue linkage endpoint mapping, exact repository identity and CLI confirmation, AutoFix pagination failure behavior, repository pagination, SAST/secret record classification, summary redaction, and out-of-repository evidence-path enforcement.
+Tests cover OAuth client-credentials headers, Bearer use, 401 token refresh, injectable-clock token expiry, Public API request pacing, numeric and HTTP-date `Retry-After` behavior (including fail-closed handling beyond five minutes), task-to-issue linkage endpoint mapping, exact repository identity and CLI confirmation, AutoFix pagination failure behavior, repository pagination, SAST/secret record classification, summary redaction, and out-of-repository evidence-path enforcement. A mocked end-to-end collection test verifies the all-status export query, issue/group enrichment, task-linked issues, activity records, raw-versus-redacted evidence separation, external output location, and SHA-256 manifest byte counts and digests.
 
 The request shapes were checked against the current Aikido API reference: [all-status issue export](https://apidocs.aikido.dev/reference/exportissues), [AutoFix history](https://apidocs.aikido.dev/reference/listautofixhistory), [issues addressed by an AutoFix task](https://apidocs.aikido.dev/reference/listautofixtaskissues), and [Public API rate limits](https://apidocs.aikido.dev/reference/rate-limiting).
 

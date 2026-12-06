@@ -45,7 +45,7 @@ class AikidoClient {
   }
 
   async accessToken(forceRefresh = false) {
-    if (!forceRefresh && this.token && this.expiresAt > Date.now() + 60000) return this.token;
+    if (!forceRefresh && this.token && this.expiresAt > this.now() + 60000) return this.token;
     const basic = Buffer.from(this.clientId + ':' + this.clientSecret).toString('base64');
     let response;
     try {
@@ -70,7 +70,7 @@ class AikidoClient {
     }
     const expires = Number(payload.expires_in);
     this.token = payload.access_token;
-    this.expiresAt = Date.now() + (Number.isFinite(expires) && expires > 0 ? expires : 300) * 1000;
+    this.expiresAt = this.now() + (Number.isFinite(expires) && expires > 0 ? expires : 300) * 1000;
     return this.token;
   }
 

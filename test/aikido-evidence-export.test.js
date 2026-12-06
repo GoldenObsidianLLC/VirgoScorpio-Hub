@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,6 +9,7 @@ const test = require('node:test');
 
 const {
   AikidoClient,
+  collectEvidence,
   fetchAutoFixHistory,
   fetchAutoFixTaskIssues,
   fetchPages,
@@ -77,6 +79,37 @@ test('401 refreshes OAuth once and transient retries reuse the refreshed token',
   assert.deepEqual(result.data, { ok: true });
   assert.equal(tokenRequests, 2);
   assert.equal(apiRequests, 3);
+});
+
+test('OAuth token expiry uses the same injectable clock as request pacing', async () => {
+  let now = 1000000;
+  let tokenRequests = 0;
+  let apiRequests = 0;
+  const client = new AikidoClient({
+    clientId: 'test-client',
+    clientSecret: 'test-secret',
+    now: () => now,
+    minimumRequestIntervalMs: 0,
+    fetchImpl: async url => {
+      if (String(url).includes('/oauth/token')) {
+        tokenRequests += 1;
+        return new Response(JSON.stringify({
+          access_token: 'clock-token-' + tokenRequests,
+          expires_in: 120
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      apiRequests += 1;
+      return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+  });
+
+  await client.get('/repositories/code');
+  assert.equal(tokenRequests, 1);
+  now += 61000;
+  await client.get('/issues/export');
+
+  assert.equal(tokenRequests, 2);
+  assert.equal(apiRequests, 2);
 });
 
 test('Public API requests are paced below Aikido default workspace rate limit', async () => {
@@ -249,6 +282,172 @@ test('evidence output must be outside the repository and already exist', t => {
   fs.mkdirSync(path.join(repo, 'artifacts'));
   assert.throws(() => restrictedEvidenceDirectory(repo, path.join(repo, 'artifacts')), /outside the Git working tree/);
   assert.throws(() => restrictedEvidenceDirectory(repo, path.join(parent, 'does-not-exist')), /ENOENT/);
+});
+
+test('Retry-After seconds and HTTP dates are honored; excessive waits fail closed', async () => {
+  async function runWithHeader(retryAfter, now) {
+    const sleeps = [];
+    let apiRequests = 0;
+    const client = new AikidoClient({
+      clientId: 'test-client',
+      clientSecret: 'test-secret',
+      now: () => now,
+      minimumRequestIntervalMs: 0,
+      sleep: async milliseconds => { sleeps.push(milliseconds); },
+      fetchImpl: async url => {
+        if (String(url).includes('/oauth/token')) {
+          return new Response(JSON.stringify({ access_token: 'retry-token', expires_in: 3600 }), {
+            status: 200, headers: { 'content-type': 'application/json' }
+          });
+        }
+        apiRequests += 1;
+        if (apiRequests === 1) return new Response('{}', { status: 429, headers: { 'retry-after': retryAfter } });
+        return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+    });
+    await client.get('/issues/export');
+    return { sleeps, apiRequests };
+  }
+
+  const now = Date.UTC(2026, 11, 5, 12, 0, 0);
+  assert.deepEqual(await runWithHeader('2', now), { sleeps: [2000], apiRequests: 2 });
+  assert.deepEqual(await runWithHeader(new Date(now + 5000).toUTCString(), now), {
+    sleeps: [5000], apiRequests: 2
+  });
+
+  let apiRequests = 0;
+  const client = new AikidoClient({
+    clientId: 'test-client',
+    clientSecret: 'test-secret',
+    minimumRequestIntervalMs: 0,
+    sleep: async () => {},
+    fetchImpl: async url => {
+      if (String(url).includes('/oauth/token')) {
+        return new Response(JSON.stringify({ access_token: 'retry-token', expires_in: 3600 }), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      apiRequests += 1;
+      return new Response('{}', { status: 429, headers: { 'retry-after': '301' } });
+    }
+  });
+  await assert.rejects(() => client.get('/issues/export'), /longer than five minutes/);
+  assert.equal(apiRequests, 1);
+});
+
+test('collector writes all-status evidence, linked AutoFix records, and a verified redacted manifest externally', async t => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'aikido-collector-e2e-'));
+  const repoRoot = path.join(parent, 'repo');
+  const evidencePath = path.join(parent, 'restricted-evidence');
+  fs.mkdirSync(repoRoot);
+  fs.mkdirSync(evidencePath);
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+
+  const rawSecretFixture = 'SENSITIVE-RAW-ISSUE-FIXTURE';
+  const issue = {
+    id: 101,
+    group_id: 201,
+    type: 'sast',
+    status: 'open',
+    severity: 'High',
+    affected_file: 'src/auth.js',
+    start_line: 7,
+    first_detected_at: 1700000000,
+    evidence: rawSecretFixture
+  };
+  const task = {
+    id: 301,
+    type: 'sast',
+    status: 'pr_merged',
+    autofix_target: { code_repo_id: 7, location: 'src/auth.js', title: 'Fix auth finding' },
+    triggered_at: 1700000002,
+    finished_at: 1700000003,
+    pull_request: { url: 'https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/237' }
+  };
+  const calls = [];
+  const client = {
+    get: async (endpoint, params = {}) => {
+      calls.push({ endpoint, params });
+      let data;
+      if (endpoint === '/issues/export') {
+        assert.deepEqual(params, {
+          format: 'json',
+          filter_status: 'all',
+          filter_code_repo_id: '7'
+        });
+        data = [
+          issue,
+          { id: 102, group_id: 202, type: 'dependency', status: 'closed', affected_file: 'package-lock.json' }
+        ];
+      } else if (endpoint === '/issues/101') {
+        data = { id: 101, source_excerpt: rawSecretFixture };
+      } else if (endpoint === '/issues/groups/201') {
+        data = { id: 201, details: rawSecretFixture };
+      } else if (endpoint === '/autofix/history') {
+        data = [task];
+      } else if (endpoint === '/autofix/history/301/issues') {
+        data = [{ id: 101, group_id: 201, type: 'sast', severity: 'High', evidence: rawSecretFixture }];
+      } else if (endpoint === '/report/activityLog') {
+        data = [{
+          id: 401,
+          timestamp: 1700000004,
+          action: params.action_filter,
+          issue_id: 101,
+          grouped_issue_id: 201,
+          comment: rawSecretFixture
+        }];
+      } else {
+        throw new Error('Unexpected mocked endpoint: ' + endpoint);
+      }
+      return { data, headers: new Headers({ 'x-has-next-page': 'false' }) };
+    }
+  };
+
+  const result = await collectEvidence({
+    client,
+    repositories: [{
+      id: 7,
+      name: 'VirgoScorpio-Hub',
+      full_name: REPOSITORY,
+      remote_url: 'https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub.git'
+    }],
+    repositoryId: '7',
+    repoRoot,
+    evidencePath
+  });
+
+  assert.equal(result.issueCount, 2);
+  assert.equal(result.relevantCount, 1);
+  assert.equal(result.taskCount, 1);
+  assert.equal(result.taskIssueCount, 1);
+  assert.equal(path.relative(repoRoot, result.output).startsWith('..'), true);
+
+  const rawIssues = JSON.parse(fs.readFileSync(path.join(result.output, 'issues-all-statuses.json'), 'utf8'));
+  assert.equal(rawIssues.length, 2);
+  assert.equal(rawIssues[0].evidence, rawSecretFixture);
+
+  const summaryText = fs.readFileSync(path.join(result.output, 'summary-redacted.json'), 'utf8');
+  assert.equal(summaryText.includes(rawSecretFixture), false);
+  const summary = JSON.parse(summaryText);
+  assert.equal(summary.counts.allStatusIssues, 2);
+  assert.equal(summary.counts.sastAndSecretHistoryIssues, 1);
+  assert.equal(summary.autoFixTasks[0].targetIssues[0].id, 101);
+  assert.equal(summary.activity.autofix_pr_created[0].issue_id, 101);
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(result.output, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.collectionMode, 'read-only');
+  assert.equal(manifest.rawEvidenceMayContainSensitiveVendorData, true);
+  assert.equal(manifest.files.some(file => file.file === 'summary-redacted.json'), true);
+  assert.equal(manifest.files.some(file => file.file === 'manifest.json'), false);
+  for (const file of manifest.files) {
+    const bytes = fs.readFileSync(path.join(result.output, file.file));
+    assert.equal(bytes.length, file.bytes);
+    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), file.sha256);
+  }
+
+  assert.equal(calls.some(call => call.endpoint === '/issues/groups/201'), true);
+  assert.equal(calls.some(call => call.endpoint === '/autofix/history/301/issues'), true);
+  assert.equal(calls.some(call => call.endpoint === '/report/activityLog'), true);
 });
 
 test('CLI requires an explicit repository ID and exact repository confirmation', () => {
