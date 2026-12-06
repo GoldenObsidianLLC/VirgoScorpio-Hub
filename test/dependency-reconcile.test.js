@@ -377,7 +377,7 @@ test('JSON inputs are read through one bounded, identity-checked file descriptor
       }
       throw error;
     }
-    assert.throws(() => readJsonInput(symlinkPath, 'symlink fixture'), /regular non-symlink file/);
+    assert.throws(() => readJsonInput(symlinkPath, 'symlink fixture'), /symbolic link|regular non-symlink file/);
   } finally {
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   }

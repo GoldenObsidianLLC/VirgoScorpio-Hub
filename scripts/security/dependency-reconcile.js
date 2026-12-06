@@ -649,7 +649,14 @@ function readJsonInput(filePath, label) {
     // platforms where the flag is unavailable without introducing a
     // path-check-then-path-read race.
     const noFollow = Number.isInteger(fs.constants.O_NOFOLLOW) ? fs.constants.O_NOFOLLOW : 0;
-    descriptor = fs.openSync(absolutePath, fs.constants.O_RDONLY | noFollow);
+    try {
+      descriptor = fs.openSync(absolutePath, fs.constants.O_RDONLY | noFollow);
+    } catch (error) {
+      if (error?.code === 'ELOOP') {
+        throw new Error(label + ' input must not be a symbolic link: ' + filePath);
+      }
+      throw error;
+    }
     const opened = fs.fstatSync(descriptor);
     const pathAfterOpen = fs.lstatSync(absolutePath);
     if (!opened.isFile() ||
