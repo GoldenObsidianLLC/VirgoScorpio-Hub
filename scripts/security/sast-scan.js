@@ -14,8 +14,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.1.0';
-const RULES_VERSION = '2026-12-06.1';
+const SCANNER_VERSION = '0.2.0';
+const RULES_VERSION = '2026-12-06.2';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
@@ -36,6 +36,13 @@ const RULES = Object.freeze([
     description: 'A dynamic command or argument reaches a child_process API that invokes a shell.',
     severity: 'high',
     confidence: 'medium'
+  }),
+  Object.freeze({
+    id: 'VSSEC-SAST-003',
+    name: 'Dynamic DOM HTML insertion',
+    description: 'Dynamic data reaches a DOM HTML parsing sink; review its source and context-specific encoding.',
+    severity: 'medium',
+    confidence: 'low'
   })
 ]);
 
@@ -73,7 +80,8 @@ function createScope(parent, type) {
     parent,
     type,
     bindings: new Set(),
-    moduleBindings: new Map()
+    moduleBindings: new Map(),
+    variableDeclarations: new Map()
   };
 }
 
@@ -158,7 +166,8 @@ function registerRequireBindings(ast, scopeIndex, bindingScopeIndex, nodeLimit) 
     const node = stack.pop();
     visited += 1;
     if (visited > nodeLimit) return { complete: false, visited, candidateNodes };
-    if (node.type === 'CallExpression' || node.type === 'NewExpression') candidateNodes.push(node);
+    if (node.type === 'CallExpression' || node.type === 'NewExpression' ||
+      node.type === 'AssignmentExpression') candidateNodes.push(node);
 
     if (node.type === 'VariableDeclarator' && node.init) {
       const scope = scopeIndex.get(node);
@@ -191,10 +200,12 @@ function registerRequireBindings(ast, scopeIndex, bindingScopeIndex, nodeLimit) 
 function buildScopeIndex(ast, nodeLimit) {
   const rootScope = createScope(null, 'program');
   const scopeIndex = new WeakMap();
+  const parentIndex = new WeakMap();
   const bindingScopeIndex = new WeakMap();
   const pendingBindings = [];
+  const pendingVariableDeclarations = [];
   const pendingModuleBindings = [];
-  const stack = [{ node: ast, parentScope: rootScope }];
+  const stack = [{ node: ast, parentScope: rootScope, parentNode: null }];
   let visited = 0;
 
   // First create scopes and record declarations. Bindings are applied only after
@@ -204,6 +215,7 @@ function buildScopeIndex(ast, nodeLimit) {
     const entry = stack.pop();
     const node = entry.node;
     const parentScope = entry.parentScope;
+    if (entry.parentNode) parentIndex.set(node, entry.parentNode);
     visited += 1;
     if (visited > nodeLimit) return { complete: false, visited, scopeIndex };
 
@@ -243,6 +255,11 @@ function buildScopeIndex(ast, nodeLimit) {
       const targetScope = node.kind === 'var' ? nearestFunctionScope(scope) : scope;
       for (const declaration of node.declarations) {
         pendingBindings.push({ scope: targetScope, pattern: declaration.id });
+        pendingVariableDeclarations.push({
+          scope: targetScope,
+          declaration,
+          kind: node.kind
+        });
         bindingScopeIndex.set(declaration, targetScope);
       }
     } else if (node.type === 'ImportDeclaration') {
@@ -265,7 +282,7 @@ function buildScopeIndex(ast, nodeLimit) {
 
     const children = childNodes(node);
     for (let index = children.length - 1; index >= 0; index -= 1) {
-      stack.push({ node: children[index], parentScope: scope });
+      stack.push({ node: children[index], parentScope: scope, parentNode: node });
     }
   }
 
@@ -275,12 +292,20 @@ function buildScopeIndex(ast, nodeLimit) {
   for (const binding of pendingModuleBindings) {
     addModuleBinding(binding.scope, binding.localName, binding.moduleName, binding.exportName);
   }
+  for (const entry of pendingVariableDeclarations) {
+    if (entry.declaration.id.type !== 'Identifier') continue;
+    const name = entry.declaration.id.name;
+    const declarations = entry.scope.variableDeclarations.get(name) || [];
+    declarations.push({ kind: entry.kind, init: entry.declaration.init });
+    entry.scope.variableDeclarations.set(name, declarations);
+  }
 
   const requireBindings = registerRequireBindings(ast, scopeIndex, bindingScopeIndex, nodeLimit);
   return {
     complete: requireBindings.complete,
     visited: visited + requireBindings.visited,
     scopeIndex,
+    parentIndex,
     candidateNodes: requireBindings.candidateNodes || [],
     bindingScopeIndex
   };
@@ -381,7 +406,112 @@ function hasDynamicShellInput(args) {
   return !isStaticExpression(commandArgs);
 }
 
-function detectNodeFinding(node, scope) {
+function isMemberProperty(node, objectName, property) {
+  return Boolean(node && node.type === 'MemberExpression' &&
+    node.object.type === 'Identifier' && node.object.name === objectName &&
+    propertyName(node) === property);
+}
+
+function isDescendantOf(node, ancestor, parentIndex) {
+  let current = node;
+  while (current) {
+    if (current === ancestor) return true;
+    current = parentIndex.get(current) || null;
+  }
+  return false;
+}
+
+function getUniqueVariableDeclaration(scope, name) {
+  const bindingScope = resolveBinding(scope, name);
+  if (!bindingScope) return null;
+  const declarations = bindingScope.variableDeclarations.get(name) || [];
+  if (declarations.length !== 1) return null;
+  return { bindingScope, ...declarations[0] };
+}
+
+function isReviewedMathRenderHtml(node, context = {}) {
+  if (!context.scopeIndex || !context.parentIndex || !Array.isArray(context.candidateNodes)) return false;
+  if (normalizeRepoPath(context.repoPath) !== 'apps/admin/assets/platform.js') return false;
+  if (node.type !== 'AssignmentExpression' || node.operator !== '=') return false;
+  if (!node.left || node.left.type !== 'MemberExpression' || propertyName(node.left) !== 'innerHTML' ||
+    node.left.object.type !== 'Identifier' || node.left.object.name !== 'output') return false;
+  if (!isMemberProperty(node.right, 'data', 'html')) return false;
+
+  const declaration = getUniqueVariableDeclaration(context.scopeIndex.get(node), 'data');
+  if (!declaration || declaration.kind !== 'const' || !declaration.init ||
+    declaration.init.type !== 'AwaitExpression') return false;
+  const request = declaration.init.argument;
+  if (!request || request.type !== 'CallExpression' ||
+    request.callee.type !== 'Identifier' || request.callee.name !== 'json' ||
+    literalString(request.arguments[0]) !== '/api/v1/math/render') return false;
+
+  let guarded = false;
+  let current = context.parentIndex.get(node);
+  while (current) {
+    if (current.type === 'IfStatement' &&
+      isMemberProperty(current.test, 'data', 'rendered') &&
+      resolveBinding(context.scopeIndex.get(current), 'data') === declaration.bindingScope &&
+      isDescendantOf(node, current.consequent, context.parentIndex)) {
+      guarded = true;
+      break;
+    }
+    current = context.parentIndex.get(current) || null;
+  }
+  if (!guarded) return false;
+
+  // Do not trust the reviewed response if this local data.html value is rewritten.
+  for (const candidate of context.candidateNodes) {
+    if (candidate === node || candidate.type !== 'AssignmentExpression') continue;
+    if (isMemberProperty(candidate.left, 'data', 'html') &&
+      resolveBinding(context.scopeIndex.get(candidate), 'data') === declaration.bindingScope) return false;
+  }
+  return true;
+}
+
+function detectDomFinding(node, scope, context = {}) {
+  if (node.type === 'AssignmentExpression') {
+    const left = node.left;
+    if (left && left.type === 'MemberExpression' &&
+      ['innerHTML', 'outerHTML'].includes(propertyName(left)) &&
+      !isStaticExpression(node.right) && !isReviewedMathRenderHtml(node, context)) {
+      return {
+        ruleId: 'VSSEC-SAST-003',
+        line: node.loc.start.line,
+        message: 'Dynamic data reaches a DOM HTML parsing property; review its source and context-specific encoding.'
+      };
+    }
+    return null;
+  }
+
+  if (node.type !== 'CallExpression') return null;
+  const callee = unwrapChain(node.callee);
+  if (callee.type !== 'MemberExpression') return null;
+  const method = propertyName(callee);
+
+  if (method === 'insertAdjacentHTML' && node.arguments[1] &&
+    !isStaticExpression(node.arguments[1])) {
+    return {
+      ruleId: 'VSSEC-SAST-003',
+      line: node.loc.start.line,
+      message: 'Dynamic data reaches insertAdjacentHTML; review its source and context-specific encoding.'
+    };
+  }
+
+  if (['write', 'writeln'].includes(method) &&
+    callee.object.type === 'Identifier' && callee.object.name === 'document' &&
+    !resolveBinding(scope, 'document') && hasDynamicArgument(node)) {
+    return {
+      ruleId: 'VSSEC-SAST-003',
+      line: node.loc.start.line,
+      message: 'Dynamic data reaches document.write; review its source and context-specific encoding.'
+    };
+  }
+  return null;
+}
+
+function detectNodeFinding(node, scope, context = {}) {
+  const domFinding = detectDomFinding(node, scope, context);
+  if (domFinding) return domFinding;
   if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return null;
   const callee = unwrapChain(node.callee);
 
@@ -491,7 +621,7 @@ function parseJavaScript(source, filePath) {
   };
 }
 
-function addFinding(findings, ruleId, repoPath, line, source) {
+function addFinding(findings, ruleId, repoPath, line, source, message = null) {
   const rule = RULE_BY_ID.get(ruleId);
   if (!rule) return;
   const safePath = safePathForOutput(normalizeRepoPath(repoPath));
@@ -511,7 +641,7 @@ function addFinding(findings, ruleId, repoPath, line, source) {
       path: safePath,
       line,
       fingerprint,
-      message: 'Potential security-sensitive dynamic execution; review the source-to-sink path and input validation.',
+      message: message || rule.description,
       sources: [{ kind: source.kind, revision: source.revision || null }]
     });
     return;
@@ -562,7 +692,12 @@ function analyzeSource(source, repoPath, options = {}) {
 
   const findings = [];
   for (const node of scope.candidateNodes) {
-    const finding = detectNodeFinding(node, scope.scopeIndex.get(node));
+    const finding = detectNodeFinding(node, scope.scopeIndex.get(node), {
+      repoPath,
+      scopeIndex: scope.scopeIndex,
+      parentIndex: scope.parentIndex,
+      candidateNodes: scope.candidateNodes
+    });
     if (finding) findings.push(finding);
   }
   findings.sort((left, right) => left.line - right.line || left.ruleId.localeCompare(right.ruleId));
@@ -630,7 +765,7 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       if (result.errorCode === 'AST_NODE_LIMIT_REACHED') parser.nodeLimitFiles += 1;
 
       for (const finding of result.findings) {
-        addFinding(findings, finding.ruleId, repoPath, finding.line, source);
+        addFinding(findings, finding.ruleId, repoPath, finding.line, source, finding.message);
       }
     }
   });
@@ -723,7 +858,7 @@ function renderHelp() {
     '      [--root PATH] [--max-file-bytes N] [--max-nodes-per-file N]',
     '',
     'The scanner is read-only. It emits redacted finding metadata and PARTIAL coverage for unsupported syntax.',
-    'The initial rules cover dynamic evaluation and child_process shell invocation.',
+    'The initial rules cover dynamic evaluation, shell execution, and DOM HTML insertion.',
     'Exit codes: 0 = clean and complete; 1 = findings; 2 = incomplete/error.',
     ''
   ].join('\n');

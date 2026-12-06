@@ -301,3 +301,87 @@ test('ES module child_process imports are resolved, but a locally shadowed requi
   assert.deepEqual(imported.findings.map(item => item.ruleId), ['VSSEC-SAST-002']);
   assert.deepEqual(shadowed.findings, []);
 });
+
+test('dynamic DOM HTML sinks are detected while static markup and text sinks remain clean', () => {
+  const source = [
+    'element.innerHTML = userInput;',
+    "element['outerHTML'] = render(userInput);",
+    "element.insertAdjacentHTML('beforeend', userInput);",
+    'document.write(userInput);',
+    "document.writeln('prefix', userInput);",
+    "element.innerHTML = '';",
+    "element.outerHTML = '<p>constant</p>';",
+    'element.innerHTML = `<p>constant</p>`;',
+    'element.textContent = userInput;',
+    'logger.write(userInput);',
+    'element.innerHTML += userInput;',
+    "element.insertAdjacentHTML('beforeend', '<p>constant</p>');",
+    'function local(document) { document.write(userInput); }'
+  ].join('\n');
+  const result = analyzeSource(source, 'src/dom-output.js');
+
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-003',
+    'VSSEC-SAST-003',
+    'VSSEC-SAST-003',
+    'VSSEC-SAST-003',
+    'VSSEC-SAST-003',
+    'VSSEC-SAST-003'
+  ]);
+  assert.deepEqual(result.findings.map(item => item.line), [1, 2, 3, 4, 5, 11]);
+});
+
+test('reviewed math-render HTML is trusted only for the exact const request and rendered branch', () => {
+  const reviewedSource = [
+    'async function render(formula) {',
+    "  const data = await json('/api/v1/math/render', 'POST', { formula });",
+    '  if (data.rendered) {',
+    "    const output = el('div', 'math-rendered');",
+    '    output.innerHTML = data.html;',
+    '  }',
+    '}'
+  ].join('\n');
+  const wrongEndpoint = reviewedSource.replace('/api/v1/math/render', '/api/v1/other/render');
+  const missingGuard = reviewedSource.replace('if (data.rendered) {', 'if (true) {');
+
+  assert.deepEqual(analyzeSource(reviewedSource, 'apps/admin/assets/platform.js').findings, []);
+  assert.deepEqual(
+    analyzeSource(reviewedSource, 'src/unreviewed-render.js').findings.map(item => item.ruleId),
+    ['VSSEC-SAST-003']
+  );
+  assert.deepEqual(
+    analyzeSource(wrongEndpoint, 'apps/admin/assets/platform.js').findings.map(item => item.ruleId),
+    ['VSSEC-SAST-003']
+  );
+  assert.deepEqual(
+    analyzeSource(missingGuard, 'apps/admin/assets/platform.js').findings.map(item => item.ruleId),
+    ['VSSEC-SAST-003']
+  );
+});
+
+test('math-render browser route remains bound to the reviewed API renderer and escaped fallback', () => {
+  const adminSource = fs.readFileSync(
+    path.resolve(__dirname, '../apps/admin/assets/platform.js'),
+    'utf8'
+  );
+  const routeSource = fs.readFileSync(
+    path.resolve(__dirname, '../apps/api/src/platform-routes.js'),
+    'utf8'
+  );
+  const rendererSource = fs.readFileSync(
+    path.resolve(__dirname, '../packages/math/src/renderer.js'),
+    'utf8'
+  );
+  const adminAnalysis = analyzeSource(adminSource, 'apps/admin/assets/platform.js');
+
+  assert.deepEqual(adminAnalysis.findings.filter(item => item.ruleId === 'VSSEC-SAST-003'), []);
+  assert.match(routeSource, /renderMath\(body\.formula/);
+  assert.match(routeSource, /sendJson\(res,200,\{\.\.\.rendered,requestId\}\)/);
+  assert.match(rendererSource, /validateFormula\(tex\)/);
+  assert.match(rendererSource, /trust:\s*false/);
+  assert.match(rendererSource, /strict:\s*'error'/);
+  assert.match(rendererSource, /maxSize:\s*10/);
+  assert.match(rendererSource, /maxExpand:\s*1000/);
+  assert.match(rendererSource, /escapeHtmlText\(tex\)/);
+});

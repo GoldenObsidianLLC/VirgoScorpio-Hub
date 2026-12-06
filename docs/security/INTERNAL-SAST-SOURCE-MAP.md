@@ -1,6 +1,6 @@
 # Internal SAST Source Map and Parser Decision
 
-> **Status:** Phase 2 initial implementation preview — 6 December 2026 UTC; two AST rules enabled on an unmerged feature branch.
+> **Status:** Phase 2 implementation preview — 6 December 2026 UTC; three AST rules enabled on an unmerged feature branch.
 > **Parent:** [Issue #443](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/443).
 > **Implementation work:** [Issue #445](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/445).
 > **Baseline:** Phase 1 candidate PR #444, source revision `232e4cf4399bbd5784b3794359ffdc2a61bc224b`.
@@ -63,14 +63,15 @@ Enabled rules:
 
 - `VSSEC-SAST-001`: dynamic global evaluation — global `eval`, dynamic `Function` constructor/call and imported `node:vm` execution APIs. CommonJS/ESM aliases and lexical shadowing are accounted for; Redis `client.eval()` remains a negative control.
 - `VSSEC-SAST-002`: dynamic shell execution — non-literal `child_process.exec/execSync`, plus `spawn/spawnSync/execFile/execFileSync` only when an explicit literal `shell: true` is present with dynamic command/argument input. Existing `shell: false` wrappers and unrelated similarly named methods remain negative controls.
+- `VSSEC-SAST-003`: dynamic DOM HTML insertion — non-literal assignments to `innerHTML`/`outerHTML`, dynamic second arguments to `insertAdjacentHTML`, and dynamic arguments to unshadowed global `document.write/writeln`. Constant strings/templates, `textContent`, unrelated `.write()` methods and locally shadowed `document` are negative controls. A single narrow exception recognizes only the exact `apps/admin/assets/platform.js` `const data = await json('/api/v1/math/render', ...)` response when `output.innerHTML = data.html` occurs in the `if (data.rendered)` consequent; it is backed by source-level checks of the API route, formula validator, KaTeX trust/strict/size/expansion options and escaped fallback. No general sanitizer-name or `innerHTML` exemption exists.
 
 The parser scope builder records declarations before resolving candidates so later declarations shadow globals/require names throughout their lexical scope. The scanner bounds source files (2,000), file size (1 MiB), AST visits per pass (100,000) and findings (5,000). It returns `PARTIAL` for parse errors, unsupported extensions/syntax or reached bounds; it does not fall back to regex. It emits normalized redacted JSON or SARIF 2.1.0 through the shared writer.
 
-Local validation on Node 26.12.1: the combined Phase 1 and Phase 2 focused suites passed 32/32 (17 SAST + 15 secret-scanner tests). The first repository scan parsed 141 JavaScript files / 1,605,068 bytes with 400,578 AST-node visits, zero parse errors, zero unsupported files, zero limit hits and zero findings for the two enabled rules. That local `CLEAN` status describes only those supported rules and source files; it does not prove absence of vulnerabilities, provide interprocedural taint analysis, or resolve the legacy vendor records.
+Local validation on Node 26.12.1: the combined Phase 1 and Phase 2 focused suites passed 35/35 (20 SAST + 15 secret-scanner tests). The current repository scan parsed 141 JavaScript files / 1,610,546 bytes with 402,204 AST-node visits, zero parse errors, zero unsupported files, zero limit hits and zero findings for the three enabled rules. The local `CLEAN` status describes only those supported rules and source files; it does not prove absence of vulnerabilities, provide interprocedural taint analysis, or resolve the legacy vendor records.
 
 Hosted exact-head validation passed in both contexts: push workflow [#47617330114](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47617330114) and PR workflow [#47617334235](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47617334235). Node 22/24 unit-security-dependency checks, CodeQL, browser/accessibility, PostgreSQL/Memgraph integration and evidence consolidation passed. Branch-only lockfile/SBOM attestation was skipped by policy.
 
-`VSSEC-SAST-003` (dynamic DOM HTML), `VSSEC-SAST-004` (request-derived outbound destinations) and `VSSEC-SAST-005` (path traversal) remain planned, not enabled. The math-render chain has now been reviewed: formula validation, KaTeX `trust:false`/strict bounded rendering and escaped fallback provide a narrow trusted HTML source. Cross-file AST source modeling for that producer/route/client chain is not yet implemented; keep VSSEC-SAST-003 disabled until fixtures prove it distinguishes this exact output from unsafe direct HTML insertion without a broad `innerHTML` exemption. The scanner is a feature-branch preview, not a required CI gate.
+`VSSEC-SAST-003` is now enabled with the narrow reviewed math-render response contract described above; it is not an interprocedural taint engine. `VSSEC-SAST-004` (request-derived outbound destinations) and `VSSEC-SAST-005` (path traversal) remain planned. Keep the scanner a feature-branch preview and non-blocking; no required CI gate is introduced.
 
 ## 3. Initial rule set
 
@@ -80,11 +81,11 @@ Start with a small set that is well-defined in AST terms. Each rule must resolve
 |---|---|---|---|
 | `VSSEC-SAST-001` | Dynamic JavaScript evaluation | Global `eval(...)`, `new Function(...)`, and imported `node:vm` dynamic execution APIs | Do not flag member calls such as Redis `client.eval(script, ...)`; account for locally shadowed identifiers; include module-binding fixtures |
 | `VSSEC-SAST-002` | Dynamic shell command execution | `child_process.exec/execSync` with a computed command string; `spawn/spawnSync` or `execFile` only where `shell: true` is explicitly enabled and command/arguments are dynamic | Resolve destructured CommonJS and ESM imports; static literals alone are not reported; `shell: false` wrapper fixtures must remain clean |
-| `VSSEC-SAST-003` | Dynamic DOM HTML insertion | Assignment to `innerHTML`/`outerHTML` or calls to `insertAdjacentHTML`/`document.write` with non-literal content | Ignore empty/static literals; model the reviewed math-render result as an explicit source/sanitizer review case; no blanket sanitizer-name trust |
+| `VSSEC-SAST-003` | Dynamic DOM HTML insertion | Non-literal `innerHTML`/`outerHTML` assignments, dynamic `insertAdjacentHTML` content arguments, and dynamic global `document.write/writeln` arguments | Ignore static literals and `textContent`; respect shadowed `document`; recognize only the exact reviewed math-render client endpoint/const/`rendered`-guard contract; never trust sanitizer-like names or suppress all `innerHTML` |
 | `VSSEC-SAST-004` | Direct request-to-network sink | `fetch`, `http(s).request` or supported HTTP client called directly with request-derived URL values | Respect `cloudEndpointAllowed`, fixed-origin provider clients and OIDC redirect policy; do not claim full interprocedural taint analysis |
 | `VSSEC-SAST-005` | Direct path traversal sink | Filesystem APIs receive request-derived path values without a recognized canonical-root containment guard | Reuse path-boundary helper definitions and archive member validation; do not report safe `path.resolve` calls based on name alone |
 
-The current preview enables only VSSEC-SAST-001 and VSSEC-SAST-002 because each has positive/negative, alias and known-safe wrapper fixtures. VSSEC-SAST-003 through 005 remain planned/not enabled until their source mapping, sanitizer/guard model and precision are demonstrated.
+The current preview enables VSSEC-SAST-001 through VSSEC-SAST-003. The first two have positive/negative, alias and known-safe wrapper fixtures; rule 003 has dynamic/static sink controls, shadowed-global controls, and a source-backed regression for the one reviewed math-render response path. VSSEC-SAST-004 and 005 remain planned until source/guard mapping and precision are demonstrated.
 
 ## 4. Shared implementation design
 
@@ -115,6 +116,6 @@ Run source syntax checks, focused tests on Node 22 and 24, repository verificati
 
 - Complete exact-head Node 22/24 CI, CodeQL and repository verification for the new candidate branch; keep the scanner non-blocking and PR #446 in draft while Phase 1 PR #444 awaits maintainer review.
 - Review the initial rule fixtures and false-positive behavior, especially lexical/import shadowing, Redis `client.eval`, literal-only commands, and existing `shell: false` process wrappers.
-- Implement a narrow source model and paired positive/negative fixtures for `VSSEC-SAST-003`: recognize the reviewed math-render producer chain while still reporting unsafe dynamic HTML sources; do not add a blanket `innerHTML` suppression.
+- Review rule 003 precision and false-positive behavior on the current branch; preserve the exact math-render exception and add no blanket `innerHTML`/sanitizer suppression.
 - Implement `VSSEC-SAST-004` and `VSSEC-SAST-005` only after concrete source-to-sink modeling and safe-wrapper tests are added. Preserve explicit partial coverage for TS/TSX/JSX until a separate parser decision supports them.
 - Keep #445 open until all enabled rules meet the issue acceptance criteria; do not close #234 until the vendor aggregate records can be investigated individually. This local scan is not a finding disposition.
