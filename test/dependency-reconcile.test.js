@@ -14,6 +14,8 @@ const {
   auditGateExitCode,
   indexLockfile,
   indexSbom,
+  buildLockfileDependencyGraph,
+  buildSbomDependencyGraph,
   indexAudit,
   reconcileEvidence,
   renderAuditSummary,
@@ -68,7 +70,14 @@ function makeLockfile() {
         version: '0.35.5',
         optional: true,
         license: 'Apache-2.0',
-        integrity: 'sha512-sharp'
+        integrity: 'sha512-sharp',
+        dependencies: { 'sharp-libvips': '1.0.0' }
+      },
+      'node_modules/sharp/node_modules/sharp-libvips': {
+        version: '1.0.0',
+        optional: true,
+        license: 'LGPL-3.0-or-later',
+        integrity: 'sha512-sharp-libvips'
       },
       'node_modules/dev-optional-helper': {
         version: '1.0.0',
@@ -102,14 +111,43 @@ function component(name, version, license) {
   };
 }
 
-function makeSbom({ omit = [], omitLicense = [] } = {}) {
+function makeSbom({ omit = [], omitLicense = [], omitEdges = [], extraEdges = [] } = {}) {
   const packages = [
     ['express', '4.18.2', 'MIT'],
     ['express', '4.17.0', 'MIT'],
     ['body-parser', '1.20.3', 'MIT'],
     ['sharp', '0.35.5', 'Apache-2.0'],
+    ['sharp-libvips', '1.0.0', 'LGPL-3.0-or-later'],
     ['enginex-ai-native', '7.0.0', 'MIT']
   ];
+  const identities = packages.map(([name, version]) => name + '@' + version);
+  const refFor = identity => {
+    const [name, version] = [identity.slice(0, identity.lastIndexOf('@')), identity.slice(identity.lastIndexOf('@') + 1)];
+    return 'pkg:npm/' + name + '@' + version;
+  };
+  const rootRef = manifest.name + '@' + manifest.version;
+  const isOmitted = identity => omit.includes(identity.slice(0, identity.lastIndexOf('@')));
+  const allEdges = [
+    [rootRef, 'express@4.18.2'],
+    [rootRef, 'sharp@0.35.5'],
+    [rootRef, 'enginex-ai-native@7.0.0'],
+    ['express@4.18.2', 'body-parser@1.20.3'],
+    ...extraEdges
+  ].filter(([from, to]) =>
+    !omitEdges.some(([omitFrom, omitTo]) => omitFrom === from && omitTo === to) &&
+    (from === rootRef || !isOmitted(from)) &&
+    !isOmitted(to)
+  );
+  const dependencies = [
+    { ref: rootRef, dependsOn: allEdges.filter(([from]) => from === rootRef).map(([, to]) => refFor(to)) },
+    ...identities
+      .filter(identity => !omit.includes(identity.slice(0, identity.lastIndexOf('@'))))
+      .map(identity => ({
+        ref: refFor(identity),
+        dependsOn: allEdges.filter(([from]) => from === identity).map(([, to]) => refFor(to))
+      }))
+  ];
+
   return {
     bomFormat: 'CycloneDX',
     specVersion: '1.5',
@@ -128,7 +166,7 @@ function makeSbom({ omit = [], omitLicense = [] } = {}) {
       .map(([name, version, license]) => component(
         name, version, omitLicense.includes(name) ? null : license
       )),
-    dependencies: [{ ref: manifest.name + '@' + manifest.version, dependsOn: [] }]
+    dependencies
   };
 }
 
@@ -244,6 +282,37 @@ test('CycloneDX index rejects root identity drift and records component license 
   assert.throws(() => indexSbom(mismatchedRootLicense, manifest), /root license does not match/);
 });
 
+test('the current committed package-lock dependency graph resolves every required edge', () => {
+  const actualManifest = require('../package.json');
+  const actualLockfile = require('../package-lock.json');
+  const indexed = indexLockfile(actualLockfile, actualManifest);
+  const graph = buildLockfileDependencyGraph(indexed, actualManifest);
+  const rootIdentity = actualManifest.name + '@' + actualManifest.version;
+
+  assert.deepEqual(indexed.issues, []);
+  assert.deepEqual(graph.issues, []);
+  assert.ok(graph.edges.length > 0);
+  assert.ok(graph.edges.some(edge =>
+    edge.from === rootIdentity &&
+    edge.dependencyName === 'enginex-ai-native' &&
+    edge.to.startsWith('enginex-ai-native@')
+  ), 'the root file: workspace dependency resolves through its node_modules link to the pinned target');
+});
+
+test('CycloneDX dependency graph requires a dependency node for every component, including leaves', () => {
+  const sbom = makeSbom();
+  const omittedLeaf = 'pkg:npm/express@4.17.0';
+  sbom.dependencies = sbom.dependencies.filter(dependency => dependency.ref !== omittedLeaf);
+
+  const indexed = indexSbom(sbom, manifest);
+  const graph = buildSbomDependencyGraph(sbom, indexed);
+
+  assert.ok(graph.issues.some(issue =>
+    issue.code === 'SBOM_DEPENDENCY_NODE_MISSING' &&
+    issue.identity === 'express@4.17.0'
+  ));
+});
+
 test('npm audit JSON summary validates severity counts and renders the existing CI summary format', () => {
   const report = auditReport();
   const summary = auditSummary(report, 'all');
@@ -311,6 +380,11 @@ test('reconciliation distinguishes a complete advisory report from outstanding v
   assert.equal(report.sbom.matchedProductionPackageIdentities, 5);
   assert.equal(report.sbom.missingPackages.length, 0);
   assert.equal(report.sbom.unidentifiedLicenses.length, 0);
+  assert.equal(report.dependencyGraph.status, 'MATCHED');
+  assert.equal(report.dependencyGraph.lockfileEdgeCount, 4);
+  assert.equal(report.dependencyGraph.sbomEdgeCount, 4);
+  assert.deepEqual(report.dependencyGraph.missingEdges, []);
+  assert.deepEqual(report.dependencyGraph.extraEdges, []);
   assert.equal(report.audits.all.total, 3);
   assert.equal(report.audits.production.total, 2);
   assert.equal(report.severityCounts.high, 2);
@@ -322,7 +396,7 @@ test('reconciliation reports missing SBOM packages, unidentified licenses and un
   const report = reconcileEvidence({
     manifest,
     lockfile: makeLockfile(),
-    sbom: makeSbom({ omit: ['sharp'], omitLicense: ['body-parser'] }),
+    sbom: makeSbom({ omit: ['body-parser'], omitLicense: ['sharp'] }),
     auditAll: auditReport({ includeUnmatchedNode: true }),
     auditProduction: auditReport({ scope: 'production' }),
     sourceRevision: 'b'.repeat(40)
@@ -330,11 +404,64 @@ test('reconciliation reports missing SBOM packages, unidentified licenses and un
 
   assert.equal(report.status, 'PARTIAL');
   assert.equal(report.coverage.complete, false);
-  assert.equal(report.sbom.missingPackages.length, 1);
+  assert.deepEqual(report.sbom.missingPackages.map(item => item.identity), ['body-parser@1.20.3']);
+  assert.equal(report.sbom.missingPackages[0].name, 'body-parser');
+  assert.equal(report.sbom.optionalComponentsOmitted.length, 0);
   assert.equal(report.sbom.unidentifiedLicenses.length, 1);
   assert.ok(report.reconciliationIssues.some(issue => issue.code === 'SBOM_MISSING_LOCKFILE_PACKAGE'));
   assert.ok(report.reconciliationIssues.some(issue => issue.code === 'SBOM_LICENSE_UNIDENTIFIED'));
   assert.ok(report.reconciliationIssues.some(issue => issue.code === 'AUDIT_NODE_NOT_IN_LOCKFILE'));
+});
+
+test('known optional package omissions do not create false dependency or SBOM gaps', () => {
+  const report = reconcileEvidence({
+    manifest,
+    lockfile: makeLockfile(),
+    sbom: makeSbom({ omit: ['sharp'] }),
+    auditAll: auditReport(),
+    auditProduction: auditReport({ scope: 'production' }),
+    sourceRevision: 'd'.repeat(40)
+  });
+
+  assert.equal(report.status, 'FINDINGS', 'audit findings remain visible without fabricating a reconciliation gap');
+  assert.equal(report.coverage.complete, true);
+  assert.deepEqual(report.sbom.missingPackages, []);
+  assert.equal(report.sbom.optionalComponentsOmitted.length, 1);
+  assert.equal(report.sbom.optionalComponentsOmitted[0].identity, 'sharp@0.35.5');
+  assert.equal(report.sbom.matchedProductionPackageIdentities, 4);
+  assert.equal(report.dependencyGraph.status, 'MATCHED');
+  assert.equal(report.dependencyGraph.missingEdges.length, 0);
+  assert.equal(report.dependencyGraph.optionalEdgeOmissions.length, 1);
+  assert.equal(report.dependencyGraph.optionalEdgeOmissions[0].to, 'sharp@0.35.5');
+  assert.equal(report.reconciliationIssues.length, 0);
+});
+
+test('reconciliation detects missing and extra CycloneDX dependency edges', () => {
+  const common = {
+    manifest,
+    lockfile: makeLockfile(),
+    auditAll: auditReport(),
+    auditProduction: auditReport({ scope: 'production' }),
+    sourceRevision: 'c'.repeat(40)
+  };
+  const missing = reconcileEvidence({
+    ...common,
+    sbom: makeSbom({ omitEdges: [['express@4.18.2', 'body-parser@1.20.3']] })
+  });
+  assert.equal(missing.dependencyGraph.status, 'PARTIAL');
+  assert.equal(missing.dependencyGraph.missingEdges.length, 1);
+  assert.equal(missing.dependencyGraph.missingEdges[0].from, 'express@4.18.2');
+  assert.equal(missing.dependencyGraph.missingEdges[0].to, 'body-parser@1.20.3');
+  assert.ok(missing.reconciliationIssues.some(issue => issue.code === 'SBOM_DEPENDENCY_EDGE_MISSING'));
+
+  const extra = reconcileEvidence({
+    ...common,
+    sbom: makeSbom({ extraEdges: [['express@4.18.2', 'sharp@0.35.5']] })
+  });
+  assert.equal(extra.dependencyGraph.status, 'PARTIAL');
+  assert.equal(extra.dependencyGraph.extraEdges.length, 1);
+  assert.equal(extra.dependencyGraph.extraEdges[0].to, 'sharp@0.35.5');
+  assert.ok(extra.reconciliationIssues.some(issue => issue.code === 'SBOM_DEPENDENCY_EDGE_EXTRA'));
 });
 
 test('reconciliation rejects invalid source revisions and mismatched root lockfiles', () => {

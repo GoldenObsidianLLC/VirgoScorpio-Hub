@@ -136,8 +136,13 @@ function indexLockfile(lockfile, manifest) {
       version: entry.version,
       identity: identityOf(name, entry.version),
       installPath,
+      realInstallPath: installPath,
       direct: Boolean(directType),
       directType,
+      dependencies: isObject(entry.dependencies) ? entry.dependencies : {},
+      optionalDependencies: isObject(entry.optionalDependencies) ? entry.optionalDependencies : {},
+      peerDependencies: isObject(entry.peerDependencies) ? entry.peerDependencies : {},
+      peerDependenciesMeta: isObject(entry.peerDependenciesMeta) ? entry.peerDependenciesMeta : {},
       development: entry.dev === true || entry.devOptional === true,
       devOptional: entry.devOptional === true,
       optional: entry.optional === true,
@@ -158,6 +163,7 @@ function indexLockfile(lockfile, manifest) {
       packages.set(linkPath, {
         ...target,
         installPath: linkPath,
+        realInstallPath: targetPath,
         direct: Boolean(directType),
         directType,
         linkedTarget: targetPath
@@ -205,7 +211,27 @@ function indexSbom(sbom, manifest) {
   const rootIdentity = identityOf(manifest.name, manifest.version);
 
   const components = new Map();
+  const refToIdentity = new Map();
   const issues = [];
+
+  const registerRef = (reference, identity) => {
+    if (typeof reference !== 'string' || !reference.trim()) return;
+    const existing = refToIdentity.get(reference);
+    if (existing && existing !== identity) {
+      issues.push({
+        code: 'SBOM_REFERENCE_IDENTITY_CONFLICT',
+        severity: 'warning',
+        reference,
+        identities: sortedUnique([existing, identity])
+      });
+      return;
+    }
+    refToIdentity.set(reference, identity);
+  };
+
+  registerRef(root['bom-ref'], rootIdentity);
+  registerRef(root.purl, rootIdentity);
+  registerRef(rootIdentity, rootIdentity);
   for (const component of sbom.components) {
     if (!isObject(component)) {
       issues.push({ code: 'SBOM_COMPONENT_INVALID', severity: 'warning' });
@@ -250,8 +276,288 @@ function indexSbom(sbom, manifest) {
       existing.licenses = sortedUnique([...existing.licenses, ...licenseLabels(component)]);
       if (typeof component['bom-ref'] === 'string') existing.bomRefs.push(component['bom-ref']);
     }
+    registerRef(component['bom-ref'], identity);
+    registerRef(component.purl, identity);
+    registerRef(identity, identity);
   }
-  return { root, components, issues };
+  return { root, components, refToIdentity, issues };
+}
+
+function resolveInstalledDependencyPath(packages, parentInstallPath, dependencyName) {
+  const parent = packages.get(parentInstallPath);
+  let current = parent?.realInstallPath || parentInstallPath || '';
+  current = String(current).replace(/\/+$/, '');
+
+  while (true) {
+    const base = current ? current + '/node_modules' : 'node_modules';
+    const candidate = base + '/' + dependencyName;
+    if (packages.has(candidate)) return candidate;
+    if (!current) break;
+
+    current = path.posix.dirname(current);
+    // A node_modules directory is a lookup boundary, not a package parent.
+    if (path.posix.basename(current) === 'node_modules') {
+      current = path.posix.dirname(current);
+    }
+    if (current === '.') current = '';
+  }
+  return null;
+}
+
+function collectDeclaredDependencies(source) {
+  const declared = new Map();
+  for (const [field, type] of [
+    ['dependencies', 'required'],
+    ['optionalDependencies', 'optional'],
+    ['peerDependencies', 'peer']
+  ]) {
+    const group = isObject(source?.[field]) ? source[field] : {};
+    for (const [name, range] of Object.entries(group)) {
+      const existing = declared.get(name);
+      if (!existing || type === 'optional') {
+        const peerMeta = isObject(source?.peerDependenciesMeta?.[name])
+          ? source.peerDependenciesMeta[name] : {};
+        declared.set(name, {
+          name,
+          range: typeof range === 'string' ? range : null,
+          type,
+          optional: type === 'optional' || (type === 'peer' && peerMeta.optional === true)
+        });
+      }
+    }
+  }
+  return [...declared.values()].sort((a, b) => compareText(a.name, b.name));
+}
+
+function dependencyEdgeKey(from, to) {
+  return from + '\\u001f' + to;
+}
+
+function buildLockfileDependencyGraph(lockIndex, manifest) {
+  const edges = new Map();
+  const optionalOmissions = [];
+  const issues = [];
+  const parents = [{
+    identity: identityOf(manifest.name, manifest.version),
+    installPath: '',
+    realInstallPath: '',
+    source: manifest
+  }];
+
+  for (const record of lockIndex.packages.values()) {
+    // Workspace/local-file packages are represented by both the real target
+    // record and an installed symlink alias; only count the real package once.
+    if (record.installPath !== record.realInstallPath) continue;
+    if (record.development) continue;
+    parents.push({
+      identity: record.identity,
+      installPath: record.installPath,
+      realInstallPath: record.realInstallPath,
+      optional: record.optional === true,
+      source: {
+        dependencies: record.dependencies,
+        optionalDependencies: record.optionalDependencies,
+        peerDependencies: record.peerDependencies,
+        peerDependenciesMeta: record.peerDependenciesMeta
+      }
+    });
+  }
+
+  for (const parent of parents) {
+    const dependencies = collectDeclaredDependencies(parent.source);
+    for (const dependency of dependencies) {
+      const targetPath = resolveInstalledDependencyPath(
+        lockIndex.packages, parent.installPath, dependency.name
+      );
+      if (!targetPath) {
+        if (dependency.optional || parent.optional) {
+          optionalOmissions.push({
+            from: parent.identity,
+            fromInstallPath: parent.installPath || null,
+            dependencyName: dependency.name,
+            type: dependency.type
+          });
+        } else {
+          issues.push({
+            code: 'LOCKFILE_DEPENDENCY_TARGET_MISSING',
+            severity: 'warning',
+            from: parent.identity,
+            fromInstallPath: parent.installPath || null,
+            dependencyName: dependency.name
+          });
+        }
+        continue;
+      }
+
+      const target = lockIndex.packages.get(targetPath);
+      if (!target) continue;
+      if (target.development) {
+        if (dependency.optional || parent.optional) {
+          optionalOmissions.push({
+            from: parent.identity,
+            fromInstallPath: parent.installPath || null,
+            dependencyName: dependency.name,
+            targetInstallPath: targetPath,
+            type: dependency.type,
+            omittedBecause: 'development-only lockfile entry'
+          });
+        } else {
+          issues.push({
+            code: 'LOCKFILE_PRODUCTION_EDGE_TARGETS_DEVELOPMENT_PACKAGE',
+            severity: 'warning',
+            from: parent.identity,
+            fromInstallPath: parent.installPath || null,
+            dependencyName: dependency.name,
+            target: target.identity,
+            targetInstallPath: targetPath
+          });
+        }
+        continue;
+      }
+
+      const key = dependencyEdgeKey(parent.identity, target.identity);
+      if (!edges.has(key)) {
+        edges.set(key, {
+          from: parent.identity,
+          to: target.identity,
+          dependencyName: dependency.name,
+          fromInstallPath: parent.installPath || null,
+          toInstallPath: targetPath,
+          type: dependency.type,
+          // Keep the source of optionality separate: an optional parent does not
+          // make its own required child optional when that parent is present.
+          dependencyOptional: dependency.optional === true,
+          parentOptional: parent.optional === true,
+          targetOptional: target.optional === true,
+          optional: dependency.optional || target.optional || parent.optional
+        });
+      } else if (!(dependency.optional || target.optional || parent.optional)) {
+        // When the same identity edge exists through both optional and required
+        // install paths, retain the stronger required dependency contract.
+        edges.get(key).optional = false;
+      }
+    }
+  }
+
+  const sortedEdges = [...edges.values()].sort((a, b) =>
+    compareText(a.from, b.from) || compareText(a.to, b.to) ||
+    compareText(a.dependencyName, b.dependencyName)
+  );
+  optionalOmissions.sort((a, b) =>
+    compareText(a.from, b.from) || compareText(a.dependencyName, b.dependencyName)
+  );
+  issues.sort((a, b) =>
+    compareText(a.code, b.code) || compareText(a.from, b.from) ||
+    compareText(a.dependencyName, b.dependencyName)
+  );
+  return { edges: sortedEdges, optionalOmissions, issues };
+}
+
+function buildSbomDependencyGraph(sbom, sbomIndex) {
+  const edges = new Map();
+  const representedIdentities = new Set();
+  const issues = [];
+  for (const dependency of sbom.dependencies) {
+    if (!isObject(dependency) || typeof dependency.ref !== 'string') {
+      issues.push({ code: 'SBOM_DEPENDENCY_RECORD_INVALID', severity: 'warning' });
+      continue;
+    }
+    const from = sbomIndex.refToIdentity.get(dependency.ref);
+    if (!from) {
+      issues.push({
+        code: 'SBOM_DEPENDENCY_REFERENCE_UNRESOLVED',
+        severity: 'warning',
+        reference: dependency.ref
+      });
+      continue;
+    }
+    representedIdentities.add(from);
+    if (!Array.isArray(dependency.dependsOn)) {
+      issues.push({
+        code: 'SBOM_DEPENDENCY_TARGETS_INVALID',
+        severity: 'warning',
+        reference: dependency.ref
+      });
+      continue;
+    }
+    for (const targetRef of dependency.dependsOn) {
+      const to = sbomIndex.refToIdentity.get(targetRef);
+      if (!to) {
+        issues.push({
+          code: 'SBOM_DEPENDENCY_TARGET_UNRESOLVED',
+          severity: 'warning',
+          from,
+          reference: dependency.ref,
+          targetReference: targetRef
+        });
+        continue;
+      }
+      const key = dependencyEdgeKey(from, to);
+      edges.set(key, { from, to });
+    }
+  }
+  const rootIdentity = identityOf(sbomIndex.root.name, sbomIndex.root.version);
+  const expectedNodes = new Set([rootIdentity, ...sbomIndex.components.keys()]);
+  for (const identity of expectedNodes) {
+    if (!representedIdentities.has(identity)) {
+      issues.push({
+        code: 'SBOM_DEPENDENCY_NODE_MISSING',
+        severity: 'warning',
+        identity
+      });
+    }
+  }
+
+  return {
+    edges: [...edges.values()].sort((a, b) =>
+      compareText(a.from, b.from) || compareText(a.to, b.to)
+    ),
+    issues: issues.sort((a, b) =>
+      compareText(a.code, b.code) ||
+      compareText(a.from, b.from) ||
+      compareText(a.reference, b.reference) ||
+      compareText(a.identity, b.identity)
+    )
+  };
+}
+
+function compareDependencyGraphs(lockGraph, sbomGraph, sbomComponents) {
+  const lockEdges = new Map(lockGraph.edges.map(edge => [dependencyEdgeKey(edge.from, edge.to), edge]));
+  const sbomEdges = new Map(sbomGraph.edges.map(edge => [dependencyEdgeKey(edge.from, edge.to), edge]));
+  const missingEdges = [];
+  const optionalEdgeOmissions = [];
+
+  for (const [key, edge] of lockEdges) {
+    if (sbomEdges.has(key)) continue;
+    const sourcePresent = sbomComponents.has(edge.from);
+    const targetPresent = sbomComponents.has(edge.to);
+    const optionalDependencyOmitted = edge.dependencyOptional && !targetPresent;
+    const optionalParentOmitted = edge.parentOptional && !sourcePresent;
+    if (optionalDependencyOmitted || optionalParentOmitted) {
+      optionalEdgeOmissions.push(edge);
+    } else {
+      // A required child of an optional package remains required in the SBOM
+      // whenever the optional parent itself is present in that SBOM.
+      missingEdges.push(edge);
+    }
+  }
+
+  const extraEdges = [...sbomEdges.entries()]
+    .filter(([key]) => !lockEdges.has(key))
+    .map(([, edge]) => edge);
+  return {
+    status: missingEdges.length || extraEdges.length || lockGraph.issues.length || sbomGraph.issues.length
+      ? 'PARTIAL' : 'MATCHED',
+    lockfileEdgeCount: lockGraph.edges.length,
+    sbomEdgeCount: sbomGraph.edges.length,
+    matchedEdgeCount: lockGraph.edges.length - missingEdges.length - optionalEdgeOmissions.length,
+    missingEdges,
+    extraEdges,
+    optionalOmissions: lockGraph.optionalOmissions,
+    optionalEdgeOmissions,
+    unresolvedLockfileEdges: lockGraph.issues,
+    unresolvedSbomReferences: sbomGraph.issues
+  };
 }
 
 function auditSummary(report, scope) {
@@ -446,38 +752,76 @@ function reconcileEvidence({
 
   const lockIndex = indexLockfile(lockfile, manifest);
   const sbomIndex = indexSbom(sbom, manifest);
+  const lockGraph = buildLockfileDependencyGraph(lockIndex, manifest);
+  const sbomGraph = buildSbomDependencyGraph(sbom, sbomIndex);
+  const dependencyGraph = compareDependencyGraphs(lockGraph, sbomGraph, sbomIndex.components);
   const allAudit = indexAudit(auditAll, 'all', lockIndex);
   const productionAudit = indexAudit(auditProduction, 'production', lockIndex);
 
   const issues = [
     ...lockIndex.issues,
     ...sbomIndex.issues,
+    ...lockGraph.issues,
+    ...sbomGraph.issues,
     ...allAudit.issues,
     ...productionAudit.issues
   ];
+  for (const edge of dependencyGraph.missingEdges) {
+    issues.push({
+      code: 'SBOM_DEPENDENCY_EDGE_MISSING',
+      severity: 'warning',
+      from: edge.from,
+      to: edge.to
+    });
+  }
+  for (const edge of dependencyGraph.extraEdges) {
+    issues.push({
+      code: 'SBOM_DEPENDENCY_EDGE_EXTRA',
+      severity: 'warning',
+      from: edge.from,
+      to: edge.to
+    });
+  }
   const expectedProduction = new Map();
   for (const record of lockIndex.packages.values()) {
-    if (!record.development) expectedProduction.set(record.identity, record);
+    if (record.development) continue;
+    const existing = expectedProduction.get(record.identity);
+    if (!existing) {
+      expectedProduction.set(record.identity, {
+        ...record,
+        installPaths: [record.installPath],
+        // An identity is optional only when every installed path is optional.
+        optional: record.optional
+      });
+    } else {
+      existing.installPaths.push(record.installPath);
+      existing.optional = existing.optional && record.optional;
+    }
   }
 
   const missingPackages = [];
+  const optionalComponentsOmitted = [];
   for (const [identity, record] of expectedProduction) {
-    if (!sbomIndex.components.has(identity)) {
-      const missing = {
-        identity,
-        name: record.name,
-        version: record.version,
-        installPath: record.installPath
-      };
-      missingPackages.push(missing);
-      issues.push({
-        code: 'SBOM_MISSING_LOCKFILE_PACKAGE',
-        severity: 'warning',
-        packageName: record.name,
-        version: record.version,
-        installPath: record.installPath
-      });
+    if (sbomIndex.components.has(identity)) continue;
+    const missing = {
+      identity,
+      name: record.name,
+      version: record.version,
+      installPath: record.installPath,
+      installPaths: sortedUnique(record.installPaths)
+    };
+    if (record.optional) {
+      optionalComponentsOmitted.push(missing);
+      continue;
     }
+    missingPackages.push(missing);
+    issues.push({
+      code: 'SBOM_MISSING_LOCKFILE_PACKAGE',
+      severity: 'warning',
+      packageName: record.name,
+      version: record.version,
+      installPath: record.installPath
+    });
   }
 
   const extraComponents = [];
@@ -576,11 +920,13 @@ function reconcileEvidence({
       specVersion: sbom.specVersion || null,
       components: sbomIndex.components.size,
       expectedProductionPackageIdentities: expectedProduction.size,
-      matchedProductionPackageIdentities: expectedProduction.size - missingPackages.length,
+      matchedProductionPackageIdentities: expectedProduction.size - missingPackages.length - optionalComponentsOmitted.length,
       missingPackages,
+      optionalComponentsOmitted,
       extraComponents: extraComponents.sort(compareText),
       unidentifiedLicenses
     },
+    dependencyGraph,
     audits: { all: allAudit.summary, production: productionAudit.summary },
     findings,
     // severityCounts exactly mirrors npm's summary; findingCountsBySeverity counts
@@ -829,6 +1175,10 @@ module.exports = {
   auditGateExitCode,
   indexAudit,
   summarizeLockfile,
+  resolveInstalledDependencyPath,
+  buildLockfileDependencyGraph,
+  buildSbomDependencyGraph,
+  compareDependencyGraphs,
   reconcileEvidence,
   renderAuditSummary,
   readJsonInput,
