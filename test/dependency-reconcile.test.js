@@ -16,7 +16,8 @@ const {
   indexSbom,
   indexAudit,
   reconcileEvidence,
-  renderAuditSummary
+  renderAuditSummary,
+  readJsonInput
 } = require('../scripts/security/dependency-reconcile');
 
 const manifest = {
@@ -349,6 +350,37 @@ test('reconciliation rejects invalid source revisions and mismatched root lockfi
   const lock = makeLockfile();
   lock.packages[''].version = '0.0.1';
   assert.throws(() => indexLockfile(lock, manifest), /root name\/version/);
+});
+
+test('JSON inputs are read through one bounded, identity-checked file descriptor and symlinks are refused', t => {
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'virgoscorpio-dependency-input-'));
+  const inputPath = path.join(temporaryDirectory, 'input.json');
+  const directoryPath = path.join(temporaryDirectory, 'directory');
+  const symlinkPath = path.join(temporaryDirectory, 'input-link.json');
+
+  try {
+    fs.writeFileSync(inputPath, JSON.stringify({ safe: true }), 'utf8');
+    fs.mkdirSync(directoryPath);
+
+    const input = readJsonInput(inputPath, 'fixture');
+    assert.deepEqual(input.value, { safe: true });
+    assert.equal(input.path, path.resolve(inputPath));
+    assert.match(input.digest, /^[a-f0-9]{64}$/);
+    assert.throws(() => readJsonInput(directoryPath, 'directory fixture'), /regular non-symlink file/);
+
+    try {
+      fs.symlinkSync(inputPath, symlinkPath, 'file');
+    } catch (error) {
+      if (['EPERM', 'EACCES', 'ENOTSUP', 'ENOSYS'].includes(error.code)) {
+        t.skip('The current platform does not permit creating symlink fixtures.');
+        return;
+      }
+      throw error;
+    }
+    assert.throws(() => readJsonInput(symlinkPath, 'symlink fixture'), /regular non-symlink file/);
+  } finally {
+    fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
 });
 
 test('summary-only CLI preserves npm high/critical audit threshold behavior', () => {

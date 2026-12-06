@@ -606,16 +606,82 @@ function auditGateExitCode(report) {
   return summary.high > 0 || summary.critical > 0 ? 1 : 0;
 }
 
+function sameFileIdentity(left, right) {
+  return left.dev === right.dev && left.ino === right.ino;
+}
+
+function sameFileVersion(left, right) {
+  return sameFileIdentity(left, right) &&
+    left.size === right.size &&
+    left.mtimeMs === right.mtimeMs &&
+    left.ctimeMs === right.ctimeMs;
+}
+
+function readBoundedDescriptor(descriptor, maximumBytes) {
+  const chunks = [];
+  const block = Buffer.allocUnsafe(64 * 1024);
+  let totalBytes = 0;
+
+  while (true) {
+    const remaining = maximumBytes + 1 - totalBytes;
+    if (remaining <= 0) {
+      throw new Error('Input exceeds the 64 MiB size limit.');
+    }
+    const bytesRead = fs.readSync(descriptor, block, 0, Math.min(block.length, remaining), null);
+    if (bytesRead === 0) break;
+    totalBytes += bytesRead;
+    if (totalBytes > maximumBytes) {
+      throw new Error('Input exceeds the 64 MiB size limit.');
+    }
+    chunks.push(Buffer.from(block.subarray(0, bytesRead)));
+  }
+  return Buffer.concat(chunks, totalBytes);
+}
+
 function readJsonInput(filePath, label) {
   const absolutePath = path.resolve(filePath);
-  const stat = fs.statSync(absolutePath);
-  if (!stat.isFile()) throw new Error(label + ' input is not a regular file: ' + filePath);
-  if (stat.size > MAX_INPUT_BYTES) throw new Error(label + ' exceeds the 64 MiB input limit.');
-  const bytes = fs.readFileSync(absolutePath);
-  let value;
-  try { value = JSON.parse(bytes.toString('utf8')); }
-  catch (error) { throw new Error(label + ' is not valid JSON: ' + error.message); }
-  return { value, digest: sha256(bytes), path: absolutePath };
+  let descriptor;
+
+  try {
+    const pathBeforeOpen = fs.lstatSync(absolutePath);
+    if (!pathBeforeOpen.isFile() || pathBeforeOpen.isSymbolicLink()) {
+      throw new Error(label + ' input is not a regular non-symlink file: ' + filePath);
+    }
+
+    // Keep validation and reads on one descriptor. O_NOFOLLOW closes the
+    // symlink-swap window on platforms that support it; inode comparisons
+    // provide an additional fail-closed identity check on every platform.
+    const noFollow = Number.isInteger(fs.constants.O_NOFOLLOW) ? fs.constants.O_NOFOLLOW : 0;
+    descriptor = fs.openSync(absolutePath, fs.constants.O_RDONLY | noFollow);
+    const opened = fs.fstatSync(descriptor);
+    const pathAfterOpen = fs.lstatSync(absolutePath);
+
+    if (!opened.isFile() ||
+        !sameFileIdentity(pathBeforeOpen, opened) ||
+        !sameFileIdentity(opened, pathAfterOpen) ||
+        pathAfterOpen.isSymbolicLink()) {
+      throw new Error(label + ' input path changed while it was being opened.');
+    }
+    if (opened.size > MAX_INPUT_BYTES) {
+      throw new Error(label + ' exceeds the 64 MiB size limit.');
+    }
+
+    const bytes = readBoundedDescriptor(descriptor, MAX_INPUT_BYTES);
+    const afterRead = fs.fstatSync(descriptor);
+    const pathAfterRead = fs.lstatSync(absolutePath);
+    if (!sameFileVersion(opened, afterRead) ||
+        !sameFileIdentity(afterRead, pathAfterRead) ||
+        pathAfterRead.isSymbolicLink()) {
+      throw new Error(label + ' input changed while it was being read.');
+    }
+
+    let value;
+    try { value = JSON.parse(bytes.toString('utf8')); }
+    catch (error) { throw new Error(label + ' is not valid JSON: ' + error.message); }
+    return { value, digest: sha256(bytes), path: absolutePath };
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+  }
 }
 
 function gitRevision(root) {
@@ -763,6 +829,7 @@ module.exports = {
   summarizeLockfile,
   reconcileEvidence,
   renderAuditSummary,
+  readJsonInput,
   parseArguments,
   usage
 };
