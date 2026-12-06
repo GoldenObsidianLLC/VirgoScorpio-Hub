@@ -237,10 +237,19 @@ function indexSbom(sbom, manifest) {
       issues.push({ code: 'SBOM_COMPONENT_INVALID', severity: 'warning' });
       continue;
     }
-    const name = typeof component.name === 'string' && component.name.trim()
-      ? component.name.trim() : packageNameFromPurl(component.purl);
-    const version = typeof component.version === 'string' && component.version.trim()
-      ? component.version.trim() : packageVersionFromPurl(component.purl);
+    const displayName = typeof component.name === 'string' && component.name.trim()
+      ? component.name.trim() : null;
+    const purlName = packageNameFromPurl(component.purl);
+    const purlVersion = packageVersionFromPurl(component.purl);
+    // A CycloneDX component name is a display label, not necessarily the
+    // package identity (for example, a local file: workspace can be displayed
+    // using its directory name). Prefer the canonical package URL when present.
+    // Preserve the original label for reviewer visibility without allowing it
+    // to split the lockfile/SBOM identity graph.
+    const name = purlName || displayName;
+    const componentVersion = typeof component.version === 'string' && component.version.trim()
+      ? component.version.trim() : null;
+    const version = purlVersion || componentVersion;
     const identity = identityOf(name, version);
     if (!identity) {
       issues.push({
@@ -252,27 +261,30 @@ function indexSbom(sbom, manifest) {
     }
     if (identity === rootIdentity) continue;
 
-    const purlName = packageNameFromPurl(component.purl);
-    const purlVersion = packageVersionFromPurl(component.purl);
-    if ((purlName && purlName !== name) || (purlVersion && purlVersion !== version)) {
+    if (purlVersion && componentVersion && purlVersion !== componentVersion) {
       issues.push({
         code: 'SBOM_COMPONENT_PURL_MISMATCH',
         severity: 'warning',
         identity,
+        componentVersion,
+        purlVersion,
         bomRef: typeof component['bom-ref'] === 'string' ? component['bom-ref'] : null
       });
     }
 
+    const displayNames = displayName && displayName !== name ? [displayName] : [];
     const existing = components.get(identity);
     if (!existing) {
       components.set(identity, {
         name,
         version,
         identity,
+        displayNames,
         licenses: licenseLabels(component),
         bomRefs: typeof component['bom-ref'] === 'string' ? [component['bom-ref']] : []
       });
     } else {
+      existing.displayNames = sortedUnique([...existing.displayNames, ...displayNames]);
       existing.licenses = sortedUnique([...existing.licenses, ...licenseLabels(component)]);
       if (typeof component['bom-ref'] === 'string') existing.bomRefs.push(component['bom-ref']);
     }
@@ -829,36 +841,48 @@ function compareInstalledTree({ lockfile, installedLockfile, manifest }) {
     }
   }
 
-  // Resolve omissions from shallow to deep. An absent optional parent allows
-  // its descendants to be absent; a present optional parent does not make a
-  // required child optional. All incoming declarations must permit omission.
-  const orderedExpected = [...expected.keys()].sort((a, b) =>
-    a.split('/node_modules/').length - b.split('/node_modules/').length ||
-    a.length - b.length ||
-    compareText(a, b)
+  // Determine optional-only missing paths to a fixed point instead of
+  // depending on lexical ordering within a single node_modules depth. This is
+  // important for peer/transitive package trees where a missing optional
+  // parent's child can sort before the parent itself.
+  //
+  // A missing path is optional only when every incoming declaration is
+  // optional, or comes from another path already proven absent-optional.
+  // A present optional parent therefore never suppresses a required child.
+  const missingPaths = new Set(
+    [...expected.keys()].filter(installPath => !installed.has(installPath))
   );
-  const missingState = new Map();
-  for (const installPath of orderedExpected) {
-    if (installed.has(installPath)) continue;
-    const declarations = incoming.get(installPath) || [];
-    const optionalOnly = declarations.length > 0 && declarations.every(declaration => {
-      if (declaration.dependencyOptional) return true;
-      return declaration.fromInstallPath !== '' &&
-        missingState.get(declaration.fromInstallPath) === 'OPTIONAL';
-    });
+  const optionalMissingPaths = new Set();
+  let discoveredOptionalPath = true;
+  while (discoveredOptionalPath) {
+    discoveredOptionalPath = false;
+    for (const installPath of missingPaths) {
+      if (optionalMissingPaths.has(installPath)) continue;
+      const declarations = incoming.get(installPath) || [];
+      const optionalOnly = declarations.length > 0 && declarations.every(declaration =>
+        declaration.dependencyOptional ||
+        (declaration.fromInstallPath !== '' &&
+          optionalMissingPaths.has(declaration.fromInstallPath))
+      );
+      if (optionalOnly) {
+        optionalMissingPaths.add(installPath);
+        discoveredOptionalPath = true;
+      }
+    }
+  }
+
+  for (const installPath of [...missingPaths].sort(compareText)) {
     const expectedEntry = expected.get(installPath);
     const packageName = typeof expectedEntry.name === 'string' && expectedEntry.name.trim()
       ? expectedEntry.name.trim() : packageNameFromInstallPath(installPath);
     const identity = identityOf(packageName, expectedEntry.version);
     const record = { installPath, identity, name: packageName, version: expectedEntry.version };
 
-    if (optionalOnly) {
+    if (optionalMissingPaths.has(installPath)) {
       optionalOmissions.push({ ...record, reason: 'optional dependency or absent optional parent' });
-      missingState.set(installPath, 'OPTIONAL');
       continue;
     }
     missingRequired.push(record);
-    missingState.set(installPath, 'REQUIRED');
     issues.push({
       code: 'INSTALLED_TREE_REQUIRED_PACKAGE_MISSING',
       severity: 'warning',
