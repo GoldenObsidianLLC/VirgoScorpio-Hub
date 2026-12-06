@@ -47,8 +47,77 @@ jobs:
           printf 'npm: '; npm --version
           npm audit --audit-level=high 2>&1 | tee artifacts/evidence/npm-audit-all.log
           npm audit --omit=dev --audit-level=high 2>&1 | tee artifacts/evidence/npm-audit.log
+      - name: Capture full and production npm audit JSON
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > artifacts/evidence/npm-audit-all.json 2> artifacts/evidence/npm-audit-all.stderr.log
+          all_exit_code=$?
+          npm audit --omit=dev --json > artifacts/evidence/npm-audit-production.json 2> artifacts/evidence/npm-audit-production.stderr.log
+          production_exit_code=$?
+          set -e
+
+          ALL_AUDIT_EXIT_CODE="$all_exit_code" PRODUCTION_AUDIT_EXIT_CODE="$production_exit_code" node --input-type=commonjs <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+
+          const status = {
+            schemaVersion: 1,
+            sourceRevision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+            runtime: process.version,
+            npmVersion: execFileSync('npm', ['--version'], { encoding: 'utf8' }).trim(),
+            full: {
+              path: 'artifacts/evidence/npm-audit-all.json',
+              exitCode: Number(process.env.ALL_AUDIT_EXIT_CODE)
+            },
+            production: {
+              path: 'artifacts/evidence/npm-audit-production.json',
+              exitCode: Number(process.env.PRODUCTION_AUDIT_EXIT_CODE)
+            }
+          };
+
+          fs.writeFileSync(
+            'artifacts/evidence/npm-audit-command-status.json',
+            JSON.stringify(status, null, 2) + String.fromCharCode(10)
+          );
+          NODE
       - name: Generate CycloneDX SBOM
         run: npm run sbom
+      - name: Compare exact npm installed tree against the committed lockfile (non-blocking)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          node scripts/security/dependency-reconcile.js --installed-lockfile node_modules/.package-lock.json --source-revision "$(git rev-parse HEAD)" --output artifacts/evidence/dependency-reconciliation.json
+          reconciliation_exit_code=$?
+          set -e
+
+          RECONCILIATION_EXIT_CODE="$reconciliation_exit_code" node --input-type=commonjs <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+          const exitCode = Number(process.env.RECONCILIATION_EXIT_CODE);
+          const disposition = exitCode === 0
+            ? 'CLEAN'
+            : exitCode === 1
+              ? 'FINDINGS'
+              : exitCode === 2
+                ? 'PARTIAL'
+                : 'EXECUTION_ERROR';
+
+          fs.writeFileSync(
+            'artifacts/evidence/dependency-reconciliation-exit-status.json',
+            JSON.stringify({
+              schemaVersion: 1,
+              sourceRevision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+              runtime: process.version,
+              exitCode,
+              disposition,
+              blocking: false
+            }, null, 2) + String.fromCharCode(10)
+          );
+          NODE
+
+          exit "$reconciliation_exit_code"
       - name: Generate fail-closed release-readiness snapshot
         run: npm run release:readiness
       - name: Upload release evidence
@@ -62,6 +131,20 @@ jobs:
             artifacts/evidence/*.log
             package-lock.json
           if-no-files-found: error
+      - name: Upload optional installed-tree reconciliation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: virgoscorpio_hub-installed-tree-evidence-node-${{ matrix.node-version }}
+          path: |
+            node_modules/.package-lock.json
+            artifacts/evidence/npm-audit-all.json
+            artifacts/evidence/npm-audit-production.json
+            artifacts/evidence/npm-audit-command-status.json
+            artifacts/evidence/dependency-reconciliation.json
+            artifacts/evidence/dependency-reconciliation-exit-status.json
+          include-hidden-files: true
+          if-no-files-found: warn
       - name: Stage revision-bound dependency evidence
         if: always()
         env:

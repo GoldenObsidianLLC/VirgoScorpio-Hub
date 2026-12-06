@@ -3,22 +3,23 @@
 **As of:** 6 December 2026 (America/Chicago)
 **Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)
 **Project ID:** `eb3a7472-e028-4d54-9d98-1c4221f02363`
-**Main source revision:** `9f858c642859b1f00ecd0bd0a1cb42288d387a94`
+**Main source revision:** `e3966f78883a6a9c9f4deceef01b5b4e673db583`
 **Release:** `virgoscorpio-hub@0.6.2` (private; not released)
 
 ---
 
 ## 1. Executive decision
 
-**Production release: NO-GO.** Exact-mainline workflow [#47696255525](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47696255525) passed **7/7 jobs** on `9f858c642859b1f00ecd0bd0a1cb42288d387a94`, including the mainline signed supply-chain attestation and finalized evidence consolidation. The canonical release-readiness record remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN** with `readyForProduction=false` and `NOT_PRODUCTION_CERTIFIED`.
+**Production release: NO-GO.** Following documentation-only PR #450, exact-mainline workflow [#47698611952](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952) passed **7/7 jobs** on `e3966f78883a6a9c9f4deceef01b5b4e673db583`, including Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed supply-chain attestation and final evidence consolidation. The canonical [release-readiness artifact #16008526031](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952/artifacts/16008526031) remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, with `readyForProduction=false` and `NOT_PRODUCTION_CERTIFIED`.
 
 The work completed in this cycle:
 
 1. Merged [PR #448](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/448), the package-lock/CycloneDX dependency-edge reconciliation increment.
 2. Implemented, tested and merged [PR #449](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/449), adding optional exact installed-tree path comparison against npm's hidden lockfile.
-3. Verified the post-#449 exact-mainline workflow #47696255525 passed 7/7, including signed supply-chain attestations and final evidence consolidation.
-4. Reopened issues [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) and [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25), because both had been closed despite missing independent-review evidence and unchecked acceptance criteria.
-5. Updated the dependency/security roadmap and release evidence while keeping issue #23 open until an actual hidden-lockfile comparison and qualified human review are retained.
+3. Merged [PR #450](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/450), synchronizing the release-gate report, release evidence, roadmap and security documentation.
+4. Verified post-PR #450 exact-mainline workflow #47698611952 passed 7/7, including signed supply-chain attestations and final evidence consolidation.
+5. Reopened issues [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) and [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25), because both had been closed despite missing independent-review evidence and unchecked acceptance criteria.
+6. Kept issue #23 open pending review of an exact-candidate hidden-lockfile comparison and qualified human dependency/license/SBOM review. PR #451 is the next proposed non-blocking CI evidence-capture increment; it is not yet merged.
 
 No application runtime behavior, public API, database schema, migration, production dependency, package version, SemVer tag, release, deployment, or production-promotion state changed.
 
@@ -56,16 +57,30 @@ The PR-context run passed its applicable Node 22/24, hosted PostgreSQL/Memgraph,
 
 PR-context CI passed Node 22/24 unit/security/dependency checks, hosted PostgreSQL/Memgraph integration, browser smoke, CodeQL and candidate evidence consolidation. The mainline-only signed lockfile/SBOM attestation was skipped in PR context as intended and passed after merge.
 
-After PR #449 merged, the repository had **zero open pull requests**. The next exact-candidate npm hidden-lockfile comparison is still a separate evidence acceptance item under #23; merging the comparator does not establish that it has been run against a fresh install.
+After PR #449 merged, the repository had zero open pull requests. PR #450 subsequently merged the release-documentation refresh; after #450 the repository again had **zero open pull requests**. The next exact-candidate npm hidden-lockfile comparison remains a separate acceptance item under #23; merging the comparator does not establish that it has been run against a fresh install.
 
 The GitHub connector's merge/write endpoint returned a permission error, so the repository's authenticated local GitHub CLI was used. The CLI merge completed successfully and the merged PR and mainline SHA were independently re-read from GitHub. No direct pushes to `main` were used.
+
+### PR #450 — release documentation reconciliation
+
+[PR #450 — docs(release): refresh post-PR-449 gate report](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/450) merged on 6 December 2026. It refreshed the current release-gate report, release-readiness/evidence summaries, README/docs index, changelog and security/implementation roadmaps. This PR changed Markdown only; it did not change runtime source, dependencies, package-lock, schema, migrations or package version. PR-context checks passed, and the exact-mainline workflow below passed after merge.
+
+| Field | Value |
+| --- | --- |
+| Base | `main` at `9f858c642859b1f00ecd0bd0a1cb42288d387a94` |
+| PR head | `9360e52d110808f146402f1d179f1515fdbb320c` |
+| Merge commit | `e3966f78883a6a9c9f4deceef01b5b4e673db583` |
+| Merge mode | Merge commit |
+| PR workflow | #47698001444; Node 22/24, CodeQL and browser passed; integration completed successfully |
+| Mainline workflow | #47698611952; 7/7 jobs passed |
+| Result | Merged; PR is closed |
 
 ### Mainline state
 
 Main now points to:
 
 ```text
-9f858c642859b1f00ecd0bd0a1cb42288d387a94
+e3966f78883a6a9c9f4deceef01b5b4e673db583
 ```
 
 The EnginEx submodule is clean at the pinned commit:
@@ -78,7 +93,7 @@ F1.106 / PR #433 remains the latest runtime-bearing merge. PRs #448 and #449 cha
 
 ## 3. Exact-mainline CI evidence
 
-The exact-mainline [workflow run #47696255525](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47696255525) ran against `9f858c642859b1f00ecd0bd0a1cb42288d387a94` and completed with **7/7 jobs successful**:
+The exact-mainline [workflow run #47698611952](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952) ran against `e3966f78883a6a9c9f4deceef01b5b4e673db583` and completed with **7/7 jobs successful**:
 
 - Unit/security/dependency checks on Node.js 22.23.4.
 - Unit/security/dependency checks on Node.js 24.22.1.
@@ -114,14 +129,14 @@ The browser result is an editor/browser smoke test, not complete WCAG conformanc
 
 ### Canonical artifact links
 
-- [Final release-readiness CI archive #16006789010](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47696255525/artifacts/16006789010)
-- [Live PostgreSQL/Memgraph integration result #16006314382](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47696255525/artifacts/16006314382)
-- [PostgreSQL/Memgraph producer evidence #16007047415](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47696255525/artifacts/16007047415)
-- [Browser smoke evidence #16007495847](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47696255525/artifacts/16007495847)
-- [CodeQL/static-analysis evidence #16007023938](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47696255525/artifacts/16007023938)
-- [Signed supply-chain attestations #16006923332](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47696255525/artifacts/16006923332)
+- [Final release-readiness CI archive #16008526031](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952/artifacts/16008526031)
+- [Node 22 dependency evidence #16008442079](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952/artifacts/16008442079)
+- [Node 24 dependency evidence #16008217000](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952/artifacts/16008217000)
+- [Hosted database evidence #16008810275](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952/artifacts/16008810275)
+- [CodeQL/security evidence #16008113084](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952/artifacts/16008113084)
+- [Signed supply-chain attestations #16007734185](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47698611952/artifacts/16007734185)
 
-The canonical readiness JSON was finalized at `2026-12-06T20:17:59.040Z` and records exact source revision `9f858c642859b1f00ecd0bd0a1cb42288d387a94`. It was finalized after all exact-source producers and the mainline attestation were validated; the GitHub workflow API confirms run #47696255525 completed successfully with all seven jobs.
+The current canonical readiness JSON in artifact #16008526031 was generated at `2026-12-06T20:40:31.984Z` for exact source revision `e3966f78883a6a9c9f4deceef01b5b4e673db583`. It retains the same formal counts, 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE, and `readyForProduction=false`; GitHub workflow #47698611952 confirms all seven jobs completed successfully.
 
 Lockfile SHA-256 for the exact-mainline evidence is:
 
@@ -275,11 +290,11 @@ The current release remains private and **NOT_PRODUCTION_CERTIFIED / NO-GO**.
 
 ## 9. Final disposition and next gate
 
-- PR #448 merged dependency graph reconciliation; PR #449 merged the exact physical installed-tree metadata comparator.
-- PR #449 hosted CI passed Node 22/24, PostgreSQL/Memgraph, CodeQL, browser smoke and candidate evidence consolidation. Post-merge mainline workflow #47696255525 passed 7/7, including signed attestations.
+- PR #448 merged dependency graph reconciliation; PR #449 merged the exact physical installed-tree metadata comparator; PR #450 merged release documentation synchronization.
+- PR #449 hosted CI passed Node 22/24, PostgreSQL/Memgraph, CodeQL, browser smoke and candidate evidence consolidation. Post-merge workflows #47696255525 and #47698611952 passed 7/7, including signed attestations.
 - The production release gate remains NO-GO with 14 missing-evidence requirements and 2 partial gates.
 - Issues #14 and #25 are OPEN pending independent review; #23 remains OPEN / PARTIAL.
 - The installed-tree comparator passed 19/19 focused synthetic tests; the secret scanner passed 15/15 in the separate local suite. The full SAST-inclusive matrix passed in hosted PR CI, although it was not rerun locally because `acorn` was unavailable and workstation policy denied `npm ci`.
-- The next #23 acceptance remains a fresh isolated `npm ci` at the exact candidate SHA, with the hidden-lockfile hash and runtime/install metadata retained; run the comparator against that retained file and exact-source lockfile/SBOM/audit evidence, investigate discrepancies, and obtain qualified human review. Do not make the comparator a blocking gate or close #23 prematurely.
+- The next #23 acceptance remains a fresh isolated `npm ci` at the exact candidate SHA, with the hidden-lockfile hash and runtime/install metadata retained; run the comparator against that retained file and exact-source lockfile/SBOM/audit evidence, investigate discrepancies, and obtain qualified human review. The current branch `ci/installed-tree-evidence-2026-12-06` prepares a non-blocking CI capture of the hidden lockfile, full/production audit JSON, comparator output and command-status metadata in Node 22/24 artifacts. This capture still requires PR review and hosted validation before merge. Do not make the comparator a blocking gate or close #23 prematurely.
 
 **Release decision: NO-GO. Package 0.6.2 remains private and unreleased.**

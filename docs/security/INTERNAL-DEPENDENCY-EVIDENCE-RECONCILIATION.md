@@ -1,6 +1,6 @@
 # Internal Dependency and SBOM Evidence Reconciliation
 
-> **Status:** Phase 3 dependency reconciliation and the optional installed-tree metadata comparator are on main through PRs #447, #448 and #449. The comparator is non-blocking, not integrated into CI, and does not close issue #23 until a fresh exact-source hidden-lockfile comparison and qualified review are retained.
+> **Status:** Phase 3 dependency reconciliation and the optional installed-tree metadata comparator are on main through PRs #447, #448 and #449. PR #451 proposes non-blocking CI capture of the fresh npm hidden lockfile, audit JSON, comparator report and exit metadata for both supported Node runtimes. This evidence capture does not make the comparator a blocking gate and does not close #23 until an exact-source comparison and qualified review are retained.
 > **Scope:** Read-only analysis of package-lock v3, CycloneDX, full/production npm audit JSON and, when explicitly supplied, npm's hidden installed lockfile (`node_modules/.package-lock.json`). No registry or advisory-feed requests are made by the reconciler.
 > **Assurance boundary:** This is a maintainer-owned evidence aid. Qualified dependency/license/SBOM review #23 and independent assurance #14/#25 remain open.
 
@@ -13,7 +13,7 @@ Existing repository controls remain authoritative for generating inputs:
 - `npm audit` full and production scopes remain the source of advisory observations and continue to run in hosted CI.
 - `scripts/generate-sbom.js` and `scripts/normalize-sbom.js` remain the CycloneDX generator and canonical root-identity/license validator.
 - `package-lock.json` remains the pinned npm dependency graph.
-- Existing CI revision-bound evidence staging, candidate aggregation, signed mainline attestations and provenance checks remain unchanged.
+- Existing CI revision-bound evidence staging, candidate aggregation, signed mainline attestations and provenance checks remain authoritative. PR #451 adds a separate non-blocking capture of the installed hidden lockfile, full/production audit JSON, reconciliation report and exit metadata to each Node 22/24 dependency-evidence artifact.
 
 The new CLI is `scripts/security/dependency-reconcile.js`, exposed as `npm run security:dependencies`. It reuses the package-lock and CycloneDX validators and does not add a dependency.
 
@@ -116,10 +116,10 @@ This is a first implementation increment, not complete dependency assurance:
 
 Current synthetic coverage verifies nested/scoped package parsing, nearest-ancestor lockfile dependency resolution, workspace aliases, nested duplicate versions and paths, `devOptional` classification, CycloneDX root identity/license validation, npm audit summary parsing and threshold behavior, audit node-path mapping, full/production reconciliation, missing/extra graph edges, required leaf dependency-node records, optional-only component/edge omissions, missing-SBOM/license conditions, unresolved install paths, exact source-revision validation, descriptor-bound input handling and symlink rejection. The installed-tree fixtures cover exact path matching, duplicate package paths, workspace link targets, optional-only omissions, required children under present optional parents, missing/extra packages, version/integrity drift and the optional-not-run state. The focused reconciler suite passes 19/19 with zero skips; the separate secret-scanner suite passes 15/15. The full hosted PR #449 matrix passed on Node 22/24, including DB integration, CodeQL, browser smoke and candidate evidence consolidation; exact-main workflow #47696255525 then passed 7/7 including signed mainline attestation. A local SAST-inclusive combined rerun was not completed because `acorn` was absent from this isolated worktree and workstation policy denied `npm ci`. These results are synthetic/hosted CI evidence, not a retained hidden-lockfile comparison from a fresh `npm ci`.
 
-Before considering CI integration or closing #23:
+Before closing #23:
 
-- Run a fresh, isolated `npm ci` on a disposable checkout matching the exact candidate revision and supported OS/runtime; retain `node_modules/.package-lock.json`, its SHA-256, npm version, install flags and source revision. Compare it with the committed lockfile using `--installed-lockfile` and resolve every missing, extra or mismatched path before recording an exact-tree result.
-- Run the reconciler against fresh full/production audit JSON and the exact-source generated SBOM from that same candidate; retain input hashes and audit command exit statuses separately.
+- PR #451 proposes generating these inputs inside each supported Node 22/24 hosted dependency job after a fresh `npm ci`: retain `node_modules/.package-lock.json`, full/production audit JSON, the generated CycloneDX SBOM, the comparator report, npm/Node versions and each command exit status in revision-bound CI artifacts. The comparator step remains non-blocking and records its disposition explicitly.
+- Review the retained artifacts from the merged exact-mainline workflow, verify source-revision and input-digest equality, compare install-path counts/missing/extra/mismatch arrays for both runtimes, and investigate every discrepancy before recording an accepted exact-tree result.
 - Review component license findings and optional/native package distribution notices (including Sharp/libvips) with a qualified reviewer; do not infer SPDX compatibility from labels.
 - Bind the reconciler output to revision-bound CI evidence only after accuracy, resource bounds and failure modes are independently checked. Keep this preview non-blocking.
 
