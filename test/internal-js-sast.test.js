@@ -385,3 +385,143 @@ test('math-render browser route remains bound to the reviewed API renderer and e
   assert.match(rendererSource, /maxExpand:\s*1000/);
   assert.match(rendererSource, /escapeHtmlText\(tex\)/);
 });
+
+test('request-derived destinations are detected at outbound fetch and Node HTTP sinks', () => {
+  const direct = analyzeSource([
+    'async function handler(req) {',
+    '  await fetch(req.body.callbackUrl);',
+    '}'
+  ].join('\n'), 'packages/example/src/outbound.js');
+
+  const alias = analyzeSource([
+    'async function handler(request) {',
+    '  const endpoint = request.query.endpoint;',
+    '  const destination = endpoint;',
+    "  await fetch(new URL('/health', destination));",
+    '}'
+  ].join('\n'), 'packages/example/src/alias.js');
+
+  const importedHttp = analyzeSource([
+    "import { request as httpsRequest } from 'node:https';",
+    'function handler(req) {',
+    "  httpsRequest({ hostname: req.headers.host, path: '/health' });",
+    '}'
+  ].join('\n'), 'packages/example/src/http-request.mjs');
+
+  assert.deepEqual(direct.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
+  assert.deepEqual(alias.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
+  assert.deepEqual(importedHttp.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
+  assert.deepEqual(
+    [direct, alias, importedHttp].map(result => result.complete),
+    [true, true, true]
+  );
+});
+
+test('outbound URL rule excludes trusted configuration, absolute URLs, shadowed fetch and browser clients', () => {
+  const source = [
+    "const req = { body: { url: 'https://fixed.example.test' } };",
+    'fetch(req.body.url);',
+    'async function configured(req) {',
+    '  const endpoint = process.env.UPSTREAM_URL;',
+    '  await fetch(endpoint);',
+    "  await fetch(new URL('https://fixed.example.test/health', req.headers.host));",
+    '  await fetch({ hostname: req.headers.host });',
+    '}',
+    'async function shadowed(fetch, req) {',
+    '  await fetch(req.body.url);',
+    '}'
+  ].join('\n');
+  const serverResult = analyzeSource(source, 'packages/example/src/configured.js');
+  const browserResult = analyzeSource(
+    'async function load(req) { await fetch(req.body.url); }',
+    'apps/admin/assets/platform.js'
+  );
+
+  assert.deepEqual(serverResult.findings, []);
+  assert.deepEqual(browserResult.findings, []);
+});
+
+test('request-derived filesystem paths are detected through fs aliases and path builders', () => {
+  const namespaceImport = analyzeSource([
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    'async function handler(req) {',
+    '  const file = path.resolve(storageRoot, req.params.file);',
+    '  await fs.promises.readFile(file);',
+    '}'
+  ].join('\n'), 'packages/example/src/download.js');
+
+  const namedImport = analyzeSource([
+    "import { writeFile as save } from 'node:fs/promises';",
+    'async function handler(request) {',
+    '  await save(request.body.destination, Buffer.from("data"));',
+    '}'
+  ].join('\n'), 'apps/api/src/upload-helper.mjs');
+
+  const twoPathArguments = analyzeSource([
+    "const fs = require('node:fs');",
+    'function handler(req) {',
+    '  fs.renameSync(req.query.source, req.query.destination);',
+    '}'
+  ].join('\n'), 'packages/example/src/rename.js');
+
+  assert.deepEqual(namespaceImport.findings.map(item => item.ruleId), ['VSSEC-SAST-005']);
+  assert.deepEqual(namedImport.findings.map(item => item.ruleId), ['VSSEC-SAST-005']);
+  assert.deepEqual(twoPathArguments.findings.map(item => item.ruleId), ['VSSEC-SAST-005']);
+});
+
+test('filesystem path rule excludes configuration paths, generated storage keys, shadowed fs and browser code', () => {
+  const source = [
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    "const configured = path.resolve(process.cwd(), 'var', 'files');",
+    'async function stored(asset) {',
+    '  const file = path.resolve(configured, asset.storage_key);',
+    '  await fs.promises.readFile(file);',
+    '}',
+    'async function shadowed(fs, req) {',
+    '  fs.readFile(req.params.path);',
+    '}'
+  ].join('\n');
+  const serverResult = analyzeSource(source, 'packages/example/src/storage.js');
+  const browserResult = analyzeSource(
+    'async function load(req) { await fetch(req.params.path); }',
+    'apps/admin/assets/platform.js'
+  );
+  const guardedPath = analyzeSource([
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    'async function handler(req) {',
+    '  const file = path.resolve(assetRoot, req.params.file);',
+    '  if (!file.startsWith(assetRoot + path.sep)) throw new Error("outside root");',
+    '  await fs.promises.readFile(file);',
+    '}'
+  ].join('\n'), 'apps/api/src/guarded-download.js');
+  const guardedBase = analyzeSource([
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    'async function handler(request) {',
+    "  const base = path.resolve(__dirname, '../assets') + path.sep;",
+    "  const file = path.resolve(__dirname, '../assets', request.query.asset);",
+    '  if (!file.startsWith(base)) return;',
+    '  return fs.readFileSync(file);',
+    '}'
+  ].join('\n'), 'apps/api/src/guarded-assets.js');
+
+  assert.deepEqual(serverResult.findings, []);
+  assert.deepEqual(browserResult.findings, []);
+  assert.deepEqual(guardedPath.findings, []);
+  assert.deepEqual(guardedBase.findings, []);
+
+  const mismatchedRoot = analyzeSource([
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    'function handler(req) {',
+    '  const file = path.resolve(assetRoot, req.params.file);',
+    "  const otherRoot = path.resolve(assetRoot, 'public');",
+    '  if (!file.startsWith(otherRoot + path.sep)) throw new Error("outside public root");',
+    '  return fs.readFileSync(file);',
+    '}'
+  ].join('\n'), 'apps/api/src/wrong-root-guard.js');
+  assert.deepEqual(mismatchedRoot.findings.map(item => item.ruleId), ['VSSEC-SAST-005']);
+});

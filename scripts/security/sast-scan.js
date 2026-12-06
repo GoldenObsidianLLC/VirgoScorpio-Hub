@@ -14,8 +14,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.2.0';
-const RULES_VERSION = '2026-12-06.2';
+const SCANNER_VERSION = '0.5.0';
+const RULES_VERSION = '2026-12-06.5';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
@@ -43,12 +43,40 @@ const RULES = Object.freeze([
     description: 'Dynamic data reaches a DOM HTML parsing sink; review its source and context-specific encoding.',
     severity: 'medium',
     confidence: 'low'
+  }),
+  Object.freeze({
+    id: 'VSSEC-SAST-004',
+    name: 'Request-derived outbound HTTP destination',
+    description: 'A URL derived from an HTTP request reaches an outbound fetch or Node HTTP request sink.',
+    severity: 'high',
+    confidence: 'medium'
+  }),
+  Object.freeze({
+    id: 'VSSEC-SAST-005',
+    name: 'Request-derived filesystem path',
+    description: 'A path derived from an HTTP request reaches a filesystem API; verify canonical-root containment and path validation.',
+    severity: 'high',
+    confidence: 'low'
   })
 ]);
 
 const RULE_BY_ID = new Map(RULES.map(rule => [rule.id, rule]));
 const VM_MODULES = new Set(['node:vm', 'vm']);
 const CHILD_PROCESS_MODULES = new Set(['node:child_process', 'child_process']);
+const OUTBOUND_HTTP_MODULES = new Set(['node:http', 'http', 'node:https', 'https']);
+const OUTBOUND_HTTP_APIS = new Set(['request', 'get']);
+const REQUEST_SOURCE_PROPERTIES = new Set([
+  'body', 'query', 'params', 'headers', 'url', 'originalUrl', 'href',
+  'host', 'hostname', 'origin', 'protocol'
+]);
+const FILESYSTEM_MODULES = new Set(['node:fs', 'fs', 'node:fs/promises', 'fs/promises']);
+const FILESYSTEM_PATH_SINKS = new Set([
+  'readFile', 'readFileSync', 'writeFile', 'writeFileSync',
+  'appendFile', 'appendFileSync', 'unlink', 'unlinkSync', 'rm', 'rmSync',
+  'open', 'openSync', 'createReadStream', 'createWriteStream',
+  'copyFile', 'copyFileSync', 'rename', 'renameSync',
+  'stat', 'statSync', 'lstat', 'lstatSync', 'access', 'accessSync'
+]);
 const VM_EVALUATORS = new Set([
   'runInThisContext',
   'runInNewContext',
@@ -468,6 +496,308 @@ function isReviewedMathRenderHtml(node, context = {}) {
   return true;
 }
 
+function isFunctionParameter(scope, name) {
+  const bindingScope = resolveBinding(scope, name);
+  return Boolean(bindingScope &&
+    bindingScope.type === 'function' &&
+    !bindingScope.variableDeclarations.has(name));
+}
+
+function isRequestDerivedMember(node, scope) {
+  const segments = [];
+  let current = unwrapChain(node);
+  while (current && current.type === 'MemberExpression') {
+    segments.unshift(propertyName(current));
+    current = current.object;
+  }
+
+  return Boolean(current &&
+    current.type === 'Identifier' &&
+    ['req', 'request'].includes(current.name) &&
+    isFunctionParameter(scope, current.name) &&
+    REQUEST_SOURCE_PROPERTIES.has(segments[0]));
+}
+
+function containsRequestDerivedValue(expression, scope) {
+  if (!expression) return false;
+  const stack = [{ node: expression, depth: 0 }];
+  const visited = new WeakSet();
+  let nodeCount = 0;
+
+  while (stack.length) {
+    const entry = stack.pop();
+    const node = unwrapChain(entry.node);
+    if (!node || typeof node !== 'object' || visited.has(node)) continue;
+    visited.add(node);
+    nodeCount += 1;
+    if (nodeCount > 128 || entry.depth > 12) return false;
+
+    if (node.type === 'MemberExpression' && isRequestDerivedMember(node, scope)) {
+      return true;
+    }
+
+    if (node.type === 'Identifier') {
+      const declaration = getUniqueVariableDeclaration(scope, node.name);
+      if (declaration && declaration.kind === 'const' && declaration.init) {
+        stack.push({ node: declaration.init, depth: entry.depth + 1 });
+      }
+      continue;
+    }
+
+    if (node.type === 'NewExpression' &&
+      node.callee.type === 'Identifier' &&
+      node.callee.name === 'URL' &&
+      !resolveBinding(scope, 'URL')) {
+      const firstArgument = node.arguments[0];
+      const absoluteLiteral = literalString(firstArgument);
+      if (absoluteLiteral && (absoluteLiteral.startsWith('https://') || absoluteLiteral.startsWith('http://'))) {
+        // An absolute URL ignores the optional base argument; do not taint it
+        // merely because a request value appears in an unused base expression.
+        stack.push({ node: firstArgument, depth: entry.depth + 1 });
+        continue;
+      }
+    }
+
+    for (const child of childNodes(node)) {
+      stack.push({ node: child, depth: entry.depth + 1 });
+    }
+  }
+  return false;
+}
+
+function isServerSideSourcePath(repoPath) {
+  const normalized = normalizeRepoPath(repoPath);
+  return normalized.startsWith('packages/') ||
+    normalized.startsWith('apps/api/') ||
+    normalized.startsWith('apps/plugin-runner/') ||
+    normalized.startsWith('scripts/');
+}
+
+function isGlobalFetchCallee(callee, scope) {
+  const target = unwrapChain(callee);
+  if (target.type === 'Identifier') {
+    return target.name === 'fetch' && !resolveBinding(scope, 'fetch');
+  }
+  return isGlobalObjectMember(target, scope, 'fetch');
+}
+
+function resolveFilesystemApi(callee, scope) {
+  const direct = resolveApi(callee, scope);
+  if (direct && FILESYSTEM_MODULES.has(direct.moduleName) && FILESYSTEM_PATH_SINKS.has(direct.name)) {
+    return direct;
+  }
+
+  const target = unwrapChain(callee);
+  if (!target || target.type !== 'MemberExpression' || propertyName(target.object) !== 'promises') return null;
+  const promisesBinding = resolveApi(target.object, scope);
+  if (!promisesBinding || !['node:fs', 'fs'].includes(promisesBinding.moduleName) || promisesBinding.name !== 'promises') return null;
+  const name = propertyName(target);
+  return FILESYSTEM_PATH_SINKS.has(name)
+    ? { moduleName: promisesBinding.moduleName + '/promises', name }
+    : null;
+}
+
+function filesystemPathArguments(apiName, args) {
+  if (['copyFile', 'copyFileSync', 'rename', 'renameSync'].includes(apiName)) {
+    return args.slice(0, 2);
+  }
+  return args.length ? [args[0]] : [];
+}
+
+function isPathSeparatorMember(node, scope) {
+  const current = unwrapChain(node);
+  if (!current || current.type !== 'MemberExpression' ||
+    propertyName(current) !== 'sep' || current.object.type !== 'Identifier') return false;
+  const binding = resolveModuleBinding(scope, current.object.name);
+  return Boolean(binding && ['node:path', 'path'].includes(binding.moduleName));
+}
+
+function getPathGuardRoot(expression, scope, depth = 0) {
+  if (!expression || depth > 4) return null;
+  const current = unwrapChain(expression);
+  if (current.type === 'Identifier') {
+    const declaration = getUniqueVariableDeclaration(scope, current.name);
+    if (declaration && declaration.kind === 'const' && declaration.init) {
+      return getPathGuardRoot(declaration.init, scope, depth + 1);
+    }
+    return current;
+  }
+  if (current.type === 'BinaryExpression' && current.operator === '+' &&
+    isPathSeparatorMember(current.right, scope)) {
+    return current.left;
+  }
+  return null;
+}
+
+function findPathResolveCall(expression, scope) {
+  if (!expression) return null;
+  const stack = [expression];
+  const visited = new WeakSet();
+  let count = 0;
+  while (stack.length) {
+    const current = unwrapChain(stack.pop());
+    if (!current || typeof current !== 'object' || visited.has(current)) continue;
+    visited.add(current);
+    count += 1;
+    if (count > 128) return null;
+    if (current.type === 'CallExpression') {
+      const api = resolveApi(current.callee, scope);
+      if (api && ['node:path', 'path'].includes(api.moduleName) && api.name === 'resolve') {
+        return current;
+      }
+    }
+    if (current.type === 'Identifier') {
+      const declaration = getUniqueVariableDeclaration(scope, current.name);
+      if (declaration && declaration.kind === 'const' && declaration.init) {
+        stack.push(declaration.init);
+      }
+      continue;
+    }
+    stack.push(...childNodes(current));
+  }
+  return null;
+}
+
+function samePathComponent(left, right) {
+  if (!left || !right || left.type !== right.type) return false;
+  if (left.type === 'Identifier') return left.name === right.name;
+  if (left.type === 'Literal') return left.value === right.value && left.regex?.pattern === right.regex?.pattern;
+  if (left.type === 'MemberExpression') {
+    return left.computed === right.computed &&
+      propertyName(left) === propertyName(right) &&
+      samePathComponent(left.object, right.object);
+  }
+  return false;
+}
+
+function canonicalRootMatches(fileResolve, guardRoot, scope) {
+  if (samePathComponent(fileResolve.arguments[0], guardRoot)) return true;
+  const guardResolve = findPathResolveCall(guardRoot, scope);
+  if (!guardResolve || guardResolve.arguments.length === 0 ||
+    guardResolve.arguments.length >= fileResolve.arguments.length) return false;
+  return guardResolve.arguments.every((argument, index) =>
+    samePathComponent(argument, fileResolve.arguments[index]));
+}
+
+function branchAlwaysExits(statement) {
+  if (!statement) return false;
+  if (statement.type === 'ReturnStatement' || statement.type === 'ThrowStatement') return true;
+  return statement.type === 'BlockStatement' &&
+    statement.body.length > 0 &&
+    statement.body.every(branchAlwaysExits);
+}
+
+function getNegatedStartsWithRoot(test, variableName, scope) {
+  const stack = [{ node: test, underAnd: false }];
+  const visited = new WeakSet();
+  let count = 0;
+  while (stack.length) {
+    const entry = stack.pop();
+    const node = unwrapChain(entry.node);
+    if (!node || typeof node !== 'object' || visited.has(node)) continue;
+    visited.add(node);
+    count += 1;
+    if (count > 128) return null;
+
+    if (node.type === 'UnaryExpression' && node.operator === '!' &&
+      node.argument.type === 'CallExpression') {
+      const call = node.argument;
+      const callee = unwrapChain(call.callee);
+      if (callee.type === 'MemberExpression' &&
+        propertyName(callee) === 'startsWith' &&
+        callee.object.type === 'Identifier' &&
+        callee.object.name === variableName &&
+        call.arguments.length === 1) {
+        const root = getPathGuardRoot(call.arguments[0], scope);
+        if (root && !entry.underAnd) return root;
+      }
+    }
+
+    if (node.type === 'LogicalExpression') {
+      const underAnd = entry.underAnd || node.operator === '&&';
+      stack.push({ node: node.left, underAnd });
+      stack.push({ node: node.right, underAnd });
+      continue;
+    }
+
+    for (const child of childNodes(node)) stack.push({ node: child, underAnd: entry.underAnd });
+  }
+  return null;
+}
+
+function hasCanonicalRootGuard(node, argument, scope, parentIndex) {
+  if (!argument || argument.type !== 'Identifier' || !parentIndex) return false;
+  const declaration = getUniqueVariableDeclaration(scope, argument.name);
+  if (!declaration || declaration.kind !== 'const') return false;
+  const fileResolve = findPathResolveCall(declaration.init, scope);
+  if (!fileResolve || fileResolve.arguments.length < 2) return false;
+
+  let statement = node;
+  let block = parentIndex.get(statement);
+  while (block && block.type !== 'BlockStatement') {
+    statement = block;
+    block = parentIndex.get(block);
+  }
+  if (!block || !Array.isArray(block.body)) return false;
+  const statementIndex = block.body.indexOf(statement);
+  if (statementIndex < 1) return false;
+
+  for (let index = 0; index < statementIndex; index += 1) {
+    const prior = block.body[index];
+    if (prior.type !== 'IfStatement' || !branchAlwaysExits(prior.consequent)) continue;
+    const guardRoot = getNegatedStartsWithRoot(prior.test, argument.name, scope);
+    if (guardRoot && canonicalRootMatches(fileResolve, guardRoot, scope)) return true;
+  }
+  return false;
+}
+
+function detectFilesystemFinding(node, scope, context = {}) {
+  if (node.type !== 'CallExpression' || !isServerSideSourcePath(context.repoPath)) return null;
+  const api = resolveFilesystemApi(node.callee, scope);
+  if (!api) return null;
+  const pathArguments = filesystemPathArguments(api.name, node.arguments);
+  const taintedArguments = pathArguments.filter(argument =>
+    containsRequestDerivedValue(argument, scope));
+  if (!taintedArguments.length) return null;
+
+  // Recognize only a local const path.resolve(...) followed by a fail-closed
+  // startsWith(root + path.sep) guard in the same block. Do not trust helper
+  // names, path.basename, or a bare path.resolve call as proof of containment.
+  if (taintedArguments.every(argument =>
+    hasCanonicalRootGuard(node, argument, scope, context.parentIndex))) return null;
+
+  return {
+    ruleId: 'VSSEC-SAST-005',
+    line: node.loc.start.line,
+    message: 'A request-derived value reaches a filesystem path argument; validate path segments and prove canonical-root containment. Symlink containment requires separate review.'
+  };
+}
+
+function detectOutboundFinding(node, scope, context = {}) {
+  if (node.type !== 'CallExpression' ||
+    !isServerSideSourcePath(context.repoPath) ||
+    !node.arguments.length) return null;
+
+  const callee = unwrapChain(node.callee);
+  const globalFetch = isGlobalFetchCallee(callee, scope);
+  const httpApi = resolveApi(callee, scope);
+  const outboundHttp = Boolean(httpApi &&
+    OUTBOUND_HTTP_MODULES.has(httpApi.moduleName) &&
+    OUTBOUND_HTTP_APIS.has(httpApi.name));
+
+  if (!(globalFetch || outboundHttp)) return null;
+  // fetch() accepts a RequestInfo value, not Node's { hostname, path } options
+  // object. Keep those valid options-object checks specific to http.request/get.
+  if (globalFetch && node.arguments[0].type === 'ObjectExpression') return null;
+  if (!containsRequestDerivedValue(node.arguments[0], scope)) return null;
+
+  return {
+    ruleId: 'VSSEC-SAST-004',
+    line: node.loc.start.line,
+    message: 'A request-derived value reaches an outbound HTTP destination; validate the destination against an explicit scheme and host allowlist.'
+  };
+}
+
 function detectDomFinding(node, scope, context = {}) {
   if (node.type === 'AssignmentExpression') {
     const left = node.left;
@@ -510,6 +840,10 @@ function detectDomFinding(node, scope, context = {}) {
 }
 
 function detectNodeFinding(node, scope, context = {}) {
+  const filesystemFinding = detectFilesystemFinding(node, scope, context);
+  if (filesystemFinding) return filesystemFinding;
+  const outboundFinding = detectOutboundFinding(node, scope, context);
+  if (outboundFinding) return outboundFinding;
   const domFinding = detectDomFinding(node, scope, context);
   if (domFinding) return domFinding;
   if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return null;
