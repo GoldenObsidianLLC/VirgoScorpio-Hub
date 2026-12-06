@@ -1,7 +1,7 @@
 ### Internal security assurance — Phase 1 candidate (issue #443; feature branch, not merged)
 
 - Added a dependency-free, read-only internal secret scanner candidate for tracked and non-ignored untracked text files, plus bounded reachable non-merge Git-history scanning.
-- Added stable redacted findings, JSON/SARIF 2.1.0 output, size/history bounds, explicit partial-coverage reporting and 14 synthetic regression tests.
+- Added stable redacted findings, JSON/SARIF 2.1.0 output, size/history bounds, explicit partial-coverage reporting and 15 synthetic regression tests, including symlink exclusion and descriptor-based file reading.
 - Added the `security:secrets` npm script and the [internal security assurance toolchain plan](docs/security/INTERNAL-SECURITY-TOOLCHAIN.md). No new dependencies, package-lock edits, runtime changes or SemVer updates.
 - This is an initial secret-detection capability only; it does not replace internal SAST, dependency/license reconciliation, authorized asset coverage or independent assurance. It is not yet merged or a CI gate.
 

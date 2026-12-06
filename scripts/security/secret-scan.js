@@ -294,7 +294,7 @@ function scanWorkingTree(root, findings, maxFileBytes) {
   }
 
   const relativePaths = inventory.stdout.toString('utf8').split('\0').filter(Boolean);
-  const skipped = { ignored: 0, symlink: 0, nonRegular: 0, binary: 0, oversized: 0, unreadable: 0 };
+  const skipped = { ignored: 0, symlink: 0, nonRegular: 0, changed: 0, binary: 0, oversized: 0, unreadable: 0 };
   let filesScanned = 0;
   let bytesScanned = 0;
   let complete = true;
@@ -319,36 +319,58 @@ function scanWorkingTree(root, findings, maxFileBytes) {
       continue;
     }
 
-    let metadata;
-    try {
-      metadata = fs.lstatSync(absolutePath);
-    } catch {
-      skipped.unreadable += 1;
-      complete = false;
-      continue;
-    }
-
-    if (metadata.isSymbolicLink()) {
-      skipped.symlink += 1;
-      continue;
-    }
-    if (!metadata.isFile()) {
-      skipped.nonRegular += 1;
-      continue;
-    }
-    if (metadata.size > maxFileBytes) {
-      skipped.oversized += 1;
-      complete = false;
-      continue;
-    }
-
+    let fileDescriptor;
     let bytes;
     try {
-      bytes = fs.readFileSync(absolutePath);
-    } catch {
-      skipped.unreadable += 1;
+      // Open once, then validate and read the same handle. This avoids a stat/read
+      // time-of-check/time-of-use race when a worktree path is replaced concurrently.
+      const noFollowFlag = fs.constants.O_NOFOLLOW || 0;
+      fileDescriptor = fs.openSync(absolutePath, fs.constants.O_RDONLY | noFollowFlag);
+      const openedMetadata = fs.fstatSync(fileDescriptor);
+      const pathMetadata = fs.lstatSync(absolutePath);
+
+      if (pathMetadata.isSymbolicLink()) {
+        skipped.symlink += 1;
+        complete = false;
+        continue;
+      }
+      if (!openedMetadata.isFile() || !pathMetadata.isFile()) {
+        skipped.nonRegular += 1;
+        complete = false;
+        continue;
+      }
+      if (openedMetadata.dev !== pathMetadata.dev || openedMetadata.ino !== pathMetadata.ino) {
+        // A path identity change during open is not safe to classify as scanned.
+        skipped.changed += 1;
+        complete = false;
+        continue;
+      }
+      if (openedMetadata.size > maxFileBytes) {
+        skipped.oversized += 1;
+        complete = false;
+        continue;
+      }
+
+      // Read through the already-validated descriptor, never by reopening the path.
+      bytes = fs.readFileSync(fileDescriptor);
+    } catch (error) {
+      if (error && (error.code === 'ELOOP' || error.code === 'EMLINK')) {
+        skipped.symlink += 1;
+      } else if (error && error.code === 'EISDIR') {
+        skipped.nonRegular += 1;
+      } else {
+        skipped.unreadable += 1;
+      }
       complete = false;
       continue;
+    } finally {
+      if (fileDescriptor !== undefined) {
+        try {
+          fs.closeSync(fileDescriptor);
+        } catch {
+          // The descriptor is no longer used; close failures are not scan evidence.
+        }
+      }
     }
     if (bytes.includes(0)) {
       skipped.binary += 1;

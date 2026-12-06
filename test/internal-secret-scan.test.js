@@ -200,6 +200,31 @@ test('binary history patches are explicitly reported as partial', t => {
   assert.equal(report.coverage.history.binaryPatches, 1);
 });
 
+test('symbolic links are not followed and make working-tree coverage partial', t => {
+  const root = createRepository(t);
+  const externalDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'virgoscorpio-secret-scan-outside-'));
+  const externalPath = path.join(externalDirectory, 'outside.js');
+  const linkPath = path.join(root, 'config', 'outside.js');
+  fs.mkdirSync(path.dirname(linkPath), { recursive: true });
+  fs.writeFileSync(externalPath, 'const token = ' + JSON.stringify(makeGitHubToken()) + ';\\n');
+
+  t.after(() => fs.rmSync(externalDirectory, { recursive: true, force: true }));
+  try {
+    fs.symlinkSync(externalPath, linkPath, 'file');
+  } catch (error) {
+    t.skip('Symbolic link creation is not permitted in this environment: ' + error.code);
+    return;
+  }
+
+  git(root, ['add', '--', 'config/outside.js']);
+  git(root, ['commit', '--quiet', '-m', 'add synthetic symlink fixture']);
+
+  const report = scanRepository(root);
+  assert.equal(report.status, 'PARTIAL');
+  assert.equal(report.coverage.workingTree.skipped.symlink, 1);
+  assert.equal(report.findings.length, 0);
+});
+
 test('matched provider tokens are redacted from repository paths', t => {
   const root = createRepository(t);
   const token = makeGitHubToken();
