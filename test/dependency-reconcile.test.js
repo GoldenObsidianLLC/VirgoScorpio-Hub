@@ -301,6 +301,41 @@ test('installed-tree comparison accepts omitted optional package and descendants
   assert.deepEqual(result.issues, []);
 });
 
+test('installed-tree comparison resolves optional descendants independent of lexical install-path order', () => {
+  const lockfile = makeLockfile();
+  lockfile.packages[''].optionalDependencies = {
+    ...lockfile.packages[''].optionalDependencies,
+    '@zz-optional-parent': '1.0.0'
+  };
+  lockfile.packages['node_modules/@zz-optional-parent'] = {
+    name: '@zz-optional-parent',
+    version: '1.0.0',
+    optional: true,
+    dependencies: { '@aa-optional-child': '1.0.0' }
+  };
+  lockfile.packages['node_modules/@aa-optional-child'] = {
+    name: '@aa-optional-child',
+    version: '1.0.0',
+    optional: true
+  };
+
+  const installed = makeInstalledLockfile(lockfile, {
+    omitPaths: [
+      'node_modules/@aa-optional-child',
+      'node_modules/@zz-optional-parent'
+    ]
+  });
+  const result = compareInstalledTree({ lockfile, installedLockfile: installed, manifest });
+
+  assert.equal(result.status, 'MATCHED');
+  assert.deepEqual(result.missingRequired, []);
+  assert.deepEqual(result.optionalOmissions.map(item => item.installPath), [
+    'node_modules/@aa-optional-child',
+    'node_modules/@zz-optional-parent'
+  ]);
+  assert.deepEqual(result.issues, []);
+});
+
 test('installed-tree comparison keeps required child paths when an optional parent is present', () => {
   const lockfile = makeLockfile();
   const installed = makeInstalledLockfile(lockfile, {

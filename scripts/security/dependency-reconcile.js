@@ -829,36 +829,48 @@ function compareInstalledTree({ lockfile, installedLockfile, manifest }) {
     }
   }
 
-  // Resolve omissions from shallow to deep. An absent optional parent allows
-  // its descendants to be absent; a present optional parent does not make a
-  // required child optional. All incoming declarations must permit omission.
-  const orderedExpected = [...expected.keys()].sort((a, b) =>
-    a.split('/node_modules/').length - b.split('/node_modules/').length ||
-    a.length - b.length ||
-    compareText(a, b)
+  // Determine optional-only missing paths to a fixed point instead of
+  // depending on lexical ordering within a single node_modules depth. This is
+  // important for peer/transitive package trees where a missing optional
+  // parent's child can sort before the parent itself.
+  //
+  // A missing path is optional only when every incoming declaration is
+  // optional, or comes from another path already proven absent-optional.
+  // A present optional parent therefore never suppresses a required child.
+  const missingPaths = new Set(
+    [...expected.keys()].filter(installPath => !installed.has(installPath))
   );
-  const missingState = new Map();
-  for (const installPath of orderedExpected) {
-    if (installed.has(installPath)) continue;
-    const declarations = incoming.get(installPath) || [];
-    const optionalOnly = declarations.length > 0 && declarations.every(declaration => {
-      if (declaration.dependencyOptional) return true;
-      return declaration.fromInstallPath !== '' &&
-        missingState.get(declaration.fromInstallPath) === 'OPTIONAL';
-    });
+  const optionalMissingPaths = new Set();
+  let discoveredOptionalPath = true;
+  while (discoveredOptionalPath) {
+    discoveredOptionalPath = false;
+    for (const installPath of missingPaths) {
+      if (optionalMissingPaths.has(installPath)) continue;
+      const declarations = incoming.get(installPath) || [];
+      const optionalOnly = declarations.length > 0 && declarations.every(declaration =>
+        declaration.dependencyOptional ||
+        (declaration.fromInstallPath !== '' &&
+          optionalMissingPaths.has(declaration.fromInstallPath))
+      );
+      if (optionalOnly) {
+        optionalMissingPaths.add(installPath);
+        discoveredOptionalPath = true;
+      }
+    }
+  }
+
+  for (const installPath of [...missingPaths].sort(compareText)) {
     const expectedEntry = expected.get(installPath);
     const packageName = typeof expectedEntry.name === 'string' && expectedEntry.name.trim()
       ? expectedEntry.name.trim() : packageNameFromInstallPath(installPath);
     const identity = identityOf(packageName, expectedEntry.version);
     const record = { installPath, identity, name: packageName, version: expectedEntry.version };
 
-    if (optionalOnly) {
+    if (optionalMissingPaths.has(installPath)) {
       optionalOmissions.push({ ...record, reason: 'optional dependency or absent optional parent' });
-      missingState.set(installPath, 'OPTIONAL');
       continue;
     }
     missingRequired.push(record);
-    missingState.set(installPath, 'REQUIRED');
     issues.push({
       code: 'INSTALLED_TREE_REQUIRED_PACKAGE_MISSING',
       severity: 'warning',
