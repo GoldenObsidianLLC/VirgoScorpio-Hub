@@ -142,7 +142,7 @@ Verify the exact provider remote in `repository-index.json` with the workspace o
 node scripts/aikido-evidence-export.js --repo-id <Aikido-repository-id> --confirm-repo GoldenObsidianLLC/VirgoScorpio-Hub
 ```
 
-The second command requires both the selected numeric ID and the exact repository confirmation string. It writes raw responses, issue and group details, per-task AutoFix issue links, a redacted summary, and a SHA-256 file manifest to a uniquely named subdirectory under `AIKIDO_EVIDENCE_DIR`. Raw issue/detail/activity data may contain sensitive vendor evidence and must remain restricted. Review `summary-redacted.json` before sharing; do not attach raw exports to GitHub or commit them. The collector fails closed on malformed record arrays, missing issue/group/task identifiers, ambiguous AutoFix pagination, failed API responses, or output paths inside the repository.
+The second command requires both the selected numeric ID and the exact repository confirmation string. It writes raw responses, issue and group details, per-task AutoFix issue links, a redacted summary that accepts only bounded scalar metadata, drops nested vendor objects, caps strings at 512 characters, and limits CWE arrays to 20 strings of 128 characters each, plus a SHA-256 file manifest to a uniquely named subdirectory under `AIKIDO_EVIDENCE_DIR`. Raw issue/detail/activity data may contain sensitive vendor evidence and must remain restricted. Review `summary-redacted.json` before sharing; do not attach raw exports to GitHub or commit them. The collector fails closed on malformed record arrays, missing issue/group/task identifiers, ambiguous AutoFix pagination, failed API responses, or output paths inside the repository.
 
 ### API and rate-limit behavior
 

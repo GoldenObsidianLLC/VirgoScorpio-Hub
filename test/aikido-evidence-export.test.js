@@ -270,6 +270,28 @@ test('redacted summary excludes arbitrary evidence and secret-bearing fields', (
   assert.equal(JSON.stringify(summary).includes('must-not-be-included'), false);
 });
 
+test('redacted summaries reject nested vendor objects and bound string/array metadata', () => {
+  const longPath = 'a'.repeat(600);
+  const summary = safeIssueSummary({
+    id: 7,
+    rule: { name: 'rule-name', description: 'nested detail must not be copied' },
+    severity_score: { raw: 'unexpected nested value' },
+    affected_file: longPath,
+    cwe_classes: ['CWE-79', { id: 'must-not-be-included' }, 'CWE-89'],
+    first_detected_at: 1700000000
+  });
+
+  assert.deepEqual(summary, {
+    id: 7,
+    affected_file: longPath.slice(0, 512),
+    cwe_classes: ['CWE-79', 'CWE-89'],
+    first_detected_at: 1700000000
+  });
+  assert.equal(JSON.stringify(summary).includes('nested detail'), false);
+  assert.equal(JSON.stringify(summary).includes('unexpected nested'), false);
+  assert.equal(JSON.stringify(summary).includes('must-not-be-included'), false);
+});
+
 test('evidence output must be outside the repository and already exist', t => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'aikido-export-test-'));
   const repo = path.join(parent, 'repo');

@@ -229,7 +229,25 @@ function safeIssueSummary(issue) {
     'first_detected_at', 'actionable_at', 'closed_at', 'ignored_at', 'snooze_until'
   ];
   const result = {};
-  for (const key of allowed) if (issue && issue[key] !== undefined && issue[key] !== null) result[key] = issue[key];
+  for (const key of allowed) {
+    const value = issue && issue[key];
+    if (value === undefined || value === null) continue;
+
+    // Allow only bounded scalar metadata; nested vendor objects could carry
+    // descriptions, source excerpts, or secret-bearing content.
+    if (typeof value === 'string') {
+      result[key] = value.slice(0, 512);
+    } else if (typeof value === 'number' && Number.isFinite(value)) {
+      result[key] = value;
+    } else if (typeof value === 'boolean') {
+      result[key] = value;
+    } else if (key === 'cwe_classes' && Array.isArray(value)) {
+      result[key] = value
+        .filter(item => typeof item === 'string')
+        .slice(0, 20)
+        .map(item => item.slice(0, 128));
+    }
+  }
   return result;
 }
 

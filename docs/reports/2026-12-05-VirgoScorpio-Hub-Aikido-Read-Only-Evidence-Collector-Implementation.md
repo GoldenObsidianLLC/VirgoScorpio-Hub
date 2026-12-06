@@ -23,18 +23,18 @@ The collector reads the complete all-status repository issue export, SAST/secret
 - API pagination is bounded. The issue export omits `page` to request all filtered records; AutoFix history uses `X-Has-Next-Page` and fails closed if a full page omits that header. Each task's issue-link records are collected using the dedicated task-issues endpoint.
 - Repository ID and repository identity are checked before detailed collection; the explicit confirmation string is mandatory.
 - Raw vendor responses are written only outside the Git working tree to a pre-existing operator-restricted directory. The tool verifies path separation and write access; it does not claim to inspect or certify Windows ACLs.
-- The redacted summary uses allowlisted metadata and omits arbitrary issue descriptions, source excerpts, and secret values. Raw data may contain sensitive vendor evidence and must remain restricted.
+- The redacted summary uses an allowlist of bounded scalar metadata; nested vendor objects are dropped and CWE string arrays are length/item-capped. Arbitrary issue descriptions, source excerpts, and secret values are omitted. Raw data may contain sensitive vendor evidence and must remain restricted.
 - No domain scan or write endpoint is implemented. In particular, the collector does not call `POST /domains/scan`.
 
 ## Validation
 
 - `node --check scripts/aikido-evidence-export.js`: PASS.
 - `node --check test/aikido-evidence-export.test.js`: PASS.
-- `node --test test/aikido-evidence-export.test.js`: **14/14 tests passed**, zero failures and skips.
+- `node --test test/aikido-evidence-export.test.js`: **15/15 tests passed**, zero failures and skips.
 - `node scripts/aikido-evidence-export.js --help`: PASS.
 - `git diff --check`: PASS.
 
-Tests cover OAuth client-credentials headers, Bearer use, 401 token refresh, injectable-clock token expiry, Public API request pacing, numeric and HTTP-date `Retry-After` behavior (including fail-closed handling beyond five minutes), task-to-issue linkage endpoint mapping, exact repository identity and CLI confirmation, AutoFix pagination failure behavior, repository pagination, SAST/secret record classification, summary redaction, and out-of-repository evidence-path enforcement. A mocked end-to-end collection test verifies the all-status export query, issue/group enrichment, task-linked issues, activity records, raw-versus-redacted evidence separation, external output location, and SHA-256 manifest byte counts and digests.
+Tests cover OAuth client-credentials headers, Bearer use, 401 token refresh, injectable-clock token expiry, bounded/redacted summary metadata, Public API request pacing, numeric and HTTP-date `Retry-After` behavior (including fail-closed handling beyond five minutes), task-to-issue linkage endpoint mapping, exact repository identity and CLI confirmation, AutoFix pagination failure behavior, repository pagination, SAST/secret record classification, summary redaction, nested-object rejection, and out-of-repository evidence-path enforcement. A mocked end-to-end collection test verifies the all-status export query, issue/group enrichment, task-linked issues, activity records, raw-versus-redacted evidence separation, external output location, and SHA-256 manifest byte counts and digests.
 
 The request shapes were checked against the current Aikido API reference: [all-status issue export](https://apidocs.aikido.dev/reference/exportissues), [AutoFix history](https://apidocs.aikido.dev/reference/listautofixhistory), [issues addressed by an AutoFix task](https://apidocs.aikido.dev/reference/listautofixtaskissues), and [Public API rate limits](https://apidocs.aikido.dev/reference/rate-limiting).
 
