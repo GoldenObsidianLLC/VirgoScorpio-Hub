@@ -428,13 +428,16 @@ function buildLockfileDependencyGraph(lockIndex, manifest) {
           // make its own required child optional when that parent is present.
           dependencyOptional: dependency.optional === true,
           parentOptional: parent.optional === true,
-          targetOptional: target.optional === true,
-          optional: dependency.optional || target.optional || parent.optional
+          optional: dependency.optional || parent.optional
         });
-      } else if (!(dependency.optional || target.optional || parent.optional)) {
-        // When the same identity edge exists through both optional and required
-        // install paths, retain the stronger required dependency contract.
-        edges.get(key).optional = false;
+      } else {
+        // Merge install-path variants conservatively: an edge is omissible only
+        // when every observed package path declares it optional and every
+        // observed parent path is itself optional.
+        const existing = edges.get(key);
+        existing.dependencyOptional = existing.dependencyOptional && dependency.optional === true;
+        existing.parentOptional = existing.parentOptional && parent.optional === true;
+        existing.optional = existing.dependencyOptional || existing.parentOptional;
       }
     }
   }

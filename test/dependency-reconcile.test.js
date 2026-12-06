@@ -132,6 +132,7 @@ function makeSbom({ omit = [], omitLicense = [], omitEdges = [], extraEdges = []
     [rootRef, 'sharp@0.35.5'],
     [rootRef, 'enginex-ai-native@7.0.0'],
     ['express@4.18.2', 'body-parser@1.20.3'],
+    ['sharp@0.35.5', 'sharp-libvips@1.0.0'],
     ...extraEdges
   ].filter(([from, to]) =>
     !omitEdges.some(([omitFrom, omitTo]) => omitFrom === from && omitTo === to) &&
@@ -270,7 +271,7 @@ test('lockfile index derives missing package names and classifies direct, transi
 
 test('CycloneDX index rejects root identity drift and records component license evidence', () => {
   const indexed = indexSbom(makeSbom(), manifest);
-  assert.equal(indexed.components.size, 5);
+  assert.equal(indexed.components.size, 6);
   assert.deepEqual(indexed.components.get('express@4.18.2').licenses, ['MIT']);
   assert.throws(() => indexSbom({
     ...makeSbom(),
@@ -377,12 +378,12 @@ test('reconciliation distinguishes a complete advisory report from outstanding v
   assert.equal(report.status, 'FINDINGS');
   assert.equal(report.coverage.complete, true);
   assert.equal(report.package.version, '0.6.2');
-  assert.equal(report.sbom.matchedProductionPackageIdentities, 5);
+  assert.equal(report.sbom.matchedProductionPackageIdentities, 6);
   assert.equal(report.sbom.missingPackages.length, 0);
   assert.equal(report.sbom.unidentifiedLicenses.length, 0);
   assert.equal(report.dependencyGraph.status, 'MATCHED');
-  assert.equal(report.dependencyGraph.lockfileEdgeCount, 4);
-  assert.equal(report.dependencyGraph.sbomEdgeCount, 4);
+  assert.equal(report.dependencyGraph.lockfileEdgeCount, 5);
+  assert.equal(report.dependencyGraph.sbomEdgeCount, 5);
   assert.deepEqual(report.dependencyGraph.missingEdges, []);
   assert.deepEqual(report.dependencyGraph.extraEdges, []);
   assert.equal(report.audits.all.total, 3);
@@ -413,11 +414,34 @@ test('reconciliation reports missing SBOM packages, unidentified licenses and un
   assert.ok(report.reconciliationIssues.some(issue => issue.code === 'AUDIT_NODE_NOT_IN_LOCKFILE'));
 });
 
+test('required descendants of a present optional package cannot be omitted silently', () => {
+  const report = reconcileEvidence({
+    manifest,
+    lockfile: makeLockfile(),
+    sbom: makeSbom({ omit: ['sharp-libvips'] }),
+    auditAll: auditReport(),
+    auditProduction: auditReport({ scope: 'production' }),
+    sourceRevision: 'e'.repeat(40)
+  });
+
+  assert.equal(report.status, 'PARTIAL');
+  assert.equal(report.sbom.optionalComponentsOmitted.length, 1);
+  assert.equal(report.sbom.optionalComponentsOmitted[0].identity, 'sharp-libvips@1.0.0');
+  assert.equal(report.dependencyGraph.status, 'PARTIAL');
+  assert.deepEqual(report.dependencyGraph.missingEdges.map(edge => [edge.from, edge.to]), [
+    ['sharp@0.35.5', 'sharp-libvips@1.0.0']
+  ]);
+  assert.equal(report.dependencyGraph.optionalEdgeOmissions.some(edge =>
+    edge.from === 'sharp@0.35.5' && edge.to === 'sharp-libvips@1.0.0'
+  ), false);
+  assert.ok(report.reconciliationIssues.some(issue => issue.code === 'SBOM_DEPENDENCY_EDGE_MISSING'));
+});
+
 test('known optional package omissions do not create false dependency or SBOM gaps', () => {
   const report = reconcileEvidence({
     manifest,
     lockfile: makeLockfile(),
-    sbom: makeSbom({ omit: ['sharp'] }),
+    sbom: makeSbom({ omit: ['sharp', 'sharp-libvips'] }),
     auditAll: auditReport(),
     auditProduction: auditReport({ scope: 'production' }),
     sourceRevision: 'd'.repeat(40)
@@ -426,13 +450,17 @@ test('known optional package omissions do not create false dependency or SBOM ga
   assert.equal(report.status, 'FINDINGS', 'audit findings remain visible without fabricating a reconciliation gap');
   assert.equal(report.coverage.complete, true);
   assert.deepEqual(report.sbom.missingPackages, []);
-  assert.equal(report.sbom.optionalComponentsOmitted.length, 1);
-  assert.equal(report.sbom.optionalComponentsOmitted[0].identity, 'sharp@0.35.5');
+  assert.equal(report.sbom.optionalComponentsOmitted.length, 2);
+  assert.deepEqual(report.sbom.optionalComponentsOmitted.map(item => item.identity).sort(), [
+    'sharp-libvips@1.0.0', 'sharp@0.35.5'
+  ]);
   assert.equal(report.sbom.matchedProductionPackageIdentities, 4);
   assert.equal(report.dependencyGraph.status, 'MATCHED');
   assert.equal(report.dependencyGraph.missingEdges.length, 0);
-  assert.equal(report.dependencyGraph.optionalEdgeOmissions.length, 1);
-  assert.equal(report.dependencyGraph.optionalEdgeOmissions[0].to, 'sharp@0.35.5');
+  assert.equal(report.dependencyGraph.optionalEdgeOmissions.length, 2);
+  assert.deepEqual(report.dependencyGraph.optionalEdgeOmissions.map(edge => edge.to).sort(), [
+    'sharp-libvips@1.0.0', 'sharp@0.35.5'
+  ]);
   assert.equal(report.reconciliationIssues.length, 0);
 });
 
