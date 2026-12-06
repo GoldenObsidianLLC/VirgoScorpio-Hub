@@ -48,8 +48,9 @@
     "test:graph:rebuild": "node scripts/test-graph-rebuild.js",
     "test:migrations:fresh": "node scripts/test-fresh-migrations.js",
     "security:tenant-inventory": "node scripts/generate-tenant-isolation-route-inventory.js",
-    "security:secrets": "node scripts/security/secret-scan.js",
-    "security:sast": "node scripts/security/sast-scan.js"
+    "security:dependencies": "node scripts/security/dependency-reconcile.js",
+    "security:sast": "node scripts/security/sast-scan.js",
+    "security:secrets": "node scripts/security/secret-scan.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",
