@@ -170,17 +170,67 @@ test('var-bound require aliases resolve in the function scope', () => {
   assert.deepEqual(result.findings.map(item => item.ruleId), ['VSSEC-SAST-002']);
 });
 
-test('unsupported TypeScript and JSX syntax makes coverage incomplete', () => {
-  const typeScript = analyzeSource('const item: string = input;', 'src/model.ts');
-  const jsx = analyzeSource('const view = <Component />;', 'src/view.jsx');
+test('TypeScript, TSX and JSX are parsed through ESTree and retain existing rule detection', () => {
+  const typeScript = analyzeSource([
+    "import { exec as run } from 'node:child_process';",
+    'type RequestLike = { query: { command: string } };',
+    'function handler(req: RequestLike): void {',
+    '  const command = req.query.command as string;',
+    '  run(command);',
+    '  fetch(req.query.url as string);',
+    '}'
+  ].join('\n'), 'apps/api/src/handler.ts');
+  const typedFs = analyzeSource([
+    "import { readFile } from 'node:fs/promises';",
+    'type RequestLike = { params: { file: string } };',
+    'async function download(req: RequestLike) {',
+    '  await readFile(req.params.file as string);',
+    '}'
+  ].join('\n'), 'apps/api/src/download.ts');
+  const tsx = analyzeSource([
+    'type Props = { html: string };',
+    'function Component({ html }: Props) {',
+    '  const output = document.getElementById("output")!;',
+    '  output.innerHTML = html as string;',
+    '  return <div>{html}</div>;',
+    '}'
+  ].join('\n'), 'apps/admin/src/component.tsx');
+  const jsx = analyzeSource([
+    'function render(html) {',
+    '  const output = document.getElementById("output");',
+    '  output.innerHTML = html;',
+    '  return <div>{html}</div>;',
+    '}'
+  ].join('\n'), 'apps/admin/src/component.jsx');
 
-  assert.equal(typeScript.complete, false);
-  assert.equal(typeScript.unsupported, true);
-  assert.equal(typeScript.errorCode, 'UNSUPPORTED_LANGUAGE_SYNTAX');
-  assert.equal(jsx.complete, false);
-  assert.equal(jsx.unsupported, true);
+  assert.equal(typeScript.complete, true);
+  assert.equal(typeScript.parserName, 'babel');
+  assert.deepEqual(typeScript.findings.map(item => item.ruleId), ['VSSEC-SAST-002', 'VSSEC-SAST-004']);
+  assert.equal(typedFs.complete, true);
+  assert.deepEqual(typedFs.findings.map(item => item.ruleId), ['VSSEC-SAST-005']);
+  assert.equal(tsx.complete, true);
+  assert.equal(tsx.parserName, 'babel');
+  assert.deepEqual(tsx.findings.map(item => item.ruleId), ['VSSEC-SAST-003']);
+  assert.equal(jsx.complete, true);
+  assert.equal(jsx.parserName, 'babel');
+  assert.deepEqual(jsx.findings.map(item => item.ruleId), ['VSSEC-SAST-003']);
 });
 
+test('TypeScript parameter properties shadow globals and type wrappers preserve syntactic analysis', () => {
+  const source = [
+    "import type { Request } from './types';",
+    'type Fetch = typeof globalThis.fetch;',
+    'class Controller {',
+    '  constructor(private readonly fetch: Fetch, req: Request) {',
+    '    fetch(req.url as string);',
+    '  }',
+    '}'
+  ].join('\n');
+  const result = analyzeSource(source, 'apps/api/src/controller.ts');
+
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings, []);
+});
 test('invalid JavaScript and AST node limits are reported as incomplete coverage', () => {
   const invalid = analyzeSource('function {', 'src/invalid.js');
   const bounded = analyzeSource('eval(input);', 'src/bounded.js', { maxNodesPerFile: 1 });
@@ -234,15 +284,19 @@ test('parse errors in repository source make the scan PARTIAL, not CLEAN', t => 
   assert.equal(report.coverage.workingTree.errorCode, 'SAST_PARSER_COVERAGE_INCOMPLETE');
 });
 
-test('unsupported TypeScript files are counted and make repository coverage PARTIAL', t => {
+test('repository scans TypeScript and TSX files without marking language coverage partial', t => {
   const root = createRepository(t);
   commitFile(root, 'src/model.ts', 'export interface Model { id: string }\n');
+  commitFile(root, 'src/view.tsx', 'export const View = () => <main />;\n');
   const report = scanRepository(root);
 
-  assert.equal(report.status, 'PARTIAL');
-  assert.equal(report.coverage.parser.unsupportedFiles, 1);
+  assert.equal(report.status, 'CLEAN');
+  assert.equal(report.coverage.complete, true);
+  assert.equal(report.coverage.parser.unsupportedFiles, 0);
+  assert.equal(report.coverage.parser.babelFilesParsed, 2);
+  assert.equal(report.coverage.parser.filesByExtension.ts, 1);
+  assert.equal(report.coverage.parser.filesByExtension.tsx, 1);
 });
-
 test('every rule has complete declarative threat metadata and exports it to JSON and SARIF', t => {
   const root = createRepository(t);
   commitFile(root, 'src/safe.js', 'const value = 1;');

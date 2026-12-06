@@ -71,6 +71,7 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.17",
     "@playwright/test": "1.64.1",
     "acorn": "8.19.0"
   },

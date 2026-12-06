@@ -2,6 +2,8 @@
 
 const path = require('node:path');
 const acorn = require('acorn');
+const babelParser = require('@babel/parser');
+const BABEL_PARSER_VERSION = require('@babel/parser/package.json').version;
 const {
   SCHEMA_VERSION,
   fingerprintFor,
@@ -14,8 +16,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.1';
-const RULES_VERSION = '2026-12-06.7';
+const SCANNER_VERSION = '0.6.2';
+const RULES_VERSION = '2026-12-06.8';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
@@ -178,6 +180,10 @@ function createScope(parent, type) {
 
 function addPatternBindings(scope, pattern) {
   if (!pattern || !scope) return;
+  if (pattern.type === 'TSParameterProperty') {
+    addPatternBindings(scope, pattern.parameter);
+    return;
+  }
   switch (pattern.type) {
     case 'Identifier':
       scope.bindings.add(pattern.name);
@@ -231,22 +237,25 @@ function addModuleBinding(scope, localName, moduleName, exportName = null) {
 }
 
 function literalString(node) {
-  return node && node.type === 'Literal' && typeof node.value === 'string'
-    ? node.value : null;
+  const target = unwrapChain(node);
+  return target && target.type === 'Literal' && typeof target.value === 'string'
+    ? target.value : null;
 }
 
 function propertyName(member) {
-  if (!member || member.type !== 'MemberExpression') return null;
-  if (!member.computed && member.property.type === 'Identifier') return member.property.name;
-  return literalString(member.property);
+  const target = unwrapChain(member);
+  if (!target || target.type !== 'MemberExpression') return null;
+  if (!target.computed && target.property.type === 'Identifier') return target.property.name;
+  return literalString(target.property);
 }
 
 function requireModuleName(expression, scope) {
-  if (!expression || expression.type !== 'CallExpression' ||
-    expression.callee.type !== 'Identifier' ||
-    expression.callee.name !== 'require' ||
+  const target = unwrapChain(expression);
+  const callee = target && unwrapChain(target.callee);
+  if (!target || target.type !== 'CallExpression' || !callee ||
+    callee.type !== 'Identifier' || callee.name !== 'require' ||
     resolveBinding(scope, 'require')) return null;
-  return literalString(expression.arguments[0]);
+  return literalString(target.arguments[0]);
 }
 
 function registerRequireBindings(ast, scopeIndex, bindingScopeIndex, nodeLimit) {
@@ -402,8 +411,16 @@ function buildScopeIndex(ast, nodeLimit) {
   };
 }
 
+const TRANSPARENT_EXPRESSION_TYPES = new Set([
+  'ChainExpression', 'ParenthesizedExpression', 'TSAsExpression',
+  'TSTypeAssertion', 'TSNonNullExpression', 'TSSatisfiesExpression',
+  'TSInstantiationExpression'
+]);
+
 function unwrapChain(node) {
-  return node && node.type === 'ChainExpression' ? node.expression : node;
+  let current = node;
+  while (current && TRANSPARENT_EXPRESSION_TYPES.has(current.type)) current = current.expression;
+  return current;
 }
 
 function resolveApi(callee, scope) {
@@ -433,6 +450,7 @@ function resolveApi(callee, scope) {
 }
 
 function isStaticExpression(node) {
+  node = unwrapChain(node);
   if (!node) return true;
   switch (node.type) {
     case 'Literal':
@@ -1066,8 +1084,34 @@ function detectNodeFinding(node, scope, context = {}) {
 
 function parseJavaScript(source, filePath) {
   const extension = path.extname(filePath).toLowerCase();
-  if (['.ts', '.tsx', '.jsx'].includes(extension)) {
-    return { ok: false, unsupported: true, errorCode: 'UNSUPPORTED_LANGUAGE_SYNTAX' };
+  const babelPlugins = extension === '.tsx'
+    ? ['estree', 'typescript', 'jsx']
+    : extension === '.ts'
+      ? ['estree', 'typescript']
+      : extension === '.jsx' ? ['estree', 'jsx'] : null;
+
+  if (babelPlugins) {
+    try {
+      const file = babelParser.parse(source, {
+        sourceType: 'unambiguous',
+        plugins: babelPlugins,
+        allowReturnOutsideFunction: extension === '.jsx'
+      });
+      return {
+        ok: true,
+        sourceType: file.program.sourceType,
+        ast: file.program,
+        parserName: 'babel',
+        parserVersion: BABEL_PARSER_VERSION
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        unsupported: false,
+        errorCode: 'JAVASCRIPT_PARSE_ERROR',
+        error
+      };
+    }
   }
 
   const sourceTypes = extension === '.mjs'
@@ -1080,6 +1124,8 @@ function parseJavaScript(source, filePath) {
       return {
         ok: true,
         sourceType,
+        parserName: 'acorn',
+        parserVersion: acorn.version,
         ast: acorn.parse(source, {
           ecmaVersion: 'latest',
           sourceType,
@@ -1140,7 +1186,7 @@ function isCandidatePath(repoPath) {
 }
 
 function isSupportedJavaScriptPath(repoPath) {
-  return /\.(?:[cm]?js)$/i.test(repoPath);
+  return /\.(?:[cm]?js|jsx|tsx?)$/i.test(repoPath);
 }
 
 function analyzeSource(source, repoPath, options = {}) {
@@ -1188,7 +1234,9 @@ function analyzeSource(source, repoPath, options = {}) {
     errorCode: null,
     findings,
     nodesVisited: scope.visited,
-    sourceType: parsed.sourceType
+    sourceType: parsed.sourceType,
+    parserName: parsed.parserName,
+    parserVersion: parsed.parserVersion
   };
 }
 
@@ -1213,9 +1261,13 @@ function scanRepository(root = process.cwd(), configuration = {}) {
   const sourceRevision = getHeadRevision(resolvedRoot);
   const findings = new Map();
   const parser = {
-    name: 'acorn',
-    version: acorn.version,
+    name: 'acorn + @babel/parser (ESTree)',
+    acornVersion: acorn.version,
+    babelParserVersion: BABEL_PARSER_VERSION,
     filesParsed: 0,
+    acornFilesParsed: 0,
+    babelFilesParsed: 0,
+    filesByExtension: { js: 0, cjs: 0, mjs: 0, jsx: 0, ts: 0, tsx: 0 },
     parseErrors: 0,
     unsupportedFiles: 0,
     nodeLimitFiles: 0,
@@ -1240,6 +1292,10 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       const result = analyzeSource(content, repoPath, { maxNodesPerFile });
       parser.filesParsed += 1;
       parser.nodesVisited += result.nodesVisited;
+      const extension = path.extname(repoPath).toLowerCase().slice(1);
+      if (Object.hasOwn(parser.filesByExtension, extension)) parser.filesByExtension[extension] += 1;
+      if (extension === 'ts' || extension === 'tsx' || extension === 'jsx') parser.babelFilesParsed += 1;
+      else parser.acornFilesParsed += 1;
       if (result.unsupported) parser.unsupportedFiles += 1;
       if (result.errorCode === 'JAVASCRIPT_PARSE_ERROR') parser.parseErrors += 1;
       if (result.errorCode === 'AST_NODE_LIMIT_REACHED') parser.nodeLimitFiles += 1;
@@ -1268,7 +1324,11 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       name: SCANNER_NAME,
       version: SCANNER_VERSION,
       rulesVersion: RULES_VERSION,
-      parser: { name: 'Acorn', version: acorn.version }
+      parser: {
+        name: 'Acorn + @babel/parser using ESTree nodes',
+        acornVersion: acorn.version,
+        babelParserVersion: BABEL_PARSER_VERSION
+      }
     },
     rules: RULES,
     sourceRevision,
@@ -1358,14 +1418,15 @@ function parseArguments(argv) {
 
 function renderHelp() {
   return [
-    'VirgoScorpio Hub internal JavaScript SAST scanner',
+    'VirgoScorpio Hub internal JavaScript/TypeScript SAST scanner',
     '',
     'Usage:',
     '  node scripts/security/sast-scan.js [--format json|sarif]',
     '      [--root PATH] [--max-file-bytes N] [--max-nodes-per-file N]',
     '',
-    'The scanner is read-only. It emits redacted finding metadata and PARTIAL coverage for unsupported syntax.',
-    'The initial rules cover dynamic evaluation, shell execution, DOM HTML insertion, request-derived HTTP destinations, and request-derived filesystem paths.',
+    'The scanner is read-only. Acorn parses JavaScript; @babel/parser parses JSX, TypeScript and TSX through ESTree nodes.',
+    'Unsupported syntax, parse failures and resource limits produce PARTIAL coverage; type checking and general taint analysis are not provided.',
+    'Rules cover dynamic evaluation, shell execution, DOM HTML insertion, request-derived HTTP destinations, and request-derived filesystem paths.',
     'Exit codes: 0 = clean and complete; 1 = findings; 2 = incomplete/error.',
     ''
   ].join('\n');
