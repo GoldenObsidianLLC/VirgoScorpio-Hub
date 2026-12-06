@@ -1,6 +1,6 @@
 # Internal Security Assurance Toolchain
 
-> **Status:** Phases 1 and 2 are merged to mainline through PRs #444 and #446. Phase 3 dependency/SBOM reconciliation and the optional installed-tree metadata comparator are merged through PRs #447, #448 and #449. PR #451 implements non-blocking CI capture of the hidden installed lockfile, audit JSON and comparator reports across Node 22/24; hosted workflow #47702555694 passed 7/7, including evidence consolidation. Both runtime reconciliation reports are CLEAN. The comparator remains non-blocking, and the internal toolchain does not replace every historical Aikido capability or the qualified human review required under #23.
+> **Status:** Phases 1 and 2 are merged to mainline through PRs #444 and #446. Phase 3 dependency/SBOM reconciliation and the optional installed-tree metadata comparator are merged through PRs #447, #448 and #449. PR #451 merged the non-blocking CI capture of hidden installed lockfiles, audit JSON and comparator reports across Node 22/24. Post-merge workflow #47704295681 passed 7/7, including signed mainline SLSA provenance/SBOM attestation verification and evidence consolidation. Both runtime reconciliation reports are CLEAN. The comparator remains non-blocking, and the internal toolchain does not replace every historical Aikido capability or the qualified human review required under #23.
 > **Scope:** Read-only, internal developer-preview security checks.
 > **External assurance:** Independent tenant review #14 and platform review #25 remain separate, incomplete gates.
 
@@ -100,7 +100,7 @@ Create an explicit manifest for canonical hostnames, owner/authorization evidenc
 
 ### Phase 5 — CI and evidence integration
 
-Only after rule precision, scan duration, resource bounds, false-positive handling and failure behavior are measured should the tool become a required CI check. PR #451 proposes optional, non-blocking revision-bound installed-tree reconciliation artifacts while retaining the existing required CodeQL, dependency-audit threshold and signed supply-chain checks. Any later required-check rollout must be explicit.
+Only after rule precision, scan duration, resource bounds, false-positive handling and failure behavior are measured should the new scanner become a required CI check. PR #451 has merged optional, non-blocking revision-bound installed-tree reconciliation artifacts for Node 22/24 while retaining the existing CodeQL, dependency-audit threshold and signed supply-chain checks as separate controls. Any later required-check rollout must be explicit.
 
 ### Phase 6 — historical finding disposition
 
