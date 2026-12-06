@@ -10,57 +10,114 @@ const {
   isTestFixturePath,
   getHeadRevision,
   scanWorkingTree,
-  toSarif
+  toSarif: toSharedSarif
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.5.0';
-const RULES_VERSION = '2026-12-06.5';
+const SCANNER_VERSION = '0.6.0';
+const RULES_VERSION = '2026-12-06.6';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
 const MAX_FINDINGS = 5_000;
 const MAX_RECORDED_SOURCES = 5;
 
+function defineRule(rule) {
+  return Object.freeze({
+    ...rule,
+    sources: Object.freeze([...rule.sources]),
+    sinks: Object.freeze([...rule.sinks]),
+    safeWrappers: Object.freeze([...rule.safeWrappers]),
+    references: Object.freeze([...rule.references]),
+    limitations: Object.freeze([...rule.limitations])
+  });
+}
+
 const RULES = Object.freeze([
-  Object.freeze({
+  defineRule({
     id: 'VSSEC-SAST-001',
     name: 'Dynamic JavaScript evaluation',
     description: 'A dynamic, non-literal value reaches a global JavaScript or node:vm code-evaluation API.',
+    owner: 'security-toolchain-maintainers',
+    threat: 'Untrusted or dynamically constructed input may be executed as JavaScript with the privileges of the current process or page.',
+    sources: ['Non-literal expressions passed to global eval, Function constructors/calls, or node:vm execution APIs.'],
+    sinks: ['Unshadowed global eval and Function.', 'Imported node:vm run/compile APIs and vm.Script construction.'],
+    safeWrappers: ['Member methods named eval on unrelated objects, including Redis client.eval.', 'Locally shadowed eval, Function, globalThis, global, window or self bindings.', 'Literal-only evaluator inputs.'],
     severity: 'high',
-    confidence: 'medium'
+    severityRationale: 'High impact because evaluated code inherits the caller execution context; medium confidence reflects syntax-only callee resolution, not source provenance.',
+    confidence: 'medium',
+    references: ['https://cwe.mitre.org/data/definitions/95.html'],
+    limitations: ['No interprocedural taint analysis or source provenance.', 'Indirect aliases assigned from global evaluators and reflective access patterns are not modeled.', 'Literal-only inputs are treated as static regardless of whether their contents are semantically safe.'],
+    firstSupportedVersion: '0.1.0'
   }),
-  Object.freeze({
+  defineRule({
     id: 'VSSEC-SAST-002',
     name: 'Dynamic shell command execution',
     description: 'A dynamic command or argument reaches a child_process API that invokes a shell.',
+    owner: 'security-toolchain-maintainers',
+    threat: 'Dynamic command construction may allow operating-system command injection or unintended command execution.',
+    sources: ['Non-literal command strings passed to child_process.exec/execSync.', 'Non-literal command or argument values passed to spawn/spawnSync/execFile/execFileSync when shell is explicitly true.'],
+    sinks: ['Imported CommonJS/ESM child_process exec, execSync, spawn, spawnSync, execFile and execFileSync APIs.'],
+    safeWrappers: ['Existing process wrappers with shell:false.', 'Static command strings and static argument arrays.', 'Unrelated same-name methods and locally shadowed require/module bindings.'],
     severity: 'high',
-    confidence: 'medium'
+    severityRationale: 'High impact because shell execution can grant arbitrary command behavior; medium confidence because API identity and shell configuration are resolved but command-building helpers are not followed.',
+    confidence: 'medium',
+    references: ['https://cwe.mitre.org/data/definitions/78.html'],
+    limitations: ['Does not model command taint through arbitrary helpers, mutable aliases or template factories.', 'Does not analyze executable-path provenance when shell execution is not enabled.', 'Only explicit literal shell:true is treated as shell-enabled for spawn/execFile families.'],
+    firstSupportedVersion: '0.1.0'
   }),
-  Object.freeze({
+  defineRule({
     id: 'VSSEC-SAST-003',
     name: 'Dynamic DOM HTML insertion',
     description: 'Dynamic data reaches a DOM HTML parsing sink; review its source and context-specific encoding.',
+    owner: 'security-toolchain-maintainers',
+    threat: 'Untrusted content inserted into HTML parsing sinks may execute script or alter document structure.',
+    sources: ['Non-literal right-hand-side expressions and non-literal HTML insertion arguments.'],
+    sinks: ['innerHTML and outerHTML assignments.', 'insertAdjacentHTML content argument.', 'Unshadowed global document.write and document.writeln.'],
+    safeWrappers: ['textContent assignments.', 'Static string/template HTML.', 'The exact reviewed math-render response and rendered-branch contract in apps/admin/assets/platform.js, backed by server-side formula validation, bounded KaTeX configuration and escaped fallback.'],
     severity: 'medium',
-    confidence: 'low'
+    severityRationale: 'Medium impact because dynamic HTML parsing creates an injection boundary; low confidence because the rule is sink-oriented and does not classify DOM receiver types or trace all input sources.',
+    confidence: 'low',
+    references: ['https://cwe.mitre.org/data/definitions/79.html'],
+    limitations: ['No interprocedural taint analysis or input-source classification.', 'Custom objects with similarly named properties/methods may produce false positives.', 'The math-render exception is intentionally tied to an exact route, binding and guard shape and may require review when that path changes.'],
+    firstSupportedVersion: '0.2.0'
   }),
-  Object.freeze({
+  defineRule({
     id: 'VSSEC-SAST-004',
     name: 'Request-derived outbound HTTP destination',
     description: 'A URL derived from an HTTP request reaches an outbound fetch or Node HTTP request sink.',
+    owner: 'security-toolchain-maintainers',
+    threat: 'Caller-controlled URL or host data may cause a server-side request to unintended internal or external destinations.',
+    sources: ['req/request function parameters through body, query, params, headers, url, originalUrl, href, host, hostname, origin or protocol fields.', 'Unique local const aliases of recognized request-derived values.'],
+    sinks: ['Unshadowed server-side global fetch.', 'Imported node:http/node:https request and get APIs, including recognized destination fields in options objects.'],
+    safeWrappers: ['Static absolute URLs.', 'Configured endpoint values not derived from recognized request parameters.', 'The existing cloudEndpointAllowed policy, fixed provider origins and OIDC redirect:error behavior remain separate application controls, not blanket scanner suppressions.', 'Lexically shadowed fetch identifiers and browser asset files.'],
     severity: 'high',
-    confidence: 'medium'
+    severityRationale: 'High impact because a request-controlled destination can expose server-side network reachability; medium confidence because only a bounded set of parameter names, request fields, aliases and sinks is modeled.',
+    confidence: 'medium',
+    references: ['https://cwe.mitre.org/data/definitions/918.html'],
+    limitations: ['No arbitrary interprocedural parameter/return flow, destructuring, mutable alias or cross-service tracking.', 'Does not cover every HTTP library, injected fetchImpl transport, or custom network client.', 'Recognized request parameter names and source properties are deliberately finite; unrecognized shapes may be missed.'],
+    firstSupportedVersion: '0.3.0'
   }),
-  Object.freeze({
+  defineRule({
     id: 'VSSEC-SAST-005',
     name: 'Request-derived filesystem path',
     description: 'A path derived from an HTTP request reaches a filesystem API; verify canonical-root containment and path validation.',
+    owner: 'security-toolchain-maintainers',
+    threat: 'Caller-controlled path segments may escape an authorized storage root or select unintended filesystem objects.',
+    sources: ['req/request function parameters through body, query, params, headers, url, originalUrl, href, host, hostname, origin or protocol fields.', 'Unique local const aliases and path-builder expressions rooted in recognized request-derived values.'],
+    sinks: ['Node fs and fs/promises read, write, delete, open, stream, copy, rename, directory, link, permission, metadata and path-inspection APIs.', 'Both source and destination path arguments for copy, rename, link and symlink operations.'],
+    safeWrappers: ['Static configuration paths and generated storage-key flows not rooted in recognized request fields.', 'The narrow same-block fail-closed startsWith(root + path.sep) guard only when its root structurally matches the path.resolve base for the exact file path.'],
     severity: 'high',
-    confidence: 'low'
+    severityRationale: 'High impact because path escape can expose or modify files outside an authorized root; low confidence because the rule follows only a limited syntactic source chain and cannot establish filesystem or symlink semantics.',
+    confidence: 'low',
+    references: ['https://cwe.mitre.org/data/definitions/22.html', 'https://cwe.mitre.org/data/definitions/73.html'],
+    limitations: ['No arbitrary helper/return flow, destructuring, mutable aliases or path values across services.', 'The matching-root exception is a lexical string-prefix guard, not proof of symlink-safe containment.', 'realpath/lstat/symlink semantics, platform-specific filesystem behavior and custom filesystem clients are not modeled.'],
+    firstSupportedVersion: '0.5.0'
   })
 ]);
 
 const RULE_BY_ID = new Map(RULES.map(rule => [rule.id, rule]));
+const OUTBOUND_HTTP_DESTINATION_PROPERTIES = new Set(['hostname', 'host', 'protocol', 'port']);
 const VM_MODULES = new Set(['node:vm', 'vm']);
 const CHILD_PROCESS_MODULES = new Set(['node:child_process', 'child_process']);
 const OUTBOUND_HTTP_MODULES = new Set(['node:http', 'http', 'node:https', 'https']);
@@ -75,6 +132,12 @@ const FILESYSTEM_PATH_SINKS = new Set([
   'appendFile', 'appendFileSync', 'unlink', 'unlinkSync', 'rm', 'rmSync',
   'open', 'openSync', 'createReadStream', 'createWriteStream',
   'copyFile', 'copyFileSync', 'rename', 'renameSync',
+  'mkdir', 'mkdirSync', 'mkdtemp', 'mkdtempSync', 'rmdir', 'rmdirSync',
+  'opendir', 'opendirSync', 'truncate', 'truncateSync',
+  'chmod', 'chmodSync', 'chown', 'chownSync',
+  'utimes', 'utimesSync', 'lutimes', 'lutimesSync',
+  'link', 'linkSync', 'symlink', 'symlinkSync',
+  'realpath', 'realpathSync', 'watch', 'watchFile', 'unwatchFile',
   'stat', 'statSync', 'lstat', 'lstatSync', 'access', 'accessSync'
 ]);
 const VM_EVALUATORS = new Set([
@@ -598,7 +661,10 @@ function resolveFilesystemApi(callee, scope) {
 }
 
 function filesystemPathArguments(apiName, args) {
-  if (['copyFile', 'copyFileSync', 'rename', 'renameSync'].includes(apiName)) {
+  if ([
+    'copyFile', 'copyFileSync', 'rename', 'renameSync',
+    'link', 'linkSync', 'symlink', 'symlinkSync'
+  ].includes(apiName)) {
     return args.slice(0, 2);
   }
   return args.length ? [args[0]] : [];
@@ -773,6 +839,48 @@ function detectFilesystemFinding(node, scope, context = {}) {
   };
 }
 
+function containsRequestDerivedHttpOptions(expression, scope, depth = 0) {
+  if (!expression || depth > 8) return false;
+  const node = unwrapChain(expression);
+
+  if (node.type === 'Identifier') {
+    const declaration = getUniqueVariableDeclaration(scope, node.name);
+    if (declaration && declaration.kind === 'const' && declaration.init) {
+      return containsRequestDerivedHttpOptions(declaration.init, scope, depth + 1);
+    }
+    return containsRequestDerivedValue(node, scope);
+  }
+
+  if (node.type !== 'ObjectExpression') return containsRequestDerivedValue(node, scope);
+
+  for (const property of node.properties) {
+    if (property.type === 'SpreadElement') {
+      if (property.argument.type === 'ObjectExpression') {
+        if (containsRequestDerivedHttpOptions(property.argument, scope, depth + 1)) return true;
+      } else if (containsRequestDerivedValue(property.argument, scope)) {
+        // An unknown request-derived spread may contribute host/hostname/protocol/port.
+        return true;
+      }
+      continue;
+    }
+    if (property.type !== 'Property') continue;
+
+    const key = property.computed
+      ? literalString(property.key)
+      : property.key.type === 'Identifier' ? property.key.name : literalString(property.key);
+
+    if (key === null) {
+      if (containsRequestDerivedValue(property.key, scope) ||
+        containsRequestDerivedValue(property.value, scope)) return true;
+      continue;
+    }
+
+    if (OUTBOUND_HTTP_DESTINATION_PROPERTIES.has(key) &&
+      containsRequestDerivedValue(property.value, scope)) return true;
+  }
+  return false;
+}
+
 function detectOutboundFinding(node, scope, context = {}) {
   if (node.type !== 'CallExpression' ||
     !isServerSideSourcePath(context.repoPath) ||
@@ -786,10 +894,14 @@ function detectOutboundFinding(node, scope, context = {}) {
     OUTBOUND_HTTP_APIS.has(httpApi.name));
 
   if (!(globalFetch || outboundHttp)) return null;
-  // fetch() accepts a RequestInfo value, not Node's { hostname, path } options
-  // object. Keep those valid options-object checks specific to http.request/get.
+  // fetch() accepts RequestInfo, not Node's { hostname, path } options object.
   if (globalFetch && node.arguments[0].type === 'ObjectExpression') return null;
-  if (!containsRequestDerivedValue(node.arguments[0], scope)) return null;
+  const requestDerivedDestination = outboundHttp && node.arguments[0].type === 'ObjectExpression'
+    ? containsRequestDerivedHttpOptions(node.arguments[0], scope)
+    : outboundHttp && node.arguments[0].type === 'Identifier'
+      ? containsRequestDerivedHttpOptions(node.arguments[0], scope)
+      : containsRequestDerivedValue(node.arguments[0], scope);
+  if (!requestDerivedDestination) return null;
 
   return {
     ruleId: 'VSSEC-SAST-004',
@@ -1124,6 +1236,7 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       rulesVersion: RULES_VERSION,
       parser: { name: 'Acorn', version: acorn.version }
     },
+    rules: RULES,
     sourceRevision,
     status: !complete ? 'PARTIAL' : finalized.length ? 'FINDINGS' : 'CLEAN',
     coverage: {
@@ -1135,6 +1248,32 @@ function scanRepository(root = process.cwd(), configuration = {}) {
     },
     findings: finalized
   };
+}
+
+function toSarif(report, configuration = {}) {
+  const rules = Array.isArray(configuration.rules) ? configuration.rules : RULES;
+  const sarif = toSharedSarif(report, { ...configuration, rules });
+  const metadataById = new Map(rules.map(rule => [rule.id, rule]));
+  const driverRules = sarif.runs[0].tool.driver.rules;
+
+  for (const descriptor of driverRules) {
+    const rule = metadataById.get(descriptor.id);
+    if (!rule) continue;
+    if (rule.references.length) descriptor.helpUri = rule.references[0];
+    descriptor.properties = {
+      owner: rule.owner,
+      threat: rule.threat,
+      sources: rule.sources,
+      sinks: rule.sinks,
+      safeWrappers: rule.safeWrappers,
+      severityRationale: rule.severityRationale,
+      confidence: rule.confidence,
+      references: rule.references,
+      limitations: rule.limitations,
+      firstSupportedVersion: rule.firstSupportedVersion
+    };
+  }
+  return sarif;
 }
 
 function parseArguments(argv) {
@@ -1192,7 +1331,7 @@ function renderHelp() {
     '      [--root PATH] [--max-file-bytes N] [--max-nodes-per-file N]',
     '',
     'The scanner is read-only. It emits redacted finding metadata and PARTIAL coverage for unsupported syntax.',
-    'The initial rules cover dynamic evaluation, shell execution, and DOM HTML insertion.',
+    'The initial rules cover dynamic evaluation, shell execution, DOM HTML insertion, request-derived HTTP destinations, and request-derived filesystem paths.',
     'Exit codes: 0 = clean and complete; 1 = findings; 2 = incomplete/error.',
     ''
   ].join('\n');

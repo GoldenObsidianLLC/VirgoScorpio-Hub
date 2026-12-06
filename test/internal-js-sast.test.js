@@ -12,7 +12,8 @@ const {
   analyzeSource,
   scanRepository,
   toSarif,
-  parseArguments
+  parseArguments,
+  renderHelp
 } = require('../scripts/security/sast-scan');
 
 function git(root, args) {
@@ -242,10 +243,70 @@ test('unsupported TypeScript files are counted and make repository coverage PART
   assert.equal(report.coverage.parser.unsupportedFiles, 1);
 });
 
+test('every rule has complete declarative threat metadata and exports it to JSON and SARIF', t => {
+  const root = createRepository(t);
+  commitFile(root, 'src/safe.js', 'const value = 1;');
+  const report = scanRepository(root);
+  const requiredFields = [
+    'id',
+    'name',
+    'description',
+    'owner',
+    'threat',
+    'sources',
+    'sinks',
+    'safeWrappers',
+    'severity',
+    'severityRationale',
+    'confidence',
+    'references',
+    'limitations',
+    'firstSupportedVersion'
+  ];
+
+  assert.equal(report.rules.length, 5);
+  assert.deepEqual(report.rules, RULES);
+  for (const rule of RULES) {
+    for (const field of requiredFields) assert.ok(Object.hasOwn(rule, field), `missing ${field} on ${rule.id}`);
+    for (const field of ['sources', 'sinks', 'safeWrappers', 'references', 'limitations']) {
+      assert.ok(Array.isArray(rule[field]), `${field} must be an array on ${rule.id}`);
+      assert.ok(Object.isFrozen(rule[field]), `${field} must be immutable on ${rule.id}`);
+    }
+    assert.ok(Object.isFrozen(rule), `${rule.id} metadata must be immutable`);
+    assert.match(rule.firstSupportedVersion, /^0\.\d+\.\d+$/);
+  }
+
+  const sarif = toSarif(report, {
+    rules: RULES,
+    scannerName: 'virgoscorpio-internal-js-sast',
+    scannerVersion: '0.6.0',
+    automationId: 'virgoscorpio.internal-js-sast/v1'
+  });
+  const exported = new Map(sarif.runs[0].tool.driver.rules.map(rule => [rule.id, rule]));
+
+  for (const rule of RULES) {
+    const entry = exported.get(rule.id);
+    assert.ok(entry, `missing SARIF catalog entry for ${rule.id}`);
+    assert.equal(entry.helpUri, rule.references[0]);
+    assert.equal(entry.properties.owner, rule.owner);
+    assert.equal(entry.properties.confidence, rule.confidence);
+    assert.equal(entry.properties.threat, rule.threat);
+    assert.deepEqual(entry.properties.sources, rule.sources);
+    assert.deepEqual(entry.properties.sinks, rule.sinks);
+    assert.deepEqual(entry.properties.safeWrappers, rule.safeWrappers);
+    assert.equal(entry.properties.severityRationale, rule.severityRationale);
+    assert.deepEqual(entry.properties.references, rule.references);
+    assert.deepEqual(entry.properties.limitations, rule.limitations);
+    assert.equal(entry.properties.firstSupportedVersion, rule.firstSupportedVersion);
+  }
+});
+
 test('scanner CLI validation rejects invalid formats and resource bounds', () => {
   assert.throws(() => parseArguments(['--format=xml']), /Format must be json or sarif/);
   assert.throws(() => parseArguments(['--max-file-bytes=0']), /positive integer/);
   assert.throws(() => parseArguments(['--max-nodes-per-file=NaN']), /positive integer/);
+  assert.match(renderHelp(), /request-derived HTTP destinations/);
+  assert.match(renderHelp(), /request-derived filesystem paths/);
 });
 
 test('later lexical and function declarations shadow global eval throughout their scope', () => {
@@ -439,6 +500,35 @@ test('outbound URL rule excludes trusted configuration, absolute URLs, shadowed 
 
   assert.deepEqual(serverResult.findings, []);
   assert.deepEqual(browserResult.findings, []);
+
+  const optionHeaders = analyzeSource([
+    "import { request as httpsRequest } from 'node:https';",
+    'function handler(req) {',
+    "  const options = { hostname: 'api.example.test', path: '/v1', headers: { authorization: req.headers.authorization } };",
+    '  httpsRequest(options);',
+    '}'
+  ].join('\n'), 'packages/example/src/headers-only.mjs');
+
+  const optionHostAlias = analyzeSource([
+    "const https = require('node:https');",
+    'function handler(request) {',
+    '  const targetHost = request.headers.host;',
+    "  const options = { hostname: targetHost, path: '/v1' };",
+    '  https.get(options);',
+    '}'
+  ].join('\n'), 'packages/example/src/options-alias.js');
+
+  const spreadHost = analyzeSource([
+    "const https = require('node:https');",
+    'function handler(req) {',
+    '  const target = { host: req.query.host };',
+    "  https.request({ ...target, path: '/v1' });",
+    '}'
+  ].join('\n'), 'packages/example/src/options-spread.js');
+
+  assert.deepEqual(optionHeaders.findings, []);
+  assert.deepEqual(optionHostAlias.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
+  assert.deepEqual(spreadHost.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
 });
 
 test('request-derived filesystem paths are detected through fs aliases and path builders', () => {
@@ -524,4 +614,23 @@ test('filesystem path rule excludes configuration paths, generated storage keys,
     '}'
   ].join('\n'), 'apps/api/src/wrong-root-guard.js');
   assert.deepEqual(mismatchedRoot.findings.map(item => item.ruleId), ['VSSEC-SAST-005']);
+});
+
+test('filesystem rule includes directory, copy and symlink path sinks', () => {
+  const source = [
+    "const fs = require('node:fs');",
+    'function handler(req) {',
+    '  fs.mkdirSync(req.params.directory, { recursive: true });',
+    '  fs.copyFileSync(req.query.source, req.query.destination);',
+    '  fs.symlinkSync(req.query.target, req.query.linkPath);',
+    '}'
+  ].join('\n');
+  const result = analyzeSource(source, 'apps/api/src/filesystem-sinks.js');
+
+  assert.deepEqual(result.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-005',
+    'VSSEC-SAST-005',
+    'VSSEC-SAST-005'
+  ]);
+  assert.deepEqual(result.findings.map(item => item.line), [3, 4, 5]);
 });
