@@ -380,11 +380,11 @@ test('collector writes all-status evidence, linked AutoFix records, and a verifi
   const task = {
     id: 301,
     type: 'sast',
-    status: 'pr_merged',
-    autofix_target: { code_repo_id: 7, location: 'src/auth.js', title: 'Fix auth finding' },
+    status: { nested: rawSecretFixture },
+    autofix_target: { code_repo_id: 7, location: 'L'.repeat(600), title: 'Fix auth finding' },
     triggered_at: 1700000002,
-    finished_at: 1700000003,
-    pull_request: { url: 'https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/237' }
+    finished_at: { nested: rawSecretFixture },
+    pull_request: { url: { nested: rawSecretFixture } }
   };
   const calls = [];
   const client = {
@@ -411,10 +411,10 @@ test('collector writes all-status evidence, linked AutoFix records, and a verifi
         data = [{ id: 101, group_id: 201, type: 'sast', severity: 'High', evidence: rawSecretFixture }];
       } else if (endpoint === '/report/activityLog') {
         data = [{
-          id: 401,
-          timestamp: 1700000004,
+          id: { nested: rawSecretFixture },
+          timestamp: 'T'.repeat(600),
           action: params.action_filter,
-          issue_id: 101,
+          issue_id: { nested: rawSecretFixture },
           grouped_issue_id: 201,
           comment: rawSecretFixture
         }];
@@ -429,7 +429,7 @@ test('collector writes all-status evidence, linked AutoFix records, and a verifi
     client,
     repositories: [{
       id: 7,
-      name: 'VirgoScorpio-Hub',
+      name: { nested: rawSecretFixture },
       full_name: REPOSITORY,
       remote_url: 'https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub.git'
     }],
@@ -451,10 +451,18 @@ test('collector writes all-status evidence, linked AutoFix records, and a verifi
   const summaryText = fs.readFileSync(path.join(result.output, 'summary-redacted.json'), 'utf8');
   assert.equal(summaryText.includes(rawSecretFixture), false);
   const summary = JSON.parse(summaryText);
+  assert.equal(summary.repository.name, null);
   assert.equal(summary.counts.allStatusIssues, 2);
   assert.equal(summary.counts.sastAndSecretHistoryIssues, 1);
   assert.equal(summary.autoFixTasks[0].targetIssues[0].id, 101);
-  assert.equal(summary.activity.autofix_pr_created[0].issue_id, 101);
+  assert.equal(summary.autoFixTasks[0].status, null);
+  assert.equal(summary.autoFixTasks[0].location.length, 512);
+  assert.equal(summary.autoFixTasks[0].finished_at, null);
+  assert.equal(summary.autoFixTasks[0].pull_request_url, null);
+  assert.equal(summary.activity.autofix_pr_created[0].id, null);
+  assert.equal(summary.activity.autofix_pr_created[0].timestamp.length, 512);
+  assert.equal(summary.activity.autofix_pr_created[0].issue_id, null);
+  assert.equal(summary.activity.autofix_pr_created[0].grouped_issue_id, 201);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(result.output, 'manifest.json'), 'utf8'));
   assert.equal(manifest.collectionMode, 'read-only');

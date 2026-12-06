@@ -380,10 +380,20 @@ async function collectEvidence({ client, repositories, repositoryId: id, repoRoo
     requests.push({ endpoint: 'GET /report/activityLog', action, count: activity[action].length });
   }
 
+  // Apply one scalar-only, length-bounded policy to every vendor-derived
+  // value copied into the shareable summary. Raw vendor payloads remain in
+  // the separate restricted evidence files.
+  const safeSummaryValue = (value, maxLength = 512) => {
+    if (typeof value === 'string') return value.slice(0, maxLength);
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'boolean') return value;
+    return null;
+  };
+
   const summary = {
     schemaVersion: 1,
     collectedAtUtc: new Date().toISOString(),
-    repository: { id: String(id), name: selected.name || null },
+    repository: { id: String(id), name: safeSummaryValue(selected.name) },
     counts: {
       allStatusIssues: issues.length,
       sastAndSecretHistoryIssues: relevant.length,
@@ -395,24 +405,24 @@ async function collectEvidence({ client, repositories, repositoryId: id, repoRoo
     },
     issues: relevant.map(safeIssueSummary),
     autoFixTasks: tasks.map(task => ({
-      id: task.id,
-      type: task.type ?? null,
-      status: task.status ?? null,
-      code_repo_id: task.autofix_target?.code_repo_id ?? null,
-      location: task.autofix_target?.location ?? null,
-      triggered_at: task.triggered_at ?? null,
-      finished_at: task.finished_at ?? null,
-      pull_request_url: task.pull_request?.url ?? null,
+      id: safeSummaryValue(task.id),
+      type: safeSummaryValue(task.type),
+      status: safeSummaryValue(task.status),
+      code_repo_id: safeSummaryValue(task.autofix_target?.code_repo_id),
+      location: safeSummaryValue(task.autofix_target?.location),
+      triggered_at: safeSummaryValue(task.triggered_at),
+      finished_at: safeSummaryValue(task.finished_at),
+      pull_request_url: safeSummaryValue(task.pull_request?.url),
       targetIssues: (taskIssuesById[String(task.id)] || []).map(safeIssueSummary)
     })),
     activity: Object.fromEntries(Object.entries(activity).map(([action, entries]) => [
       action,
       entries.map(event => ({
-        id: event.id ?? null,
-        timestamp: event.timestamp ?? null,
-        action: event.action ?? null,
-        issue_id: event.issue_id ?? null,
-        grouped_issue_id: event.grouped_issue_id ?? null
+        id: safeSummaryValue(event.id),
+        timestamp: safeSummaryValue(event.timestamp),
+        action: safeSummaryValue(event.action),
+        issue_id: safeSummaryValue(event.issue_id),
+        grouped_issue_id: safeSummaryValue(event.grouped_issue_id)
       }))
     ]))
   };
