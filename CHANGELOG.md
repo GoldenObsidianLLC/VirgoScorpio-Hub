@@ -1,3 +1,10 @@
+### Internal SAST Phase 2 discovery — issue #445 (documentation-only checkpoint; feature branch, not merged)
+
+- Added a source map for first-party JavaScript trust boundaries, risky sinks, existing safe wrappers, false-positive examples and five initial AST-rule candidates.
+- Selected Acorn 8.19.0 as the exact-pinned development parser with a shared in-house AST visitor to avoid duplicate traversal dependencies.
+- The local workstation denied npm installation (COMMAND_NOT_ALLOWED); no package, lockfile, runtime or SemVer change was made. AST implementation remains blocked pending owner authorization of the npm executable.
+- No SAST findings are emitted and no CI gate is added by this discovery-only checkpoint.
+
 ### Internal security assurance — Phase 1 candidate (issue #443; feature branch, not merged)
 
 - Added a dependency-free, read-only internal secret scanner candidate for tracked and non-ignored untracked text files, plus bounded reachable non-merge Git-history scanning.

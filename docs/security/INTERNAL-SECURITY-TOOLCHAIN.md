@@ -80,7 +80,11 @@ This is intentionally a small high-confidence starting set, not exhaustive secre
 
 ### Phase 2 — source/SAST rules
 
-Add a separately versioned internal JS/TS rule pack for unsafe execution and process construction, path traversal, SSRF boundaries, injection sinks, unsafe deserialization, unsafe redirects, cryptographic misuse, credential handling and tenant/authorization boundaries. Prefer AST-aware checks supported by existing tooling. Every rule must have a threat rationale, exact source mapping, positive and negative fixtures, confidence/severity, false-positive handling and explicit coverage limitations. A regex match is a lead, not proof of exploitability. CodeQL stays enabled during the transition.
+**Phase 2 discovery checkpoint (documentation complete; AST implementation not started):** [Internal SAST Source Map and Parser Decision](INTERNAL-SAST-SOURCE-MAP.md) records the tracked JavaScript inventory, real source/sink locations, known-safe wrappers, false-positive examples, initial rule IDs and validation contract. The first-party application snapshot contains 140 relevant JavaScript files, with no tracked TypeScript/TSX sources. The source inventory is a navigation aid, not a vulnerability report.
+
+The selected parser is Acorn 8.19.0, pinned as an exact development-only dependency, with a small shared in-house AST visitor and module-binding resolver to avoid a second traversal dependency. The connected workstation rejected the attempted npm installation with COMMAND_NOT_ALLOWED; no package or lockfile was changed and no alternate installation path was used. Implementation is therefore blocked until the workstation owner authorizes the npm executable. Keep #445 open; do not fabricate lockfile entries or fall back to regex-only analysis.
+
+After authorization, implement the initial high-confidence JavaScript rules for global dynamic evaluation, dynamic shell invocation, dynamic DOM HTML sinks, request-derived outbound destinations and path traversal. Resolve CommonJS/ESM imports and known-safe wrappers; distinguish Redis client.eval() from global JavaScript evaluation and preserve existing shell:false runner wrappers. Every rule must have a threat rationale, exact source mapping, positive and negative fixtures, confidence/severity, false-positive handling and explicit coverage limitations. A regex match is a lead, not proof of exploitability. CodeQL stays enabled during the transition.
 
 ### Phase 3 — dependency and supply-chain reconciliation
 
