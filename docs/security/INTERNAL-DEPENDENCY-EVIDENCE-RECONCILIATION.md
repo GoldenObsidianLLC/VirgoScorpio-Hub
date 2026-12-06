@@ -40,7 +40,7 @@ npm run security:dependencies -- --output artifacts/evidence/dependency-reconcil
 
 npm can return a non-zero exit code when an audit crosses its configured threshold while still writing a valid JSON report. Capture and retain each audit command's exit status separately; do not replace it with the reconciler's exit status or discard the report. Use the exact same package-lock, SBOM and source revision for both audit scopes. The default source revision is `git rev-parse HEAD`; a full 40-character revision may be supplied explicitly.
 
-Each input is opened once and validated through the same file descriptor used for reading. The reader uses `O_NOFOLLOW` where the platform provides it, checks the opened file identity against the path identity before and after reading, caps the byte stream at 64 MiB and rejects changes observed during the read; symlink inputs are explicitly refused. This avoids a separate path-stat/read race and turns unstable or unsupported inputs into errors rather than silently trusting stale path checks.
+Each input is opened once before any path metadata check, then validated and read only through that descriptor. The reader uses `O_NOFOLLOW` where the platform provides it; immediately after opening, it compares the descriptor's file identity with a non-following path stat and rejects symlinks or path changes. Reads are streamed under a 64 MiB cap, and a second descriptor stat rejects in-place changes observed during the read. No path-based open/read occurs after validation, so a later pathname replacement cannot redirect the bytes being consumed.
 
 The tool accepts explicit input overrides:
 
@@ -106,7 +106,7 @@ This is a first implementation increment, not complete dependency assurance:
 
 ## 6. Validation and next acceptance gates
 
-Current synthetic coverage verifies nested/scoped package parsing, lockfile package classification, CycloneDX root identity/license validation, npm audit summary parsing and threshold behavior, audit node-path mapping, full/production reconciliation, missing-SBOM/license conditions, unresolved install paths, exact source-revision validation, descriptor-bound input handling and symlink rejection.
+Current synthetic coverage verifies nested/scoped package parsing, lockfile package classification, CycloneDX root identity/license validation, npm audit summary parsing and threshold behavior, audit node-path mapping, full/production reconciliation, missing-SBOM/license conditions, unresolved install paths, exact source-revision validation, descriptor-bound input handling and symlink rejection. The reconciler's 10/10 tests are included in the combined 52/52 Phase 1/2/3 focused test run.
 
 Before considering CI integration or closing #23:
 

@@ -643,35 +643,30 @@ function readJsonInput(filePath, label) {
   let descriptor;
 
   try {
-    const pathBeforeOpen = fs.lstatSync(absolutePath);
-    if (!pathBeforeOpen.isFile() || pathBeforeOpen.isSymbolicLink()) {
-      throw new Error(label + ' input is not a regular non-symlink file: ' + filePath);
-    }
-
-    // Keep validation and reads on one descriptor. O_NOFOLLOW closes the
-    // symlink-swap window on platforms that support it; inode comparisons
-    // provide an additional fail-closed identity check on every platform.
+    // Open first, then validate and read only through the opened descriptor.
+    // O_NOFOLLOW prevents symlink traversal where supported; the post-open
+    // lstat/fstat identity comparison rejects ordinary symlink inputs on
+    // platforms where the flag is unavailable without introducing a
+    // path-check-then-path-read race.
     const noFollow = Number.isInteger(fs.constants.O_NOFOLLOW) ? fs.constants.O_NOFOLLOW : 0;
     descriptor = fs.openSync(absolutePath, fs.constants.O_RDONLY | noFollow);
     const opened = fs.fstatSync(descriptor);
     const pathAfterOpen = fs.lstatSync(absolutePath);
-
     if (!opened.isFile() ||
-        !sameFileIdentity(pathBeforeOpen, opened) ||
-        !sameFileIdentity(opened, pathAfterOpen) ||
-        pathAfterOpen.isSymbolicLink()) {
-      throw new Error(label + ' input path changed while it was being opened.');
+        !pathAfterOpen.isFile() ||
+        pathAfterOpen.isSymbolicLink() ||
+        !sameFileIdentity(opened, pathAfterOpen)) {
+      throw new Error(label + ' input is not a stable regular non-symlink file: ' + filePath);
     }
     if (opened.size > MAX_INPUT_BYTES) {
       throw new Error(label + ' exceeds the 64 MiB size limit.');
     }
 
+    // The file remains anchored to descriptor even if its pathname is later
+    // replaced; fstat detects in-place mutation while bounded reads are active.
     const bytes = readBoundedDescriptor(descriptor, MAX_INPUT_BYTES);
     const afterRead = fs.fstatSync(descriptor);
-    const pathAfterRead = fs.lstatSync(absolutePath);
-    if (!sameFileVersion(opened, afterRead) ||
-        !sameFileIdentity(afterRead, pathAfterRead) ||
-        pathAfterRead.isSymbolicLink()) {
+    if (!sameFileVersion(opened, afterRead)) {
       throw new Error(label + ' input changed while it was being read.');
     }
 
