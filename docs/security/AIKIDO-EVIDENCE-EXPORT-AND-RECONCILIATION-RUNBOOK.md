@@ -67,12 +67,13 @@ Capture the detail response's evidence, remediation guidance, source references,
 Then enumerate Aikido AutoFix history:
 
 - Endpoint: `GET /api/public/v1/autofix/history`.
-- Paginate from `page=0` with `per_page=20` (documented range 1–20). Continue while the response header `X-Has-Next-Page` indicates another page.
+- Paginate from `page=0` with `per_page=20` (documented range 1–20). Continue while the response header `X-Has-Next-Page` indicates another page; fail closed if a full page omits the header.
 - Preserve each task's `id`, `type`, `status`, `triggered_by`, `autofix_target.code_repo_id`, target `location` and `title`, `triggered_at`, `finished_at`, and `pull_request.url`.
-- Retrieve a task's detail with `GET /api/public/v1/autofix/history/{autofix_task_id}` when necessary.
-- Official references: [List AutoFix history](https://apidocs.aikido.dev/reference/listautofixhistory) and [Get an AutoFix task](https://apidocs.aikido.dev/reference/getautofixhistorytask).
+- The list response already returns the AutoFix task schema; a separate `GET /api/public/v1/autofix/history/{autofix_task_id}` is not normally required. Use it only when a specific task's list record is incomplete or must be independently retrieved.
+- Retrieve issues actually linked to each task using `GET /api/public/v1/autofix/history/{autofix_task_id}/issues`. Preserve every returned issue ID/group ID and the returned issue metadata; this is the evidence-backed link between proposal task and Aikido finding.
+- Official references: [List AutoFix history](https://apidocs.aikido.dev/reference/listautofixhistory), [Get an AutoFix task](https://apidocs.aikido.dev/reference/getautofixhistorytask), and [Issues addressed by an AutoFix task](https://apidocs.aikido.dev/reference/listautofixtaskissues).
 
-The AutoFix list is account-wide; filter and correlate locally by the confirmed Aikido repository ID and returned GitHub PR URL. Match each URL to the proposal inventory [#237–#276](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277), including superseded proposal PRs and their merged successors. Do not infer issue linkage from a PR title alone.
+The AutoFix list is account-wide; filter tasks locally by the confirmed Aikido repository ID, then correlate each task's issue links and GitHub PR URL. Match each URL to the proposal inventory [#237–#276](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277), including superseded proposal PRs and their merged successors. Do not infer issue linkage from a PR title alone.
 
 Corroborate task creation and issue linkage with the activity log:
 
@@ -98,7 +99,7 @@ The restricted evidence package should contain:
 
 - Repository enumeration export identifying the exact Aikido `code_repo_id`.
 - Complete all-status issue export JSON, plus detail responses for relevant issues/groups.
-- Every AutoFix history page and required task detail, with response pagination headers retained.
+- Every AutoFix history page with response pagination headers, and the linked-issue response for every repository-matched task. Capture an individual task-detail response only where the history record is incomplete or needs independent retrieval.
 - Activity-log extracts covering AutoFix creation and subsequent issue lifecycle changes.
 - A correlation matrix for all 40 proposal PRs and their current/merged successor implementations.
 - A per-finding disposition register with reviewer, date, rationale, and source/revision evidence.
@@ -121,7 +122,7 @@ The proposal-to-source inventory is documented in [the 5 December AutoFix propos
 
 ## 9. Read-only evidence export CLI
 
-The repository now includes `scripts/aikido-evidence-export.js`. It automates the read-only repository, all-status issue, issue/group detail, AutoFix history/detail, and activity-log collection described above. It does not call the domain-scan endpoint or any other write endpoint.
+The repository now includes `scripts/aikido-evidence-export.js`. It automates the read-only repository index, complete all-status issue export, SAST/secret issue and group details, paged AutoFix history, the issue records linked to each AutoFix task, and activity-log collection. It does not call the domain-scan endpoint or any other write endpoint.
 
 Before running it:
 
@@ -141,7 +142,13 @@ Verify the exact provider remote in `repository-index.json` with the workspace o
 node scripts/aikido-evidence-export.js --repo-id <Aikido-repository-id> --confirm-repo GoldenObsidianLLC/VirgoScorpio-Hub
 ```
 
-The second command requires both the selected numeric ID and the exact repository confirmation string. It writes raw responses, per-record details, a redacted summary, and a SHA-256 file manifest to a uniquely named subdirectory under `AIKIDO_EVIDENCE_DIR`. Raw issue/detail/activity data may contain sensitive vendor evidence and must remain restricted. Review `summary-redacted.json` before sharing; do not attach raw exports to GitHub or commit them. The collector fails closed on malformed record arrays, missing issue/task identifiers, ambiguous AutoFix pagination, failed API responses, or output paths inside the repository.
+The second command requires both the selected numeric ID and the exact repository confirmation string. It writes raw responses, issue and group details, per-task AutoFix issue links, a redacted summary, and a SHA-256 file manifest to a uniquely named subdirectory under `AIKIDO_EVIDENCE_DIR`. Raw issue/detail/activity data may contain sensitive vendor evidence and must remain restricted. Review `summary-redacted.json` before sharing; do not attach raw exports to GitHub or commit them. The collector fails closed on malformed record arrays, missing issue/group/task identifiers, ambiguous AutoFix pagination, failed API responses, or output paths inside the repository.
+
+### API and rate-limit behavior
+
+The [Aikido issue-export endpoint](https://apidocs.aikido.dev/reference/exportissues) documents that omitting `page` returns the complete filtered export; the collector therefore omits both `page` and `per_page` rather than risk treating one page as the full issue inventory. AutoFix history is paginated with `X-Has-Next-Page`; task issue linkage uses the dedicated read-only [issues-addressed-by-task endpoint](https://apidocs.aikido.dev/reference/listautofixtaskissues). The history list already returns the task schema, so the collector does not make a redundant detail request for every task.
+
+The [Aikido Public API rate limit](https://apidocs.aikido.dev/reference/rate-limiting) is 20 calls per minute per workspace by default (higher limits require Aikido approval). The collector spaces public API GETs by 3.1 seconds, honors `Retry-After`, and fails closed when a server-directed retry window exceeds five minutes. This pacing is shared only within this process; coordinate exports using the same workspace with other operators to avoid competing for the workspace quota.
 
 Run the local focused tests before use:
 
@@ -154,4 +161,4 @@ The script has not been run against Aikido: no credentials or authorized workspa
 
 ## 10. Current evidence boundary
 
-As of 5 December 2026, the repository contains the 20 November aggregate Aikido PDF, the GitHub proposal/source audit, this runbook, and a tested read-only export helper. It does not yet contain the authorized per-finding export, AutoFix history/activity export, or domain scan history. The remaining work is to obtain authorized workspace credentials, execute the collector into the restricted evidence directory, correlate all 13 SAST/secret-history records and 40 proposal tasks, then perform source-mapped triage and exact-revision rescan.
+As of 5 December 2026, the repository contains the 20 November aggregate Aikido PDF, the GitHub proposal/source audit, this runbook, and a tested read-only export helper. It does not yet contain the authorized per-finding export, AutoFix-to-issue linkage export, activity-log export, or completed domain scan history. The remaining work is to obtain authorized workspace credentials, execute the collector into the restricted evidence directory, correlate all 13 SAST/secret-history records and 40 proposal tasks using the task-specific issue references, then perform source-mapped triage and exact-revision rescan.

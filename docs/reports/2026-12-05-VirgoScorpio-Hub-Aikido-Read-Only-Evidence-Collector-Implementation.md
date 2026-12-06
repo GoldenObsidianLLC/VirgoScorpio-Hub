@@ -14,13 +14,13 @@ The tool supports a two-step repository selection process:
 1. `--list-repositories` exports the connected repository index to an operator-provided restricted directory.
 2. `--repo-id <id> --confirm-repo GoldenObsidianLLC/VirgoScorpio-Hub` collects evidence only after the operator verifies the numeric Aikido repository ID and exact GitHub identity.
 
-The collector reads the all-status repository issue export, SAST/secret issue details and groups, repository-matched AutoFix history and task details, and selected activity-log events. It emits raw records, a conservative allowlisted summary, request counts, and SHA-256 file digests.
+The collector reads the complete all-status repository issue export, SAST/secret issue details and groups, repository-matched AutoFix history, each task's linked issue records, and selected activity-log events. It emits raw records, a conservative allowlisted summary with per-task issue IDs, request counts, and SHA-256 file digests.
 
 ## Security and reliability controls
 
 - OAuth client ID/secret are accepted only through process environment; the secret is never a command-line argument or log value.
-- The script uses OAuth client credentials and Bearer authorization, bounded request timeouts, bounded retry for transient responses, and one token refresh after HTTP 401.
-- API pagination is bounded. AutoFix history fails closed if a full page omits `X-Has-Next-Page`.
+- The script uses OAuth client credentials and Bearer authorization, bounded request timeouts, 3.1-second Public API request spacing to stay below Aikido's default 20-calls/minute workspace limit, `Retry-After` handling, bounded retries, and one token refresh after HTTP 401.
+- API pagination is bounded. The issue export omits `page` to request all filtered records; AutoFix history uses `X-Has-Next-Page` and fails closed if a full page omits that header. Each task's issue-link records are collected using the dedicated task-issues endpoint.
 - Repository ID and repository identity are checked before detailed collection; the explicit confirmation string is mandatory.
 - Raw vendor responses are written only outside the Git working tree to a pre-existing operator-restricted directory. The tool verifies path separation and write access; it does not claim to inspect or certify Windows ACLs.
 - The redacted summary uses allowlisted metadata and omits arbitrary issue descriptions, source excerpts, and secret values. Raw data may contain sensitive vendor evidence and must remain restricted.
@@ -30,11 +30,13 @@ The collector reads the all-status repository issue export, SAST/secret issue de
 
 - `node --check scripts/aikido-evidence-export.js`: PASS.
 - `node --check test/aikido-evidence-export.test.js`: PASS.
-- `node --test test/aikido-evidence-export.test.js`: **9/9 tests passed**, zero failures and skips.
+- `node --test test/aikido-evidence-export.test.js`: **11/11 tests passed**, zero failures and skips.
 - `node scripts/aikido-evidence-export.js --help`: PASS.
 - `git diff --check`: PASS.
 
-Tests cover OAuth client-credentials headers, Bearer use, 401 token refresh, explicit repository identity, AutoFix pagination failure behavior, repository pagination, SAST/secret record classification, summary redaction, out-of-repository evidence-path enforcement, and CLI confirmation.
+Tests cover OAuth client-credentials headers, Bearer use, 401 token refresh, Public API request pacing, task-to-issue linkage endpoint mapping, exact repository identity and CLI confirmation, AutoFix pagination failure behavior, repository pagination, SAST/secret record classification, summary redaction, and out-of-repository evidence-path enforcement.
+
+The request shapes were checked against the current Aikido API reference: [all-status issue export](https://apidocs.aikido.dev/reference/exportissues), [AutoFix history](https://apidocs.aikido.dev/reference/listautofixhistory), [issues addressed by an AutoFix task](https://apidocs.aikido.dev/reference/listautofixtaskissues), and [Public API rate limits](https://apidocs.aikido.dev/reference/rate-limiting).
 
 ## Evidence boundary and follow-up
 

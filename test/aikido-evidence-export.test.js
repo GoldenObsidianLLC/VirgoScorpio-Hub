@@ -9,6 +9,7 @@ const test = require('node:test');
 const {
   AikidoClient,
   fetchAutoFixHistory,
+  fetchAutoFixTaskIssues,
   fetchPages,
   isRelevantIssue,
   parseArgs,
@@ -24,6 +25,7 @@ test('OAuth uses client credentials and protected bearer token for GET requests'
   const client = new AikidoClient({
     clientId: 'test-client',
     clientSecret: 'test-secret',
+    minimumRequestIntervalMs: 0,
     fetchImpl: async (url, options) => {
       calls.push({ url: String(url), options });
       if (String(url).includes('/oauth/token')) {
@@ -47,12 +49,14 @@ test('OAuth uses client credentials and protected bearer token for GET requests'
   assert.equal(calls[1].options.headers.authorization, 'Bearer opaque-access-token');
 });
 
-test('401 refreshes the OAuth token once and retries the read request', async () => {
+test('401 refreshes OAuth once and transient retries reuse the refreshed token', async () => {
   let tokenRequests = 0;
   let apiRequests = 0;
   const client = new AikidoClient({
     clientId: 'test-client',
     clientSecret: 'test-secret',
+    minimumRequestIntervalMs: 0,
+    sleep: async () => {},
     fetchImpl: async url => {
       if (String(url).includes('/oauth/token')) {
         tokenRequests += 1;
@@ -62,6 +66,7 @@ test('401 refreshes the OAuth token once and retries the read request', async ()
       }
       apiRequests += 1;
       if (apiRequests === 1) return new Response('{}', { status: 401 });
+      if (apiRequests === 2) return new Response('{}', { status: 503 });
       return new Response(JSON.stringify({ ok: true }), {
         status: 200, headers: { 'content-type': 'application/json' }
       });
@@ -71,7 +76,65 @@ test('401 refreshes the OAuth token once and retries the read request', async ()
   const result = await client.get('/issues/export');
   assert.deepEqual(result.data, { ok: true });
   assert.equal(tokenRequests, 2);
-  assert.equal(apiRequests, 2);
+  assert.equal(apiRequests, 3);
+});
+
+test('Public API requests are paced below Aikido default workspace rate limit', async () => {
+  let now = 1000;
+  const sleeps = [];
+  const client = new AikidoClient({
+    clientId: 'test-client',
+    clientSecret: 'test-secret',
+    now: () => now,
+    sleep: async milliseconds => {
+      sleeps.push(milliseconds);
+      now += milliseconds;
+    },
+    fetchImpl: async url => {
+      if (String(url).includes('/oauth/token')) {
+        return new Response(JSON.stringify({ access_token: 'paced-token', expires_in: 3600 }), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      return new Response(JSON.stringify([]), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+
+  await client.get('/repositories/code');
+  await client.get('/issues/export');
+  assert.deepEqual(sleeps, [3100]);
+  assert.equal(now, 4100);
+});
+
+test('AutoFix task issue links are collected from the task-specific read endpoint', async () => {
+  const calls = [];
+  const client = {
+    get: async endpoint => {
+      calls.push(endpoint);
+      return {
+        data: [{ id: 42, group_id: 9, type: 'sast', status: 'open' }],
+        headers: new Headers()
+      };
+    }
+  };
+
+  const result = await fetchAutoFixTaskIssues(client, ['1001', '1002']);
+  assert.deepEqual(calls, [
+    '/autofix/history/1001/issues',
+    '/autofix/history/1002/issues'
+  ]);
+  assert.deepEqual(result, {
+    byTaskId: {
+      1001: [{ id: 42, group_id: 9, type: 'sast', status: 'open' }],
+      1002: [{ id: 42, group_id: 9, type: 'sast', status: 'open' }]
+    },
+    recordCount: 2
+  });
+  await assert.rejects(() => fetchAutoFixTaskIssues({
+    get: async () => ({ data: { unexpected: true }, headers: new Headers() })
+  }, ['1003']), /not a record array/);
 });
 
 test('repository selection requires exact GitHub identity and explicit confirmation', () => {

@@ -14,6 +14,8 @@ function isRelevantIssue(issue) {
 const ACTIVITY_ACTIONS = ['autofix_pr_created', 'closed', 'ignored', 're_open', 'unsnoozed'];
 const MAX_PAGES = 1000;
 const RETRIES = 3;
+const DEFAULT_API_REQUEST_INTERVAL_MS = 3100;
+const MAX_RETRY_AFTER_MS = 300000;
 
 function rowsFrom(payload, label) {
   if (Array.isArray(payload)) return payload;
@@ -30,6 +32,11 @@ class AikidoClient {
     if (!clientId || !clientSecret) throw new Error('AIKIDO_CLIENT_ID and AIKIDO_CLIENT_SECRET are required.');
     this.fetchImpl = options.fetchImpl || globalThis.fetch;
     this.sleep = options.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
+    this.now = options.now || Date.now;
+    this.minimumRequestIntervalMs = Number.isFinite(options.minimumRequestIntervalMs)
+      ? Math.max(0, options.minimumRequestIntervalMs)
+      : DEFAULT_API_REQUEST_INTERVAL_MS;
+    this.lastApiRequestAt = null;
     if (typeof this.fetchImpl !== 'function') throw new Error('Fetch is unavailable.');
     this.clientId = clientId;
     this.clientSecret = clientSecret;
@@ -67,6 +74,15 @@ class AikidoClient {
     return this.token;
   }
 
+  async waitForApiSlot() {
+    if (this.lastApiRequestAt !== null && this.minimumRequestIntervalMs > 0) {
+      const elapsed = this.now() - this.lastApiRequestAt;
+      const remaining = this.minimumRequestIntervalMs - elapsed;
+      if (remaining > 0) await this.sleep(remaining);
+    }
+    this.lastApiRequestAt = this.now();
+  }
+
   async get(endpoint, params = {}) {
     if (typeof endpoint !== 'string' || endpoint[0] !== '/' || endpoint.startsWith('//')) {
       throw new Error('Invalid Aikido endpoint path.');
@@ -77,9 +93,12 @@ class AikidoClient {
     }
 
     let refreshed = false;
+    let forceTokenRefresh = false;
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
-      const token = await this.accessToken(refreshed);
+      const token = await this.accessToken(forceTokenRefresh);
+      forceTokenRefresh = false;
       let response;
+      await this.waitForApiSlot();
       try {
         response = await this.fetchImpl(url, {
           method: 'GET',
@@ -96,12 +115,21 @@ class AikidoClient {
         this.token = null;
         this.expiresAt = 0;
         refreshed = true;
+        forceTokenRefresh = true;
         continue;
       }
       if ([408, 429, 500, 502, 503, 504].includes(response.status) && attempt < RETRIES) {
-        const retryAfter = Number(response.headers.get('retry-after'));
-        const pause = Number.isFinite(retryAfter) && retryAfter > 0
-          ? Math.min(retryAfter, 30) * 1000
+        const retryAfterHeader = response.headers.get('retry-after');
+        const retryAfterSeconds = Number(retryAfterHeader);
+        const retryAfterDate = Date.parse(retryAfterHeader);
+        const retryAfterMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? retryAfterSeconds * 1000
+          : (Number.isFinite(retryAfterDate) ? Math.max(0, retryAfterDate - this.now()) : null);
+        if (retryAfterMs !== null && retryAfterMs > MAX_RETRY_AFTER_MS) {
+          throw new Error('Aikido requested a retry window longer than five minutes; stop and rerun the read-only export later.');
+        }
+        const pause = retryAfterMs !== null
+          ? retryAfterMs
           : Math.min(500 * (2 ** attempt), 8000);
         await this.sleep(pause);
         continue;
@@ -137,6 +165,21 @@ async function fetchAutoFixHistory(client) {
     throw new Error('AutoFix history omitted X-Has-Next-Page on a full page; refusing a possibly incomplete export.');
   }
   throw new Error('AutoFix history exceeded the pagination safety limit.');
+}
+
+async function fetchAutoFixTaskIssues(client, taskIds) {
+  const byTaskId = {};
+  let recordCount = 0;
+
+  for (const taskId of taskIds) {
+    const endpoint = '/autofix/history/' + encodeURIComponent(taskId) + '/issues';
+    const response = await client.get(endpoint);
+    const targetedIssues = rowsFrom(response.data, endpoint);
+    byTaskId[taskId] = targetedIssues;
+    recordCount += targetedIssues.length;
+  }
+
+  return { byTaskId, recordCount };
 }
 
 function repositoryId(item) {
@@ -259,20 +302,26 @@ async function collectEvidence({ client, repositories, repositoryId: id, repoRoo
   writeEvidenceJson(output, 'repositories.json', repositories, hashes);
   requests.push({ endpoint: 'GET /repositories/code', count: repositories.length });
 
+  // Aikido returns the complete filtered issue export when `page` is omitted.
+  // Do not send an arbitrary `per_page` without enabling paged export.
   const issueResponse = await client.get('/issues/export', {
     format: 'json',
     filter_status: 'all',
-    filter_code_repo_id: id,
-    per_page: 5000
+    filter_code_repo_id: id
   });
   const issues = rowsFrom(issueResponse.data, '/issues/export');
   writeEvidenceJson(output, 'issues-all-statuses.json', issues, hashes);
   requests.push({ endpoint: 'GET /issues/export', count: issues.length, filter_status: 'all' });
 
   const relevant = issues.filter(isRelevantIssue);
-  const issueIds = [...new Set(relevant.map(issue => String(issue.id ?? '')).filter(value => /^[1-9]\d*$/.test(value)))];
-  const groupIds = [...new Set(relevant.map(issue => String(issue.group_id ?? '')).filter(value => /^[1-9]\d*$/.test(value)))];
-  if (issueIds.length !== relevant.length) throw new Error('A SAST/secret-history record has an invalid issue ID; export stopped.');
+  const rawIssueIds = relevant.map(issue => String(issue.id ?? ''));
+  const rawGroupIds = relevant.map(issue => String(issue.group_id ?? ''));
+  if (rawIssueIds.some(value => !/^[1-9]\d*$/.test(value)) ||
+      rawGroupIds.some(value => !/^[1-9]\d*$/.test(value))) {
+    throw new Error('A SAST/secret-history record has a missing or invalid issue/group ID; export stopped.');
+  }
+  const issueIds = [...new Set(rawIssueIds)];
+  const groupIds = [...new Set(rawGroupIds)];
 
   for (const id of issueIds) {
     const detail = await client.get('/issues/' + encodeURIComponent(id));
@@ -288,14 +337,19 @@ async function collectEvidence({ client, repositories, repositoryId: id, repoRoo
   const accountTasks = await fetchAutoFixHistory(client);
   const tasks = accountTasks.filter(task => String(task.autofix_target?.code_repo_id ?? '') === String(id));
   writeEvidenceJson(output, 'autofix-history.json', tasks, hashes);
-  const taskIds = [...new Set(tasks.map(task => String(task.id ?? '')).filter(value => /^[1-9]\d*$/.test(value)))];
-  if (taskIds.length !== tasks.length) throw new Error('A repository AutoFix task has an invalid ID; export stopped.');
-  for (const taskId of taskIds) {
-    const detail = await client.get('/autofix/history/' + encodeURIComponent(taskId));
-    writeEvidenceJson(output, 'autofix-tasks/' + taskId + '.json', detail.data, hashes);
+  const rawTaskIds = tasks.map(task => String(task.id ?? ''));
+  if (rawTaskIds.some(value => !/^[1-9]\d*$/.test(value))) {
+    throw new Error('A repository AutoFix task has a missing or invalid ID; export stopped.');
+  }
+  const taskIds = [...new Set(rawTaskIds)];
+  const taskIssueEvidence = await fetchAutoFixTaskIssues(client, taskIds);
+  const taskIssuesById = taskIssueEvidence.byTaskId;
+  const taskIssueCount = taskIssueEvidence.recordCount;
+  for (const [taskId, targetedIssues] of Object.entries(taskIssuesById)) {
+    writeEvidenceJson(output, 'autofix-task-issues/' + taskId + '.json', targetedIssues, hashes);
   }
   requests.push({ endpoint: 'GET /autofix/history', count: tasks.length, accountWideRecordsRead: accountTasks.length });
-  requests.push({ endpoint: 'GET /autofix/history/{task_id}', count: taskIds.length });
+  requests.push({ endpoint: 'GET /autofix/history/{task_id}/issues', count: taskIds.length, targetedIssueRecords: taskIssueCount });
 
   const times = relevant.flatMap(issue => [timestampSeconds(issue.first_detected_at), timestampSeconds(issue.actionable_at)])
     .concat(tasks.map(task => timestampSeconds(task.triggered_at)))
@@ -318,17 +372,20 @@ async function collectEvidence({ client, repositories, repositoryId: id, repoRoo
       issueDetails: issueIds.length,
       issueGroups: groupIds.length,
       autoFixTasks: tasks.length,
+      autoFixTargetIssueRecords: taskIssueCount,
       activityEvents: Object.values(activity).reduce((total, entries) => total + entries.length, 0)
     },
     issues: relevant.map(safeIssueSummary),
     autoFixTasks: tasks.map(task => ({
       id: task.id,
+      type: task.type ?? null,
       status: task.status ?? null,
       code_repo_id: task.autofix_target?.code_repo_id ?? null,
       location: task.autofix_target?.location ?? null,
       triggered_at: task.triggered_at ?? null,
       finished_at: task.finished_at ?? null,
-      pull_request_url: task.pull_request?.url ?? null
+      pull_request_url: task.pull_request?.url ?? null,
+      targetIssues: (taskIssuesById[String(task.id)] || []).map(safeIssueSummary)
     })),
     activity: Object.fromEntries(Object.entries(activity).map(([action, entries]) => [
       action,
@@ -354,7 +411,7 @@ async function collectEvidence({ client, repositories, repositoryId: id, repoRoo
     files: hashes
   }, hashes);
 
-  return { output, issueCount: issues.length, relevantCount: relevant.length, taskCount: tasks.length };
+  return { output, issueCount: issues.length, relevantCount: relevant.length, taskCount: tasks.length, taskIssueCount };
 }
 
 function parseArgs(args) {
@@ -427,6 +484,7 @@ async function main(args = process.argv.slice(2), env = process.env) {
     'All-status issues: ' + result.issueCount,
     'SAST/secret-history issues: ' + result.relevantCount,
     'AutoFix tasks: ' + result.taskCount,
+    'AutoFix-linked issue records: ' + result.taskIssueCount,
     'Restricted output: ' + result.output,
     'Review summary-redacted.json before sharing; raw evidence remains restricted.'
   ].join('\n') + '\n');
@@ -444,6 +502,7 @@ module.exports = {
   AikidoClient,
   collectEvidence,
   fetchAutoFixHistory,
+  fetchAutoFixTaskIssues,
   fetchPages,
   helpText,
   isRelevantIssue,
