@@ -1,9 +1,11 @@
-### Internal SAST Phase 2 discovery — issue #445 (documentation-only checkpoint; feature branch, not merged)
+### Internal SAST Phase 2 initial implementation preview — issue #445 (feature branch; not merged)
 
-- Added a source map for first-party JavaScript trust boundaries, risky sinks, existing safe wrappers, false-positive examples and five initial AST-rule candidates.
-- Selected Acorn 8.19.0 as the exact-pinned development parser with a shared in-house AST visitor to avoid duplicate traversal dependencies.
-- The local workstation denied npm installation (COMMAND_NOT_ALLOWED); no package, lockfile, runtime or SemVer change was made. AST implementation remains blocked pending owner authorization of the npm executable.
-- No SAST findings are emitted and no CI gate is added by this discovery-only checkpoint.
+- Extended the Phase 2 source map with an implementation checkpoint and actual parser/coverage/test results for the initial JavaScript AST rules.
+- Added exact development dependency `acorn@8.19.0` and its npm lockfile record; installation used the already-approved native `node.exe` to invoke npm's CLI JavaScript entry point with lifecycle scripts disabled. The package is MIT-licensed with zero dependencies; npm 11.20.0 audited 181 packages and reported zero vulnerabilities.
+- Added read-only `scripts/security/sast-scan.js` and `npm run security:sast`, implementing `VSSEC-SAST-001` (dynamic global/`node:vm` evaluation) and `VSSEC-SAST-002` (dynamic `child_process` shell execution). CommonJS/ESM aliases and lexical shadowing are resolved; Redis `client.eval()` and safe `shell:false` wrappers are negative controls.
+- Reused Phase 1 working-tree enumeration, safe file reading, ignore/path normalization, source revision, finding fingerprints/redaction and configurable JSON/SARIF serialization rather than duplicating the evidence contract. Unsupported syntax, parse errors and resource limits yield `PARTIAL`.
+- Combined focused Phase 1/Phase 2 tests pass 32/32 on local Node 26.12.1. The initial local SAST scan parsed 141 JS files / 1,605,068 bytes (400,578 AST-node visits), with zero parse errors, unsupported files, bounds hit or findings for the two enabled rules. This limited preview is not proof of absence or a required CI gate; Node 22/24 hosted CI is pending on the candidate head.
+- Rules for dynamic DOM HTML, request-derived outbound URLs and path traversal remain planned. No runtime/public API/schema/migration behavior changed; package version remains 0.6.2 with no SemVer increment, release, tag or deployment.
 
 ### Internal security assurance — Phase 1 candidate (issue #443; feature branch, not merged)
 

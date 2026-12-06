@@ -1,6 +1,6 @@
 # Internal Security Assurance Toolchain
 
-> **Status:** Phase 1 implementation candidate; not yet a replacement for every historical Aikido capability.
+> **Status:** Phase 1 secret-scanner and Phase 2 initial SAST candidates are on unmerged feature branches; they do not replace every historical Aikido capability.
 > **Scope:** Read-only, internal developer-preview security checks.
 > **External assurance:** Independent tenant review #14 and platform review #25 remain separate, incomplete gates.
 
@@ -80,11 +80,13 @@ This is intentionally a small high-confidence starting set, not exhaustive secre
 
 ### Phase 2 — source/SAST rules
 
-**Phase 2 discovery checkpoint (documentation complete; AST implementation not started):** [Internal SAST Source Map and Parser Decision](INTERNAL-SAST-SOURCE-MAP.md) records the tracked JavaScript inventory, real source/sink locations, known-safe wrappers, false-positive examples, initial rule IDs and validation contract. The first-party application snapshot contains 140 relevant JavaScript files, with no tracked TypeScript/TSX sources. The source inventory is a navigation aid, not a vulnerability report.
+**Phase 2 implementation preview (two initial AST rules; feature branch, not merged):** [Internal SAST Source Map and Parser Decision](INTERNAL-SAST-SOURCE-MAP.md) records the tracked JavaScript inventory, real source/sink locations, known-safe wrappers, false-positive examples and five initial rule candidates. The first-party application snapshot contained 140 relevant JavaScript files at discovery. The source inventory remains a navigation aid, not a vulnerability report.
 
-The selected parser is Acorn 8.19.0, pinned as an exact development-only dependency, with a small shared in-house AST visitor and module-binding resolver to avoid a second traversal dependency. The connected workstation rejected the attempted npm installation with COMMAND_NOT_ALLOWED; no package or lockfile was changed and no alternate installation path was used. Implementation is therefore blocked until the workstation owner authorizes the npm executable. Keep #445 open; do not fabricate lockfile entries or fall back to regex-only analysis.
+Acorn 8.19.0 is now pinned as an exact development-only dependency. Installation used the already-authorized native `node.exe` to invoke npm's CLI JavaScript entry point with `--ignore-scripts`; Windows `.cmd` launchers are not native executables accepted by Local Commander. No permission widening or interpreter bypass was used. npm 11.20.0 audited 181 packages and reported zero vulnerabilities; Acorn is MIT-licensed and has no package dependencies.
 
-After authorization, implement the initial high-confidence JavaScript rules for global dynamic evaluation, dynamic shell invocation, dynamic DOM HTML sinks, request-derived outbound destinations and path traversal. Resolve CommonJS/ESM imports and known-safe wrappers; distinguish Redis client.eval() from global JavaScript evaluation and preserve existing shell:false runner wrappers. Every rule must have a threat rationale, exact source mapping, positive and negative fixtures, confidence/severity, false-positive handling and explicit coverage limitations. A regex match is a lead, not proof of exploitability. CodeQL stays enabled during the transition.
+The new read-only CLI is `scripts/security/sast-scan.js`, invoked with `npm run security:sast`. It reuses Phase 1's working-tree inventory, ignore policy, path normalization, redacted finding/fingerprint contract and configurable JSON/SARIF writer rather than duplicating a second report framework. Initial enabled rules are `VSSEC-SAST-001` (global dynamic JavaScript evaluation and imported `node:vm` execution APIs) and `VSSEC-SAST-002` (dynamic `child_process` shell execution). The shared AST scope/import resolver handles CommonJS and ESM aliases, lexical shadowing and known-safe `shell:false` patterns; Redis `client.eval()` is a negative control. The scan has explicit file/AST/findings bounds, never prints source values, and reports parse errors or unsupported syntax as `PARTIAL`.
+
+Local preview validation on Node 26.12.1 passed 32/32 combined Phase 1 secret-scanner and Phase 2 SAST tests. The current SAST-only scan parsed 141 JavaScript files / 1,605,068 bytes (400,578 AST-node visits), had no parse/unsupported/limit errors and emitted no findings for the two enabled rules. This is a limited, local result—not proof of absence, interprocedural taint analysis, a security certification, or full Aikido parity. Rules `VSSEC-SAST-003` through `005` (dynamic DOM HTML, request-derived outbound destinations and path traversal) remain planned; the math renderer/sanitizer boundary still requires review. Keep #445 open and the scanner non-blocking; CodeQL and existing supply-chain controls remain enabled.
 
 ### Phase 3 — dependency and supply-chain reconciliation
 

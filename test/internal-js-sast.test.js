@@ -1,0 +1,303 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const {
+  RULES,
+  analyzeSource,
+  scanRepository,
+  toSarif,
+  parseArguments
+} = require('../scripts/security/sast-scan');
+
+function git(root, args) {
+  const result = spawnSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 15_000,
+    maxBuffer: 4 * 1024 * 1024,
+    windowsHide: true,
+    shell: false
+  });
+  assert.equal(result.error, undefined, result.error && result.error.message);
+  assert.equal(result.status, 0, result.stderr);
+  return String(result.stdout || '').trim();
+}
+
+function createRepository(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'virgoscorpio-js-sast-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  git(root, ['init', '--quiet']);
+  git(root, ['config', 'user.name', 'Internal SAST Tests']);
+  git(root, ['config', 'user.email', 'internal-sast-tests@example.invalid']);
+  return root;
+}
+
+function commitFile(root, relativePath, content) {
+  const absolutePath = path.join(root, relativePath);
+  fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+  fs.writeFileSync(absolutePath, content, 'utf8');
+  git(root, ['add', '--', relativePath]);
+  git(root, ['commit', '--quiet', '-m', 'add synthetic SAST fixture']);
+}
+
+test('dynamic global eval and Function constructors are detected while member eval methods are not', () => {
+  const source = [
+    'function parse(input) { eval(input); }',
+    'new Function(source);',
+    'client.eval(script);',
+    'redisClient.eval(luaSource);'
+  ].join('\n');
+  const result = analyzeSource(source, 'src/evaluation.js');
+
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-001',
+    'VSSEC-SAST-001'
+  ]);
+  assert.deepEqual(result.findings.map(item => item.line), [1, 2]);
+});
+
+test('shadowed eval and Function identifiers are not treated as global evaluators', () => {
+  const source = [
+    'function safe(eval, Function, input) {',
+    '  eval(input);',
+    '  new Function(input);',
+    '}',
+    'const eval = value => value;',
+    'const Function = value => value;',
+    'eval(input);',
+    'Function(input);'
+  ].join('\n');
+
+  const result = analyzeSource(source, 'src/shadowed.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings, []);
+});
+
+test('CommonJS namespace and destructured node:vm aliases are resolved', () => {
+  const source = [
+    "const vm = require('node:vm');",
+    "const { runInNewContext: execute } = require('node:vm');",
+    'vm.runInThisContext(source);',
+    'execute(untrustedSource);',
+    'new vm.Script(dynamicSource);'
+  ].join('\n');
+
+  const result = analyzeSource(source, 'src/vm-runner.js');
+  assert.equal(result.complete, true);
+  assert.equal(result.findings.length, 3);
+  assert.ok(result.findings.every(item => item.ruleId === 'VSSEC-SAST-001'));
+});
+
+test('ES module imports and aliases of node:vm APIs are resolved', () => {
+  const source = [
+    "import * as vm from 'node:vm';",
+    "import { runInNewContext as evaluate } from 'node:vm';",
+    'vm.runInContext(source, context);',
+    'evaluate(dynamicCode);'
+  ].join('\n');
+
+  const result = analyzeSource(source, 'src/vm-runner.mjs');
+  assert.equal(result.complete, true);
+  assert.equal(result.sourceType, 'module');
+  assert.equal(result.findings.length, 2);
+});
+
+test('CommonJS child_process aliases detect dynamic exec and shell-enabled spawn', () => {
+  const source = [
+    "const childProcess = require('node:child_process');",
+    "const { exec: run } = require('child_process');",
+    'run(command);',
+    "childProcess.spawn('tool', [userArgument], { shell: true });",
+    "childProcess.spawn('git', ['status'], { shell: false });",
+    "childProcess.exec('git status');"
+  ].join('\n');
+
+  const result = analyzeSource(source, 'scripts/runner.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-002',
+    'VSSEC-SAST-002'
+  ]);
+  assert.deepEqual(result.findings.map(item => item.line), [3, 4]);
+});
+
+test('shell execution requires an explicit shell option and dynamic input for spawn or execFile', () => {
+  const source = [
+    "const cp = require('child_process');",
+    "cp.spawn('tool', [input]);",
+    "cp.execFile('tool', ['--safe'], { shell: true });",
+    "cp.execFile('tool', [input], { shell: true });",
+    "cp.spawn('tool', [input], { shell: false });",
+    "cp.exec('tool --safe');",
+    'cp.exec(buildCommand());'
+  ].join('\n');
+
+  const result = analyzeSource(source, 'scripts/process.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.line), [4, 7]);
+});
+
+test('same-named functions on unrelated modules are not mistaken for child_process APIs', () => {
+  const source = [
+    "const metrics = require('./metrics');",
+    'metrics.exec(command);',
+    'logger.spawn(command);',
+    'redis.eval(script);'
+  ].join('\n');
+
+  const result = analyzeSource(source, 'src/unrelated.js');
+  assert.deepEqual(result.findings, []);
+});
+
+test('var-bound require aliases resolve in the function scope', () => {
+  const source = [
+    'function run(input) {',
+    "  if (input) { var cp = require('child_process'); }",
+    '  cp.exec(command);',
+    '}'
+  ].join('\n');
+
+  const result = analyzeSource(source, 'src/var-scope.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.ruleId), ['VSSEC-SAST-002']);
+});
+
+test('unsupported TypeScript and JSX syntax makes coverage incomplete', () => {
+  const typeScript = analyzeSource('const item: string = input;', 'src/model.ts');
+  const jsx = analyzeSource('const view = <Component />;', 'src/view.jsx');
+
+  assert.equal(typeScript.complete, false);
+  assert.equal(typeScript.unsupported, true);
+  assert.equal(typeScript.errorCode, 'UNSUPPORTED_LANGUAGE_SYNTAX');
+  assert.equal(jsx.complete, false);
+  assert.equal(jsx.unsupported, true);
+});
+
+test('invalid JavaScript and AST node limits are reported as incomplete coverage', () => {
+  const invalid = analyzeSource('function {', 'src/invalid.js');
+  const bounded = analyzeSource('eval(input);', 'src/bounded.js', { maxNodesPerFile: 1 });
+
+  assert.equal(invalid.complete, false);
+  assert.equal(invalid.errorCode, 'JAVASCRIPT_PARSE_ERROR');
+  assert.equal(bounded.complete, false);
+  assert.equal(bounded.errorCode, 'AST_NODE_LIMIT_REACHED');
+});
+
+test('source scanner emits deterministic normalized findings and redacted SARIF', t => {
+  const root = createRepository(t);
+  const source = [
+    "const { exec } = require('node:child_process');",
+    'exec(commandFromRequest);',
+    'client.eval(scriptFromRequest);',
+    'module.exports = true;'
+  ].join('\n');
+  commitFile(root, 'src/runner.js', source);
+
+  const first = scanRepository(root);
+  const second = scanRepository(root);
+  const serialized = JSON.stringify(first);
+  const sarif = toSarif(first, {
+    rules: RULES,
+    scannerName: 'virgoscorpio-internal-js-sast',
+    scannerVersion: '0.1.0',
+    automationId: 'virgoscorpio.internal-js-sast/v1'
+  });
+
+  assert.equal(first.status, 'FINDINGS');
+  assert.equal(first.coverage.complete, true);
+  assert.deepEqual(first.findings.map(item => item.ruleId), ['VSSEC-SAST-002']);
+  assert.equal(JSON.stringify(second), serialized);
+  assert.equal(serialized.includes('commandFromRequest'), false);
+  assert.equal(serialized.includes('scriptFromRequest'), false);
+  assert.equal(sarif.runs[0].tool.driver.rules.length, RULES.length);
+  assert.equal(sarif.runs[0].tool.driver.name, 'virgoscorpio-internal-js-sast');
+  assert.equal(sarif.runs[0].results[0].ruleId, 'VSSEC-SAST-002');
+  assert.equal(sarif.runs[0].results[0].ruleIndex, 1);
+});
+
+test('parse errors in repository source make the scan PARTIAL, not CLEAN', t => {
+  const root = createRepository(t);
+  commitFile(root, 'src/invalid.js', 'function {\n');
+  const report = scanRepository(root);
+
+  assert.equal(report.status, 'PARTIAL');
+  assert.equal(report.coverage.complete, false);
+  assert.equal(report.coverage.parser.parseErrors, 1);
+  assert.equal(report.coverage.workingTree.errorCode, 'SAST_PARSER_COVERAGE_INCOMPLETE');
+});
+
+test('unsupported TypeScript files are counted and make repository coverage PARTIAL', t => {
+  const root = createRepository(t);
+  commitFile(root, 'src/model.ts', 'export interface Model { id: string }\n');
+  const report = scanRepository(root);
+
+  assert.equal(report.status, 'PARTIAL');
+  assert.equal(report.coverage.parser.unsupportedFiles, 1);
+});
+
+test('scanner CLI validation rejects invalid formats and resource bounds', () => {
+  assert.throws(() => parseArguments(['--format=xml']), /Format must be json or sarif/);
+  assert.throws(() => parseArguments(['--max-file-bytes=0']), /positive integer/);
+  assert.throws(() => parseArguments(['--max-nodes-per-file=NaN']), /positive integer/);
+});
+
+test('later lexical and function declarations shadow global eval throughout their scope', () => {
+  const lexical = analyzeSource(
+    'function execute(input) { eval(input); var eval = value => value; }',
+    'src/later-var-shadow.js'
+  );
+  const functionDeclaration = analyzeSource(
+    'execute(input); function execute(value) { return value; }',
+    'src/later-function.js'
+  );
+  const moduleImport = analyzeSource(
+    "evaluate(source); import { runInNewContext as evaluate } from 'node:vm';",
+    'src/later-import.mjs'
+  );
+
+  assert.deepEqual(lexical.findings, []);
+  assert.deepEqual(functionDeclaration.findings, []);
+  assert.equal(moduleImport.findings.length, 1);
+  assert.equal(moduleImport.findings[0].ruleId, 'VSSEC-SAST-001');
+});
+
+test('global object evaluators are detected while shadowed globalThis is not', () => {
+  const detected = analyzeSource(
+    'globalThis.eval(input); new globalThis.Function(source);',
+    'src/global-object.js'
+  );
+  const shadowed = analyzeSource(
+    'function run(globalThis, input) { globalThis.eval(input); }',
+    'src/shadowed-global.js'
+  );
+
+  assert.deepEqual(detected.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-001',
+    'VSSEC-SAST-001'
+  ]);
+  assert.deepEqual(shadowed.findings, []);
+});
+
+test('ES module child_process imports are resolved, but a locally shadowed require is not', () => {
+  const imported = analyzeSource([
+    'run(command);',
+    "import { exec as run } from 'node:child_process';"
+  ].join('\n'), 'src/late-child-import.mjs');
+  const shadowed = analyzeSource([
+    'function run(command) {',
+    '  cp.exec(command);',
+    "  const require = name => ({});",
+    "  const cp = require('node:child_process');",
+    '}'
+  ].join('\\n'), 'src/shadowed-require.js');
+
+  assert.deepEqual(imported.findings.map(item => item.ruleId), ['VSSEC-SAST-002']);
+  assert.deepEqual(shadowed.findings, []);
+});
