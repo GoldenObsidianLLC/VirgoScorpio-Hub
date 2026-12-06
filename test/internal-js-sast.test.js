@@ -531,6 +531,30 @@ test('outbound URL rule excludes trusted configuration, absolute URLs, shadowed 
   assert.deepEqual(spreadHost.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
 });
 
+test('Node HTTP URL overloads inspect destination overrides in their second options argument', () => {
+  const source = [
+    "const https = require('node:https');",
+    'function handler(req) {',
+    "  https.request('https://fixed.example.test/path', { hostname: req.query.host });",
+    '  const overrides = { host: req.headers.host, port: req.query.port };',
+    "  https.get(new URL('https://fixed.example.test/path'), overrides);",
+    '  https.request({ socketPath: req.query.socketPath });',
+    '  const callback = () => req.query.endpoint;',
+    "  https.request('https://fixed.example.test/path', callback);",
+    "  https.request('https://fixed.example.test/path', { headers: req.headers, path: req.query.path });",
+    '}'
+  ].join('\n');
+  const result = analyzeSource(source, 'apps/api/src/http-overrides.js');
+
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-004',
+    'VSSEC-SAST-004',
+    'VSSEC-SAST-004'
+  ]);
+  assert.deepEqual(result.findings.map(item => item.line), [3, 5, 6]);
+});
+
 test('request-derived filesystem paths are detected through fs aliases and path builders', () => {
   const namespaceImport = analyzeSource([
     "const fs = require('node:fs');",

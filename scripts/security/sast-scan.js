@@ -14,8 +14,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.0';
-const RULES_VERSION = '2026-12-06.6';
+const SCANNER_VERSION = '0.6.1';
+const RULES_VERSION = '2026-12-06.7';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
@@ -89,7 +89,7 @@ const RULES = Object.freeze([
     owner: 'security-toolchain-maintainers',
     threat: 'Caller-controlled URL or host data may cause a server-side request to unintended internal or external destinations.',
     sources: ['req/request function parameters through body, query, params, headers, url, originalUrl, href, host, hostname, origin or protocol fields.', 'Unique local const aliases of recognized request-derived values.'],
-    sinks: ['Unshadowed server-side global fetch.', 'Imported node:http/node:https request and get APIs, including recognized destination fields in options objects.'],
+    sinks: ['Unshadowed server-side global fetch.', 'Imported node:http/node:https request and get APIs, including hostname, host, protocol, port and socketPath destination options.'],
     safeWrappers: ['Static absolute URLs.', 'Configured endpoint values not derived from recognized request parameters.', 'The existing cloudEndpointAllowed policy, fixed provider origins and OIDC redirect:error behavior remain separate application controls, not blanket scanner suppressions.', 'Lexically shadowed fetch identifiers and browser asset files.'],
     severity: 'high',
     severityRationale: 'High impact because a request-controlled destination can expose server-side network reachability; medium confidence because only a bounded set of parameter names, request fields, aliases and sinks is modeled.',
@@ -117,7 +117,7 @@ const RULES = Object.freeze([
 ]);
 
 const RULE_BY_ID = new Map(RULES.map(rule => [rule.id, rule]));
-const OUTBOUND_HTTP_DESTINATION_PROPERTIES = new Set(['hostname', 'host', 'protocol', 'port']);
+const OUTBOUND_HTTP_DESTINATION_PROPERTIES = new Set(['hostname', 'host', 'protocol', 'port', 'socketPath']);
 const VM_MODULES = new Set(['node:vm', 'vm']);
 const CHILD_PROCESS_MODULES = new Set(['node:child_process', 'child_process']);
 const OUTBOUND_HTTP_MODULES = new Set(['node:http', 'http', 'node:https', 'https']);
@@ -881,6 +881,25 @@ function containsRequestDerivedHttpOptions(expression, scope, depth = 0) {
   return false;
 }
 
+function isHttpOptionsExpression(expression, scope, depth = 0) {
+  if (!expression || depth > 8) return false;
+  const node = unwrapChain(expression);
+  if (node.type === 'ObjectExpression') return true;
+
+  if (node.type === 'Identifier') {
+    const declaration = getUniqueVariableDeclaration(scope, node.name);
+    return Boolean(declaration &&
+      declaration.kind === 'const' &&
+      declaration.init &&
+      isHttpOptionsExpression(declaration.init, scope, depth + 1));
+  }
+
+  // A request-derived object such as req.body.options may be passed directly.
+  // Do not treat arbitrary call expressions or callback functions as options:
+  // their internal request references are not proof of destination flow.
+  return node.type === 'MemberExpression' && isRequestDerivedMember(node, scope);
+}
+
 function detectOutboundFinding(node, scope, context = {}) {
   if (node.type !== 'CallExpression' ||
     !isServerSideSourcePath(context.repoPath) ||
@@ -894,13 +913,28 @@ function detectOutboundFinding(node, scope, context = {}) {
     OUTBOUND_HTTP_APIS.has(httpApi.name));
 
   if (!(globalFetch || outboundHttp)) return null;
+  const firstArgument = node.arguments[0];
   // fetch() accepts RequestInfo, not Node's { hostname, path } options object.
-  if (globalFetch && node.arguments[0].type === 'ObjectExpression') return null;
-  const requestDerivedDestination = outboundHttp && node.arguments[0].type === 'ObjectExpression'
-    ? containsRequestDerivedHttpOptions(node.arguments[0], scope)
-    : outboundHttp && node.arguments[0].type === 'Identifier'
-      ? containsRequestDerivedHttpOptions(node.arguments[0], scope)
-      : containsRequestDerivedValue(node.arguments[0], scope);
+  if (globalFetch && firstArgument.type === 'ObjectExpression') return null;
+
+  let requestDerivedDestination = false;
+  if (globalFetch) {
+    requestDerivedDestination = containsRequestDerivedValue(firstArgument, scope);
+  } else if (isHttpOptionsExpression(firstArgument, scope)) {
+    // http.request(options[, callback]) and http.get(options[, callback]).
+    requestDerivedDestination = containsRequestDerivedHttpOptions(firstArgument, scope);
+  } else {
+    // Node also supports request(url[, options][, callback]); the second
+    // argument overrides destination properties parsed from the first URL.
+    requestDerivedDestination = containsRequestDerivedValue(firstArgument, scope);
+    const optionsArgument = node.arguments[1];
+    if (!requestDerivedDestination &&
+      isHttpOptionsExpression(optionsArgument, scope) &&
+      containsRequestDerivedHttpOptions(optionsArgument, scope)) {
+      requestDerivedDestination = true;
+    }
+  }
+
   if (!requestDerivedDestination) return null;
 
   return {
