@@ -127,14 +127,17 @@ function indexLockfile(lockfile, manifest) {
       issues.push({ code: 'LOCK_PACKAGE_NAME_UNRESOLVED', severity: 'warning', installPath });
       continue;
     }
-    const directType = directTypes.get(name) || null;
+    const installName = packageNameFromInstallPath(installPath);
+    const directType = installName && installPath === 'node_modules/' + installName
+      ? directTypes.get(installName) || null
+      : null;
     packages.set(installPath, {
       name,
       version: entry.version,
       identity: identityOf(name, entry.version),
       installPath,
-      direct: Boolean(directType && installPath.startsWith('node_modules/')),
-      directType: directType && installPath.startsWith('node_modules/') ? directType : null,
+      direct: Boolean(directType),
+      directType,
       development: entry.dev === true || entry.devOptional === true,
       devOptional: entry.devOptional === true,
       optional: entry.optional === true,
@@ -148,7 +151,10 @@ function indexLockfile(lockfile, manifest) {
   for (const [linkPath, targetPath] of links) {
     const target = packages.get(targetPath);
     if (target) {
-      const directType = directTypes.get(target.name) || null;
+      const installName = packageNameFromInstallPath(linkPath);
+      const directType = installName && linkPath === 'node_modules/' + installName
+        ? directTypes.get(installName) || null
+        : null;
       packages.set(linkPath, {
         ...target,
         installPath: linkPath,

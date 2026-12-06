@@ -52,6 +52,11 @@ function makeLockfile() {
         license: 'MIT',
         integrity: 'sha512-body-parser'
       },
+      'node_modules/express/node_modules/express': {
+        version: '4.17.0',
+        license: 'MIT',
+        integrity: 'sha512-nested-express'
+      },
       'node_modules/acorn': {
         version: '8.19.0',
         dev: true,
@@ -99,6 +104,7 @@ function component(name, version, license) {
 function makeSbom({ omit = [], omitLicense = [] } = {}) {
   const packages = [
     ['express', '4.18.2', 'MIT'],
+    ['express', '4.17.0', 'MIT'],
     ['body-parser', '1.20.3', 'MIT'],
     ['sharp', '0.35.5', 'Apache-2.0'],
     ['enginex-ai-native', '7.0.0', 'MIT']
@@ -211,6 +217,8 @@ test('lockfile index derives missing package names and classifies direct, transi
   assert.equal(indexed.packages.get('node_modules/express').direct, true);
   assert.equal(indexed.packages.get('node_modules/express').directType, 'production');
   assert.equal(indexed.packages.get('node_modules/express/node_modules/body-parser').direct, false);
+  assert.equal(indexed.packages.get('node_modules/express/node_modules/express').direct, false);
+  assert.equal(indexed.packages.get('node_modules/express/node_modules/express').directType, null);
   assert.equal(indexed.packages.get('node_modules/acorn').development, true);
   assert.equal(indexed.packages.get('node_modules/sharp').optional, true);
   assert.equal(indexed.packages.get('node_modules/dev-optional-helper').development, true);
@@ -223,7 +231,7 @@ test('lockfile index derives missing package names and classifies direct, transi
 
 test('CycloneDX index rejects root identity drift and records component license evidence', () => {
   const indexed = indexSbom(makeSbom(), manifest);
-  assert.equal(indexed.components.size, 4);
+  assert.equal(indexed.components.size, 5);
   assert.deepEqual(indexed.components.get('express@4.18.2').licenses, ['MIT']);
   assert.throws(() => indexSbom({
     ...makeSbom(),
@@ -299,7 +307,7 @@ test('reconciliation distinguishes a complete advisory report from outstanding v
   assert.equal(report.status, 'FINDINGS');
   assert.equal(report.coverage.complete, true);
   assert.equal(report.package.version, '0.6.2');
-  assert.equal(report.sbom.matchedProductionPackageIdentities, 4);
+  assert.equal(report.sbom.matchedProductionPackageIdentities, 5);
   assert.equal(report.sbom.missingPackages.length, 0);
   assert.equal(report.sbom.unidentifiedLicenses.length, 0);
   assert.equal(report.audits.all.total, 3);
