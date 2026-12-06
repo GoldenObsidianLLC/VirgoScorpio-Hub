@@ -48,7 +48,8 @@
     "test:graph:rebuild": "node scripts/test-graph-rebuild.js",
     "test:migrations:fresh": "node scripts/test-fresh-migrations.js",
     "security:tenant-inventory": "node scripts/generate-tenant-isolation-route-inventory.js",
-    "security:secrets": "node scripts/security/secret-scan.js"
+    "security:secrets": "node scripts/security/secret-scan.js",
+    "security:sast": "node scripts/security/sast-scan.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",
@@ -69,7 +70,8 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.1"
+    "@playwright/test": "1.64.1",
+    "acorn": "8.19.0"
   },
   "optionalDependencies": {
     "@azure/storage-blob": "12.34.0",

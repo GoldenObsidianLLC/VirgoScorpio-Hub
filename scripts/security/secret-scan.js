@@ -277,7 +277,10 @@ function getHeadRevision(root) {
   return result.ok ? String(result.stdout).trim() : null;
 }
 
-function scanWorkingTree(root, findings, maxFileBytes) {
+function scanWorkingTree(root, findings, maxFileBytes, configuration = {}) {
+  const scanFile = typeof configuration.scanFile === 'function' ? configuration.scanFile : scanContent;
+  const shouldScanPath = typeof configuration.shouldScanPath === 'function'
+    ? configuration.shouldScanPath : () => true;
   const inventory = gitResult(root, ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
     encoding: 'buffer',
     maxBuffer: 16 * 1024 * 1024
@@ -306,7 +309,7 @@ function scanWorkingTree(root, findings, maxFileBytes) {
       complete = false;
       continue;
     }
-    if (isIgnoredPath(repoPath)) {
+    if (isIgnoredPath(repoPath) || !shouldScanPath(repoPath)) {
       skipped.ignored += 1;
       continue;
     }
@@ -379,7 +382,7 @@ function scanWorkingTree(root, findings, maxFileBytes) {
 
     filesScanned += 1;
     bytesScanned += bytes.length;
-    scanContent(bytes.toString('utf8'), repoPath, { kind: 'working_tree', revision: null }, findings);
+    scanFile(bytes.toString('utf8'), repoPath, { kind: 'working_tree', revision: null }, findings);
   }
 
   // Binary, symlink and non-regular entries are intentionally not read. Report partial
@@ -609,10 +612,15 @@ function scanRepository(root = process.cwd(), configuration = {}) {
   };
 }
 
-function toSarif(report) {
+function toSarif(report, configuration = {}) {
+  const rules = Array.isArray(configuration.rules) ? configuration.rules : RULES;
+  const scannerName = configuration.scannerName || SCANNER_NAME;
+  const scannerVersion = configuration.scannerVersion || SCANNER_VERSION;
+  const automationId = configuration.automationId || 'virgoscorpio.internal-secret-scan/v1';
+  const ruleIndexes = new Map(rules.map((rule, index) => [rule.id, index]));
   const results = report.findings.map(finding => ({
     ruleId: finding.ruleId,
-    ruleIndex: RULES.findIndex(rule => rule.id === finding.ruleId),
+    ruleIndex: ruleIndexes.has(finding.ruleId) ? ruleIndexes.get(finding.ruleId) : -1,
     level: finding.severity === 'high' ? 'error' : 'warning',
     message: { text: finding.message },
     locations: [{
@@ -634,9 +642,9 @@ function toSarif(report) {
     runs: [{
       tool: {
         driver: {
-          name: SCANNER_NAME,
-          semanticVersion: SCANNER_VERSION,
-          rules: RULES.map(rule => ({
+          name: scannerName,
+          semanticVersion: scannerVersion,
+          rules: rules.map(rule => ({
             id: rule.id,
             name: rule.name,
             shortDescription: { text: rule.description },
@@ -644,7 +652,7 @@ function toSarif(report) {
           }))
         }
       },
-      automationDetails: { id: 'virgoscorpio.internal-secret-scan/v1' },
+      automationDetails: { id: automationId },
       properties: {
         schemaVersion: report.schemaVersion,
         sourceRevision: report.sourceRevision,
@@ -751,6 +759,12 @@ module.exports = {
   RULES,
   detectLine,
   fingerprintFor,
+  normalizeRepoPath,
+  safePathForOutput,
+  isIgnoredPath,
+  isTestFixturePath,
+  getHeadRevision,
+  finalizeFindings,
   scanRepository,
   scanWorkingTree,
   scanGitHistory,
