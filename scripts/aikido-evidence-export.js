@@ -211,7 +211,7 @@ function verifyRepository(items, id, confirmation = REPOSITORY) {
   const canonicalFullName = String(selected.full_name || '').toLowerCase() === REPOSITORY.toLowerCase();
   const remotes = [selected.remote_url, selected.clone_url, selected.git_url, selected.repository_url, selected.ssh_url]
     .filter(value => typeof value === 'string' && value.trim());
-  const remoteMatches = remotes.some(isCanonicalRepositoryRemote);
+  const remoteMatches = remotes.length > 0 && remotes.every(isCanonicalRepositoryRemote);
   if (remotes.length > 0 && !remoteMatches) {
     throw new Error('The selected Aikido repository remote does not exactly match the requested GitHub owner/repository.');
   }
