@@ -737,6 +737,213 @@ function summarizeLockfile(lockIndex) {
   };
 }
 
+function normalizeInstallPath(installPath) {
+  return String(installPath || '').replace(/\\/g, '/');
+}
+
+function compareInstalledTree({ lockfile, installedLockfile, manifest }) {
+  if (!isObject(lockfile) || lockfile.lockfileVersion !== 3 || !isObject(lockfile.packages)) {
+    throw new TypeError('Committed package-lock must be npm lockfile version 3.');
+  }
+  if (!isObject(installedLockfile) || installedLockfile.lockfileVersion !== 3 ||
+      !isObject(installedLockfile.packages)) {
+    throw new TypeError('Installed hidden package-lock must be npm lockfile version 3.');
+  }
+
+  const lockIndex = indexLockfile(lockfile, manifest);
+  const expected = new Map();
+  const installed = new Map();
+  const issues = [];
+  const optionalOmissions = [];
+  const missingRequired = [];
+  const extraInstallPaths = [];
+  const mismatches = [];
+  const incoming = new Map();
+
+  const normalizePackages = (source, label, destination) => {
+    for (const [rawPath, entry] of Object.entries(source.packages)) {
+      const installPath = normalizeInstallPath(rawPath);
+      if (!installPath.startsWith('node_modules/')) continue;
+      if (!isObject(entry)) {
+        issues.push({ code: 'INSTALLED_TREE_PACKAGE_RECORD_INVALID', severity: 'warning', label, installPath });
+        continue;
+      }
+      if (destination.has(installPath)) {
+        issues.push({ code: 'INSTALLED_TREE_PACKAGE_PATH_DUPLICATE', severity: 'warning', label, installPath });
+        continue;
+      }
+      destination.set(installPath, entry);
+    }
+  };
+
+  normalizePackages(lockfile, 'committed', expected);
+  normalizePackages(installedLockfile, 'installed', installed);
+
+  if (isObject(installedLockfile.packages['']) &&
+      (installedLockfile.packages[''].name !== manifest.name ||
+       installedLockfile.packages[''].version !== manifest.version)) {
+    issues.push({
+      code: 'INSTALLED_TREE_ROOT_IDENTITY_MISMATCH',
+      severity: 'warning',
+      expected: identityOf(manifest.name, manifest.version),
+      actual: identityOf(installedLockfile.packages[''].name, installedLockfile.packages[''].version)
+    });
+  }
+
+  // Build path-specific incoming declarations using the existing lockfile
+  // resolver. This preserves duplicate install paths instead of collapsing
+  // them to name@version identity pairs.
+  const parents = [{
+    installPath: '',
+    optional: false,
+    dependencies: isObject(lockIndex.root.dependencies) ? lockIndex.root.dependencies : {},
+    optionalDependencies: isObject(lockIndex.root.optionalDependencies) ? lockIndex.root.optionalDependencies : {},
+    peerDependencies: isObject(lockIndex.root.peerDependencies) ? lockIndex.root.peerDependencies : {},
+    peerDependenciesMeta: isObject(lockIndex.root.peerDependenciesMeta) ? lockIndex.root.peerDependenciesMeta : {}
+  }];
+  for (const record of lockIndex.packages.values()) {
+    if (record.installPath !== record.realInstallPath) continue;
+    parents.push({
+      installPath: record.installPath,
+      optional: record.optional === true,
+      dependencies: record.dependencies,
+      optionalDependencies: record.optionalDependencies,
+      peerDependencies: record.peerDependencies,
+      peerDependenciesMeta: record.peerDependenciesMeta
+    });
+  }
+
+  for (const parent of parents) {
+    const declarations = collectDeclaredDependencies(parent);
+    for (const dependency of declarations) {
+      const targetPath = resolveInstalledDependencyPath(
+        lockIndex.packages, parent.installPath, dependency.name
+      );
+      if (!targetPath || !expected.has(targetPath)) continue;
+      if (!incoming.has(targetPath)) incoming.set(targetPath, []);
+      incoming.get(targetPath).push({
+        fromInstallPath: parent.installPath,
+        dependencyName: dependency.name,
+        dependencyOptional: dependency.optional === true
+      });
+    }
+  }
+
+  // Resolve omissions from shallow to deep. An absent optional parent allows
+  // its descendants to be absent; a present optional parent does not make a
+  // required child optional. All incoming declarations must permit omission.
+  const orderedExpected = [...expected.keys()].sort((a, b) =>
+    a.split('/node_modules/').length - b.split('/node_modules/').length ||
+    a.length - b.length ||
+    compareText(a, b)
+  );
+  const missingState = new Map();
+  for (const installPath of orderedExpected) {
+    if (installed.has(installPath)) continue;
+    const declarations = incoming.get(installPath) || [];
+    const optionalOnly = declarations.length > 0 && declarations.every(declaration => {
+      if (declaration.dependencyOptional) return true;
+      return declaration.fromInstallPath !== '' &&
+        missingState.get(declaration.fromInstallPath) === 'OPTIONAL';
+    });
+    const expectedEntry = expected.get(installPath);
+    const packageName = typeof expectedEntry.name === 'string' && expectedEntry.name.trim()
+      ? expectedEntry.name.trim() : packageNameFromInstallPath(installPath);
+    const identity = identityOf(packageName, expectedEntry.version);
+    const record = { installPath, identity, name: packageName, version: expectedEntry.version };
+
+    if (optionalOnly) {
+      optionalOmissions.push({ ...record, reason: 'optional dependency or absent optional parent' });
+      missingState.set(installPath, 'OPTIONAL');
+      continue;
+    }
+    missingRequired.push(record);
+    missingState.set(installPath, 'REQUIRED');
+    issues.push({
+      code: 'INSTALLED_TREE_REQUIRED_PACKAGE_MISSING',
+      severity: 'warning',
+      installPath,
+      packageName,
+      version: expectedEntry.version || null
+    });
+  }
+
+  for (const installPath of installed.keys()) {
+    if (!expected.has(installPath)) {
+      extraInstallPaths.push(installPath);
+      issues.push({
+        code: 'INSTALLED_TREE_EXTRA_PACKAGE',
+        severity: 'warning',
+        installPath
+      });
+    }
+  }
+
+  for (const installPath of expected.keys()) {
+    if (!installed.has(installPath)) continue;
+    const expectedEntry = expected.get(installPath);
+    const installedEntry = installed.get(installPath);
+    const expectedIsLink = expectedEntry.link === true;
+    const installedIsLink = installedEntry.link === true;
+    const differences = [];
+
+    if (expectedIsLink !== installedIsLink) differences.push('link');
+    if (expectedIsLink && normalizeInstallPath(expectedEntry.resolved) !==
+        normalizeInstallPath(installedEntry.resolved)) differences.push('linkTarget');
+    if (!expectedIsLink && expectedEntry.version !== installedEntry.version) differences.push('version');
+
+    for (const field of ['resolved', 'integrity']) {
+      if (typeof expectedEntry[field] === 'string' && expectedEntry[field] &&
+          expectedEntry[field] !== installedEntry[field]) {
+        differences.push(field);
+      }
+    }
+
+    if (differences.length) {
+      const expectedName = typeof expectedEntry.name === 'string' && expectedEntry.name.trim()
+        ? expectedEntry.name.trim() : packageNameFromInstallPath(installPath);
+      const item = {
+        installPath,
+        expected: identityOf(expectedName, expectedEntry.version) ||
+          (expectedIsLink ? expectedEntry.resolved : null),
+        actual: identityOf(
+          typeof installedEntry.name === 'string' && installedEntry.name.trim()
+            ? installedEntry.name.trim() : packageNameFromInstallPath(installPath),
+          installedEntry.version
+        ) || (installedIsLink ? installedEntry.resolved : null),
+        differences: sortedUnique(differences)
+      };
+      mismatches.push(item);
+      issues.push({
+        code: 'INSTALLED_TREE_PACKAGE_MISMATCH',
+        severity: 'warning',
+        ...item
+      });
+    }
+  }
+
+  issues.sort((a, b) =>
+    compareText(a.code, b.code) || compareText(a.installPath, b.installPath)
+  );
+  optionalOmissions.sort((a, b) => compareText(a.installPath, b.installPath));
+  missingRequired.sort((a, b) => compareText(a.installPath, b.installPath));
+  extraInstallPaths.sort(compareText);
+  mismatches.sort((a, b) => compareText(a.installPath, b.installPath));
+
+  return {
+    status: issues.length ? 'PARTIAL' : 'MATCHED',
+    expectedInstallPathCount: expected.size,
+    installedInstallPathCount: installed.size,
+    matchedInstallPathCount: [...expected.keys()].filter(key => installed.has(key) &&
+      !mismatches.some(item => item.installPath === key)).length,
+    missingRequired,
+    optionalOmissions,
+    extraInstallPaths,
+    mismatches,
+    issues
+  };
+}
+
 function reconcileEvidence({
   manifest,
   lockfile,
@@ -744,6 +951,7 @@ function reconcileEvidence({
   auditAll,
   auditProduction,
   sourceRevision,
+  installedLockfile = null,
   inputDigests = {}
 }) {
   if (!isObject(manifest) || typeof manifest.name !== 'string' || typeof manifest.version !== 'string') {
@@ -758,6 +966,19 @@ function reconcileEvidence({
   const lockGraph = buildLockfileDependencyGraph(lockIndex, manifest);
   const sbomGraph = buildSbomDependencyGraph(sbom, sbomIndex);
   const dependencyGraph = compareDependencyGraphs(lockGraph, sbomGraph, sbomIndex.components);
+  const installedTree = installedLockfile
+    ? compareInstalledTree({ lockfile, installedLockfile, manifest })
+    : {
+      status: 'NOT_RUN',
+      expectedInstallPathCount: 0,
+      installedInstallPathCount: 0,
+      matchedInstallPathCount: 0,
+      missingRequired: [],
+      optionalOmissions: [],
+      extraInstallPaths: [],
+      mismatches: [],
+      issues: []
+    };
   const allAudit = indexAudit(auditAll, 'all', lockIndex);
   const productionAudit = indexAudit(auditProduction, 'production', lockIndex);
 
@@ -767,7 +988,8 @@ function reconcileEvidence({
     ...lockGraph.issues,
     ...sbomGraph.issues,
     ...allAudit.issues,
-    ...productionAudit.issues
+    ...productionAudit.issues,
+    ...installedTree.issues
   ];
   for (const edge of dependencyGraph.missingEdges) {
     issues.push({
@@ -908,13 +1130,15 @@ function reconcileEvidence({
       lockfile: true,
       sbom: true,
       auditAll: true,
-      auditProduction: true
+      auditProduction: true,
+      installedTree: installedLockfile ? installedTree.status : 'NOT_RUN'
     },
     inputs: {
       packageLockSha256: inputDigests.packageLockSha256 || null,
       sbomSha256: inputDigests.sbomSha256 || null,
       auditAllSha256: inputDigests.auditAllSha256 || null,
-      auditProductionSha256: inputDigests.auditProductionSha256 || null
+      auditProductionSha256: inputDigests.auditProductionSha256 || null,
+      installedLockfileSha256: inputDigests.installedLockfileSha256 || null
     },
     package: { name: manifest.name, version: manifest.version, license: manifest.license || null },
     lockfile: summarizeLockfile(lockIndex),
@@ -930,6 +1154,7 @@ function reconcileEvidence({
       unidentifiedLicenses
     },
     dependencyGraph,
+    installedTree,
     audits: { all: allAudit.summary, production: productionAudit.summary },
     findings,
     // severityCounts exactly mirrors npm's summary; findingCountsBySeverity counts
@@ -1052,7 +1277,7 @@ function gitRevision(root) {
 function parseArguments(argv) {
   const allowed = new Set([
     '--lockfile', '--sbom', '--audit-all', '--audit-production',
-    '--source-revision', '--output', '--audit-summary'
+    '--installed-lockfile', '--source-revision', '--output', '--audit-summary'
   ]);
   const result = {};
   for (let index = 0; index < argv.length; index += 1) {
@@ -1101,6 +1326,7 @@ function usage() {
     '  --sbom PATH              CycloneDX SBOM (default: artifacts/virgoscorpio-hub.sbom.cdx.json)',
     '  --audit-all PATH         Full npm audit --json report',
     '  --audit-production PATH  npm audit --omit=dev --json report',
+    '  --installed-lockfile PATH npm ci hidden lockfile (node_modules/.package-lock.json)',
     '  --source-revision SHA    Exact 40-character Git revision (default: git HEAD)',
     '  --output PATH            Write deterministic JSON evidence (default: stdout)',
     '',
@@ -1126,6 +1352,9 @@ function main(argv = process.argv.slice(2)) {
   const sbom = readJsonInput(options['--sbom'] || path.join(root, 'artifacts/virgoscorpio-hub.sbom.cdx.json'), 'CycloneDX SBOM');
   const auditAll = readJsonInput(options['--audit-all'] || path.join(root, 'artifacts/evidence/npm-audit-all.json'), 'Full npm audit');
   const auditProduction = readJsonInput(options['--audit-production'] || path.join(root, 'artifacts/evidence/npm-audit-production.json'), 'Production npm audit');
+  const installedLock = options['--installed-lockfile']
+    ? readJsonInput(options['--installed-lockfile'], 'Installed npm hidden lockfile')
+    : null;
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const sourceRevision = options['--source-revision'] || gitRevision(root);
   if (!sourceRevision) throw new Error('Unable to determine an exact Git source revision.');
@@ -1137,17 +1366,19 @@ function main(argv = process.argv.slice(2)) {
     auditAll: auditAll.value,
     auditProduction: auditProduction.value,
     sourceRevision,
+    installedLockfile: installedLock?.value || null,
     inputDigests: {
       packageLockSha256: lock.digest,
       sbomSha256: sbom.digest,
       auditAllSha256: auditAll.digest,
-      auditProductionSha256: auditProduction.digest
+      auditProductionSha256: auditProduction.digest,
+      installedLockfileSha256: installedLock?.digest || null
     }
   });
   const serialized = JSON.stringify(report, null, 2) + '\n';
   if (options['--output'] && options['--output'] !== '-') {
     const output = path.resolve(options['--output']);
-    if ([lock.path, sbom.path, auditAll.path, auditProduction.path].includes(output)) {
+    if ([lock.path, sbom.path, auditAll.path, auditProduction.path, installedLock?.path].filter(Boolean).includes(output)) {
       throw new Error('Output path must not overwrite an evidence input.');
     }
     writeAtomic(output, serialized);
@@ -1182,6 +1413,7 @@ module.exports = {
   buildLockfileDependencyGraph,
   buildSbomDependencyGraph,
   compareDependencyGraphs,
+  compareInstalledTree,
   reconcileEvidence,
   renderAuditSummary,
   readJsonInput,

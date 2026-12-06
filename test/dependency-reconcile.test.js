@@ -17,6 +17,7 @@ const {
   buildLockfileDependencyGraph,
   buildSbomDependencyGraph,
   indexAudit,
+  compareInstalledTree,
   reconcileEvidence,
   renderAuditSummary,
   readJsonInput
@@ -97,6 +98,31 @@ function makeLockfile() {
         integrity: 'sha512-enginex'
       }
     }
+  };
+}
+
+
+function makeInstalledLockfile(lockfile = makeLockfile(), {
+  omitPaths = [],
+  extras = {},
+  overrides = {}
+} = {}) {
+  const packages = { '': { name: manifest.name, version: manifest.version } };
+  for (const [installPath, entry] of Object.entries(lockfile.packages)) {
+    if (!installPath.startsWith('node_modules/') || omitPaths.includes(installPath)) continue;
+    packages[installPath] = {
+      ...structuredClone(entry),
+      ...(overrides[installPath] || {})
+    };
+  }
+  for (const [installPath, entry] of Object.entries(extras)) {
+    packages[installPath] = structuredClone(entry);
+  }
+  return {
+    name: manifest.name,
+    version: manifest.version,
+    lockfileVersion: 3,
+    packages
   };
 }
 
@@ -241,6 +267,92 @@ function auditReport({ scope = 'all', includeUnmatchedNode = false } = {}) {
   };
 }
 
+test('installed hidden lockfile matches exact package install paths and workspace aliases', () => {
+  const lockfile = makeLockfile();
+  const installed = makeInstalledLockfile(lockfile);
+  const result = compareInstalledTree({ lockfile, installedLockfile: installed, manifest });
+
+  assert.equal(result.status, 'MATCHED');
+  assert.equal(result.expectedInstallPathCount, 8);
+  assert.equal(result.installedInstallPathCount, 8);
+  assert.equal(result.matchedInstallPathCount, 8);
+  assert.deepEqual(result.missingRequired, []);
+  assert.deepEqual(result.optionalOmissions, []);
+  assert.deepEqual(result.extraInstallPaths, []);
+  assert.deepEqual(result.mismatches, []);
+});
+
+test('installed-tree comparison accepts omitted optional package and descendants only when parent is absent', () => {
+  const lockfile = makeLockfile();
+  const installed = makeInstalledLockfile(lockfile, {
+    omitPaths: [
+      'node_modules/sharp',
+      'node_modules/sharp/node_modules/sharp-libvips'
+    ]
+  });
+  const result = compareInstalledTree({ lockfile, installedLockfile: installed, manifest });
+
+  assert.equal(result.status, 'MATCHED');
+  assert.deepEqual(result.missingRequired, []);
+  assert.deepEqual(result.optionalOmissions.map(item => item.installPath), [
+    'node_modules/sharp',
+    'node_modules/sharp/node_modules/sharp-libvips'
+  ]);
+  assert.deepEqual(result.issues, []);
+});
+
+test('installed-tree comparison keeps required child paths when an optional parent is present', () => {
+  const lockfile = makeLockfile();
+  const installed = makeInstalledLockfile(lockfile, {
+    omitPaths: ['node_modules/sharp/node_modules/sharp-libvips']
+  });
+  const result = compareInstalledTree({ lockfile, installedLockfile: installed, manifest });
+
+  assert.equal(result.status, 'PARTIAL');
+  assert.deepEqual(result.missingRequired.map(item => item.installPath), [
+    'node_modules/sharp/node_modules/sharp-libvips'
+  ]);
+  assert.deepEqual(result.optionalOmissions, []);
+  assert.ok(result.issues.some(issue =>
+    issue.code === 'INSTALLED_TREE_REQUIRED_PACKAGE_MISSING'
+  ));
+});
+
+test('installed-tree comparison reports missing, extra, version, integrity and workspace-link drift', () => {
+  const lockfile = makeLockfile();
+  const installed = makeInstalledLockfile(lockfile, {
+    omitPaths: ['node_modules/express'],
+    extras: {
+      'node_modules/injected-extra': {
+        version: '1.0.0',
+        integrity: 'sha512-extra'
+      }
+    },
+    overrides: {
+      'node_modules/express/node_modules/express': { version: '4.17.1' },
+      'node_modules/express/node_modules/body-parser': { integrity: 'sha512-drifted' },
+      'node_modules/enginex-ai-native': { resolved: 'vendor/other-target' }
+    }
+  });
+  const result = compareInstalledTree({ lockfile, installedLockfile: installed, manifest });
+
+  assert.equal(result.status, 'PARTIAL');
+  assert.ok(result.missingRequired.some(item => item.installPath === 'node_modules/express'));
+  assert.deepEqual(result.extraInstallPaths, ['node_modules/injected-extra']);
+  assert.ok(result.mismatches.some(item =>
+    item.installPath === 'node_modules/express/node_modules/express' &&
+    item.differences.includes('version')
+  ));
+  assert.ok(result.mismatches.some(item =>
+    item.installPath === 'node_modules/express/node_modules/body-parser' &&
+    item.differences.includes('integrity')
+  ));
+  assert.ok(result.mismatches.some(item =>
+    item.installPath === 'node_modules/enginex-ai-native' &&
+    item.differences.includes('linkTarget')
+  ));
+});
+
 test('npm package path and PURL parsers support nested and scoped package identities', () => {
   assert.equal(packageNameFromInstallPath('node_modules/@scope/pkg'), '@scope/pkg');
   assert.equal(packageNameFromInstallPath('node_modules/a/node_modules/@scope/pkg'), '@scope/pkg');
@@ -367,6 +479,7 @@ test('reconciliation distinguishes a complete advisory report from outstanding v
     auditAll: auditReport(),
     auditProduction: auditReport({ scope: 'production' }),
     sourceRevision: 'a'.repeat(40),
+    installedLockfile: makeInstalledLockfile(makeLockfile()),
     inputDigests: {
       packageLockSha256: '1'.repeat(64),
       sbomSha256: '2'.repeat(64),
@@ -382,6 +495,9 @@ test('reconciliation distinguishes a complete advisory report from outstanding v
   assert.equal(report.sbom.missingPackages.length, 0);
   assert.equal(report.sbom.unidentifiedLicenses.length, 0);
   assert.equal(report.dependencyGraph.status, 'MATCHED');
+  assert.equal(report.installedTree.status, 'MATCHED');
+  assert.equal(report.coverage.installedTree, 'MATCHED');
+  assert.equal(report.inputs.installedLockfileSha256, null);
   assert.equal(report.dependencyGraph.lockfileEdgeCount, 5);
   assert.equal(report.dependencyGraph.sbomEdgeCount, 5);
   assert.deepEqual(report.dependencyGraph.missingEdges, []);
@@ -405,6 +521,8 @@ test('reconciliation reports missing SBOM packages, unidentified licenses and un
 
   assert.equal(report.status, 'PARTIAL');
   assert.equal(report.coverage.complete, false);
+  assert.equal(report.installedTree.status, 'NOT_RUN');
+  assert.equal(report.coverage.installedTree, 'NOT_RUN');
   assert.deepEqual(report.sbom.missingPackages.map(item => item.identity), ['body-parser@1.20.3']);
   assert.equal(report.sbom.missingPackages[0].name, 'body-parser');
   assert.equal(report.sbom.optionalComponentsOmitted.length, 0);

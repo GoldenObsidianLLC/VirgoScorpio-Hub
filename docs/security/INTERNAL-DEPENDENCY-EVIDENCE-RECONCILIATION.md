@@ -1,7 +1,7 @@
 # Internal Dependency and SBOM Evidence Reconciliation
 
-> **Status:** Phase 3 implementation preview — 6 December 2026. The offline reconciler and synthetic tests are on a development branch; they are not a CI gate and do not close issue #23.
-> **Scope:** Read-only analysis of user-supplied/current local npm audit JSON, package-lock v3 and CycloneDX SBOM inputs. No registry or advisory-feed requests are made by the reconciler.
+> **Status:** Phase 3 dependency reconciliation is on main through PRs #447 and #448; the optional installed-tree comparison described below is a non-blocking follow-on under development. It is not a CI gate and does not close issue #23.
+> **Scope:** Read-only analysis of package-lock v3, CycloneDX, full/production npm audit JSON and, when explicitly supplied, npm's hidden installed lockfile (`node_modules/.package-lock.json`). No registry or advisory-feed requests are made by the reconciler.
 > **Assurance boundary:** This is a maintainer-owned evidence aid. Qualified dependency/license/SBOM review #23 and independent assurance #14/#25 remain open.
 
 ## 1. Purpose and reuse
@@ -27,6 +27,7 @@ Run from the repository root. The default input paths are:
 | CycloneDX | `artifacts/virgoscorpio-hub.sbom.cdx.json` | CycloneDX component/dependency arrays; root package identity and declared license must match package.json |
 | Full audit | `artifacts/evidence/npm-audit-all.json` | `npm audit --json` report |
 | Production audit | `artifacts/evidence/npm-audit-production.json` | `npm audit --omit=dev --json` report |
+| Optional installed tree | `node_modules/.package-lock.json` | npm hidden lockfile from a fresh, isolated `npm ci`; supplied with `--installed-lockfile`; exact package install paths are compared |
 
 Example workflow:
 
@@ -35,7 +36,9 @@ mkdir -p artifacts/evidence
 npm audit --json > artifacts/evidence/npm-audit-all.json
 npm audit --omit=dev --json > artifacts/evidence/npm-audit-production.json
 npm run sbom
-npm run security:dependencies -- --output artifacts/evidence/dependency-reconciliation.json
+# Optional: retain the hidden lockfile after a fresh, isolated npm ci.
+npm run security:dependencies -- --installed-lockfile node_modules/.package-lock.json \
+  --output artifacts/evidence/dependency-reconciliation.json
 ```
 
 npm can return a non-zero exit code when an audit crosses its configured threshold while still writing a valid JSON report. Capture and retain each audit command's exit status separately; do not replace it with the reconciler's exit status or discard the report. Use the exact same package-lock, SBOM and source revision for both audit scopes. The default source revision is `git rev-parse HEAD`; a full 40-character revision may be supplied explicitly.
@@ -64,15 +67,16 @@ Summary-only mode retains the existing `npm audit --audit-level=high` threshold:
 
 ## 3. Reconciliation behavior
 
-The preview:
+The merged reconciler and current installed-tree follow-on:
 
 1. Validates lockfile v3 and package root identity; indexes package install paths, versions, direct/transitive classification and dev/optional/peer/install-script/integrity metadata. Linked workspace/local-file packages are resolved through their lockfile link target and reclassified at their installed alias; top-level direct classification requires an exact one-hop `node_modules/<package>` path, so nested duplicates keep their own locked version and remain transitive even when the package name is also a root dependency; npm `devOptional` entries are treated as development scope and excluded from the production SBOM comparison.
 2. Uses the shared CycloneDX normalizer on a clone of the input, validating root type, package URL, `bom-ref`, version and root SPDX license without mutating the caller's object.
 3. Parses and reconciles full and production npm audit severity totals, advisory metadata, affected package node paths, lockfile versions and suggested fixes.
 4. Compares unique `name@version` identities between non-development lockfile entries and CycloneDX components; records required missing/extraneous components and component license metadata gaps. Optional-only package omissions are surfaced separately; an identity remains required if any of its installed paths is non-optional.
 5. Builds normalized directed dependency edges from the root manifest and production lockfile packages, resolving declared dependencies with nearest-ancestor `node_modules` lookup (including workspace/local-file targets and nested duplicate versions). Resolves CycloneDX `dependencies[].ref` and `dependsOn` references through the BOM reference/PURL identity index, then compares `from name@version → to name@version` edge sets. Every root/component identity must also have a dependency record, including leaf nodes with an empty `dependsOn` list; missing node records produce `SBOM_DEPENDENCY_NODE_MISSING`. Required missing and extra edges produce `SBOM_DEPENDENCY_EDGE_MISSING` and `SBOM_DEPENDENCY_EDGE_EXTRA`. Optional-only component and edge omissions are retained separately rather than treated as required gaps. An optional dependency edge may be omitted when the dependency itself is absent, and descendants may be omitted when their optional parent is absent; when that optional parent is present in the SBOM, its required child edges remain required and missing edges are reported.
-6. Checks whether production-scope audit findings are represented in the full-scope audit report.
-7. Emits deterministically sorted JSON with the exact source revision and SHA-256 digests of the four input files.
+6. When `--installed-lockfile` is supplied, compares exact physical `node_modules/...` install paths between the committed lockfile and npm's hidden installed lockfile. It preserves nested duplicates instead of collapsing them to `name@version`, checks missing required paths, optional-only omissions, extra paths, workspace link targets, versions, registry resolution strings and integrity metadata, and treats a missing required child under a present optional parent as a real gap. Optional package paths may be absent only when every incoming declaration is optional or their optional parent is itself absent. The hidden lockfile is optional: without it, `installedTree.status` and `coverage.installedTree` are `NOT_RUN` and the existing offline reconciliation behavior is preserved.
+7. Checks whether production-scope audit findings are represented in the full-scope audit report.
+8. Emits deterministically sorted JSON with the exact source revision and SHA-256 digests of all supplied input files.
 
 The canonical report distinguishes npm's source summary counters (`severityCounts`) from expanded per-path/advisory rows (`findingCountsBySeverity`). One npm audit package record can resolve to multiple lockfile install paths; expanded finding counts must not be misread as npm's unique vulnerability total.
 
@@ -87,7 +91,8 @@ The canonical report distinguishes npm's source summary counters (`severityCount
 The JSON report includes:
 
 - Package name/version/license and exact source revision.
-- SHA-256 digests for lockfile, SBOM, full audit and production audit.
+- SHA-256 digests for lockfile, SBOM, full audit and production audit, plus the optional hidden installed lockfile.
+- Optional `installedTree` status, expected/observed/matched install-path counts, missing required paths, permitted optional omissions, extra install paths and package/link metadata mismatches.
 - Lockfile package-path and package-identity counts plus direct/transitive/dev/optional/peer/install-script/integrity summaries.
 - CycloneDX component coverage, required missing and unexpected package identities, known optional-only omissions, and component-license gaps.
 - Normalized production dependency-edge counts, required missing/extra directed edges, optional edge omissions, and unresolved lockfile/SBOM references.
@@ -98,9 +103,9 @@ The JSON report includes:
 
 This is a first implementation increment, not complete dependency assurance:
 
-- The reconciler is offline. It does not run npm, contact registries, fetch advisory feeds, verify advisory freshness, or validate whether a suggested fix is currently available.
+- The reconciler is offline. It does not run npm, contact registries, fetch advisory feeds, verify advisory freshness, or validate whether a suggested fix is currently available. The optional hidden-lockfile comparison reads an existing file only; it does not execute `npm ci` or modify the install tree.
 - It does not replace `npm audit`, the package manager's dependency resolution, CycloneDX generation, SBOM attestation, signed provenance, CodeQL or the existing CI evidence pipeline.
-- SBOM comparison includes normalized dependency edge sets keyed by unique `name@version` identities. It deliberately collapses duplicate install paths that resolve to the same identity pair, so it does not prove exact duplicate-install-path parity or byte-for-byte package layout equivalence. It does not prove package content integrity, a clean `npm ci` installed-tree match or build provenance; those remain separate checks/evidence sources.
+- SBOM comparison uses normalized dependency edge sets keyed by `name@version` identities and therefore collapses duplicate install paths at the SBOM graph layer. The optional hidden-lockfile comparison separately preserves and compares physical install paths, duplicate versions, workspace aliases, versions, registry resolution metadata and lockfile integrity strings. It does not hash installed package contents, verify file bytes against integrity values, establish npm install reproducibility, prove hidden-lockfile freshness, or replace signed build provenance.
 - Optional-only package/component and edge omissions are reported separately from required graph gaps. A dependency identity or edge is still required when any resolved install path provides a non-optional path.
 - License labels are surfaced and missing component license records are reported. The tool does not interpret SPDX expressions, decide GPL/LGPL compatibility, evaluate distribution obligations or replace a qualified legal/license reviewer.
 - Audit advisory identifiers, ranges, URL/title/CWE metadata and lockfile path mappings are carried as supplied by npm. No historic Aikido fingerprint or legacy finding is inferred or declared resolved.
@@ -109,14 +114,13 @@ This is a first implementation increment, not complete dependency assurance:
 
 ## 6. Validation and next acceptance gates
 
-Current synthetic coverage verifies nested/scoped package parsing, nearest-ancestor lockfile dependency resolution, local workspace aliases, nested duplicate path/version distinctions, `devOptional` classification, CycloneDX root identity/license validation, npm audit summary parsing and threshold behavior, audit node-path mapping, full/production reconciliation, missing/extra graph edges, required leaf dependency-node records, optional-only component/edge omissions, missing-SBOM/license conditions, unresolved install paths, exact source-revision validation, descriptor-bound input handling and symlink rejection. A smoke test also checks that the current committed package-lock dependency graph resolves all required targets, including the root local-file workspace alias. The current test run is 15/15 for the reconciler and 57/57 combined for Phase 1/2/3 with zero skips. The SAST scan of the code/test working tree at commit `6928136dc6e67cc7453732f311077eca0ec534bd` is `CLEAN`/complete: 750 paths, 142 JavaScript files, 1,679,430 bytes and 420,106 AST-node visits, with no parse/unsupported/resource-limit errors or findings for the five enabled SAST rules. This is a local scan result, not hosted CI validation of the follow-on branch.
+Current synthetic coverage verifies nested/scoped package parsing, nearest-ancestor lockfile dependency resolution, workspace aliases, nested duplicate versions and paths, `devOptional` classification, CycloneDX root identity/license validation, npm audit summary parsing and threshold behavior, audit node-path mapping, full/production reconciliation, missing/extra graph edges, required leaf dependency-node records, optional-only component/edge omissions, missing-SBOM/license conditions, unresolved install paths, exact source-revision validation, descriptor-bound input handling and symlink rejection. The installed-tree fixtures cover exact path matching, duplicate package paths, workspace link targets, optional-only omissions, required children under present optional parents, missing/extra packages, version/integrity drift and the optional-not-run state. The focused reconciler suite passes 19/19 with zero skips; the separate secret-scanner suite passes 15/15. A local SAST-inclusive combined rerun was not completed because `acorn` is absent from this isolated worktree and workstation policy denied `npm ci`; hosted candidate CI must supply the full combined result. These are synthetic tests, not a retained clean `npm ci` comparison or hosted validation of this follow-on.
 
 Before considering CI integration or closing #23:
 
-- Run the tool against fresh full/production audit JSON and the exact-source generated SBOM from a current mainline candidate; retain input hashes and audit command exit statuses.
-- Extend fixtures for npm audit report variants, duplicate package installs, scoped/workspace links, advisory aliases, production/dev overlap and SBOM package URL/reference variants.
-- Add an explicit npm `npm ci`/installed-tree comparison or retain that check as a separate evidence source; exact duplicate-install-path parity and package content integrity are not claimed by this graph-normalized preview.
-- Review component license findings and optional/native package distribution notices (including Sharp/libvips) with a qualified reviewer.
+- Run a fresh, isolated `npm ci` on a disposable checkout matching the exact candidate revision and supported OS/runtime; retain `node_modules/.package-lock.json`, its SHA-256, npm version, install flags and source revision. Compare it with the committed lockfile using `--installed-lockfile` and resolve every missing, extra or mismatched path before recording an exact-tree result.
+- Run the reconciler against fresh full/production audit JSON and the exact-source generated SBOM from that same candidate; retain input hashes and audit command exit statuses separately.
+- Review component license findings and optional/native package distribution notices (including Sharp/libvips) with a qualified reviewer; do not infer SPDX compatibility from labels.
 - Bind the reconciler output to revision-bound CI evidence only after accuracy, resource bounds and failure modes are independently checked. Keep this preview non-blocking.
 
 ## 7. Tracking
