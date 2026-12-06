@@ -1,4 +1,6 @@
-# Aikido Evidence Export and Reconciliation Runbook
+# ARCHIVED — Aikido Evidence Export and Reconciliation Runbook (superseded by internal initiative #443)
+
+> **Archive notice — 5 December 2026 America/Chicago / 6 December 2026 UTC:** Do not provision new Aikido API credentials, perform Aikido API exports or trigger Aikido domain scans from this document. The project direction is to replace remaining vendor-operated security-assurance workflows with internally developed tooling under [issue #443](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/443). Use the [Internal Security Assurance Toolchain](INTERNAL-SECURITY-TOOLCHAIN.md) for the active migration plan. This runbook is retained only as historical evidence of the former vendor workflow and its endpoint references; it is not an approved operational procedure. No Aikido API request or domain scan was run as part of the replacement work.
 
 **Repository:** `GoldenObsidianLLC/VirgoScorpio-Hub`  
 **Tracking:** [#234 SAST and secret-history](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/234), [#235 domain-scan freshness](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/235), [#277 AutoFix proposal reconciliation](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277), parent [#124](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/124)  

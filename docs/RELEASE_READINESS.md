@@ -1,8 +1,8 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (5 December 2026 UTC; latest exact-main evidence source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78 after docs-only PR #440; production NO-GO)
+# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot (5 December 2026 America/Chicago / 6 December 2026 UTC; exact main caf1c34e3d44b3d4cf61d6aad819828d3165ded2; workflow #47554942750 7/7; production NO-GO)
 
-## Latest exact-main evidence after documentation-only PR #440 — source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78
+## Latest exact-main evidence after documentation-only PR #441 — source SHA caf1c34e3d44b3d4cf61d6aad819828d3165ded2
 
-Post-merge [workflow #47553399284](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47553399284) passed **7/7 jobs** on exact main source SHA 1726e835cdc324a66ecb90ef0c90858183f90b78. PR #440 was Markdown-only; F1.106 / PR #433 remains the latest runtime-bearing implementation. PR #440 did not alter runtime source, dependencies, schema, migrations, lockfile or package version.
+Post-merge [workflow #47554942750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47554942750) passed **7/7 jobs** on exact main source SHA caf1c34e3d44b3d4cf61d6aad819828d3165ded2. Documentation-only PR #441 is the newest mainline change; F1.106 / PR #433 remains the latest runtime-bearing implementation. PR #441 did not alter runtime source, dependencies, schema, migrations, lockfile or package version.
 
 Node.js 22.23.4 and 24.22.1 each passed **1,199/1,199 Hub tests** and **94/94 EnginEx tests**, with zero failures or skips in those suites. Hosted PostgreSQL/Memgraph/Redis passed **273/273** with zero failures/skips; 22/22 migrations applied fresh and 22/22 passed the idempotent second pass. Browser/accessibility smoke, CodeQL, signed lockfile/SLSA provenance, signed CycloneDX SBOM and exact-source evidence consolidation passed. Full and production npm audit scopes reported zero vulnerabilities.
 
@@ -10,7 +10,7 @@ Exact-source artifacts: [release-readiness CI archive #15946404334](https://gith
 
 The canonical readiness artifact remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, readyForProduction=false, NOT_PRODUCTION_CERTIFIED / NO-GO. Hosted database integration is PASS. Service-less diagnostics remain PARTIAL (1 pass / 66 conditional skips per runtime) and are not substituted for hosted evidence. The workflow aggregator reports a separate production-certification check as BLOCKED; it is not the canonical gate classification.
 
-Aikido proposal reconciliation remains limited to 40 generated proposals (27 merged / 13 closed without merge / 0 open); it does not establish vendor finding identity or closure. #234/#235/#277 remain OPEN; independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. The missing-evidence gates below have not been waived by CI.
+Mainline contains no Aikido npm package, runtime/API import or lockfile dependency. The internal replacement initiative is tracked in [#443](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/443); its Phase 1 secret scanner remains an unmerged feature-branch candidate and is not a required CI gate or a claim of vendor parity. Vendor API collector [PR #442](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/442) was closed unmerged as superseded. The historical 40-proposal PR disposition (27 merged / 13 closed without merge / 0 open) does not establish vendor finding identity or closure. #234/#235/#277 remain OPEN; independent #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL. The missing-evidence gates below have not been waived by CI.
 
 Package virgoscorpio-hub@0.6.2 remains private/unreleased. No SemVer increment, tag, GitHub Release, publication, deployment, production-data test or production promotion is authorized.
 
