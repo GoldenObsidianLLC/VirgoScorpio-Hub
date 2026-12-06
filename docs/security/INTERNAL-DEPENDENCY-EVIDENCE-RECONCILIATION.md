@@ -1,6 +1,6 @@
 # Internal Dependency and SBOM Evidence Reconciliation
 
-> **Status:** Phase 3 dependency reconciliation is on main through PRs #447 and #448; the optional installed-tree comparison described below is a non-blocking follow-on under development. It is not a CI gate and does not close issue #23.
+> **Status:** Phase 3 dependency reconciliation is on main through PRs #447 and #448; the optional installed-tree comparison is proposed in [PR #449](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/449). It is non-blocking, not a CI gate, and does not close issue #23.
 > **Scope:** Read-only analysis of package-lock v3, CycloneDX, full/production npm audit JSON and, when explicitly supplied, npm's hidden installed lockfile (`node_modules/.package-lock.json`). No registry or advisory-feed requests are made by the reconciler.
 > **Assurance boundary:** This is a maintainer-owned evidence aid. Qualified dependency/license/SBOM review #23 and independent assurance #14/#25 remain open.
 

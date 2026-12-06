@@ -259,6 +259,6 @@ The current release remains private and **NOT_PRODUCTION_CERTIFIED / NO-GO**.
 - Issues #14 and #25 are correctly OPEN pending independent review; #23 remains OPEN / PARTIAL.
 - The installed-tree comparator is implemented and passes its focused 19/19 synthetic tests. The secret scanner passes 15/15 in the separate local suite.
 - The workstation did not permit local `npm ci`, so full SAST-inclusive local rerun and actual hidden-lockfile comparison remain unverified. These items must not be represented as complete.
-- The next action is to publish the follow-on branch as a PR, require hosted CI to validate the complete installed dependency environment, then run and retain the exact-candidate npm hidden-lockfile comparison. Merge only with all applicable PR checks green; do not wire the comparator into blocking CI or close #23 prematurely.
+- The follow-on has now been submitted as [PR #449](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/449). Hosted CI is validating the complete candidate matrix; merge only after every applicable PR check succeeds. The next #23 acceptance remains a fresh isolated `npm ci` at the exact candidate SHA with the hidden-lockfile hash and runtime/install metadata retained, discrepancy review, and qualified human review. Do not wire the comparator into blocking CI or close #23 prematurely.
 
 **Release decision: NO-GO. Package 0.6.2 remains private and unreleased.**
