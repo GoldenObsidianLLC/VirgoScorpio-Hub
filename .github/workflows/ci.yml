@@ -47,6 +47,14 @@ jobs:
           printf 'npm: '; npm --version
           npm audit --audit-level=high 2>&1 | tee artifacts/evidence/npm-audit-all.log
           npm audit --omit=dev --audit-level=high 2>&1 | tee artifacts/evidence/npm-audit.log
+      - name: Generate CycloneDX SBOM
+        run: npm run sbom
+      - name: Generate fail-closed release-readiness snapshot
+        run: npm run release:readiness
+      # Capture supplemental JSON and hidden-lockfile evidence only after the
+      # fail-closed source-tree snapshot. These artifacts are uploaded separately
+      # and must not make the canonical release-readiness clean-source-tree gate
+      # report the runner's own evidence files as uncommitted source changes.
       - name: Capture full and production npm audit JSON
         shell: bash
         run: |
@@ -81,8 +89,6 @@ jobs:
             JSON.stringify(status, null, 2) + String.fromCharCode(10)
           );
           NODE
-      - name: Generate CycloneDX SBOM
-        run: npm run sbom
       - name: Compare exact npm installed tree against the committed lockfile (non-blocking)
         continue-on-error: true
         shell: bash
@@ -118,8 +124,6 @@ jobs:
           NODE
 
           exit "$reconciliation_exit_code"
-      - name: Generate fail-closed release-readiness snapshot
-        run: npm run release:readiness
       - name: Upload release evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

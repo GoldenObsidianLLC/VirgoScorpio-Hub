@@ -16,6 +16,7 @@ const {
   indexSbom,
   buildLockfileDependencyGraph,
   buildSbomDependencyGraph,
+  compareDependencyGraphs,
   indexAudit,
   compareInstalledTree,
   reconcileEvidence,
@@ -428,6 +429,33 @@ test('CycloneDX index rejects root identity drift and records component license 
   const mismatchedRootLicense = makeSbom();
   mismatchedRootLicense.metadata.component.licenses = [{ license: { id: 'MIT' } }];
   assert.throws(() => indexSbom(mismatchedRootLicense, manifest), /root license does not match/);
+});
+
+test('CycloneDX PURL remains canonical when a local workspace uses a different display name', () => {
+  const sbom = makeSbom();
+  const workspace = sbom.components.find(component =>
+    component['bom-ref'] === 'pkg:npm/enginex-ai-native@7.0.0'
+  );
+  assert.ok(workspace);
+  workspace.name = 'enginex';
+
+  const indexed = indexSbom(sbom, manifest);
+  const identity = 'enginex-ai-native@7.0.0';
+  assert.ok(indexed.components.has(identity));
+  assert.deepEqual(indexed.components.get(identity).displayNames, ['enginex']);
+  assert.ok(!indexed.issues.some(issue =>
+    issue.code === 'SBOM_COMPONENT_PURL_MISMATCH'
+  ));
+
+  const sbomGraph = buildSbomDependencyGraph(sbom, indexed);
+  const lockIndex = indexLockfile(makeLockfile(), manifest);
+  const lockGraph = buildLockfileDependencyGraph(lockIndex, manifest);
+  const comparison = compareDependencyGraphs(lockGraph, sbomGraph, indexed.components);
+
+  assert.deepEqual(sbomGraph.issues, []);
+  assert.equal(comparison.status, 'MATCHED');
+  assert.deepEqual(comparison.missingEdges, []);
+  assert.deepEqual(comparison.extraEdges, []);
 });
 
 test('the current committed package-lock dependency graph resolves every required edge', () => {

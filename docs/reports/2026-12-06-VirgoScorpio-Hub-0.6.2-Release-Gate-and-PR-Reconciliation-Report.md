@@ -212,7 +212,7 @@ Reopening these issues corrects the previous closure state; it does not claim ei
 - **#234 / #235 / #277** remain open; a clean current scanner result does not establish source-level disposition of older vendor findings.
 - **#32** remains open for governance/funding decisions. No procurement, paid review or capital commitment was made.
 
-Issue #23 is not closed by the comparator implementation: the local hidden-lockfile comparison has not yet been run against a retained fresh install, and the qualified human review is still outstanding.
+Issue #23 remains OPEN / PARTIAL. PR #451's first hosted Node 22/24 artifacts found two false missing-required paths (`@emnapi/runtime` and `@img/sharp-wasm32`) that are optional descendants of absent optional Sharp parents. A fixed-point optional-ancestry correction and same-depth regression are now pushed. Refreshed Node 22 and Node 24 artifacts confirm `installedTree.status=MATCHED`: 205 expected paths, 182 installed/matched paths, 23 permitted optional omissions, and no missing-required, extra or mismatched paths. The initial hosted reports also exposed an EnginEx SBOM display-name/PURL identity mismatch (`enginex` versus canonical `enginex-ai-native@7.0.0`). The comparator now uses the PURL as canonical package identity and retains the display label separately; a focused regression test passes locally. The refreshed Node 22/24 hosted artifacts must confirm the SBOM identity/edge mappings are now MATCHED. Qualified human dependency/license/SBOM review remains outstanding.
 
 ## 6. Recommended roadmap step completed locally: installed-tree comparison
 
@@ -240,25 +240,28 @@ The comparator is read-only and offline. It does not invoke npm, access a regist
 
 | Check | Result |
 | --- | --- |
-| Dependency reconciler tests | 19 / 19 passed; zero skips |
+| Dependency reconciler tests | 20 / 20 passed; zero skips |
 | Secret scanner tests | 15 / 15 passed; zero skips |
-| Combined dependency + secret-scanner tests | 34 / 34 passed; zero skips |
+| Combined dependency + secret-scanner tests | 35 / 35 passed; zero skips |
 | `node --check` for dependency reconciler | Passed |
 | `git diff --check` | Passed; line-ending normalization warnings only |
 | PR #449 hosted Node 22/24 CI | Passed; full dependency-installed test matrices |
 | PR #449 hosted PostgreSQL/Memgraph | Passed |
 | PR #449 CodeQL and browser smoke | Passed |
+| PR #451 first Node 22/24 installed-tree capture | Uploaded both runtime artifacts; audits returned exit code 0; identified two optional-ancestry false positives |
+| PR #451 corrected Node 22/24 installed-tree capture | Artifacts #16009526549 / #16008553375; both `installedTree.status=MATCHED`, 205 expected / 182 installed / 23 optional omissions / zero missing-required, extra or mismatched paths |
+| PR #451 overall reconciliation | `PARTIAL` on both runtimes because the existing EnginEx workspace SBOM display name `enginex` differs from its `enginex-ai-native` PURL/BOM ref; retained for #23 review |
 | Post-merge mainline workflow #47696255525 | Passed 7/7, including signed supply-chain attestation and finalized evidence consolidation |
 
 A SAST-inclusive combined rerun was attempted locally but the test loader could not resolve `acorn` in the isolated worktree. The workstation's Local Commander policy denied the `npm ci` command; no permission or policy change was attempted. The hosted PR checks validated the full dependency-installed CI matrix; the local result is reported separately and is not represented as a 61-test local run.
 
 ### Limitations and next acceptance
 
-No actual fresh `npm ci` hidden lockfile has yet been retained and compared by the new comparator. Existing supplemental release evidence records a clean npm install on Windows x64 / Node.js 26.12.1 that installed 167 packages and completed the KaTeX postinstall, but that result predates this comparator test and does not establish an exact-path match from this implementation.
+Fresh PR #451 Node 22.23.4 and Node 24.22.1 `npm ci` hidden lockfiles have been retained in separate hosted artifacts. Both full and production audit JSON commands returned exit code 0 with zero reported vulnerabilities. The corrected installed-tree reports on both runtimes show 205 expected paths, 182 installed/matched paths, 23 optional omissions, zero missing-required paths, zero extras and zero metadata mismatches. The hidden-lockfile SHA-256 is `b1b473163315f16acb4ee8f1d836c473d9acc088589701b2318e8acfe49c9ac3`; the committed lockfile SHA-256 is `fb9f39b608ce3d39c78e1412ab036a6d8f6c91c511cc79abd88588d35c07aa7e`. However, the overall dependency reconciliation is still PARTIAL on both runtimes because the CycloneDX component display name is `enginex` while its PURL/BOM reference and local file dependency alias are `enginex-ai-native@7.0.0`. This creates one component identity warning, one SBOM missing-package mapping and associated graph edge differences; it is a separate SBOM naming/alias issue, not an installed-tree path mismatch. Keep it open for qualified review under #23; do not call the overall reconciliation clean.
 
 The comparator currently compares hidden-lockfile metadata; it does not hash installed package contents, prove the hidden lockfile is fresh, establish byte-for-byte package integrity, prove cross-platform install reproducibility, validate provenance, interpret SPDX/license compatibility, or resolve advisory risk.
 
-Next acceptance for #23 is to run a fresh isolated `npm ci` against a disposable checkout at the exact candidate revision on the supported OS/runtime matrix; retain the hidden lockfile, its hash, npm/Node versions and install flags; run the comparator alongside fresh SBOM/full/production audit inputs; investigate every discrepancy; and obtain qualified human review. Only after accuracy and runtime cost are evaluated should non-blocking CI integration be considered.
+Next acceptance for #23 is to complete PR #451's hosted workflow, inspect both runtime artifacts, verify matching source revisions and input hashes, confirm `installedTree.status=MATCHED` and no missing-required/extra/mismatched paths, and confirm that the PURL-canonical EnginEx identity correction removes the SBOM missing-package and edge differences in both runtime artifacts. Then complete qualified human review of the dependency graph, optional/native package distribution notices (including Sharp/libvips), SPDX/license interpretations, advisories, CodeQL and signed provenance. Keep the comparator non-blocking; do not close #23 until the exact-source artifact set and independent reviewer disposition are retained.
 
 ## 7. Documentation and architecture consistency
 
@@ -271,7 +274,7 @@ The following documentation surfaces were reconciled with the mainline release g
 - `docs/security/INTERNAL-SECURITY-TOOLCHAIN.md`
 - `docs/security/INTERNAL-DEPENDENCY-EVIDENCE-RECONCILIATION.md`
 
-The documentation distinguishes merged mainline behavior (#448 and #449) from the still-outstanding exact install-evidence and human-review gates, synthetic coverage from hosted CI, and a successful workflow from production certification. It retains the established `scripts/normalize-sbom.js` and descriptor-safe reader patterns rather than introducing a duplicate package parser or a new dependency.
+The documentation distinguishes merged mainline behavior (#448 and #449), PR #451's corrected installed-tree capture and separate outstanding SBOM/qualified-review finding, synthetic tests from hosted artifacts, and a successful workflow from production certification. It retains the established `scripts/normalize-sbom.js` and descriptor-safe reader patterns rather than introducing a duplicate package parser or a new dependency.
 
 ## 8. Versioning and release controls
 

@@ -237,10 +237,19 @@ function indexSbom(sbom, manifest) {
       issues.push({ code: 'SBOM_COMPONENT_INVALID', severity: 'warning' });
       continue;
     }
-    const name = typeof component.name === 'string' && component.name.trim()
-      ? component.name.trim() : packageNameFromPurl(component.purl);
-    const version = typeof component.version === 'string' && component.version.trim()
-      ? component.version.trim() : packageVersionFromPurl(component.purl);
+    const displayName = typeof component.name === 'string' && component.name.trim()
+      ? component.name.trim() : null;
+    const purlName = packageNameFromPurl(component.purl);
+    const purlVersion = packageVersionFromPurl(component.purl);
+    // A CycloneDX component name is a display label, not necessarily the
+    // package identity (for example, a local file: workspace can be displayed
+    // using its directory name). Prefer the canonical package URL when present.
+    // Preserve the original label for reviewer visibility without allowing it
+    // to split the lockfile/SBOM identity graph.
+    const name = purlName || displayName;
+    const componentVersion = typeof component.version === 'string' && component.version.trim()
+      ? component.version.trim() : null;
+    const version = purlVersion || componentVersion;
     const identity = identityOf(name, version);
     if (!identity) {
       issues.push({
@@ -252,27 +261,30 @@ function indexSbom(sbom, manifest) {
     }
     if (identity === rootIdentity) continue;
 
-    const purlName = packageNameFromPurl(component.purl);
-    const purlVersion = packageVersionFromPurl(component.purl);
-    if ((purlName && purlName !== name) || (purlVersion && purlVersion !== version)) {
+    if (purlVersion && componentVersion && purlVersion !== componentVersion) {
       issues.push({
         code: 'SBOM_COMPONENT_PURL_MISMATCH',
         severity: 'warning',
         identity,
+        componentVersion,
+        purlVersion,
         bomRef: typeof component['bom-ref'] === 'string' ? component['bom-ref'] : null
       });
     }
 
+    const displayNames = displayName && displayName !== name ? [displayName] : [];
     const existing = components.get(identity);
     if (!existing) {
       components.set(identity, {
         name,
         version,
         identity,
+        displayNames,
         licenses: licenseLabels(component),
         bomRefs: typeof component['bom-ref'] === 'string' ? [component['bom-ref']] : []
       });
     } else {
+      existing.displayNames = sortedUnique([...existing.displayNames, ...displayNames]);
       existing.licenses = sortedUnique([...existing.licenses, ...licenseLabels(component)]);
       if (typeof component['bom-ref'] === 'string') existing.bomRefs.push(component['bom-ref']);
     }
