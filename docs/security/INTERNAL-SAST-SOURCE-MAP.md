@@ -1,6 +1,6 @@
 # Internal SAST Source Map and Parser Decision
 
-> **Status:** Phase 2 merged through PR #446 on 6 December 2026 UTC; five JavaScript AST rules are on mainline as a non-blocking supplemental control. TypeScript/TSX are not covered.
+> **Status:** Phase 2 merged through PR #446; parser coverage is extended in the current TypeScript/TSX/JSX implementation branch. The five-rule scanner remains read-only, non-blocking and supplemental to CodeQL. Scanner version 0.6.2; rule catalog 2026-12-06.8. PR #445 remains open for maintainer precision review and its remaining acceptance criteria.
 > **Parent:** [Issue #443](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/443).
 > **Implementation work:** [Issue #445](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/445).
 > **Shared evidence baseline:** Phase 1 PR #444 merged to main at `8669c4bae270820dfec7f53e349f0858a392a708`.
@@ -32,21 +32,17 @@ The discovery scan is deliberately a candidate-location inventory, not a finding
 
 No issue is marked resolved by this inventory. The 12 historic SAST and one secret-history Aikido records remain aggregate-only in the retained evidence and are still tracked under #234.
 
-## 2. Parser decision
+## 2. Parser strategy
 
-Use **Acorn 8.19.0 as an exact-pinned development dependency** for the first JavaScript AST ruleset.
+Use a small, exact-pinned parser pair as development-only dependencies: Acorn 8.19.0 for JavaScript and @babel/parser 7.29.17 for JSX/TypeScript syntax. Both produce ESTree-compatible nodes for the existing shared visitor and finding pipeline.
 
-Rationale:
+- .js, .cjs and .mjs continue through Acorn; .jsx uses Babel estree + jsx plugins, .ts uses estree + typescript, and .tsx uses all three. Existing rule definitions, scope/import resolution, redaction, finding fingerprints, sorting and JSON/SARIF contracts remain shared; there is no second AST walker or duplicated ruleset.
+- Babel ESTree mode normalizes the parser boundary rather than introducing Babel-specific traversal logic. The visitor unwraps supported TypeScript expression wrappers and recognizes TypeScript constructor parameter properties when computing lexical bindings.
+- Parser name/version, source type, per-extension file counts and Acorn/Babel totals are exposed in scan evidence. Unsupported extensions, syntax errors, resource-limit hits and incomplete reads remain PARTIAL; no candidate file is silently skipped and reported as clean.
+- Parsing TypeScript syntax is not type checking or type-aware semantic analysis. The five rules remain bounded syntactic source-to-sink heuristics, not general/interprocedural taint analysis. Decorator syntax, project-specific compiler transforms, arbitrary helper/return flow and semantic type resolution are outside the current contract and must fail visibly as partial when unsupported.
+- Preserve exact direct dependency pins and lockfile provenance. Do not rely on undeclared/transitive parser installations or npm CLI private modules. Keep the scanner non-blocking beside CodeQL until a maintainer approves measured precision and coverage.
 
-- The reviewed first-party application source is JavaScript/CommonJS and one ESM `.mjs` file; the current tracked tree contains no TypeScript, TSX or JSX source that requires a TypeScript/JSX parser.
-- Acorn is a purpose-built ECMAScript parser, supports CommonJS and ESM entry points, has no runtime dependencies, and is MIT-licensed.
-- Pin the exact version in `devDependencies` and the npm lockfile; never consume a transitive parser installation or an npm CLI private module.
-- Implement a small shared AST walker in the internal scanner instead of adding `acorn-walk` as a second dependency. This keeps AST traversal semantics and resource bounds under project control.
-- Parse `.mjs` as module source and `.js` as CommonJS source. Record `sourceType`, parser version and parse status with scanner evidence.
-- A future introduction of TypeScript/JSX requires a documented parser/coverage decision; it must not silently fall back to regex or skip files while reporting a complete scan.
-
-Official parser release references: Acorn 8.19.0 was published on 5 October 2026; the upstream changelog documents that release and its fixes. See [Acorn npm package](https://www.npmjs.com/package/acorn) and [upstream changelog](https://github.com/acornjs/acorn/blob/master/acorn/CHANGELOG.md).
-
+The current tracked application inventory contains JavaScript/CommonJS and one ESM .mjs file, but no first-party .ts, .tsx or .jsx application sources. Babel coverage is therefore demonstrated with synthetic positive/negative fixtures and repository-scan fixtures; the current product-tree scan is not evidence of real-world TypeScript source coverage. See the Babel parser package (https://www.npmjs.com/package/@babel/parser) and Babel parser documentation (https://babeljs.io/docs/babel-parser).
 ### Local dependency installation and provenance
 
 Windows Local Commander rejects `.cmd` batch launchers as non-native executables. The installation therefore reused the existing approved `node.exe` permission to invoke the npm CLI entry point directly:
@@ -55,7 +51,11 @@ Windows Local Commander rejects `.cmd` batch launchers as non-native executables
 node "C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js" install --save-dev --save-exact --ignore-scripts acorn@8.19.0
 ```
 
-The command completed with npm 11.20.0. Acorn is recorded as exact `devDependencies.acorn = 8.19.0`; its lockfile entry is MIT-licensed, marked development-only, and has no dependencies. The install used `--ignore-scripts`; npm audited 181 packages and reported zero vulnerabilities. This uses the already-approved native Node executable and does not widen the workspace permission set.
+The command completed with npm 11.20.0. Acorn is recorded as exact devDependencies.acorn = 8.19.0; its lockfile entry is MIT-licensed, marked development-only, and has no dependencies. The install used --ignore-scripts; npm audited 181 packages and reported zero vulnerabilities. This uses the already-approved native Node executable and does not widen the workspace permission set.
+
+### TypeScript/JSX parser extension — 6 December 2026 UTC
+
+The current implementation adds exact devDependencies.@babel/parser = 7.29.17 and its lockfile integrity/metadata through the approved Node-invoked npm CLI, with lifecycle scripts disabled. Babel parser is MIT-licensed and remains development-only; it is not imported by product runtime modules. The new dependency is pinned exactly, not floated or consumed transitively. The current lockfile change is intentional and belongs to this parser-coverage work; it is distinct from the production dependency graph. Re-run full/production audits and retain exact-head supply-chain evidence; qualified dependency/license review #23 remains required.
 
 ### Initial implementation and rule-catalog checkpoint — 6 December 2026 UTC
 
@@ -120,9 +120,8 @@ Run source syntax checks, focused tests on Node 22 and 24, repository verificati
 
 ## 6. Next actions
 
-- Exact-head Node 22/24 CI, CodeQL, browser/accessibility, PostgreSQL/Memgraph integration and evidence consolidation passed on the five-rule parent commit `92682becf46e253b5df19515e170d39626fe5475` and docs-reconciled head `d3df4b4c7fce8d4e5482b832223ea66b6f282cbe` (push #47640949165 / PR #47640952987). The subsequent scanner 0.6.1 / rules 2026-12-06.7 HTTP URL-overload and `socketPath` follow-up is locally validated but requires a new exact-head hosted run. Keep the scanner non-blocking and PR #446 open/stacked on #444; do not merge before maintainer review.
-- Review the initial rule fixtures and false-positive behavior, especially lexical/import shadowing, Redis `client.eval`, literal-only commands, and existing `shell: false` process wrappers.
-- Review rule 003 precision and false-positive behavior on the current branch; preserve the exact math-render exception and add no blanket `innerHTML`/sanitizer suppression.
-- Recheck `VSSEC-SAST-004` against new outbound call sites and provider configuration changes. The current follow-up adds tested Node HTTP URL-overload option overrides and `socketPath`, but must remain bounded; do not expand it into a generic `fetch(url)` or universal HTTP-client detector.
-- Recheck `VSSEC-SAST-005` containment precision against new filesystem call sites and the project's canonical-root/archive wrappers. Add symlink-aware or interprocedural analysis only as a separately designed capability with explicit positive/negative fixtures; do not treat the current lexical guard as a full filesystem defense. Preserve explicit partial coverage for TS/TSX/JSX until a separate parser decision supports them.
-- Keep #445 open until all enabled rules meet the issue acceptance criteria; do not close #234 until the vendor aggregate records can be investigated individually. This local scan is not a finding disposition.
+- The parser extension adds first-class syntax parsing for .jsx, .ts and .tsx while retaining Acorn for .js/.cjs/.mjs. Scanner version is 0.6.2 and the rules catalog is 2026-12-06.8. The current first-party application tree contains no TypeScript/TSX/JSX sources; focused parser fixtures verify positive and negative rule behavior across these extensions.
+- Local focused validation: 28 SAST tests plus 15 secret-scanner tests pass (43/43, zero skips). The full serial package check passes 1,260 tests with 3 environment/platform-conditional skips and zero failures; scripts/verify.js validates 241 required paths and syntax-checks 341 JavaScript files. The current repository SAST scan is CLEAN with complete supported-file coverage (142 JavaScript files; no first-party Babel-eligible files were present). This does not establish security certification or absence of vulnerabilities.
+- Preserve the exact math-render exception, typed-wrapper and parameter-property regressions, lexical/import shadowing, Redis client.eval, static content and existing shell:false wrappers as negative controls. Review findings and false-positive behavior across real call sites before broadening the rule catalogue.
+- Obtain exact-head Node 22/24 CI, CodeQL, hosted integration and evidence consolidation for the parser-bearing PR before merge. Keep this scanner non-blocking; do not weaken CodeQL or the existing release gates.
+- Keep #445 open until maintainer precision review and remaining issue acceptance criteria are recorded. Do not close #234/#235/#277 based on aggregate scanner results; reconcile historical vendor findings individually. Independent review #14/#25 and dependency/license review #23 remain separate gates.
