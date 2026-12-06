@@ -1,0 +1,126 @@
+# Internal Security Assurance Toolchain
+
+> **Status:** Phase 1 implementation candidate; not yet a replacement for every historical Aikido capability.
+> **Scope:** Read-only, internal developer-preview security checks.
+> **External assurance:** Independent tenant review #14 and platform review #25 remain separate, incomplete gates.
+
+## 1. Objective and verified baseline
+
+The project is moving its scanner logic, policy, evidence normalization and remediation workflow in-house. The product mainline does not currently depend on Aikido as an npm package, runtime import, application API, build dependency or lockfile entry. The remaining Aikido reliance is historical scanner evidence, a set of tracker issues and documentation/process references. The unmerged vendor API collector PR #442 is superseded by the internal program in issue #443 and is not part of the replacement design.
+
+Existing controls must be reused rather than cloned:
+
+| Capability | Existing internal control | Replacement status |
+|---|---|---|
+| Dependency vulnerabilities | Pinned npm graph; full and production `npm audit` in CI | Existing control retained; internal normalized reconciliation planned |
+| Dependency inventory | `scripts/generate-sbom.js`, CycloneDX, lockfile checks | Existing control retained; evidence enrichment planned |
+| Provenance and build integrity | Signed provenance/SBOM attestations and evidence consolidation | Existing control retained |
+| Source security analysis | Hosted CodeQL / GitHub Advanced Security | Keep enabled as a supplemental check; add internal rule pack |
+| Secret detection | No source-controlled internal scanner identified in the reviewed mainline | Phase 1 scanner candidate below |
+| Git-history secret review | No source-controlled internal scanner identified in the reviewed mainline | Phase 1 bounded Git-history scan candidate below |
+| Domain/asset-surface checks | Legacy vendor snapshot only; exact asset authorization not evidenced | Internal asset registry and safe checks planned; no active probing yet |
+| Auto-remediation | 40 historical proposals reconciled as PR state, not finding closure | Reviewed source-native remediation only; no auto-merge |
+
+This is a migration roadmap, not equivalence certification. Internal scanners can have false negatives and false positives. Each capability remains partial until its rules, coverage, performance and operating controls are tested and documented.
+
+## 2. Phase 1: internal secret scanner
+
+The first code increment adds the dependency-free Node CLI at `scripts/security/secret-scan.js`, with the npm command `security:secrets`.
+
+### Usage
+
+Run from the repository root:
+
+```sh
+npm run security:secrets
+npm run security:secrets -- --history
+npm run security:secrets -- --history --format=sarif
+```
+
+The default scans Git-tracked and non-ignored untracked regular files in the current worktree. `--history` additionally examines added patch lines from reachable non-merge Git commits. The default history limit is 5,000 commits and the aggregate patch-output ceiling is 128 MiB, processed in 25-commit batches with a 16 MiB per-batch process-output cap; exceeding a configured bound produces a `PARTIAL` report, never a clean result.
+
+Supported output formats are deterministic, sorted JSON and SARIF 2.1.0. Findings contain rule identifiers, severity, confidence, repository-relative path, line, a non-secret location fingerprint and source references. No matched value, source excerpt or candidate hash is emitted. The fingerprint hashes only rule ID, path and line; it deliberately does not hash the secret value, avoiding offline guessing of weak credentials.
+
+Exit codes:
+
+| Code | Meaning |
+|---:|---|
+| 0 | Scan coverage is complete and no findings were detected |
+| 1 | One or more findings were detected |
+| 2 | Input, Git, file-size, history or result-limit conditions made the scan incomplete or invalid |
+
+### Current rule pack
+
+| Rule | Detection | Severity / confidence |
+|---|---|---|
+| VSSEC-SECRET-001 | PEM private-key header | High / high |
+| VSSEC-SECRET-002 | AWS access-key identifier pattern | High / high |
+| VSSEC-SECRET-003 | GitHub token patterns | High / high |
+| VSSEC-SECRET-004 | Stripe live-secret pattern | High / high |
+| VSSEC-SECRET-005 | Slack access-token pattern | High / high |
+| VSSEC-SECRET-006 | npm access-token pattern | High / high |
+| VSSEC-SECRET-007 | Google API-key pattern | Medium / high |
+| VSSEC-SECRET-008 | Credential-named assignment with a high-entropy literal | Medium / medium |
+
+This is intentionally a small high-confidence starting set, not exhaustive secret discovery. It does not prove absence of credentials, detect every provider token type, validate token liveness, or inspect arbitrary binary formats.
+
+### Coverage and safety boundaries
+
+- Read-only: no file edits, credential revocation, repository rewrite, external requests or vendor API calls.
+- Current-tree enumeration uses Git's tracked and non-ignored untracked inventory.
+- Git ignored content, `.git`, `.worktrees`, `.tmp`, `node_modules`, test reports, coverage, build and distribution folders are excluded by policy.
+- Files are opened once, validated with `fstat`, checked against the current path identity, and read through the same descriptor to avoid a stat-then-reopen race. Where supported, the open requests no-follow behavior. Symlinks, changed-path identities, non-regular files and binary files are skipped and make current-tree coverage `PARTIAL`; files over the configured 1 MiB limit and unreadable files also make the result partial. The tool does not silently classify unsupported content as clean.
+- Git submodules are not recursively scanned. Run the tool separately within an authorized submodule checkout if its history is in scope.
+- History scan reads at most 5,000 commits reachable from local refs, excluding merge commits, in batches of 25. Each Git child process has a 16 MiB output ceiling and total collected patch output is capped at 128 MiB. Binary patch entries, skipped batches, commit limits or output limits make history coverage `PARTIAL`. A `CLEAN` history result means only that supported added text lines in the scanned non-merge commits matched no current rules; it is not a proof over merge-only changes, binary content, unreachable commits or every credential format.
+- The medium-confidence entropy heuristic is disabled for paths under `test/`, `__tests__/`, `__fixtures__/`, `fixtures/`, and files ending in `.test.*` or `.spec.*`, where synthetic values are common. Exact provider-token patterns still run in those paths. This precision trade-off is explicit and test-covered; it is not a blanket test-directory exclusion.
+- All candidate values are transient in process memory only. Output contains no snippets or raw match values. Synthetic fixtures are composed at test runtime rather than stored as realistic credentials.
+- This scanner does not upload SARIF to GitHub, change files, open issues or gate CI in Phase 1.
+
+## 3. Remaining replacement phases
+
+### Phase 2 — source/SAST rules
+
+Add a separately versioned internal JS/TS rule pack for unsafe execution and process construction, path traversal, SSRF boundaries, injection sinks, unsafe deserialization, unsafe redirects, cryptographic misuse, credential handling and tenant/authorization boundaries. Prefer AST-aware checks supported by existing tooling. Every rule must have a threat rationale, exact source mapping, positive and negative fixtures, confidence/severity, false-positive handling and explicit coverage limitations. A regex match is a lead, not proof of exploitability. CodeQL stays enabled during the transition.
+
+### Phase 3 — dependency and supply-chain reconciliation
+
+Extend the existing package-lock, npm audit, CycloneDX, provenance and release-evidence pipeline. Normalize package name/version/parent path, direct/transitive/optional/dev scope, advisory ID/source, affected and fixed version, license evidence, SBOM membership and disposition. Do not embed a stale locally curated CVE database. External feeds may remain advisory data sources; scanner logic, reconciliation, policy and evidence are internally maintained. The qualified human license/distribution and SBOM review in #23 remains required.
+
+### Phase 4 — authorized asset inventory
+
+Create an explicit manifest for canonical hostnames, owner/authorization evidence, allowed checks, exclusions and review/expiry date. Begin with offline and passive metadata checks. Any active DNS/TLS/HTTP request must require an exact approved allowlist, rate limits and a non-invasive probe policy. Do not scan the legacy domain item until its asset identity and authorization are verified. No arbitrary or third-party targets.
+
+### Phase 5 — CI and evidence integration
+
+Only after rule precision, scan duration, resource bounds, false-positive handling and failure behavior are measured should the tool become a CI check. Publish revision-bound JSON/SARIF and coverage manifests with the existing evidence tooling. Required-check rollout must be explicit; retain CodeQL, dependency audit and signed supply-chain checks.
+
+### Phase 6 — historical finding disposition
+
+- #234: the 12 SAST and one secret-history records are aggregate-only in the retained report. Reassess with internal tools and source-level investigation; keep all individual dispositions explicit. Never infer that a scanner returning zero findings resolves the old vendor records.
+- #235: verify the asset owner's exact identity and scope before any active check; explain the 1970 timestamp only with source evidence and a fresh authorized result.
+- #277: the 40 AutoFix proposal PRs have a 27 merged / 13 closed-without-merge / 0 open GitHub-state inventory. This is not a mapping to vendor finding fingerprints. Maintain the proposal-to-source audit and resolve only when evidence is available.
+- #23: continue human dependency/license/SBOM review separately from automation.
+- #14 and #25: independent assurance remains open. Internal code and scans cannot self-certify or substitute for independent review.
+
+## 4. Reporting and remediation policy
+
+Every new internal finding should include scanner/rule version, source SHA, stable rule ID, bounded location, severity, confidence, a safe explanation, deduplication fingerprint, first/last observed metadata, evidence artifact reference and an explicit disposition/owner. JSON is the canonical machine record; SARIF is the interoperability projection. Sort results deterministically and bind manifests to exact source revisions.
+
+Accepted exceptions must be narrowly scoped, justified, owned, time-bounded and tested. Do not suppress rules broadly to make counts smaller. Do not automatically merge changes or accept risk. Secret findings must never be copied into issue bodies, logs, reports, test failure messages or commit diffs; rotate/revoke active credentials through the approved operator process, not the scanner.
+
+## 5. Release and assurance boundary
+
+The toolchain is maintainer engineering, not independent security approval. Release readiness remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, **NOT_PRODUCTION_CERTIFIED / NO-GO**. Package `virgoscorpio-hub@0.6.2` remains private and unreleased. This effort does not authorize a SemVer increment, release tag, package publication, deployment or production promotion.
+
+No runtime/API/schema/migration/lockfile change is part of the Phase 1 design. The new npm script does not add a dependency or change the package version. Any later runtime or dependency change requires a separate source-backed issue, tests and release analysis.
+
+## 6. Tracking
+
+- #443 — internal security assurance toolchain replacement program.
+- #124 — maintainer-led security hardening and continuity.
+- #23 — dependency/license/SBOM/provenance review.
+- #234 — legacy SAST and secret-history findings.
+- #235 — legacy domain freshness and authorized scope.
+- #277 — legacy AutoFix proposals and finding reconciliation.
+- #14 / #25 — independent tenant and platform assurance.
+- #442 — vendor API collector PR, superseded; do not merge.

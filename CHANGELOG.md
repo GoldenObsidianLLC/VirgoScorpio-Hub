@@ -1,3 +1,10 @@
+### Internal security assurance — Phase 1 candidate (issue #443; feature branch, not merged)
+
+- Added a dependency-free, read-only internal secret scanner candidate for tracked and non-ignored untracked text files, plus bounded reachable non-merge Git-history scanning.
+- Added stable redacted findings, JSON/SARIF 2.1.0 output, size/history bounds, explicit partial-coverage reporting and 15 synthetic regression tests, including symlink exclusion and descriptor-based file reading.
+- Added the `security:secrets` npm script and the [internal security assurance toolchain plan](docs/security/INTERNAL-SECURITY-TOOLCHAIN.md). No new dependencies, package-lock edits, runtime changes or SemVer updates.
+- This is an initial secret-detection capability only; it does not replace internal SAST, dependency/license reconciliation, authorized asset coverage or independent assurance. It is not yet merged or a CI gate.
+
 ### F1.106 remote plugin-runner response bounds — issue #432 / [PR #433](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/433) (merged 5 December 2026 UTC)
 
 PR #433 merged at main 71c53ec7c196fc94622671564e3c56bde97f1032, closing issue #432. The remote plugin-runner no longer parses unbounded response.json() bodies. A shared packages/plugins/src/runner-limits.js constant establishes one 1 MiB output ceiling for both remote and container adapters. Remote responses are streamed and measured from actual byte chunks before JSON parsing; Content-Length is only an early hint; oversized 2xx and non-2xx bodies are cancelled and rejected with ERR_VIRGOSCORPIO_HUB_PLUGIN_OUTPUT_LIMIT. Tests cover the exact 1 MiB boundary, understated/missing Content-Length, error mapping, stream cancellation and timeout/abort behavior.
