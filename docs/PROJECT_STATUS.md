@@ -1,9 +1,9 @@
 # VirgoScorpio Hub — Project Status
 
-> Updated: 7 December 2026 UTC / 6 December 2026 America/Chicago
-> Repository snapshot used for the SAST measurement: `a0f3cdafa4e82c339eb1e010a8d4685444557a50` (after documentation-only PR #456); workflow [#47743676262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47743676262) passed 7/7 on that snapshot.
+> Updated: 7 December 2026 UTC / 7 December 2026 America/Chicago
+> Repository snapshot used for the current SAST source inventory and measurement: `d56dcf5f7e2d01caa42e3645bceec460219ccd3b` (after documentation-only PR #458); exact-main workflow [#47767344259](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47767344259) passed 7/7 on that snapshot.
 > Verified application source baseline: SHA `542cc00dc03647000dcd3d08df4758cd9f0f33ac` (PR #455 merge; exact-main workflow #47729313583).
-> Follow-up source-map documentation [PR #457](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/457) merged at `28e1bda903831e27ce0d185e27ec5751267666cd`; post-merge workflow [#47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248) passed 7/7.
+> Follow-up source-map documentation [PR #457](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/457) and roadmap-sync [PR #458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/458) are merged; workflows [#47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248) and [#47767344259](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47767344259) passed 7/7.
 > Current release decision: NOT_PRODUCTION_CERTIFIED / NO-GO.
 
 This is the canonical project-status page. It consolidates the verified engineering baseline, release-readiness decision, security-assurance posture, active gates, next roadmap step, and dated status history. Detailed release criteria and source-bound CI evidence remain in [Release Readiness](RELEASE_READINESS.md) and [Release Evidence](RELEASE-EVIDENCE.md).
@@ -20,7 +20,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 ## Verified mainline validation
 
-The application-source validation [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed 7/7 jobs on 542cc00dc03647000dcd3d08df4758cd9f0f33ac. The documentation-only PR #456 snapshot `a0f3cdafa4e82c339eb1e010a8d4685444557a50` passed [workflow #47743676262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47743676262), 7/7 jobs, and the follow-up source-map documentation PR #457 passed [post-merge workflow #47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248), 7/7 jobs.
+The application-source validation [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed 7/7 jobs on 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Documentation snapshots after PRs #456–#458 passed workflows [#47743676262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47743676262), [#47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248), and [#47767344259](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47767344259), each 7/7 jobs.
 
 | Validation | Result |
 | --- | ---: |
@@ -77,10 +77,10 @@ The first bounded source-backed spot review is recorded in [INTERNAL-SAST-SOURCE
 
 The next engineering gate is broader SAST precision acceptance under issue #445, not a scanner rule-count increase or production release.
 
-1. Complete the source-to-sink and trust-boundary inventory for all five rules, including configured endpoint policy for OIDC, remote-plugin, and custom-AI egress.
-2. Validate static-asset path containment with realpath/lstat and symlink-race analysis; document any justified residual risk.
+1. Complete the direct source-to-sink inventory for the five rules — documented in the source map at application source SHA 542cc00 and repository snapshot d56dcf5. The configured OIDC, remote-plugin, and custom-AI endpoint policy remains undecided.
+2. Continue the static-asset containment review. The request path is allowlisted and lexically contained; the reviewed repository tree has no asset symlinks, and no direct request-driven write path to that tree was found. Resolve deployment immutability and whether realpath/open-time checks are needed to close the local symlink/replacement race.
 3. Add representative positive, negative, safe-wrapper, false-positive, and false-negative regression cases for helper returns, destructuring, mutable aliases, and alternate HTTP clients.
-4. Measure whole-repository scan duration, memory, traversal-bound hits, and coverage completeness on a pinned source revision. Prior scanner 0.6.0/0.6.1 metrics are historical and are not a 0.6.3 benchmark.
+4. Measure whole-repository scan duration, memory, traversal-bound hits, and coverage completeness on a pinned source revision. Four local Node 26 runs on snapshot d56dcf5 are diagnostic only (1,419–1,544 ms; median 1,489.5 ms; 156.5–161.8 MiB peak RSS; five stable depth-limit hits); supported Node 22/24 measurements remain outstanding.
 5. Record a separate maintainer acceptance before considering any required-CI rollout. Keep the scanner report-only/non-blocking and retain CodeQL and independent assurance gates.
 
 In parallel, obtain qualified human dependency/license/SBOM/provenance disposition under #23 and preserve independent review #14/#25 plus operational gates #24/#26 as separate requirements.

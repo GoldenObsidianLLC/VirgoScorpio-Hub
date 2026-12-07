@@ -1,3 +1,10 @@
+### Unreleased — SAST source inventory and diagnostic baseline (7 December 2026)
+
+- Document the direct source-to-sink call sites and trust boundaries for all five enabled SAST rules, including explicit safe/negative patterns, delegated authorization and deserialization contracts, and limits of the syntactic model.
+- Record the bounded static-asset path review: request paths are allowlisted and lexically contained; no repository/worktree asset symlink or direct request-driven write path was identified. Deployment immutability and realpath/open-time race treatment remain open.
+- Refresh the four-run scan baseline on repository snapshot d56dcf5f7e2d01caa42e3645bceec460219ccd3b (application source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac): Windows x64 / Node 26.12.1 elapsed 1,419–1,544 ms (median 1,489.5 ms), peak RSS 156.5–161.8 MiB. Every run was PARTIAL with five request-expression depth-limit hits in one file, zero parse/unsupported/node/source-limit omissions and zero findings. This is a local diagnostic, not supported Node 22/24 performance acceptance.
+- Issue #445 remains OPEN for configured-egress policy, filesystem race disposition, representative precision regressions, supported-runtime performance evidence and separate maintainer rollout acceptance. The scanner stays report-only/non-blocking; application package 0.6.2, scanner metadata 0.6.3 and rules 2026-12-06.8 are unchanged. This documentation update does not change runtime, API, schema, migration, dependencies or SemVer.
+
 ### Unreleased — SAST bounded-expression coverage transparency (PR #455 merged)
 
 - The merged internal scanner metadata is 0.6.3; the existing five rules, parser pair, AST visitor, safe-wrapper model, finding contract and JSON/SARIF writers are retained. It changes no package dependency, runtime behavior, public API, schema or migration; the package remains 0.6.2 and rule catalog remains 2026-12-06.8.
