@@ -55,6 +55,7 @@ function validateLoadConfig(config, { allowTestTarget = false } = {}) {
   }
   if (typeof config.path !== 'string' || !config.path.startsWith('/') ||
       config.path.startsWith('//') || /[\r\n\\]/.test(config.path) ||
+      config.path.split('/').some(segment => segment === '.' || segment === '..') ||
       config.path.includes('?') || config.path.includes('#')) {
     throw new Error('path must be a fixed absolute path without query, fragment or control characters.');
   }
