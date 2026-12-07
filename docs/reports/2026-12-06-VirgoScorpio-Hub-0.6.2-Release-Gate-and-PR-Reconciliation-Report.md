@@ -1,16 +1,16 @@
 # VirgoScorpio Hub 0.6.2 — Release Gate and Pull Request Reconciliation Report
 
-**As of:** 6 December 2026 (America/Chicago)
+**As of:** 6 December 2026 (America/Chicago) / 7 December 2026 (UTC)
 **Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)
 **Project ID:** `eb3a7472-e028-4d54-9d98-1c4221f02363`
-**Main source revision:** bdde452c2addaa25d8b8b217b1a0d839fe071334
+**Main source revision:** 542cc00dc03647000dcd3d08df4758cd9f0f33ac
 **Release:** `virgoscorpio-hub@0.6.2` (private; not released)
 
 ---
 
 ## 1. Executive decision
 
-**Production release: NO-GO.** PR #453 merged the TypeScript/TSX/JSX internal SAST parser extension at exact main SHA bdde452c2addaa25d8b8b217b1a0d839fe071334. Post-merge workflow [#47714091458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47714091458) completed 7/7 jobs successfully: Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and final evidence consolidation. The canonical [readiness artifact #16014003896](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47714091458/artifacts/16014003896) confirms 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED and production NO-GO.
+**Production release: NO-GO.** PR #455 merged the bounded-expression SAST coverage correction at exact main SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Post-merge workflow [#47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) completed 7/7 jobs successfully: Node 22/24, hosted PostgreSQL/Memgraph, browser smoke, CodeQL, signed lockfile/SBOM attestation and final evidence consolidation. The canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204) confirms 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED and production NO-GO. Package 0.6.2 remains private and unreleased.
 
 The work completed in this cycle:
 
@@ -20,7 +20,7 @@ The work completed in this cycle:
 4. Merged [PR #451](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/451), adding non-blocking Node 22/24 capture of fresh hidden lockfiles, full/production audit JSON, dependency reconciliation reports and command status/digests.
 5. Merged [PR #452](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/452), a documentation-only reconciliation after PR #451; main advanced to b898816c5daf90b81f4931d17447066565775f50.
 6. Merged [PR #453](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/453), adding exact development-only @babel/parser 7.29.17 for JSX/TypeScript/TSX using ESTree and reusing the shared SAST visitor; scanner 0.6.2 / rules 2026-12-06.8.
-7. Verified post-PR #453 exact-mainline workflow #47714091458 passed 7/7 jobs, including hosted integration, browser smoke, CodeQL, signed attestations and evidence consolidation.
+7. Merged documentation-only PR #454 at b8221a094bc658bd2548e8995aa28002a87dc4f6; exact-main workflow #47718062729 passed 7/7. Merged PR #455 at main 542cc00dc03647000dcd3d08df4758cd9f0f33ac; feature-head push/PR workflows #47727296966 and #47727301648 passed, followed by exact-main workflow #47729313583 passing 7/7.
 8. Reopened issues [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) and [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25), because both had been closed despite missing independent-review evidence and unchecked acceptance criteria.
 9. Kept issue #23 OPEN / PARTIAL pending qualified human dependency/license/distribution/SBOM/provenance review. Both automated Node 22/24 dependency reconciliation reports are now CLEAN, but machine reconciliation is not a qualified license or distribution decision.
 
@@ -96,7 +96,7 @@ The GitHub connector's merge/write endpoint returned a permission error, so the 
 Main now points to:
 
 ```text
-bdde452c2addaa25d8b8b217b1a0d839fe071334
+542cc00dc03647000dcd3d08df4758cd9f0f33ac
 ```
 
 The EnginEx submodule is clean at the pinned commit:
@@ -105,7 +105,7 @@ The EnginEx submodule is clean at the pinned commit:
 d99e021f55664f006b5e65b4a58202f9c7bc4f4b
 ```
 
-F1.106 / PR #433 remains the latest runtime-bearing merge. PRs #448-#452 changed security-evidence tooling and/or Markdown only. PR #453 changed the non-blocking internal SAST parser and exact development dependency/lockfile; no production dependency, application runtime behavior, public API, schema, migration or package version changed.
+F1.106 / PR #433 remains the latest runtime-bearing application merge. PRs #448–#455 changed security-evidence tooling and/or Markdown only; PR #455 updates internal scanner metadata to 0.6.3 and emits PARTIAL when bounded expression analysis cannot complete. No production dependency, application runtime behavior, public API, schema, migration or package version changed.
 
 ### PR #451 — non-blocking installed-tree evidence capture
 
@@ -122,13 +122,34 @@ F1.106 / PR #433 remains the latest runtime-bearing merge. PRs #448-#452 changed
 | Signed supply-chain evidence | [#16010028660](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47704295681/artifacts/16010028660) |
 | Result | Merged; PR is closed |
 
-Both Node 22/24 reports are `overallStatus=CLEAN`: 200/200 production SBOM identities and 428/428 dependency edges matched; installed-tree comparison is `MATCHED` with 205 expected paths, 182 installed/matched paths, 23 permitted optional omissions and zero missing-required, extra or mismatched paths. Full and production npm audits each report zero vulnerabilities. The mainline run also completed PostgreSQL/Memgraph outage/recovery integration, browser smoke, CodeQL, signed provenance/SBOM attestation verification and final source/checksum evidence consolidation. Issue #23 remains OPEN / PARTIAL pending qualified human review.
+Both Node 22/24 reports are `overallStatus=CLEAN`: 200/200 production SBOM identities and 428/428 dependency edges matched; installed-tree comparison is `MATCHED` with 209 expected paths, 186 installed/matched paths, 23 permitted optional omissions and zero missing-required, extra or mismatched paths. Full and production npm audits each report zero vulnerabilities. The mainline run also completed PostgreSQL/Memgraph outage/recovery integration, browser smoke, CodeQL, signed provenance/SBOM attestation verification and final source/checksum evidence consolidation. Issue #23 remains OPEN / PARTIAL pending qualified human review.
 
 ## 3. Exact-mainline CI evidence
 
-The exact-mainline [workflow run #47714091458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47714091458) completed with 7/7 jobs successful on merge commit bdde452c2addaa25d8b8b217b1a0d839fe071334 (6 December 2026 UTC). All seven jobs concluded successfully: Node 22.23.4, Node 24.22.1, PostgreSQL/Memgraph integration, browser smoke, CodeQL, signed dependency-lockfile/SBOM attestation, and final CI evidence consolidation.
+### Latest exact-mainline validation after PR #455 — 7 December 2026 UTC
 
-### Tests and hosted integration
+Exact-mainline [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed **7/7 jobs** on current main SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac.
+
+| Evidence | Exact-main result |
+| --- | --- |
+| VirgoScorpio Hub unit/security suite | Node 22.23.4: 1,264/1,264; Node 24.22.1: 1,264/1,264; zero failures/skips. |
+| EnginEx suite | 94/94 passed on each runtime; zero failures/skips. |
+| Hosted PostgreSQL/Memgraph integration | 273/273 passed; zero failures/skips. |
+| Fresh migrations / idempotency | 22/22 applied; second pass 22/22 correctly skipped as already applied. |
+| Resilience and graph projection | Memgraph outage/recovery and graph projection rebuild passed. |
+| Browser / security | Chromium smoke, CodeQL, signed lockfile/SLSA provenance and CycloneDX SBOM attestation passed. |
+| Evidence consolidation | Completed successfully; all seven jobs passed. |
+
+Dependency evidence on both runtimes is CLEAN: lockfile v3 has 210 package paths / 208 identities; CycloneDX 1.5 SBOM matches 200/200 production components and 428/428 dependency edges; installed-tree comparison is MATCHED (209 expected, 186 installed/matched, 23 permitted optional omissions, zero missing-required/extra/mismatch). Full and production npm audits report zero vulnerabilities. Lockfile SHA-256: b5895e89891bfe1b665128b5e64f48371b09b7e25c1c03756d9c3bb83eb318ed. SBOM SHA-256: 23bd4a70b29f4c4ac2ea75b3454af1ed4a1292e9bcb5b6d56113d9a40da4d736.
+
+Canonical readiness artifact [#16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204): **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+Exact-source artifacts: [Node 22 CI #16020961862](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16020961862); [Node 24 CI #16021207368](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021207368); [Node 22 dependency #16020986975](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16020986975); [Node 24 dependency #16020953592](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16020953592); [Node 22 installed-tree #16021445543](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021445543); [Node 24 installed-tree #16020888787](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16020888787); [hosted DB/Memgraph #16021287654](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021287654); [browser #16021680262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021680262); [signed attestations #16021600212](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021600212).
+
+### Historical exact-mainline validation after PR #453 (superseded)
+Historical exact-mainline validation after PR #453: workflow #47714091458 passed 7/7 jobs on bdde452c2addaa25d8b8b217b1a0d839fe071334. The latest exact-mainline validation is post-PR #455 workflow #47729313583 on 542cc00dc03647000dcd3d08df4758cd9f0f33ac (7/7 jobs); current-source evidence is recorded below.
+
+### Historical tests and hosted integration after PR #453
 
 | Evidence | Exact-main result |
 | --- | --- |
@@ -151,9 +172,9 @@ Node 22.23.4 and Node 24.22.1 produced matching reconciliation results for the e
 
 The physical installed-tree comparison is MATCHED on both runtimes: 209 expected / 186 installed and matched / 23 permitted optional omissions, with zero missing-required, extra or mismatched packages. Both full and production npm audit scopes report zero vulnerabilities across info, low, moderate, high and critical severities. The exact package-lock.json SHA-256 is b5895e89891bfe1b665128b5e64f48371b09b7e25c1c03756d9c3bb83eb318ed. Automated parity and zero-vulnerability audits do not replace issue #23 qualified human license/distribution review.
 
-### Canonical exact-source artifacts
+### Historical canonical exact-source artifacts after PR #453
 
-All artifacts below are attached to [workflow #47714091458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47714091458) and source SHA bdde452c2addaa25d8b8b217b1a0d839fe071334:
+Historical artifacts below are attached to [workflow #47714091458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47714091458) and source SHA bdde452c2addaa25d8b8b217b1a0d839fe071334:
 
 - [Canonical release-readiness CI archive #16014003896](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47714091458/artifacts/16014003896).
 - [Node 22 CI evidence #16013614222](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47714091458/artifacts/16013614222); [Node 24 CI evidence #16014991272](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47714091458/artifacts/16014991272).
@@ -181,7 +202,7 @@ The canonical `artifacts/release-readiness.json` reports:
 
 The workflow evidence aggregator separately reports a production-certification check as **BLOCKED**, because green CI is not production certification. This separate aggregator status does not change the canonical release-gate counts above.
 
-Current exact-source canonical snapshot (artifact #16014003896): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; classification NOT_PRODUCTION_CERTIFIED. The two PARTIAL items remain lockfile/dependency human review and service-less integration diagnostics (1/67 executed; 66 skipped). Hosted live PostgreSQL/Memgraph integration is separately PASS at 273/273.
+Current exact-source canonical snapshot (post-PR #455 artifact #16021392204): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; classification NOT_PRODUCTION_CERTIFIED.
 
 ### PARTIAL gates
 
@@ -229,14 +250,14 @@ Reopening these issues corrects the previous closure state; it does not claim ei
 - **#24** remains open for load, backup/restore and resilience evidence.
 - **#26** remains open for operations and release approval.
 - **#443** remains open for the internal security-assurance replacement.
-- **#445** remains open for wider TypeScript/TSX SAST coverage and maintainer precision acceptance.
+- **#445** remains OPEN for broader real-callsite precision acceptance after the limited PR #455 bounded-expression increment was accepted. Remaining work includes source-map completeness, false-positive/false-negative controls, trust-boundary and helper-flow review, reproducible scan-performance measurement and explicit non-blocking rollout approval.
 - **#124** remains open as the parent tenant-hardening governance item.
 - **#234 / #235 / #277** remain open; a clean current scanner result does not establish source-level disposition of older vendor findings.
 - **#32** remains open for governance/funding decisions. No procurement, paid review or capital commitment was made.
 
 Issue #23 remains OPEN / PARTIAL for qualified human review. PR #451's first hosted Node 22/24 artifacts exposed two optional Sharp ancestry false positives and an EnginEx display-name/PURL identity mismatch. The fixed-point optional-ancestry resolver and PURL-canonical identity mapping now have dedicated regression tests. Final hosted workflow [#47702555694](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47702555694) passed **7/7 jobs** on PR head `9486fcef67630fe4ec0d870c12ea93d22dcb7e71` (PR merge-ref checkout `593c95bec6be823e318c4924fb976c435ff3a11f`). Both Node 22/24 reports are `overallStatus=CLEAN`: 200/200 production SBOM identities and 428/428 dependency edges matched; installed-tree comparison is `MATCHED` with 205 expected paths, 182 installed/matched paths, 23 permitted optional omissions and zero missing-required, extra or mismatched paths. Full and production npm audits each report zero vulnerabilities and exit code 0. The verified consolidation artifact [#16009868150](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47702555694/artifacts/16009868150) records CI evidence PASS and the canonical release decision remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE, `readyForProduction=false`. Qualified human dependency/license/distribution/SBOM/provenance review remains outstanding under #23.
 
-### Current roadmap gate completed: TypeScript/TSX/JSX SAST parser support
+### Previous roadmap gate completed: TypeScript/TSX/JSX SAST parser support
 
 PR #453 is merged at bdde452c2addaa25d8b8b217b1a0d839fe071334, and exact-main workflow #47714091458 passed 7/7. The scanner handles .jsx, .ts and .tsx through exact-pinned development-only @babel/parser 7.29.17 using ESTree output, while retaining Acorn 8.19.0 for .js/.cjs/.mjs. Existing AST traversal, five rules, lexical/import resolution, redaction, finding schema and SARIF/JSON output are reused. Supported typed-expression wrappers and TypeScript constructor parameter properties have regression coverage.
 
@@ -244,7 +265,7 @@ The repository currently contains no first-party TS/TSX/JSX application source, 
 
 **Roadmap disposition:** implementation and merge complete; next step is maintainer precision review and acceptance on issue #445, preserving real-code negative controls and keeping unsupported syntax fail-visible as PARTIAL. Do not add parser features or widen rules without first-party source evidence and a reviewed false-positive/false-negative case. Issue #23 qualified dependency/license/provenance review remains a separate dependency gate.
 
-## 6. Recommended roadmap step completed locally: installed-tree comparison
+## 6. Recommended roadmap step completed: installed-tree comparison
 
 The next step after PR #448 was to preserve exact physical npm install paths instead of relying only on normalized `name@version` dependency graph identities.
 
@@ -324,15 +345,32 @@ The documentation distinguishes merged mainline behavior (#448 and #449), PR #45
 
 The current release remains private and **NOT_PRODUCTION_CERTIFIED / NO-GO**.
 
-Post-PR #453 exact-main validation is complete at merge SHA bdde452c2addaa25d8b8b217b1a0d839fe071334; the formal release snapshot remains 8/2/0/14/0 with production NO-GO. Parser implementation is merged; maintainer review #445 and qualified dependency review #23 remain open.
+Post-PR #455 exact-main validation is complete at merge SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac; workflow #47729313583 passed 7/7 jobs. The formal release snapshot remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN with production NO-GO. PR #455 accepted only the bounded-expression PARTIAL-reporting correction; broader maintainer review #445 and qualified dependency review #23 remain open.
 
 ## 9. Final disposition and next gate
 
-- PRs #448–#449 merged dependency graph and physical installed-tree reconciliation; PR #450–#452 reconciled release documentation and CI evidence; PR #453 merged JSX/TypeScript/TSX parser support at main SHA bdde452c2addaa25d8b8b217b1a0d839fe071334.
-- Exact-main workflow #47714091458 after PR #453 passed 7/7 jobs on the current main SHA, including Node 22/24, PostgreSQL/Memgraph outage recovery, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation.
+- PRs #448–#449 merged dependency graph and physical installed-tree reconciliation; PRs #450–#452 reconciled release documentation and CI evidence; PR #453 merged JSX/TypeScript/TSX parser support; PR #454 synchronized status docs; PR #455 merged bounded-expression PARTIAL coverage at main SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac.
+- Exact-main workflow #47729313583 after PR #455 passed 7/7 jobs on current main, including Node 22/24, PostgreSQL/Memgraph outage recovery, browser smoke, CodeQL, signed lockfile/SBOM attestations and evidence consolidation.
 - The production release gate remains NO-GO with 14 missing-evidence requirements and 2 partial gates.
 - Issues #14 and #25 are OPEN pending independent review; #23 remains OPEN / PARTIAL.
-- Local validation for the parser increment passed 28/28 SAST tests and 15/15 secret-scanner tests (43/43 combined); the full serial package check passed 1,260 tests with 3 environment/platform-conditional skips and zero failures. scripts/verify.js passed 241 required paths and syntax-checked 341 JavaScript files. The documentation-only worktree has no node_modules, so its own full npm test matrix was not repeated; the exact-main hosted Node 22/24 matrix and audit evidence above are authoritative.
-- **Next #23 acceptance:** qualified human review of the exact-main Node 22/24 package-lock, hidden installed-lockfile, full/production npm audits, CycloneDX SBOM/428-edge graph, signed provenance/SLSA attestations and CodeQL output. Review SPDX expressions, GPL/LGPL distribution implications, Sharp/libvips optional/native package notices, advisory disposition and publication scope, then record an independent reviewer decision on #23. The automated checks are evidence inputs, not license approval. Do not close #23 until that disposition is attached.
+- PR #453 parser validation previously passed 43/43 focused tests; that is historical parser evidence, not a local PR #455 test result. In the isolated documentation worktree, the focused PR #455 test command stopped before discovery because Acorn/Babel are absent, so no local PR #455 pass count is claimed. Exact-main hosted Node 22/24 validation passed.
+- **Next #445 acceptance:** source-backed precision review across all five rules: map actual sinks and wrappers, verify negative controls and safe wrappers, record false-positive/false-negative examples, inspect helper/destructuring/mutable-alias/alternate-client gaps, measure reproducible scan time/memory and bound-hit rates, then record separate maintainer rollout acceptance. Keep scanner non-blocking and the five-rule catalog unchanged meanwhile.
+- **Next #23 acceptance:** qualified human review of the exact-main package-lock, hidden installed-lockfile, full/production npm audits, CycloneDX SBOM/428-edge graph, signed provenance/SLSA attestations and CodeQL output. Review SPDX expressions, GPL/LGPL distribution implications, Sharp/libvips notices, advisories and publication scope, then record an independent reviewer decision. Automated checks are evidence inputs, not license approval.
 
 **Release decision: NO-GO. Package 0.6.2 remains private and unreleased.**
+
+### Post-PR #455 mainline update — 7 December 2026 UTC
+
+PR #455 is MERGED. Feature head: 770267397991ca9ced294c70de0360d49dad2cfe. Implementation commit: d8350423562163ae8ab97bf89ab0dd55a1ed4b5c. Documentation status-sync commit: 13aa76a27469d127ccb5f209ae612cc3b9d54215. Merge commit: 542cc00dc03647000dcd3d08df4758cd9f0f33ac. The authenticated open-PR query returned zero open PRs after this merge.
+
+The merged correction turns request-source expression traversal exhaustion (128 nodes / depth 12) and Node HTTP options alias/spread traversal exhaustion (depth 8) into typed, explicit incomplete-analysis signals rather than silent negative results. It preserves findings from other fully evaluated candidates, aggregates deterministic value-free limit reasons, and marks affected file/repository scans PARTIAL. Regression coverage includes within-limit, over-depth, high-fan-out, HTTP alias-depth and repository aggregation cases. The five-rule catalog, parser pair, shared AST visitor, finding schema, JSON/SARIF output, redaction and read-only/non-blocking posture remain unchanged. Internal scanner metadata is 0.6.3; the package remains 0.6.2 and rules remain 2026-12-06.8.
+
+Feature-head push workflow #47727296966 and PR workflow #47727301648 passed. Exact-main post-merge workflow #47729313583 passed 7/7 on commit 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Node 22.23.4 and 24.22.1 each passed 1,264/1,264 Hub tests and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 273/273; 22/22 fresh migrations and 22/22 idempotent re-entry passed. Browser smoke, CodeQL, signed supply-chain attestations and final evidence consolidation passed.
+
+Dependency evidence on both runtimes is CLEAN: 200/200 production SBOM identities, 428/428 dependency edges, installed tree MATCHED (209 expected, 186 matched, 23 permitted optional omissions), zero missing-required/extra/mismatched paths and zero full/production npm audit vulnerabilities. Canonical release-readiness artifact #16021392204 reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+The isolated local documentation worktree has no installed Acorn/Babel packages; its focused test invocation stopped before discovery with MODULE_NOT_FOUND: acorn. No local PR #455 test pass count is claimed; exact-main hosted checks are the validation evidence. Branch-only lockfile/SBOM attestation was skipped by PR-event policy; exact-main signed attestation passed after merge.
+
+### Next roadmap gate
+
+The first bounded source-backed spot review across the five rule families is complete and documented in docs/security/INTERNAL-SAST-SOURCE-MAP.md. It sampled process/container/archive, math/DOM, configured HTTP egress and static-asset path flows; no direct request-to-shell or direct request-to-HTTP path was identified in the sampled call sites. Residual questions include resolved-IP/private-address egress restrictions for configured OIDC/remote-plugin/custom-AI endpoints and symlink-safe static-asset containment. Issue #445 remains OPEN for complete source/trust-boundary inventory, explicit egress policy, realpath/lstat and symlink-race review, broader helper/destructuring/mutable-alias/alternate-client precision controls, representative false-positive/false-negative cases, and pinned-revision runtime/memory/bound-hit measurements before separate rollout acceptance.
