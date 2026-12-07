@@ -204,7 +204,8 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
       started: metrics.requestsStarted,
       responses: metrics.responses,
       errors: metrics.requestErrors,
-      achievedRps: Number((metrics.requestsStarted / (elapsedMs / 1000)).toFixed(3)),
+      achievedRps: Number((metrics.requestsStarted / config.durationSeconds).toFixed(3)),
+      completionRps: Number((metrics.responses / (elapsedMs / 1000)).toFixed(3)),
       statusCodes: metrics.statusCodes,
       errorCodes: metrics.errorCodes,
     },
@@ -277,6 +278,7 @@ function writeEvidence(report) {
   }
   if (fs.existsSync(output) && fs.lstatSync(output).isSymbolicLink()) throw new Error('Evidence output must not be a symlink.');
   fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
+  fs.chmodSync(output, 0o600);
   return output;
 }
 
