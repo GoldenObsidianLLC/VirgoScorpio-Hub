@@ -280,9 +280,16 @@ function writeEvidence(report) {
     const stat = fs.lstatSync(current);
     if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error('Evidence output path must not contain symlinks or non-directories.');
   }
-  if (fs.existsSync(output) && fs.lstatSync(output).isSymbolicLink()) throw new Error('Evidence output must not be a symlink.');
-  fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
-  fs.chmodSync(output, 0o600);
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC |
+    (fs.constants.O_NOFOLLOW || 0);
+  const descriptor = fs.openSync(output, flags, 0o600);
+  try {
+    if (!fs.fstatSync(descriptor).isFile()) throw new Error('Evidence output must be a regular file.');
+    fs.fchmodSync(descriptor, 0o600);
+    fs.writeFileSync(descriptor, JSON.stringify(report, null, 2) + '\n');
+  } finally {
+    fs.closeSync(descriptor);
+  }
   return output;
 }
 
