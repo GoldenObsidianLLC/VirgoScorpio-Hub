@@ -79,7 +79,7 @@ test('CLI sanitizes malformed JSON and does not echo manifest content', t => {
 });
 
 test('CLI accepts structurally complete evidence and clearly limits what that pass means', t => {
-  const relativePath = writeFixture(t, 'valid', validManifest());
+  const relativePath = writeFixture(t, 'valid', validManifest(Date.now()));
   const result = capture(() => main([relativePath], {
     env: { VIRGOSCORPIO_HUB_EXPECTED_SOURCE_REVISION: REVISION }
   }));
@@ -89,7 +89,7 @@ test('CLI accepts structurally complete evidence and clearly limits what that pa
 });
 
 test('CLI blocks a source-revision mismatch and never prints secret values', t => {
-  const manifest = validManifest();
+  const manifest = validManifest(Date.now());
   manifest.providers.edge.apiToken = 'DO_NOT_PRINT_CLI_SECRET';
   const relativePath = writeFixture(t, 'invalid', manifest);
   const result = capture(() => main([relativePath], {

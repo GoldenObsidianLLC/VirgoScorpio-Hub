@@ -1,8 +1,10 @@
 'use strict';
 
 const REVISION = 'c88b53594aa6b75ea3993f2dd614145fd5e0118f';
+const DEFAULT_NOW = Date.parse('2026-11-07T12:00:00.000Z');
 
-function validManifest() {
+function validManifest(now = DEFAULT_NOW) {
+  const minutesAgo = minutes => new Date(now - minutes * 60_000).toISOString();
   return {
     schemaVersion: 1,
     environment: 'production',
@@ -10,7 +12,7 @@ function validManifest() {
     sourceRevision: REVISION,
     decision: {
       status: 'approved',
-      approvedAt: '2026-11-07T10:00:00.000Z',
+      approvedAt: minutesAgo(120),
       approvedBy: 'team:platform-architecture',
       changeReference: 'change:asset-delivery-2026-117'
     },
@@ -48,16 +50,16 @@ function validManifest() {
     },
     legacyUrls: {
       disposition: 'purged',
-      verifiedAt: '2026-11-07T09:15:00.000Z',
+      verifiedAt: minutesAgo(165),
       evidenceReference: 'artifact:legacy-asset-purge-2026-11-07',
-      purgedAt: '2026-11-07T09:00:00.000Z'
+      purgedAt: minutesAgo(180)
     },
     probes: {
-      originAnonymousReadDenial: { reference: 'run:origin-anonymous-denial-2026-11-07', executedAt: '2026-11-07T09:20:00.000Z', statusCode: 403, cacheControl: 'private, no-store', cacheable: false },
-      originSuccessNoStore: { reference: 'run:origin-no-store-2026-11-07', executedAt: '2026-11-07T09:25:00.000Z', statusCode: 200, cacheControl: 'private, no-store', cacheable: false },
-      edgeSuccessNoStore: { reference: 'run:edge-no-store-2026-11-07', executedAt: '2026-11-07T09:30:00.000Z', statusCode: 200, cacheControl: 'private, no-store', cacheable: false },
-      originRevocation: { reference: 'run:origin-revocation-2026-11-07', executedAt: '2026-11-07T09:35:00.000Z', statusCode: 404, cacheControl: 'private, no-store', cacheable: false },
-      edgeRevocation: { reference: 'run:edge-revocation-2026-11-07', executedAt: '2026-11-07T09:40:00.000Z', statusCode: 404, cacheControl: 'private, no-store', cacheable: false }
+      originAnonymousReadDenial: { reference: 'run:origin-anonymous-denial-2026-11-07', executedAt: minutesAgo(160), statusCode: 403, cacheControl: 'private, no-store', cacheable: false },
+      originSuccessNoStore: { reference: 'run:origin-no-store-2026-11-07', executedAt: minutesAgo(155), statusCode: 200, cacheControl: 'private, no-store', cacheable: false },
+      edgeSuccessNoStore: { reference: 'run:edge-no-store-2026-11-07', executedAt: minutesAgo(150), statusCode: 200, cacheControl: 'private, no-store', cacheable: false },
+      originRevocation: { reference: 'run:origin-revocation-2026-11-07', executedAt: minutesAgo(145), statusCode: 404, cacheControl: 'private, no-store', cacheable: false },
+      edgeRevocation: { reference: 'run:edge-revocation-2026-11-07', executedAt: minutesAgo(140), statusCode: 404, cacheControl: 'private, no-store', cacheable: false }
     },
     owners: {
       serviceOwner: 'team:platform-engineering',
