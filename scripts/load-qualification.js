@@ -47,11 +47,11 @@ function validateLoadConfig(config, { allowTestTarget = false } = {}) {
   if (isLoopback(target.hostname) && !allowTestTarget) {
     throw new Error('Safety stop: loopback targets are permitted only in automated tests.');
   }
-  if (!allowTestTarget && config.approvedTargetOrigin !== target.origin) {
-    throw new Error('Safety stop: approvedTargetOrigin must exactly match the requested target origin.');
-  }
   if (!allowTestTarget && config.approvedTargetOrigin == null) {
     throw new Error('Safety stop: an explicitly approved target origin is required.');
+  }
+  if (!allowTestTarget && config.approvedTargetOrigin !== target.origin) {
+    throw new Error('Safety stop: approvedTargetOrigin must exactly match the requested target origin.');
   }
   if (typeof config.path !== 'string' || !config.path.startsWith('/') ||
       config.path.startsWith('//') || /[\r\n\\]/.test(config.path) ||
