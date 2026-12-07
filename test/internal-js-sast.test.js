@@ -241,6 +241,69 @@ test('invalid JavaScript and AST node limits are reported as incomplete coverage
   assert.equal(bounded.errorCode, 'AST_NODE_LIMIT_REACHED');
 });
 
+test('expression-level SAST traversal limits make coverage PARTIAL instead of hiding unanalysed sinks', t => {
+  const nestedAtLimit = '['.repeat(12) + 'req.query.url' + ']'.repeat(12);
+  const nestedBeyondLimit = '['.repeat(13) + 'req.query.url' + ']'.repeat(13);
+  const withinDepth = analyzeSource(
+    `function handler(req) { fetch(${nestedAtLimit}); }`,
+    'apps/api/src/depth-within-limit.js'
+  );
+  const overDepth = analyzeSource(
+    `function handler(req) { fetch(${nestedBeyondLimit}); }`,
+    'apps/api/src/depth-over-limit.js'
+  );
+
+  assert.equal(withinDepth.complete, true);
+  assert.deepEqual(withinDepth.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
+  assert.equal(overDepth.complete, false);
+  assert.equal(overDepth.errorCode, 'SAST_EXPRESSION_ANALYSIS_LIMIT_REACHED');
+  assert.equal(overDepth.analysisLimitHits, 1);
+  assert.deepEqual(overDepth.analysisLimitKinds, {
+    'request-source-expression-depth-limit': 1
+  });
+
+  const wideArray = `[req.query.url, ${Array.from({ length: 140 }, () => '0').join(', ')}]`;
+  const overNodeLimit = analyzeSource(
+    `function handler(req) { fetch(${wideArray}); }`,
+    'apps/api/src/node-limit.js'
+  );
+  assert.equal(overNodeLimit.complete, false);
+  assert.equal(overNodeLimit.errorCode, 'SAST_EXPRESSION_ANALYSIS_LIMIT_REACHED');
+  assert.deepEqual(overNodeLimit.analysisLimitKinds, {
+    'request-source-expression-node-limit': 1
+  });
+
+  const aliasLines = [
+    "const https = require('node:https');",
+    'function handler(req) {',
+    '  const options0 = { hostname: req.query.hostname };'
+  ];
+  for (let index = 1; index <= 9; index += 1) {
+    aliasLines.push(`  const options${index} = options${index - 1};`);
+  }
+  aliasLines.push('  https.request(options9);', '}');
+  const optionsSource = aliasLines.join('\n');
+  const overAliasDepth = analyzeSource(optionsSource, 'apps/api/src/options-depth.js');
+  assert.equal(overAliasDepth.complete, false);
+  assert.equal(overAliasDepth.errorCode, 'SAST_EXPRESSION_ANALYSIS_LIMIT_REACHED');
+  assert.deepEqual(overAliasDepth.analysisLimitKinds, {
+    'http-options-analysis-depth-limit': 1
+  });
+
+  const root = createRepository(t);
+  commitFile(root, 'apps/api/src/options-depth.js', optionsSource);
+  const report = scanRepository(root);
+  assert.equal(report.status, 'PARTIAL');
+  assert.equal(report.coverage.complete, false);
+  assert.equal(report.coverage.analysis.complete, false);
+  assert.equal(report.coverage.analysis.expressionLimitFiles, 1);
+  assert.equal(report.coverage.analysis.expressionLimitHits, 1);
+  assert.deepEqual(report.coverage.analysis.expressionLimitKinds, {
+    'http-options-analysis-depth-limit': 1
+  });
+  assert.equal(report.coverage.workingTree.errorCode, 'SAST_EXPRESSION_ANALYSIS_INCOMPLETE');
+});
+
 test('source scanner emits deterministic normalized findings and redacted SARIF', t => {
   const root = createRepository(t);
   const source = [
