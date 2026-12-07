@@ -45,7 +45,7 @@ This is the current gate under issue #462. Record user journeys, operators, work
 
 Measure representative Node.js and PostgreSQL workloads first. Review connection-pool limits, query plans, transaction duration, migration locking, API timeouts, memory and shutdown behavior, outbox lag, Memgraph outage/replay/rebuild, observability, backup, and restore. Establish bounded targets and deterministic failure/recovery evidence. Preserve current public APIs unless a versioned compatibility plan is accepted.
 
-The first bounded runtime slice reuses the established raw-body reader for JSON requests, removing a second buffering implementation and applying the existing oversized-body connection-close fallback consistently. This is a maintainability and failure-handling improvement, not a measured performance result or completion of Gate 1; package 0.6.2 and its SemVer remain unchanged.
+The first bounded runtime slice is in [PR #465](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/465) and reuses the established raw-body reader for JSON requests, removing a second buffering implementation and applying the existing oversized-body connection-close fallback consistently. This is a maintainability and failure-handling improvement, not a measured performance result or completion of Gate 1; package 0.6.2 and its SemVer remain unchanged.
 
 If the approved use cases require spatial data, define geometry types, coordinate reference systems, precision, tenant/site ownership, query shapes, indexes, data retention, and spatial authorization before a PostGIS migration. Require fresh migration, idempotency, backup/restore, rollback or forward-recovery, and Memgraph projection/rebuild evidence.
 

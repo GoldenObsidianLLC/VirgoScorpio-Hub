@@ -1,4 +1,4 @@
-### Unreleased — bounded JSON request reader reuse
+### Unreleased — bounded JSON request reader reuse (PR #465)
 
 - Reuse the API's bounded raw-body reader for JSON requests, removing a second request-buffering implementation and applying the established oversized-body connection-close fallback consistently. Empty-body and invalid-JSON responses remain unchanged. No package, API payload, schema, dependency, migration, or SemVer change.
 
