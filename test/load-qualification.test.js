@@ -86,6 +86,7 @@ test('runner applies one global request schedule and emits observation-only boun
   assert.equal(requests, 5);
   assert.equal(report.status, 'OBSERVATION_ONLY');
   assert.equal(report.requests.scheduled, 5);
+  assert.equal(report.requests.dispatched, 5);
   assert.equal(report.requests.started, 5);
   assert.equal(report.requests.responses, 5);
   assert.equal(report.requests.errors, 0);
