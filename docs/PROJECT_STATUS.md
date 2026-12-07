@@ -1,7 +1,8 @@
 # VirgoScorpio Hub — Project Status
 
 > Updated: 7 December 2026 UTC / 6 December 2026 America/Chicago
-> Verified application baseline: main SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac (PR #455 merge).
+> Latest reviewed repository snapshot: `a0f3cdafa4e82c339eb1e010a8d4685444557a50` (documentation-only PR #456); workflow [#47743676262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47743676262) passed 7/7 on that snapshot.
+> Verified application source baseline: SHA `542cc00dc03647000dcd3d08df4758cd9f0f33ac` (PR #455 merge; exact-main workflow #47729313583).
 > Current release decision: NOT_PRODUCTION_CERTIFIED / NO-GO.
 
 This is the canonical project-status page. It consolidates the verified engineering baseline, release-readiness decision, security-assurance posture, active gates, next roadmap step, and dated status history. Detailed release criteria and source-bound CI evidence remain in [Release Readiness](RELEASE_READINESS.md) and [Release Evidence](RELEASE-EVIDENCE.md).
@@ -10,7 +11,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 | Area | Current position |
 | --- | --- |
-| Application baseline | F1.106 / [PR #433](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/433) remains the latest runtime-bearing application merge. PRs #448–#455 changed security tooling, evidence capture, or documentation—not application runtime behavior. |
+| Application baseline | F1.106 / [PR #433](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/433) remains the latest runtime-bearing application merge. PRs #448–#456 changed security tooling, evidence capture, or documentation—not application runtime behavior. |
 | Latest merged security increment | [PR #455](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/455) merged at 542cc00dc03647000dcd3d08df4758cd9f0f33ac; it makes bounded SAST expression-analysis exhaustion explicit as PARTIAL. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
 | Internal SAST metadata | Scanner metadata 0.6.3; five-rule catalog 2026-12-06.8. These are internal scanner identifiers, not the application package version. |
@@ -18,7 +19,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 ## Verified mainline validation
 
-Exact-main post-merge [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed 7/7 jobs on 542cc00dc03647000dcd3d08df4758cd9f0f33ac.
+The application-source validation [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed 7/7 jobs on 542cc00dc03647000dcd3d08df4758cd9f0f33ac. The subsequent documentation-only PR #456 snapshot `a0f3cdafa4e82c339eb1e010a8d4685444557a50` also passed [workflow #47743676262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47743676262), 7/7 jobs.
 
 | Validation | Result |
 | --- | ---: |
