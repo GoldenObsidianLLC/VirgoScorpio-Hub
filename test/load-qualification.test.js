@@ -98,6 +98,29 @@ test('runner applies one global request schedule and emits observation-only boun
   assert.ok(report.limitations.length >= 4);
 });
 
+test('requested RPS is global across all workers rather than multiplied by concurrency', async t => {
+  let requests = 0;
+  const server = http.createServer((_request, response) => {
+    requests += 1;
+    response.writeHead(200);
+    response.end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const address = server.address();
+  const report = await runLoadQualification(config({
+    url: 'http://127.0.0.1:' + address.port,
+    targetRps: 10,
+    durationSeconds: 1,
+    concurrency: 4,
+    maxRequests: 100,
+  }), { allowTestTarget: true });
+  assert.equal(requests, 10);
+  assert.equal(report.requests.started, 10);
+  assert.equal(report.requests.achievedRps, 10);
+  assert.ok(report.requests.completionRps >= 0);
+});
+
 test('runner never silently treats an HTTP error status as a transport error', async t => {
   const server = http.createServer((_request, response) => {
     response.writeHead(503);
