@@ -1,0 +1,309 @@
+'use strict';
+
+const fs = require('node:fs');
+const net = require('node:net');
+const path = require('node:path');
+
+const LIMITS = Object.freeze({
+  durationSeconds: Object.freeze({ min: 1, max: 300 }),
+  targetRps: Object.freeze({ min: 0.1, max: 1000 }),
+  concurrency: Object.freeze({ min: 1, max: 100 }),
+  maxRequests: Object.freeze({ min: 1, max: 100000 }),
+  timeoutMs: Object.freeze({ min: 100, max: 30000 }),
+});
+const LATENCY_BUCKETS_MS = Object.freeze([1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000]);
+
+function isLoopback(hostname) {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1') return true;
+  if (net.isIP(host) === 4) return host.startsWith('127.');
+  return false;
+}
+
+function validateLoadConfig(config, { allowTestTarget = false } = {}) {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    throw new TypeError('Load qualification configuration must be an object.');
+  }
+  if (config.environment !== 'staging') {
+    throw new Error('Safety stop: the load runner only accepts an explicitly named staging environment.');
+  }
+  if (typeof config.targetLabel !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(config.targetLabel)) {
+    throw new Error('targetLabel must be a non-sensitive label of 1..64 safe characters.');
+  }
+  if (typeof config.url !== 'string' || !config.url.trim()) throw new Error('An explicit HTTPS target URL is required.');
+
+  let target;
+  try { target = new URL(config.url); }
+  catch { throw new Error('The load target URL is invalid.'); }
+  if (target.username || target.password || target.search || target.hash || (target.pathname !== '/' && target.pathname !== '')) {
+    throw new Error('The target URL must contain only an origin; credentials, query, fragment and path are not accepted.');
+  }
+  if (!['https:', ...(allowTestTarget ? ['http:'] : [])].includes(target.protocol)) {
+    throw new Error('Safety stop: load targets must use HTTPS.');
+  }
+  if (isLoopback(target.hostname) && !allowTestTarget) {
+    throw new Error('Safety stop: loopback targets are permitted only in automated tests.');
+  }
+  if (!allowTestTarget && config.approvedTargetOrigin !== target.origin) {
+    throw new Error('Safety stop: approvedTargetOrigin must exactly match the requested target origin.');
+  }
+  if (!allowTestTarget && config.approvedTargetOrigin == null) {
+    throw new Error('Safety stop: an explicitly approved target origin is required.');
+  }
+  if (typeof config.path !== 'string' || !config.path.startsWith('/') ||
+      config.path.startsWith('//') || /[\r\n\\]/.test(config.path) ||
+      config.path.includes('?') || config.path.includes('#')) {
+    throw new Error('path must be a fixed absolute path without query, fragment or control characters.');
+  }
+
+  for (const [name, bounds] of Object.entries(LIMITS)) {
+    const value = config[name];
+    if (!Number.isFinite(value) || value < bounds.min || value > bounds.max) {
+      throw new Error(name + ' must be between ' + bounds.min + ' and ' + bounds.max + '.');
+    }
+  }
+  if (!Number.isInteger(config.concurrency) || !Number.isInteger(config.maxRequests) ||
+      !Number.isInteger(config.durationSeconds) || !Number.isInteger(config.timeoutMs)) {
+    throw new Error('concurrency, maxRequests, durationSeconds and timeoutMs must be integers.');
+  }
+  return { ...config, url: target.origin };
+}
+
+function percentileFromHistogram(histogram, count, percentile) {
+  if (!count) return null;
+  const threshold = Math.max(1, Math.ceil(count * percentile));
+  let cumulative = 0;
+  for (let index = 0; index < LATENCY_BUCKETS_MS.length; index += 1) {
+    cumulative += histogram[index];
+    if (cumulative >= threshold) return LATENCY_BUCKETS_MS[index];
+  }
+  return '+Inf';
+}
+
+function createMetrics() {
+  return {
+    requestsStarted: 0,
+    responses: 0,
+    requestErrors: 0,
+    statusCodes: Object.create(null),
+    errorCodes: Object.create(null),
+    latencyHistogram: Object.fromEntries(LATENCY_BUCKETS_MS.map(bucket => [String(bucket), 0])),
+    latencySumMs: 0,
+    latencyMaxMs: 0,
+  };
+}
+
+function recordLatency(metrics, elapsedMs) {
+  const value = Math.max(0, elapsedMs);
+  metrics.latencySumMs += value;
+  metrics.latencyMaxMs = Math.max(metrics.latencyMaxMs, value);
+  const bucket = LATENCY_BUCKETS_MS.find(limit => value <= limit);
+  if (bucket === undefined) metrics.latencyHistogram['+Inf'] = (metrics.latencyHistogram['+Inf'] || 0) + 1;
+  else metrics.latencyHistogram[String(bucket)] += 1;
+}
+
+function delayUntil(targetTime) {
+  const remaining = targetTime - performance.now();
+  return remaining > 0 ? new Promise(resolve => setTimeout(resolve, remaining)) : Promise.resolve();
+}
+
+async function runLoadQualification(rawConfig, dependencies = {}) {
+  const config = validateLoadConfig(rawConfig, { allowTestTarget: dependencies.allowTestTarget === true });
+  const request = dependencies.fetch || globalThis.fetch;
+  if (typeof request !== 'function') throw new Error('This Node.js runtime does not provide fetch().');
+
+  const startedAt = new Date().toISOString();
+  const startClock = performance.now();
+  const deadline = startClock + config.durationSeconds * 1000;
+  const intervalMs = 1000 / config.targetRps;
+  const metrics = createMetrics();
+  let nextSlot = 0;
+
+  function claimSlot() {
+    if (nextSlot >= config.maxRequests) return null;
+    const scheduledAt = startClock + nextSlot * intervalMs;
+    if (scheduledAt >= deadline) return null;
+    nextSlot += 1;
+    return scheduledAt;
+  }
+
+  async function worker() {
+    while (true) {
+      const scheduledAt = claimSlot();
+      if (scheduledAt === null) return;
+      await delayUntil(scheduledAt);
+      if (performance.now() >= deadline) return;
+
+      metrics.requestsStarted += 1;
+      const requestStarted = performance.now();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
+      try {
+        const response = await request(new URL(config.path, config.url), {
+          method: 'GET',
+          redirect: 'error',
+          signal: controller.signal,
+          headers: { accept: 'application/json, text/plain;q=0.9, */*;q=0.1' },
+        });
+        metrics.responses += 1;
+        const status = String(response.status);
+        metrics.statusCodes[status] = (metrics.statusCodes[status] || 0) + 1;
+        if (response.body && typeof response.body.cancel === 'function') {
+          await response.body.cancel().catch(() => {});
+        }
+      } catch (error) {
+        metrics.requestErrors += 1;
+        const code = error?.name === 'AbortError' ? 'timeout' : 'request_error';
+        metrics.errorCodes[code] = (metrics.errorCodes[code] || 0) + 1;
+      } finally {
+        clearTimeout(timeout);
+        recordLatency(metrics, performance.now() - requestStarted);
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: config.concurrency }, () => worker()));
+  const completedAt = new Date().toISOString();
+  const elapsedMs = Math.max(1, performance.now() - startClock);
+  const histogram = [
+    ...LATENCY_BUCKETS_MS.map(bucket => metrics.latencyHistogram[String(bucket)]),
+    metrics.latencyHistogram['+Inf'] || 0,
+  ];
+  const histogramObject = {
+    unit: 'ms',
+    buckets: LATENCY_BUCKETS_MS.map((le, index) => ({ le, count: histogram[index] })),
+    overflow: histogram[histogram.length - 1],
+  };
+
+  return {
+    schemaVersion: 1,
+    gate: 'load-backup-restore',
+    measurement: 'http-get-observation',
+    status: 'OBSERVATION_ONLY',
+    sourceCommit: process.env.GITHUB_SHA || null,
+    runId: process.env.GITHUB_RUN_ID || null,
+    target: { environment: config.environment, label: config.targetLabel, path: config.path },
+    configuration: {
+      requestedRps: config.targetRps,
+      durationSeconds: config.durationSeconds,
+      concurrency: config.concurrency,
+      maxRequests: config.maxRequests,
+      timeoutMs: config.timeoutMs,
+      method: 'GET',
+      seed: 'not-applicable-single-fixed-path',
+    },
+    startedAt,
+    completedAt,
+    elapsedMs: Math.round(elapsedMs),
+    requests: {
+      scheduled: nextSlot,
+      started: metrics.requestsStarted,
+      responses: metrics.responses,
+      errors: metrics.requestErrors,
+      achievedRps: Number((metrics.requestsStarted / (elapsedMs / 1000)).toFixed(3)),
+      statusCodes: metrics.statusCodes,
+      errorCodes: metrics.errorCodes,
+    },
+    latency: {
+      count: metrics.requestsStarted,
+      averageMs: metrics.requestsStarted ? Number((metrics.latencySumMs / metrics.requestsStarted).toFixed(2)) : null,
+      maxMs: Number(metrics.latencyMaxMs.toFixed(2)),
+      p50UpperBoundMs: percentileFromHistogram(histogram, metrics.requestsStarted, 0.50),
+      p95UpperBoundMs: percentileFromHistogram(histogram, metrics.requestsStarted, 0.95),
+      p99UpperBoundMs: percentileFromHistogram(histogram, metrics.requestsStarted, 0.99),
+      histogram: histogramObject,
+    },
+    limitations: [
+      'Observation only: this run does not evaluate approved service objectives or certify capacity.',
+      'Single fixed GET path; no authenticated, mutating, multi-route or tenant-specific workload is generated.',
+      'Latency uses a bounded histogram and reports bucket upper bounds, not exact raw-sample quantiles.',
+      'Target-side CPU, memory, database, outbox, graph and object-store metrics must be correlated from the approved observability system.',
+      'The target origin is intentionally omitted from the report; retain it in the access-controlled run record.',
+    ],
+  };
+}
+
+function parseArguments(argv) {
+  const values = Object.create(null);
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (!argument.startsWith('--')) throw new Error('Unexpected argument: ' + argument);
+    const key = argument.slice(2);
+    if (!['url', 'path', 'label', 'rps', 'duration-seconds', 'concurrency', 'max-requests', 'timeout-ms'].includes(key)) {
+      throw new Error('Unknown argument: --' + key);
+    }
+    if (values[key] !== undefined || argv[index + 1] === undefined || argv[index + 1].startsWith('--')) {
+      throw new Error('Missing or duplicate value for --' + key + '.');
+    }
+    values[key] = argv[++index];
+  }
+  const required = ['url', 'path', 'label', 'rps', 'duration-seconds', 'concurrency', 'max-requests', 'timeout-ms'];
+  const missing = required.filter(key => values[key] === undefined);
+  if (missing.length) throw new Error('Missing required arguments: ' + missing.map(key => '--' + key).join(', '));
+  const numeric = key => {
+    const value = Number(values[key]);
+    if (!Number.isFinite(value)) throw new Error('--' + key + ' must be numeric.');
+    return value;
+  };
+  return {
+    environment: process.env.VIRGOSCORPIO_HUB_LOAD_ENVIRONMENT,
+    approvedTargetOrigin: process.env.VIRGOSCORPIO_HUB_LOAD_APPROVED_TARGET_ORIGIN,
+    url: values.url,
+    path: values.path,
+    targetLabel: values.label,
+    targetRps: numeric('rps'),
+    durationSeconds: numeric('duration-seconds'),
+    concurrency: numeric('concurrency'),
+    maxRequests: numeric('max-requests'),
+    timeoutMs: numeric('timeout-ms'),
+  };
+}
+
+function writeEvidence(report) {
+  const root = path.resolve(__dirname, '..');
+  const directory = path.join(root, 'artifacts', 'evidence');
+  const output = path.join(directory, 'load-qualification-run.json');
+  fs.mkdirSync(directory, { recursive: true });
+  let current = root;
+  for (const segment of path.relative(root, directory).split(path.sep)) {
+    current = path.join(current, segment);
+    const stat = fs.lstatSync(current);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error('Evidence output path must not contain symlinks or non-directories.');
+  }
+  if (fs.existsSync(output) && fs.lstatSync(output).isSymbolicLink()) throw new Error('Evidence output must not be a symlink.');
+  fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
+  return output;
+}
+
+async function main(argv = process.argv.slice(2)) {
+  if (process.env.VIRGOSCORPIO_HUB_LOAD_APPROVED !== 'true') {
+    throw new Error('Safety stop: set VIRGOSCORPIO_HUB_LOAD_APPROVED=true only after the staging target and run parameters are approved.');
+  }
+  const config = parseArguments(argv);
+  const report = await runLoadQualification(config);
+  const output = writeEvidence(report);
+  console.log(JSON.stringify({
+    status: report.status,
+    requests: report.requests,
+    latency: report.latency,
+    evidence: path.relative(path.resolve(__dirname, '..'), output),
+  }, null, 2));
+  if (report.requests.errors > 0) process.exitCode = 1;
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  LIMITS,
+  LATENCY_BUCKETS_MS,
+  isLoopback,
+  validateLoadConfig,
+  percentileFromHistogram,
+  runLoadQualification,
+  parseArguments,
+};
