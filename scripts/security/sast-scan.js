@@ -16,13 +16,29 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.2';
+const SCANNER_VERSION = '0.6.3';
 const RULES_VERSION = '2026-12-06.8';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
 const MAX_FINDINGS = 5_000;
 const MAX_RECORDED_SOURCES = 5;
+const MAX_REQUEST_SOURCE_EXPRESSION_NODES = 128;
+const MAX_REQUEST_SOURCE_EXPRESSION_DEPTH = 12;
+const MAX_HTTP_OPTIONS_ANALYSIS_DEPTH = 8;
+
+class ExpressionAnalysisLimitError extends Error {
+  constructor(limitName, maximum) {
+    super('SAST expression analysis reached the ' + limitName + ' bound (' + maximum + ').');
+    this.name = 'ExpressionAnalysisLimitError';
+    this.limitName = limitName;
+    this.maximum = maximum;
+  }
+}
+
+function enforceExpressionLimit(value, maximum, limitName) {
+  if (value > maximum) throw new ExpressionAnalysisLimitError(limitName, maximum);
+}
 
 function defineRule(rule) {
   return Object.freeze({
@@ -611,7 +627,16 @@ function containsRequestDerivedValue(expression, scope) {
     if (!node || typeof node !== 'object' || visited.has(node)) continue;
     visited.add(node);
     nodeCount += 1;
-    if (nodeCount > 128 || entry.depth > 12) return false;
+    enforceExpressionLimit(
+      nodeCount,
+      MAX_REQUEST_SOURCE_EXPRESSION_NODES,
+      'request-source-expression-node-limit'
+    );
+    enforceExpressionLimit(
+      entry.depth,
+      MAX_REQUEST_SOURCE_EXPRESSION_DEPTH,
+      'request-source-expression-depth-limit'
+    );
 
     if (node.type === 'MemberExpression' && isRequestDerivedMember(node, scope)) {
       return true;
@@ -858,7 +883,12 @@ function detectFilesystemFinding(node, scope, context = {}) {
 }
 
 function containsRequestDerivedHttpOptions(expression, scope, depth = 0) {
-  if (!expression || depth > 8) return false;
+  if (!expression) return false;
+  enforceExpressionLimit(
+    depth,
+    MAX_HTTP_OPTIONS_ANALYSIS_DEPTH,
+    'http-options-analysis-depth-limit'
+  );
   const node = unwrapChain(expression);
 
   if (node.type === 'Identifier') {
@@ -900,7 +930,12 @@ function containsRequestDerivedHttpOptions(expression, scope, depth = 0) {
 }
 
 function isHttpOptionsExpression(expression, scope, depth = 0) {
-  if (!expression || depth > 8) return false;
+  if (!expression) return false;
+  enforceExpressionLimit(
+    depth,
+    MAX_HTTP_OPTIONS_ANALYSIS_DEPTH,
+    'http-options-analysis-depth-limit'
+  );
   const node = unwrapChain(expression);
   if (node.type === 'ObjectExpression') return true;
 
@@ -1200,7 +1235,9 @@ function analyzeSource(source, repoPath, options = {}) {
       errorCode: parsed.errorCode,
       findings: [],
       nodesVisited: 0,
-      sourceType: null
+      sourceType: null,
+      analysisLimitHits: 0,
+      analysisLimitKinds: {}
     };
   }
 
@@ -1212,31 +1249,52 @@ function analyzeSource(source, repoPath, options = {}) {
       errorCode: 'AST_NODE_LIMIT_REACHED',
       findings: [],
       nodesVisited: scope.visited,
-      sourceType: parsed.sourceType
+      sourceType: parsed.sourceType,
+      analysisLimitHits: 0,
+      analysisLimitKinds: {}
     };
   }
 
   const findings = [];
+  const analysisLimitCounts = new Map();
   for (const node of scope.candidateNodes) {
-    const finding = detectNodeFinding(node, scope.scopeIndex.get(node), {
-      repoPath,
-      scopeIndex: scope.scopeIndex,
-      parentIndex: scope.parentIndex,
-      candidateNodes: scope.candidateNodes
-    });
+    let finding;
+    try {
+      finding = detectNodeFinding(node, scope.scopeIndex.get(node), {
+        repoPath,
+        scopeIndex: scope.scopeIndex,
+        parentIndex: scope.parentIndex,
+        candidateNodes: scope.candidateNodes
+      });
+    } catch (error) {
+      if (!(error instanceof ExpressionAnalysisLimitError)) throw error;
+      analysisLimitCounts.set(
+        error.limitName,
+        (analysisLimitCounts.get(error.limitName) || 0) + 1
+      );
+      continue;
+    }
     if (finding) findings.push(finding);
   }
   findings.sort((left, right) => left.line - right.line || left.ruleId.localeCompare(right.ruleId));
 
+  const analysisLimitKinds = Object.fromEntries(
+    [...analysisLimitCounts.entries()].sort(([left], [right]) => left.localeCompare(right))
+  );
+  const analysisLimitHits = Object.values(analysisLimitKinds)
+    .reduce((total, count) => total + count, 0);
+
   return {
-    complete: true,
+    complete: analysisLimitHits === 0,
     unsupported: false,
-    errorCode: null,
+    errorCode: analysisLimitHits ? 'SAST_EXPRESSION_ANALYSIS_LIMIT_REACHED' : null,
     findings,
     nodesVisited: scope.visited,
     sourceType: parsed.sourceType,
     parserName: parsed.parserName,
-    parserVersion: parsed.parserVersion
+    parserVersion: parsed.parserVersion,
+    analysisLimitHits,
+    analysisLimitKinds
   };
 }
 
@@ -1277,6 +1335,16 @@ function scanRepository(root = process.cwd(), configuration = {}) {
     maximumSourceFiles: maxSourceFiles
   };
 
+  const analysis = {
+    complete: true,
+    expressionLimitFiles: 0,
+    expressionLimitHits: 0,
+    expressionLimitKinds: {},
+    maximumRequestSourceExpressionNodes: MAX_REQUEST_SOURCE_EXPRESSION_NODES,
+    maximumRequestSourceExpressionDepth: MAX_REQUEST_SOURCE_EXPRESSION_DEPTH,
+    maximumHttpOptionsAnalysisDepth: MAX_HTTP_OPTIONS_ANALYSIS_DEPTH
+  };
+
   const workingTree = scanWorkingTree(resolvedRoot, findings, maxFileBytes, {
     shouldScanPath: isCandidatePath,
     scanFile(content, repoPath, source) {
@@ -1292,6 +1360,14 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       const result = analyzeSource(content, repoPath, { maxNodesPerFile });
       parser.filesParsed += 1;
       parser.nodesVisited += result.nodesVisited;
+      if (result.analysisLimitHits > 0) {
+        analysis.expressionLimitFiles += 1;
+        analysis.expressionLimitHits += result.analysisLimitHits;
+        for (const [limitName, hits] of Object.entries(result.analysisLimitKinds)) {
+          analysis.expressionLimitKinds[limitName] =
+            (analysis.expressionLimitKinds[limitName] || 0) + hits;
+        }
+      }
       const extension = path.extname(repoPath).toLowerCase().slice(1);
       if (Object.hasOwn(parser.filesByExtension, extension)) parser.filesByExtension[extension] += 1;
       if (extension === 'ts' || extension === 'tsx' || extension === 'jsx') parser.babelFilesParsed += 1;
@@ -1311,11 +1387,18 @@ function scanRepository(root = process.cwd(), configuration = {}) {
     parser.unsupportedFiles === 0 &&
     parser.nodeLimitFiles === 0 &&
     parser.sourceLimitFiles === 0;
-  const complete = workingTree.complete && parserComplete && !findingsTruncated;
-  if (!parserComplete) {
+  const analysisComplete = analysis.expressionLimitFiles === 0;
+  analysis.complete = analysisComplete;
+  const complete = workingTree.complete && parserComplete && analysisComplete && !findingsTruncated;
+  if (!parserComplete || !analysisComplete) {
     workingTree.complete = false;
-    workingTree.errorCode = 'SAST_PARSER_COVERAGE_INCOMPLETE';
+    workingTree.errorCode = !parserComplete
+      ? 'SAST_PARSER_COVERAGE_INCOMPLETE'
+      : 'SAST_EXPRESSION_ANALYSIS_INCOMPLETE';
   }
+  analysis.expressionLimitKinds = Object.fromEntries(
+    Object.entries(analysis.expressionLimitKinds).sort(([left], [right]) => left.localeCompare(right))
+  );
   const finalized = finalizeFindings(findings);
 
   return {
@@ -1337,6 +1420,7 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       complete,
       workingTree,
       parser,
+      analysis,
       findingsTruncated,
       maximumFindings: MAX_FINDINGS
     },

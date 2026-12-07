@@ -1,3 +1,10 @@
+### Unreleased — SAST bounded-expression coverage transparency (local candidate)
+
+- The proposed internal scanner 0.6.3 keeps the existing five rules, parser pair, AST visitor, safe-wrapper model, finding contract and JSON/SARIF writers. It changes no package dependency, runtime behavior, public API, schema or migration; the package remains 0.6.2 and the rule catalog remains 2026-12-06.8.
+- Request-source expression analysis treats the 128-node and depth-12 traversal ceilings as explicit incomplete-analysis outcomes. Node HTTP options alias/spread analysis likewise treats depth 8 as a limit, not a clean negative. Per-file limit reasons are aggregated in deterministic coverage counters; findings from other fully evaluated sinks are retained, while any affected file/repository scan is PARTIAL. No source expression, input value or secret is included in the counters.
+- Regression fixtures cover the in-bound depth control, over-depth request expression, high-fan-out expression, over-depth HTTP options aliases, and repository-level PARTIAL aggregation. The focused test command was attempted but stopped before test discovery because this worktree has no installed Acorn/Babel dependencies (MODULE_NOT_FOUND: acorn); no test-case pass count is claimed. Hosted CI validation remains pending.
+- This is an uncommitted working-tree candidate, not a merged change or hosted validation result. Maintainer precision acceptance remains under #445. Package SemVer, release tags, publication and deployment are unchanged.
+
 ### TypeScript/TSX/JSX parser coverage added to the internal SAST toolchain (6 December 2026 UTC)
 
 - Extended the read-only internal SAST parser boundary with exact development-only @babel/parser 7.29.17 for .jsx/.ts/.tsx using ESTree output; Acorn 8.19.0 remains responsible for .js/.cjs/.mjs. The existing shared walker, rule metadata, lexical/import resolution, redaction, fingerprints and JSON/SARIF output are reused.
