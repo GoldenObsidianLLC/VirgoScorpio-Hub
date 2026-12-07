@@ -155,3 +155,43 @@ Issue #24 may close only when every acceptance criterion is supported by source-
 **Audit disposition:** the PDF is a useful design proposal, but it is not repository-ready. The profile concept, staged qualification, outbox/graph convergence measurement, systemd resource controls and structured report are candidates for adaptation. The workflow defaults, request-rate implementation, unbounded latency samples, memory fallback, mutating scenario cleanup, Compose network design and broad systemd network allowances require correction or explicit review before implementation.
 
 **Scope control:** this audit addendum is documentation-only. No workflow, runtime code, deployment unit, Compose topology, dependency, lockfile, schema, migration, package version or SemVer change is made.
+
+## 10. Initial staging runner implementation
+
+The selected qualification approach is **production-equivalent staging**. This selects the environment class, not a specific provider, topology, region, data volume, workload target, service objective or recovery objective. Those remain explicit entry approvals in section 2.
+
+A first reusable measurement utility is implemented in `scripts/load-qualification.js`, exposed as `npm run load:qualification`, with focused tests in `test/load-qualification.test.js`.
+
+### Runner contract and safety boundaries
+
+- Requires `VIRGOSCORPIO_HUB_LOAD_APPROVED=true`, `VIRGOSCORPIO_HUB_LOAD_ENVIRONMENT=staging`, an exact `VIRGOSCORPIO_HUB_LOAD_APPROVED_TARGET_ORIGIN` match, and an explicit full source SHA in `VIRGOSCORPIO_HUB_LOAD_SOURCE_COMMIT` (or GitHub's `GITHUB_SHA`).
+- HTTPS only; rejects loopback, unspecified and link-local targets in the operator CLI. Private staging addresses are permitted only when the exact origin is separately approved.
+- Uses one fixed, explicit GET path per invocation, rejects redirects, sends no credentials/cookies and does not support mutations.
+- Uses one global request scheduler, not a per-virtual-user RPS multiplier. Concurrency is a ceiling, not a multiplier on the target rate.
+- Requires explicit duration, RPS, concurrency, request-count and timeout values. Hard safety ceilings are 300 seconds, 1,000 requests/second, 100 concurrent requests, 100,000 requests and 30 seconds per request. These are tool ceilings, not capacity recommendations or SLOs.
+- Keeps latency memory bounded with a fixed histogram and reports percentile bucket upper bounds rather than retaining every sample.
+- Emits an `OBSERVATION_ONLY` report. HTTP status codes and transport errors are distinct; the report never declares a capacity pass or substitutes load-generator memory for target-side metrics.
+- Writes a local ignored artifact at `artifacts/evidence/load-qualification-run.json`. The target origin is omitted from that report; retain the origin and approval record in the access-controlled run record.
+- The current runner is intentionally a single fixed GET-path baseline. Authenticated traffic, multi-route mixes, mutation workflows, weighted scenarios and seeded randomness are deferred until the target workload contract and disposable data/reset strategy are approved. Run separate invocations per path for repeatable measurements.
+
+Example invocation (replace every placeholder with approved staging values; this is not an authorization to run):
+
+~~~sh
+VIRGOSCORPIO_HUB_LOAD_APPROVED=true \
+VIRGOSCORPIO_HUB_LOAD_ENVIRONMENT=staging \
+VIRGOSCORPIO_HUB_LOAD_APPROVED_TARGET_ORIGIN=https://<approved-staging-origin> \
+VIRGOSCORPIO_HUB_LOAD_SOURCE_COMMIT=<full-40-character-git-sha> \
+npm run load:qualification -- \
+  --url https://<approved-staging-origin> \
+  --path /health/ready \
+  --label staging-api \
+  --rps <approved-rate> \
+  --duration-seconds <approved-duration> \
+  --concurrency <approved-concurrency> \
+  --max-requests <approved-request-cap> \
+  --timeout-ms <approved-timeout>
+~~~
+
+Do not run until the section 2 approvals, test window, stop conditions and target-side telemetry are complete. This initial runner is a measurement primitive, not the final multi-service workload harness or a formal gate validator. PostgreSQL/outbox/Memgraph/object-store metrics, fault injection, backup/restore and rollback remain separate stages.
+
+**Implementation status:** initial bounded HTTP measurement runner and focused unit tests are committed on the draft PR branch. Hosted CI is the validation authority for this branch; no local execution is claimed.
