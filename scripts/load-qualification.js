@@ -15,8 +15,11 @@ const LATENCY_BUCKETS_MS = Object.freeze([1, 2, 5, 10, 20, 50, 100, 200, 500, 10
 
 function isLoopback(hostname) {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1') return true;
-  if (net.isIP(host) === 4) return host.startsWith('127.');
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host === '::' ||
+      host.startsWith('fe80:') || host.startsWith('::ffff:127.')) return true;
+  if (net.isIP(host) === 4) {
+    return host.startsWith('127.') || host.startsWith('0.') || host.startsWith('169.254.');
+  }
   return false;
 }
 
@@ -180,7 +183,7 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
     gate: 'load-backup-restore',
     measurement: 'http-get-observation',
     status: 'OBSERVATION_ONLY',
-    sourceCommit: process.env.GITHUB_SHA || null,
+    sourceCommit: config.sourceCommit || null,
     runId: process.env.GITHUB_RUN_ID || null,
     target: { environment: config.environment, label: config.targetLabel, path: config.path },
     configuration: {
@@ -248,6 +251,7 @@ function parseArguments(argv) {
   return {
     environment: process.env.VIRGOSCORPIO_HUB_LOAD_ENVIRONMENT,
     approvedTargetOrigin: process.env.VIRGOSCORPIO_HUB_LOAD_APPROVED_TARGET_ORIGIN,
+    sourceCommit: process.env.VIRGOSCORPIO_HUB_LOAD_SOURCE_COMMIT || process.env.GITHUB_SHA,
     url: values.url,
     path: values.path,
     targetLabel: values.label,
@@ -280,6 +284,9 @@ async function main(argv = process.argv.slice(2)) {
     throw new Error('Safety stop: set VIRGOSCORPIO_HUB_LOAD_APPROVED=true only after the staging target and run parameters are approved.');
   }
   const config = parseArguments(argv);
+  if (typeof config.sourceCommit !== 'string' || !/^[0-9a-f]{40}$/i.test(config.sourceCommit)) {
+    throw new Error('Safety stop: provide VIRGOSCORPIO_HUB_LOAD_SOURCE_COMMIT or run from a GitHub workflow with a full GITHUB_SHA.');
+  }
   const report = await runLoadQualification(config);
   const output = writeEvidence(report);
   console.log(JSON.stringify({
