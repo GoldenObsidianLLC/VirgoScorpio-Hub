@@ -1,5 +1,7 @@
 # VirgoScorpio Hub — Project Status
 
+> Current mainline gate: PR #465 merged at `c69627a85ef912a40ae36fcf86640d3c764ca407`. Exact-main push workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended `startup_failure` before any jobs ran; no application tests executed on this SHA. Earlier passing workflow and readiness evidence below remains bound to its original, older source revisions and does not validate current main.
+
 > Updated: 7 December 2026 UTC / 7 December 2026 America/Chicago
 > Verified platform roadmap baseline: PR #463 merged at a31616ce5cdfd701c136865353a578e2c0afee6c; exact-main workflow [#47892567735](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47892567735) passed 7/7. Application source remains 542cc00dc03647000dcd3d08df4758cd9f0f33ac; supported Node 22/24 diagnostics are tied to source snapshot c3e2e27; Node 26 diagnostics use prior snapshot d56dcf5f7e2d01caa42e3645bceec460219ccd3b.
 > Verified application source baseline: SHA `542cc00dc03647000dcd3d08df4758cd9f0f33ac` (PR #455 merge; exact-main workflow #47729313583).
@@ -12,7 +14,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 | Area | Current position |
 | --- | --- |
-| Application baseline | F1.106 / [PR #433](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/433) remains the latest runtime-bearing application merge. Subsequent security-tooling, evidence-capture, and documentation updates have not changed application runtime behavior. |
+| Application baseline | [PR #465](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/465) is the latest runtime-bearing merge at `c69627a85ef912a40ae36fcf86640d3c764ca407`. Exact-main workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended in startup failure before jobs ran; current-main application validation is pending. |
 | Latest merged security increment | [PR #455](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/455) merged at 542cc00dc03647000dcd3d08df4758cd9f0f33ac; it makes bounded SAST expression-analysis exhaustion explicit as PARTIAL. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
 | Internal SAST metadata | Scanner metadata 0.6.3; five-rule catalog 2026-12-06.8. These are internal scanner identifiers, not the application package version. |
