@@ -10,6 +10,7 @@
 - [Source-bound CI evidence](RELEASE-EVIDENCE.md) — exact-source workflows, test results, artifacts, and provenance.
 - [Strategic roadmap](ROADMAP.md) — product and security-assurance priorities.
 - [Implementation roadmap](IMPLEMENTATION-ROADMAP.md) — delivery gates and implementation sequencing.
+- [Platform expansion roadmap](PLATFORM-EXPANSION-ROADMAP.md) — proposed sequence for data/runtime stabilization, the React/TypeScript/Vite client decision, Omni-modal experiences, and D3.js/Cesium.js integrations.
 - [Internal Security Assurance Toolchain](security/INTERNAL-SECURITY-TOOLCHAIN.md) — internal security tooling architecture and governance.
 - [Internal SAST Source Map](security/INTERNAL-SAST-SOURCE-MAP.md) — rule coverage, source maps, trust boundaries, and limitations.
 - [Dependency evidence reconciliation](security/INTERNAL-DEPENDENCY-EVIDENCE-RECONCILIATION.md) — lockfile, SBOM, audit, and installed-tree contracts.

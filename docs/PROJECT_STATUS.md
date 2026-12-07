@@ -1,9 +1,9 @@
 # VirgoScorpio Hub — Project Status
 
 > Updated: 7 December 2026 UTC / 7 December 2026 America/Chicago
-> Current repository/documentation snapshot: `c3e2e27c7064595494fc398ba850cd832db8cf18` (PR #460); exact-main workflow [#47874625006](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47874625006) passed 7/7. Node 26 diagnostics use prior snapshot `d56dcf5f7e2d01caa42e3645bceec460219ccd3b`; supported Node 22/24 local diagnostics use current main.
+> Current repository/documentation snapshot: 5015be8e47dcee06505fffffe60ec1250b18c8c9 (PR #461); exact-main workflow [#47885366170](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47885366170) passed 7/7. Supported Node 22/24 local SAST diagnostics are tied to source snapshot c3e2e27; Node 26 diagnostics use prior snapshot d56dcf5f7e2d01caa42e3645bceec460219ccd3b.
 > Verified application source baseline: SHA `542cc00dc03647000dcd3d08df4758cd9f0f33ac` (PR #455 merge; exact-main workflow #47729313583).
-> Follow-up source-map documentation [PR #457](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/457), roadmap-sync [PR #458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/458), inventory update [PR #459](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/459), and mainline sync [PR #460](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/460) are merged; exact-main workflows [#47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248), [#47767344259](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47767344259), [#47871126320](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47871126320), and [#47874625006](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47874625006) passed 7/7.
+> Follow-up source-map documentation [PR #457](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/457), roadmap-sync [PR #458](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/458), inventory update [PR #459](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/459), mainline sync [PR #460](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/460), and supported-runtime diagnostics [PR #461](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/461) are merged; exact-main workflows [#47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248), [#47767344259](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47767344259), [#47871126320](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47871126320), [#47874625006](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47874625006), and [#47885366170](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47885366170) passed 7/7.
 > Current release decision: NOT_PRODUCTION_CERTIFIED / NO-GO.
 
 This is the canonical project-status page. It consolidates the verified engineering baseline, release-readiness decision, security-assurance posture, active gates, next roadmap step, and dated status history. Detailed release criteria and source-bound CI evidence remain in [Release Readiness](RELEASE_READINESS.md) and [Release Evidence](RELEASE-EVIDENCE.md).
@@ -21,6 +21,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 ## Verified mainline validation
 
 The application-source validation [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed 7/7 jobs on 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Documentation snapshots after PRs #456–#458 passed workflows [#47743676262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47743676262), [#47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248), and [#47767344259](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47767344259), each 7/7 jobs.
+The latest documentation-only merge, PR #461 at 5015be8e47dcee06505fffffe60ec1250b18c8c9, passed exact-main workflow [#47885366170](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47885366170) 7/7.
 
 | Validation | Result |
 | --- | ---: |
@@ -72,6 +73,7 @@ The first bounded source-backed spot review is recorded in [INTERNAL-SAST-SOURCE
 | [#234](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/234), [#235](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/235), [#277](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277) | Historical vendor finding and asset reconciliation remains individually evidence-mapped; OPEN. |
 | [#443](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/443) | Internal security-assurance replacement initiative — OPEN. |
 | [#445](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/445) | Broader SAST precision and trust-boundary acceptance — OPEN after limited PR #455 acceptance. |
+| [#462](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/462) | Proposed platform expansion architecture and sequencing — OPEN / discovery only; data/runtime stabilization first. |
 
 ## Next roadmap gate
 
@@ -80,8 +82,10 @@ The next engineering gate is broader SAST precision acceptance under issue #445,
 1. Complete the direct source-to-sink inventory for the five rules — documented in the source map at application source SHA 542cc00 and repository snapshot d56dcf5. The configured OIDC, remote-plugin, and custom-AI endpoint policy remains undecided.
 2. Continue the static-asset containment review. The request path is allowlisted and lexically contained; the reviewed repository tree has no asset symlinks, and no direct request-driven write path to that tree was found. Resolve deployment immutability and whether realpath/open-time checks are needed to close the local symlink/replacement race.
 3. Add representative positive, negative, safe-wrapper, false-positive, and false-negative regression cases for helper returns, destructuring, mutable aliases, and alternate HTTP clients.
-4. Measure whole-repository scan duration, memory, traversal-bound hits, and coverage completeness on a pinned source revision. Four local Node 26 runs on snapshot d56dcf5 are diagnostic only (1,419–1,544 ms; median 1,489.5 ms; 156.5–161.8 MiB peak RSS; five stable depth-limit hits); supported Node 22/24 measurements remain outstanding.
+4. Supported-runtime local diagnostics are now recorded through PR #461 for Node 22.23.4 and 24.22.1 on source snapshot c3e2e27. All scans remain PARTIAL with five request-expression depth-limit hits and zero findings. This completes the local measurement step only; hosted-runner performance criteria, broader precision review, and maintainer rollout acceptance remain open.
 5. Record a separate maintainer acceptance before considering any required-CI rollout. Keep the scanner report-only/non-blocking and retain CodeQL and independent assurance gates.
+
+**Separate platform expansion track:** Issue [#462](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/462) starts an architecture-discovery gate, with data/runtime stabilization first. The confirmed Omni-modal scope includes responsive TV/desktop/tablet/phone experiences, audio/video, and spatial or multimodal input/output. See [Platform Expansion Roadmap](PLATFORM-EXPANSION-ROADMAP.md). It does not replace issue #445 or change the production NO-GO decision.
 
 In parallel, obtain qualified human dependency/license/SBOM/provenance disposition under #23 and preserve independent review #14/#25 plus operational gates #24/#26 as separate requirements.
 
