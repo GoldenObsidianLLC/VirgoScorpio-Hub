@@ -1,0 +1,153 @@
+# VirgoScorpio Hub — Project Status
+
+> Updated: 7 December 2026 UTC / 6 December 2026 America/Chicago
+> Verified application baseline: main SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac (PR #455 merge).
+> Current release decision: NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+This is the canonical project-status page. It consolidates the verified engineering baseline, release-readiness decision, security-assurance posture, active gates, next roadmap step, and dated status history. Detailed release criteria and source-bound CI evidence remain in [Release Readiness](RELEASE_READINESS.md) and [Release Evidence](RELEASE-EVIDENCE.md).
+
+## Executive status
+
+| Area | Current position |
+| --- | --- |
+| Application baseline | F1.106 / [PR #433](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/433) remains the latest runtime-bearing application merge. PRs #448–#455 changed security tooling, evidence capture, or documentation—not application runtime behavior. |
+| Latest merged security increment | [PR #455](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/455) merged at 542cc00dc03647000dcd3d08df4758cd9f0f33ac; it makes bounded SAST expression-analysis exhaustion explicit as PARTIAL. |
+| Package | virgoscorpio-hub@0.6.2; private and unreleased. |
+| Internal SAST metadata | Scanner metadata 0.6.3; five-rule catalog 2026-12-06.8. These are internal scanner identifiers, not the application package version. |
+| Production decision | NO-GO. CI success and maintainer evidence do not constitute production certification. |
+
+## Verified mainline validation
+
+Exact-main post-merge [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed 7/7 jobs on 542cc00dc03647000dcd3d08df4758cd9f0f33ac.
+
+| Validation | Result |
+| --- | ---: |
+| VirgoScorpio Hub tests | Node 22.23.4: 1,264/1,264; Node 24.22.1: 1,264/1,264. |
+| EnginEx tests | 94/94 on each runtime. |
+| Hosted PostgreSQL/Memgraph | 273/273 passed; zero failures/skips. |
+| Migrations | 22/22 fresh applications and 22/22 idempotent re-entries passed. |
+| Resilience and graph projection | Memgraph outage/recovery and projection rebuild passed. |
+| Security and browser | CodeQL, Chromium browser smoke, signed mainline lockfile/SLSA, and CycloneDX SBOM attestations passed. Browser smoke is not full manual WCAG certification. |
+| Evidence consolidation | Passed; all seven workflow jobs succeeded. |
+
+Both supported runtimes reported clean dependency evidence: 210 lockfile package paths / 208 identities; 200/200 production SBOM identities; 428/428 dependency edges; installed tree MATCHED (209 expected, 186 installed/matched, 23 permitted optional omissions); zero missing-required, extra, or metadata-mismatched paths; and zero full/production npm audit vulnerabilities.
+
+Canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+### Remaining release-gate evidence
+
+The two PARTIAL classifications are (1) committed lockfile/dependency human review and (2) service-less integration diagnostics (1 pass / 66 conditional skips). Hosted PostgreSQL/Memgraph is a separate PASS; service-less skips are not live validation.
+
+The 14 missing-evidence gates remain: independent tenant isolation/authorization; identity-provider delivery and MFA recovery; live ClamAV and malicious-file corpus; live cloud-provider credentials and least privilege; Stripe lifecycle; full browser/WCAG acceptance; commerce parity; community parity; plugin/container isolation; qualified combined dependency/SBOM/CodeQL review; load/backup/restore/recovery; independent security assessment; operations/release approval; and production OTLP/observability backend.
+
+## Security-assurance posture
+
+### Internal replacement initiative
+
+Issue [#443](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/443) owns the phased replacement of remaining Aikido security-assurance dependencies and process reliance. Mainline has no Aikido package, lockfile entry, runtime import, application dependency, or API client. Vendor collector [PR #442](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/442) was closed without merge as superseded.
+
+| Phase | Merged work | Current limitation |
+| --- | --- | --- |
+| Secret detection | [PR #444](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/444): dependency-free, read-only current-tree and bounded Git-history scanning; redacted JSON/SARIF; 15 focused synthetic tests. | Unsupported, binary, non-regular, and bounded-history inputs remain PARTIAL; zero supported matches do not prove absence of secrets or close historical vendor findings. |
+| JavaScript source analysis | [PR #446](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/446): five-rule AST scanner; [PR #453](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/453): development-only @babel/parser 7.29.17 for JSX/TS/TSX using ESTree, with Acorn 8.19.0 retained for JS/CJS/MJS; [PR #455](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/455): explicit incomplete-analysis reporting. | Bounded syntactic analysis, not type checking, general taint analysis, proof of absence, or an alternative to CodeQL. The first-party app tree has no TS/TSX/JSX modules; Babel support is fixture-validated. |
+| Dependency evidence | [PRs #447–#449](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/449): lockfile/SBOM edge and installed-tree reconciliation; [PR #451](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/451): non-blocking Node 22/24 evidence capture. | Machine parity is not qualified human license, distribution, or provenance approval; issue #23 remains open. |
+
+### Current SAST behavior and limits
+
+The five-rule scanner remains read-only and report-only/non-blocking. PR #455 replaces silent negative results when bounded request-source expression traversal exceeds 128 nodes / depth 12 or Node HTTP-options alias/spread traversal exceeds depth 8. Typed limit signals, deterministic value-free counters, and repository-level PARTIAL aggregation preserve findings from candidates that were fully analyzed. The rule set, parser pair, shared AST visitor, finding schema, redaction, and JSON/SARIF output remain reused.
+
+The first bounded source-backed spot review is recorded in [INTERNAL-SAST-SOURCE-MAP.md](security/INTERNAL-SAST-SOURCE-MAP.md). It sampled process/container/archive, math/DOM, configured outbound HTTP, and static-asset filesystem flows. It found no direct request-to-shell or direct request-to-HTTP path in the sampled call sites, while identifying residual questions around resolved-IP/private-address egress restrictions for configured OIDC, remote-plugin, and custom-AI endpoints, and symlink-safe static-asset containment.
+
+## Active issues and assurance gates
+
+| Issue | Status / remaining responsibility |
+| --- | --- |
+| [#14](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/14) | Independent tenant/site-isolation review — OPEN / NOT PERFORMED. |
+| [#23](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/23) | Qualified dependency, license, distribution, SBOM, and provenance review — OPEN / PARTIAL. |
+| [#24](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/24) | Load, backup, restore, and recovery assurance — OPEN. |
+| [#25](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/25) | Independent platform security assessment — OPEN / NOT PERFORMED. |
+| [#26](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/26) | Operations and release approval — OPEN. |
+| [#234](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/234), [#235](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/235), [#277](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/277) | Historical vendor finding and asset reconciliation remains individually evidence-mapped; OPEN. |
+| [#443](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/443) | Internal security-assurance replacement initiative — OPEN. |
+| [#445](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/445) | Broader SAST precision and trust-boundary acceptance — OPEN after limited PR #455 acceptance. |
+
+## Next roadmap gate
+
+The next engineering gate is broader SAST precision acceptance under issue #445, not a scanner rule-count increase or production release.
+
+1. Complete the source-to-sink and trust-boundary inventory for all five rules, including configured endpoint policy for OIDC, remote-plugin, and custom-AI egress.
+2. Validate static-asset path containment with realpath/lstat and symlink-race analysis; document any justified residual risk.
+3. Add representative positive, negative, safe-wrapper, false-positive, and false-negative regression cases for helper returns, destructuring, mutable aliases, and alternate HTTP clients.
+4. Measure whole-repository scan duration, memory, traversal-bound hits, and coverage completeness on a pinned source revision. Prior scanner 0.6.0/0.6.1 metrics are historical and are not a 0.6.3 benchmark.
+5. Record a separate maintainer acceptance before considering any required-CI rollout. Keep the scanner report-only/non-blocking and retain CodeQL and independent assurance gates.
+
+In parallel, obtain qualified human dependency/license/SBOM/provenance disposition under #23 and preserve independent review #14/#25 plus operational gates #24/#26 as separate requirements.
+
+## Package and release policy
+
+virgoscorpio-hub@0.6.2 remains private and unreleased. No SemVer increment, tag, GitHub Release, npm publication, production deployment, production-data test, or production promotion is authorized. Internal scanner metadata 0.6.3 and rules 2026-12-06.8 do not change the application package version.
+
+## Historical milestones and prior status snapshots
+
+The following dated status entries were moved from the root README so that historical context is retained in one status document. They are historical records; use the current sections above and the linked release-readiness/evidence documents for present decisions.
+### Historical project status — 2 December 2026
+
+F1.97 / [PR #396](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/396) merged to main at 15c4badfcb8bdf7f8dc4486702fc50c043a59c00, closing [issue #395](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/395) under parent #124. Exact-main [workflow #1838 / run 46994717588](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588) passed all 7/7 jobs on the merged SHA: Node.js 22.23.4 and 24.22.1 each passed 1,180/1,180 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 253/253 live integration tests across 42 serialized files with zero skips; 22/22 migrations applied fresh and 22/22 passed idempotent re-entry; browser/accessibility smoke, CodeQL, signed lockfile/SBOM attestation and exact-source evidence consolidation passed. Canonical [readiness artifact #15667082875](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46994717588/artifacts/15667082875) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED; production remains NO-GO. F1.97 revalidates cloud:manage and reads provider metadata in one short site-first transaction, then releases locks before credential resolution/provider I/O; the hosted two-site revocation barrier and active-provider positive control passed. See the [F1.97 merged implementation report](reports/2026-12-02-VirgoScorpio-Hub-F1.97-Cloud-Connection-Test-Revocation.md) and [current release-gate report](reports/2026-12-02-VirgoScorpio-Hub-0.6.2-Release-Gate-and-PR-Sweep-Report.md). Independent tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL; resilience #24, operations #26, provider scope #13, governance #32 and scanner follow-ups #234/#235/#277 remain open. Package virgoscorpio-hub@0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion is authorized.**
+### F1.74 password-reset hardening
+
+Reset requests are durably enqueued before generic HTTP 202, with PostgreSQL-backed cooldown/capacity coordination, atomic token-digest/outbox/queue completion, bounded retries and stale recovery, expiry validation, terminal payload cleanup, queue telemetry and a separately supervised mail worker. See the [F1.74 implementation and security report](reports/2026-11-26-VirgoScorpio-Hub-0.6.2-Post-F1.74-Merge-Report.md) and [password-reset queue threat model](security/F1.74-PASSWORD-RESET-QUEUE-THREAT-MODEL.md).
+### PR and scanner disposition
+
+PR #274 was closed without merge as superseded by #306. The PR inventory for #237–#276 is 27 merged, 13 closed without merge and zero open. This is a PR disposition count, not a scanner-fingerprint closure claim: Aikido/SAST evidence mapping remains open under issues #234, #235 and #277. Independent tenant review #14, qualified dependency/license review #23 and platform security assessment #25 remain separate gates.
+### Historical release-gate report (27 November 2026)
+
+[27 November 2026 release-gate and development report](reports/2026-11-27-VirgoScorpio-Hub-0.6.2-Release-Gate-Report.md) records F1.79 / PR #319 merged at 2b4d5a5c096f704eb8a7c3066ba1e5c8dccb0542, exact-main workflow #46072736082, canonical artifact #15233427068 and the continuing 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE production NO-GO.
+### Migration-inventory correction — PR #307 merged
+
+[PR #307](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/307) merged to `main` at `5eb906efdd3413cfd8851506f6863daa8afa0dfc`. The reusable four-digit contiguous inventory is shared by static readiness, the actual migration executor and fresh-migration evidence generation. The current exact-main report at `4389d05` confirms 22 contiguous migrations, 22/22 fresh applications and 22/22 idempotent skips. Historical pre-merge artifacts remain source-bound to their original revisions.
+### F1.75 community authorization — PR #308 merged
+
+[PR #308](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/308) merged at main commit `4389d05864b0113e7198bbd86eed23d192ec224c`. It revalidates active site membership inside the community-message transaction before message/notification writes and reuses the site-first helper for moderation. The final PR-context and push runs passed on head `18e9ff2`; exact-main workflow [#45962276960](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/45962276960) then passed 203/203 live PostgreSQL/Memgraph tests with zero skips, including the membership-revocation race. Scope remains limited to messaging and moderation; parent issue #124 and independent assessments #14/#25 remain open. See the [F1.75 threat model](security/F1.75-COMMUNITY-MESSAGE-MEMBERSHIP-REVOCATION-THREAT-MODEL.md) and [merged implementation report](reports/2026-11-27-VirgoScorpio-Hub-0.6.2-F1.75-Community-Message-Membership-Revocation.md).
+### Community membership preserve-and-restore contract approved — issue #124 / PR #361
+
+Removing site membership revokes access only while the membership is absent; it preserves non-left conversation membership, messages and message notifications. Re-adding the user restores access to that same history and persisted notifications. The expanded two-site regression verifies pre-removal `read_at` preservation, denial of notification-read mutation while membership is absent, unread state for absence-created notifications after rejoin, and unchanged Site B snapshots. Exact-head hosted workflow [#46467155403](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46467155403) passed on code-bearing commit `4832dbbcbecc390a8cfabbf9814cb14d064de115`: the community workflow file passed 2/2 with zero skips; PostgreSQL/Memgraph passed 219/219 across 39 serialized files with zero skips; Node 22 passed 1,162/1,162 with zero skips, Node 24's unit/security/dependency job passed, browser smoke passed 9/9, CodeQL passed, and candidate evidence consolidation passed. PR-event lockfile/SBOM attestation was skipped by design and must be regenerated on main after merge. Earlier workflows #46341158569/#46341164758 validate only the original regression version. See the [preserve-and-rejoin report](reports/2026-11-29-VirgoScorpio-Hub-Community-Membership-Preserve-Rejoin-Regression.md). Local PostgreSQL remains unavailable; hosted CI supplies the live database validation.
+### F1.76 community report authorization — PR #311 merged
+
+Report submission now revalidates active reporter membership and report-status writes revalidate current community:moderate capability inside their transactions. Issue #310 is closed. See the [F1.76 implementation report](reports/2026-11-27-VirgoScorpio-Hub-0.6.2-Community-Report-Authorization-Revocation.md).
+### F1.77 community block-write authorization — PR #313 merged
+
+Block creation and unblock now revalidate actor/target membership at the PostgreSQL write boundary using established site-first locks. Issue #312 is closed. See the [F1.77 implementation report](reports/2026-11-27-VirgoScorpio-Hub-0.6.2-Community-Block-Write-Authorization.md).
+
+### F1.79 community profile-write authorization — PR #319 merged
+
+Profile upserts now revalidate active site membership inside their PostgreSQL transaction using the shared site-first helper. Issue #318 is closed. See the [F1.79 implementation report](reports/2026-11-27-VirgoScorpio-Hub-0.6.2-Community-Profile-Write-Authorization.md).
+
+### F1.78 community read-marker authorization — PR #316 merged
+
+Conversation/message and notification read-marker writes now use transaction-time site authorization; paired conversation/notification markers commit atomically. Issue #315 is closed. See the [F1.78 implementation report](reports/2026-11-27-VirgoScorpio-Hub-0.6.2-Community-Read-Marker-Authorization-Revocation.md).
+
+### Release boundary
+
+VirgoScorpio Hub `0.6.2` remains private and unreleased. No SemVer increment, tag, GitHub Release, npm publication, production deployment or promotion is authorized. Canonical readiness remains NO-GO; successful CI is not production certification.
+
+### Historical release-gate snapshot — 20 November 2026 (F1.58 latest merged at that snapshot; F1.59 then a candidate)
+
+VirgoScorpio Hub 0.6.2 remains private, unreleased and not production-certified. F1.58 community-feed write authorization revalidation merged through [PR #228](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/228) at exact main SHA `619819230dac2e8d169ce71af7c6a41f0630cf27`, closing issue #227. Exact-main [workflow #44675989750](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/44675989750) passed all seven jobs on that SHA: Node 22.23.4 and 24.22.1 each passed 670/670 Hub and 94/94 EnginEx tests; PostgreSQL 18/Memgraph/Redis live integration passed 180/180 with zero skips; all 18 migrations applied fresh and passed idempotent re-entry; browser smoke passed 9/9; CodeQL, signed mainline lockfile/SBOM attestations and exact-source evidence consolidation passed. Source-bound readiness artifact #14601349640 is tied to the exact merge SHA; readiness remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, readyForProduction=false, NOT_PRODUCTION_CERTIFIED.
+### F1.58 maintainer and assurance boundary
+
+GitHub records zero formal review submissions on PR #228; the issue #227 review-before-merge criterion was not met. The implementation and automated checks are maintainer/automation evidence, not independent approval. Independent tenant-isolation review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL. Production remains NO-GO. The default branch remains unprotected with no active rulesets. The repository is user-owned (not organization-owned); the owner account has no organization memberships, so team-specific required-reviewer rules are unavailable. The direct collaborator listing currently shows only the owner. A basic one-approval rule does not require organization migration, but it does require a trusted, distinct direct collaborator with write permission before enforcement. [Issue #230](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/230) tracks the protection policy; organization migration is optional only if team-scoped governance is later needed. See the [F1.58 implementation report](reports/2026-11-19-F1-58-COMMUNITY-FEED-WRITE-AUTHORIZATION-RACE-REPORT.md) and [full 0.6.2 release-gate report](reports/2026-11-20-VirgoScorpio-Hub-0.6.2-Release-Gate-Report.md).
+### F1.59 merged runtime — graph projection envelope scope ([issue #231](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/231); parent #124)
+
+The graph projector now requires the validated v1 PostgreSQL outbox envelope, rejects event/resource-family, tenant-site and aggregate-ID mismatches before any Memgraph write, and binds writes to normalized envelope identity. Full rebuilds construct the same v1 envelope from canonical PostgreSQL snapshot rows; content business version remains distinct from aggregate projection version. Regression coverage includes missing/mismatched envelopes, UUID case normalization, all projection families and a rebuild orchestration fixture. Full local `npm run check` passed **677 tests (674 passed, 0 failed, 3 conditional skips)**; the source-anchored tenant inventory is current. The two service-dependent live Memgraph integration tests were skipped locally because required services were not enabled; the hosted PostgreSQL/Memgraph workflows subsequently completed the service-backed validation successfully. Candidate branch `security/f1-59-outbox-projection-envelope-scope-2026-11-20`, implementation commit `bf36d356913053df069abd825e157dad400a67d2`; consolidated PR [#232](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/232) merged into main at `70e800ad33a6d376388576ce76a608f35c595b64`. Hosted push [#44798684028](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/44798684028) and PR [#44798692834](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/44798692834) checks passed on head `623a5597553ffb783d5a42f9280acd40a06227d3`, including Node 22/24, live PostgreSQL/Memgraph integration, browser/accessibility, CodeQL and evidence consolidation; mainline-only lockfile/SBOM attestation was skipped as designed for feature-branch events. The final pre-merge documentation-only PR head was `c46bf837db19d0feeff1d27cfe90aff33e47588c`; F1.59 runtime code remains unchanged from code head `623a5597553ffb783d5a42f9280acd40a06227d3`. Fresh branch push [#44804183335](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/44804183335) and PR [#44804193472](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/44804193472) each passed 7/7 jobs (mainline-only attestation skipped by design), including Node 22/24, live PostgreSQL/Memgraph (180/180), 18/18 fresh/idempotent migrations, graph outage/recovery and canonical rebuild, browser/accessibility, CodeQL and evidence consolidation. Those pre-merge candidate readiness artifacts recorded 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE. No schema, migration, HTTP/API, event schema, dependency, lockfile, package-version or SemVer change. Package 0.6.2 remains private/unreleased; production remains NO-GO / NOT_PRODUCTION_CERTIFIED. See the [F1.59 implementation report](reports/2026-11-20-F1-59-OUTBOX-PROJECTION-ENVELOPE-SCOPE-REPORT.md) and separate P2 [outbox consumer contract follow-up #233](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/233).
+
+### Previous merged runtime — F1.58 ([PR #228 MERGED](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/228); issue #227 CLOSED)
+
+The final POST /api/v1/sites/:siteId/community/feed write revalidates the active actor, selected-site membership and applicable group membership in the existing withTransaction transaction. It follows the site -> user -> selected-site memberships -> group -> group-memberships lock order, re-reads current group privacy under lock, and narrows an eligible member comment to group visibility if privacy tightens after preflight. Four deterministic post-preflight denials, one positive visibility-narrowing control and four real PostgreSQL lock-contention cases are covered; focused PostgreSQL 18 suites passed 58/58 with zero skips. No schema, migration, dependency, lockfile, endpoint, response-contract, package-version or SemVer change was introduced.
+
+### Engineering continuity
+
+F1.21–F1.59 bounded maintainer-hardening increments are merged. F1.58 is the immediately preceding runtime increment: community group-create authorization revalidation merged through [PR #224](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/224) at runtime SHA f60d454e80273262c9020940575aae4328fb9149, closing issue #222. Its implementation and 169/169 live integration evidence remain historical in the [F1.57 implementation report](reports/2026-11-19-F1-57-COMMUNITY-GROUP-CREATE-AUTHORIZATION-RACE-REPORT.md).
+
+Independent tenant review #14 and platform security assessment #25 remain OPEN / NOT PERFORMED; qualified dependency/license review #23 remains OPEN / PARTIAL. Provider integration, manual accessibility/product parity, plugin isolation, load/restore, observability, operations approval and governance gates remain missing. See [authoritative readiness](RELEASE_READINESS.md), [release evidence](RELEASE-EVIDENCE.md), and the current F1.59 implementation and 21 November mainline report.
+
+Package version remains **0.6.2**. No SemVer increment, release tag, GitHub Release, npm publication, production-data use, or deployment is authorized.
