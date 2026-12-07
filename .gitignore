@@ -60,3 +60,6 @@ build/
 
 # Isolated feature worktrees
 .worktrees/
+
+# Local, operator-approved staging load-run evidence (never commit target details).
+/artifacts/evidence/load-qualification-run.json
