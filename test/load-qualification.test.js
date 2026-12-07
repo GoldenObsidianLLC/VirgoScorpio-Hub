@@ -15,7 +15,8 @@ function config(overrides = {}) {
   return {
     environment: 'staging',
     targetLabel: 'staging-api',
-    url: 'http://127.0.0.1',
+    url: 'https://staging.example.test',
+    approvedTargetOrigin: 'https://staging.example.test',
     path: '/health/ready',
     targetRps: 20,
     durationSeconds: 1,
@@ -27,7 +28,7 @@ function config(overrides = {}) {
 }
 
 test('load qualification requires an explicitly approved HTTPS staging origin', () => {
-  assert.throws(() => validateLoadConfig(config()), /HTTPS/);
+  assert.throws(() => validateLoadConfig(config({ url: 'http://127.0.0.1' })), /HTTPS/);
   assert.throws(() => validateLoadConfig(config({ url: 'https://staging.example.test' })), /approvedTargetOrigin/);
   assert.throws(() => validateLoadConfig(config({ environment: 'production' })), /staging/);
   assert.throws(() => validateLoadConfig(config({ url: 'https://staging.example.test', approvedTargetOrigin: 'https://other.example.test' })), /exactly match/);
