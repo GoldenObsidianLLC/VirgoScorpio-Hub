@@ -118,13 +118,15 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
 
   const startedAt = new Date().toISOString();
   const startClock = performance.now();
+  const plannedWindowSeconds = Math.min(config.durationSeconds, config.maxRequests / config.targetRps);
   const deadline = startClock + config.durationSeconds * 1000;
   const intervalMs = 1000 / config.targetRps;
+  const plannedRequests = Math.min(config.maxRequests, Math.ceil(config.durationSeconds * config.targetRps));
   const metrics = createMetrics();
   let nextSlot = 0;
 
   function claimSlot() {
-    if (nextSlot >= config.maxRequests) return null;
+    if (nextSlot >= plannedRequests) return null;
     const scheduledAt = startClock + nextSlot * intervalMs;
     if (scheduledAt >= deadline) return null;
     nextSlot += 1;
@@ -189,6 +191,7 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
     target: { environment: config.environment, label: config.targetLabel, path: config.path },
     configuration: {
       requestedRps: config.targetRps,
+      plannedWindowSeconds,
       durationSeconds: config.durationSeconds,
       concurrency: config.concurrency,
       maxRequests: config.maxRequests,
@@ -200,11 +203,12 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
     completedAt,
     elapsedMs: Math.round(elapsedMs),
     requests: {
-      scheduled: nextSlot,
+      scheduled: plannedRequests,
+      dispatched: nextSlot,
       started: metrics.requestsStarted,
       responses: metrics.responses,
       errors: metrics.requestErrors,
-      achievedRps: Number((metrics.requestsStarted / config.durationSeconds).toFixed(3)),
+      achievedRps: Number((metrics.requestsStarted / plannedWindowSeconds).toFixed(3)),
       completionRps: Number((metrics.responses / (elapsedMs / 1000)).toFixed(3)),
       statusCodes: metrics.statusCodes,
       errorCodes: metrics.errorCodes,
