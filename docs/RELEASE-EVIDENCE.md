@@ -1,6 +1,9 @@
 # VirgoScorpio Hub - Source-bound CI and release evidence
 
-## Latest exact-main validation after PR #455 — source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac
+## Historical exact-main validation after PR #455 — source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac (superseded by runtime PR #465)
+
+> **Current-main boundary:** Current main is `c69627a85ef912a40ae36fcf86640d3c764ca407` after runtime-bearing PR #465. Exact-main workflow #47900021513 ended in startup failure before any jobs ran. The successful results in this file remain bound to the historical source SHA above and do not validate current main.
+
 
 Post-merge [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) completed successfully with **7/7 jobs** on exact main merge SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac.
 
