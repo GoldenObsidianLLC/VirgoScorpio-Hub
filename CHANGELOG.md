@@ -1,3 +1,7 @@
+### Unreleased — bounded JSON request reader reuse
+
+- Reuse the API's bounded raw-body reader for JSON requests, removing a second request-buffering implementation and applying the established oversized-body connection-close fallback consistently. Empty-body and invalid-JSON responses remain unchanged. No package, API payload, schema, dependency, migration, or SemVer change.
+
 ### Unreleased — SAST source inventory and diagnostic baseline (7 December 2026)
 
 - Document the direct source-to-sink call sites and trust boundaries for all five enabled SAST rules, including explicit safe/negative patterns, delegated authorization and deserialization contracts, and limits of the syntactic model. This inventory merged through PR #459; exact-main workflow #47871126320 passed 7/7.

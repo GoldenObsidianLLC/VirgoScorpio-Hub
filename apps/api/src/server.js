@@ -138,17 +138,10 @@ async function readForm(req, maxBytes) {
   return result;
 }
 async function readJson(req, maxBytes) {
-  const declared = Number(req.headers['content-length'] || 0);
-  if (declared > maxBytes) { const error = new Error(`Request body exceeds ${maxBytes} bytes.`); error.statusCode = 413; error.code = 'ERR_VIRGOSCORPIO_HUB_BODY_TOO_LARGE'; throw error; }
-  const chunks = []; let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > maxBytes) { const error = new Error(`Request body exceeds ${maxBytes} bytes.`); error.statusCode = 413; error.code = 'ERR_VIRGOSCORPIO_HUB_BODY_TOO_LARGE'; throw error; }
-    chunks.push(chunk);
-  }
-  if (!size) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { const error = new Error('Request body must be valid JSON.'); error.statusCode = 400; error.code = 'ERR_VIRGOSCORPIO_HUB_INVALID_JSON'; throw error; }
+  const rawBody = await readRawBody(req, maxBytes);
+  if (!rawBody.length) return {};
+  try { return JSON.parse(rawBody.toString('utf8')); }
+  catch { throw fail(400, 'ERR_VIRGOSCORPIO_HUB_INVALID_JSON', 'Request body must be valid JSON.'); }
 }
 function createRateLimiter(env, { maxKey = 'RATE_LIMIT_MAX_REQUESTS', defaultMax = 60 } = {}) {
   const buckets = new Map();
