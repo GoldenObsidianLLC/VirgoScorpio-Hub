@@ -1,4 +1,7 @@
-# VirgoScorpio Hub 0.6.2 — current release-readiness snapshot
+# VirgoScorpio Hub 0.6.2 — historical release-readiness snapshot
+
+> **Source-bound evidence warning:** This snapshot is tied to source SHA `542cc00dc03647000dcd3d08df4758cd9f0f33ac` and workflow #47729313583. Current main is `c69627a85ef912a40ae36fcf86640d3c764ca407` after runtime-bearing PR #465; exact-main workflow #47900021513 ended in startup failure before any jobs ran. The results below are historical evidence for their recorded SHA, not validation of current main.
+
 
 **As of:** 6 December 2026 (America/Chicago) / 7 December 2026 (UTC)
 **Exact-main source:** 542cc00dc03647000dcd3d08df4758cd9f0f33ac
