@@ -1,5 +1,14 @@
 # VirgoScorpio Hub 0.6.2 — historical release-readiness snapshot
 
+
+## Qualification gate update — 7 December 2026
+
+- PR #467 remains OPEN / DRAFT on branch `docs/load-backup-restore-gate-plan-2026-12-07`. The corrected missing-origin guard now reports the required `approvedTargetOrigin` field explicitly. The latest observed exact-head CI before this update failed the Node 22/24 test jobs on that assertion and consequently failed evidence consolidation; CodeQL, PostgreSQL/Memgraph integration and browser/accessibility jobs passed. A new exact-head CI run is required after the correction and documentation changes. No passing claim is made.
+- The fail-closed stop-condition, vendor-neutral OTLP and immutable evidence contract is documented in [QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md). It is a design contract; the current runner does not yet enforce the state machine or query target telemetry.
+- [Stage 2 authenticated load specification](STAGE-2-AUTHENTICATED-LOAD-SPEC.md) is design-only. Implementation follows PR #467 merge and approved target/workload/SLO/telemetry inputs.
+- Proposed 0.5% error, 1,500 ms p99, 10-second outbox lag, 90% pool/CPU and 15% free-disk values are candidate stop thresholds, not measured SLOs or approved deployment values. 14-day retention and the 80/20 workload split are likewise proposals pending data-owner and workload-owner approval.
+- Package 0.6.2 remains private/unreleased. No SemVer bump, tag, deployment, load execution, fault injection, restore drill or production promotion is authorized. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+
 ## Current qualification-gate checkpoint — 7 December 2026
 
 - Main remains `c69627a85ef912a40ae36fcf86640d3c764ca407` after runtime-bearing PR #465. Exact-main workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended `startup_failure` before any jobs started; this is an Actions startup failure, not an application test failure, and it leaves current-main CI validation unresolved.
