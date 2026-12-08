@@ -1,3 +1,15 @@
+### Unreleased — load qualification lifecycle accounting hardening (PR #467)
+
+- Separate planned schedule slots (`scheduled`), claimed scheduler slots (`claimed`), actual pre-deadline request starts (`dispatched`), completed HTTP responses (`completed`), transport failures (`transportErrors`) and HTTP 5xx responses (`httpServerErrors`) in the observation report. Enforce `dispatched <= claimed <= scheduled` and `completed + transportErrors === dispatched` before evidence is returned.
+- Preserve per-status diagnostics and fail the CLI with a non-zero exit when any transport failure or HTTP 5xx occurs. Add regression coverage for HTTP 503 exit disposition and a claimed slot expiring at the deadline without being dispatched. No package version, SemVer, dependency, schema, deployment or production-status change.
+
+### Unreleased — qualification stop-control, OTLP and evidence design (PR #467)
+
+- Add a vendor-neutral design contract for fail-closed qualification stop conditions, run/source correlation across OTLP signals, and signed source-bound immutable evidence. It reuses the existing observability deployment manifest and post-producer evidence-finalization pattern; no provider, region, retention period or WORM implementation is selected.
+- Add the Stage 2 authenticated multi-route workload specification: one shared global scheduler, deterministic weighted scenarios, synthetic tenant/site fixtures, safe idempotency and read-only target OTLP correlation. The 80/20 workload mix and numeric stop thresholds are proposals pending owner approval.
+- The current runner remains a single fixed GET-path OBSERVATION_ONLY primitive. Stop enforcement, metrics correlation and immutable storage are not yet implemented. PR #467 remains open and ready for review (not Draft), at head commit `6513d92f0669d161ac3d21b87dafadc38c80ed18`. The push workflow run [#47987918132](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47987918132) and pull-request workflow run [#47987921954](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47987921954) completed successfully on this exact commit. SBOM/lockfile attestation was skipped under the PR-event policy; this does not constitute a signed mainline attestation. PR #467 has not been merged. Production status remains `NOT_PRODUCTION_CERTIFIED / NO-GO`.
+
+
 ### Unreleased — bounded JSON request reader reuse (PR #465)
 
 - Reuse the API's bounded raw-body reader for JSON requests, removing a second request-buffering implementation and applying the established oversized-body connection-close fallback consistently. Empty-body and invalid-JSON responses remain unchanged. No package, API payload, schema, dependency, migration, or SemVer change.

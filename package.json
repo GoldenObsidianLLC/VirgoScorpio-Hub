@@ -50,7 +50,8 @@
     "security:tenant-inventory": "node scripts/generate-tenant-isolation-route-inventory.js",
     "security:dependencies": "node scripts/security/dependency-reconcile.js",
     "security:sast": "node scripts/security/sast-scan.js",
-    "security:secrets": "node scripts/security/secret-scan.js"
+    "security:secrets": "node scripts/security/secret-scan.js",
+    "load:qualification": "node scripts/load-qualification.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",
