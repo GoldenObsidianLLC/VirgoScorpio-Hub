@@ -1,5 +1,14 @@
 # VirgoScorpio Hub — Project Status
 
+
+## Current qualification-gate update — 7 December 2026
+
+- PR #467 remains OPEN / DRAFT. Exact-head CI previously failed both Node 22/24 unit jobs on the missing-`approvedTargetOrigin` assertion and the dependent evidence-consolidation job; CodeQL, PostgreSQL/Memgraph integration and browser/accessibility jobs passed. The assertion's failure message has been corrected; the subsequent exact-head workflow is the validation authority and is not yet claimed passing.
+- Added design contracts on the PR branch: [qualification stop-condition, OTLP and immutable evidence](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md) and [Stage 2 authenticated multi-route load specification](STAGE-2-AUTHENTICATED-LOAD-SPEC.md). Neither represents deployed telemetry, a WORM store, or a qualified staging run.
+- Stop thresholds, 14-day evidence retention and 80/20 workload weighting remain candidate policy values pending approval against the actual target, workload and data classification. The current load runner remains single-path GET and OBSERVATION_ONLY.
+- Issue #24 remains the operational qualification gate; #462 remains the runtime/data stabilization roadmap. Stage 2 implementation is gated on PR #467 merge, exact-head checks, review and approved target-side telemetry/workload contracts.
+- Package 0.6.2 remains private/unreleased; no SemVer bump, tag, deployment, production promotion or certification. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+
 ## Current qualification-gate checkpoint — 7 December 2026
 
 - Main remains `c69627a85ef912a40ae36fcf86640d3c764ca407` after runtime-bearing PR #465. Exact-main workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended `startup_failure` before any jobs started; this is an Actions startup failure, not an application test failure, and it leaves current-main CI validation unresolved.
