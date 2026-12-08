@@ -48,7 +48,7 @@ function validateLoadConfig(config, { allowTestTarget = false } = {}) {
     throw new Error('Safety stop: loopback targets are permitted only in automated tests.');
   }
   if (!allowTestTarget && config.approvedTargetOrigin == null) {
-    throw new Error('Safety stop: an explicitly approved target origin is required.');
+    throw new Error('Safety stop: approvedTargetOrigin is required and must be explicitly approved.');
   }
   if (!allowTestTarget && config.approvedTargetOrigin !== target.origin) {
     throw new Error('Safety stop: approvedTargetOrigin must exactly match the requested target origin.');
