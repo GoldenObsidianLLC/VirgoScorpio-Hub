@@ -56,12 +56,12 @@ The following values are **proposed candidate thresholds**, not measured capacit
 ### Fail-closed state machine
 
 - `RUNNING`: dispatch permitted while all mandatory telemetry is fresh and all stop conditions remain below approved limits.
-- `ABORTED_STOP_CONDITION`: a confirmed hard threshold or invariant breach. Stop scheduling immediately, cancel in-flight reads, and use a bounded shutdown grace period.
-- `OBSERVATION_INCOMPLETE`: mandatory collector/export/query telemetry is missing, stale, malformed, or cannot be correlated to the exact run and source. Stop dispatch; never classify as pass.
+- `ABORTED_STOP_CONDITION`: a confirmed target SLO/resource threshold or workload invariant breach. Stop scheduling immediately, cancel in-flight reads, and use a bounded shutdown grace period.
+- `ABORTED_TELEMETRY_UNAVAILABLE`: the collector/export/query path is unreachable, stale, malformed, incomplete, or cannot prove exact run/source correlation. Stop dispatch immediately. This is a telemetry/control-plane failure, not evidence that the target workload itself breached an SLO.
 - `ABORTED_OPERATOR`: an operator or external safety controller requests termination.
 - `COMPLETED_OBSERVATION_ONLY`: planned workload completed and telemetry/evidence is complete, but no capacity certification is implied.
 
-A stop must be monotonic: later healthy samples cannot erase an earlier abort. Do not automatically restart, retry the whole workload, replay a mutation, or convert an aborted/incomplete run into a pass. Preserve the stop reason, first-trigger timestamp, interval, observed value, threshold and source reference. Bound cancellation and report finalization; if evidence cannot be finalized, report that separately without masking the abort.
+The run state and evidence disposition are separate fields. `ABORTED_TELEMETRY_UNAVAILABLE` must produce evidence status `OBSERVATION_INCOMPLETE` (and a non-zero runner exit); it must never be reported as a workload threshold breach or a pass. `ABORTED_STOP_CONDITION` records the confirmed target/workload breach and also produces a non-passing evidence disposition. A stop must be monotonic: later healthy samples cannot erase an earlier abort. Do not automatically restart, retry the whole workload, replay a mutation, or convert an aborted/incomplete run into a pass. Preserve the stop reason, first-trigger timestamp, interval, observed value, threshold and source reference. Bound cancellation and report finalization; if evidence cannot be finalized, report that separately without masking the abort.
 
 The current runner only measures a fixed GET path and does not yet implement this state machine. Do not claim these stop conditions are enforced until code, tests and target-side telemetry correlation land.
 
