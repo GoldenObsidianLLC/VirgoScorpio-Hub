@@ -8,6 +8,7 @@ const {
   percentileFromHistogram,
   runLoadQualification,
   parseArguments,
+  getExitCode,
   LATENCY_BUCKETS_MS,
 } = require('../scripts/load-qualification');
 
@@ -87,10 +88,14 @@ test('runner applies one global request schedule and emits observation-only boun
   assert.equal(requests, 5);
   assert.equal(report.status, 'OBSERVATION_ONLY');
   assert.equal(report.requests.scheduled, 5);
+  assert.equal(report.requests.claimed, 5);
   assert.equal(report.requests.dispatched, 5);
-  assert.equal(report.requests.started, 5);
-  assert.equal(report.requests.responses, 5);
-  assert.equal(report.requests.errors, 0);
+  assert.equal(report.requests.completed, 5);
+  assert.equal(report.requests.transportErrors, 0);
+  assert.equal(report.requests.httpServerErrors, 0);
+  assert.ok(report.requests.dispatched <= report.requests.claimed);
+  assert.ok(report.requests.claimed <= report.requests.scheduled);
+  assert.equal(report.requests.completed + report.requests.transportErrors, report.requests.dispatched);
   assert.equal(report.requests.statusCodes['200'], 5);
   assert.equal(report.configuration.method, 'GET');
   assert.equal(report.target.label, 'staging-api');
@@ -118,12 +123,13 @@ test('requested RPS is global across all workers rather than multiplied by concu
     maxRequests: 100,
   }), { allowTestTarget: true });
   assert.equal(requests, 10);
-  assert.equal(report.requests.started, 10);
+  assert.equal(report.requests.dispatched, 10);
+  assert.equal(report.requests.completed, 10);
   assert.equal(report.requests.achievedRps, 10);
   assert.ok(report.requests.completionRps >= 0);
 });
 
-test('runner never silently treats an HTTP error status as a transport error', async t => {
+test('HTTP 503 is counted as a server error and produces a non-zero exit disposition', async t => {
   const server = http.createServer((_request, response) => {
     response.writeHead(503);
     response.end();
@@ -136,5 +142,33 @@ test('runner never silently treats an HTTP error status as a transport error', a
     maxRequests: 1,
   }), { allowTestTarget: true });
   assert.equal(report.requests.statusCodes['503'], 1);
-  assert.equal(report.requests.errors, 0);
+  assert.equal(report.requests.completed, 1);
+  assert.equal(report.requests.transportErrors, 0);
+  assert.equal(report.requests.httpServerErrors, 1);
+  assert.equal(getExitCode(report), 1);
+});
+
+test('claimed work that reaches the deadline is not counted as dispatched', async () => {
+  let clock = 0;
+  const report = await runLoadQualification(config({
+    targetRps: 1,
+    durationSeconds: 1,
+    concurrency: 1,
+    maxRequests: 1,
+  }), {
+    allowTestTarget: true,
+    now: () => clock,
+    delayUntil: async () => { clock = 1000; },
+    fetch: async () => { throw new Error('request must not start after the deadline'); },
+  });
+
+  assert.equal(report.requests.scheduled, 1);
+  assert.equal(report.requests.claimed, 1);
+  assert.equal(report.requests.dispatched, 0);
+  assert.equal(report.requests.completed, 0);
+  assert.equal(report.requests.transportErrors, 0);
+  assert.equal(report.requests.httpServerErrors, 0);
+  assert.ok(report.requests.dispatched <= report.requests.claimed);
+  assert.ok(report.requests.claimed <= report.requests.scheduled);
+  assert.equal(report.requests.completed + report.requests.transportErrors, report.requests.dispatched);
 });

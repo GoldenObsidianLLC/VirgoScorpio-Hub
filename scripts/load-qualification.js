@@ -86,9 +86,10 @@ function percentileFromHistogram(histogram, count, percentile) {
 
 function createMetrics() {
   return {
-    requestsStarted: 0,
-    responses: 0,
-    requestErrors: 0,
+    dispatched: 0,
+    completed: 0,
+    transportErrors: 0,
+    httpServerErrors: 0,
     statusCodes: Object.create(null),
     errorCodes: Object.create(null),
     latencyHistogram: Object.fromEntries(LATENCY_BUCKETS_MS.map(bucket => [String(bucket), 0])),
@@ -106,8 +107,8 @@ function recordLatency(metrics, elapsedMs) {
   else metrics.latencyHistogram[String(bucket)] += 1;
 }
 
-function delayUntil(targetTime) {
-  const remaining = targetTime - performance.now();
+function delayUntil(targetTime, now = () => performance.now()) {
+  const remaining = targetTime - now();
   return remaining > 0 ? new Promise(resolve => setTimeout(resolve, remaining)) : Promise.resolve();
 }
 
@@ -117,7 +118,11 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
   if (typeof request !== 'function') throw new Error('This Node.js runtime does not provide fetch().');
 
   const startedAt = new Date().toISOString();
-  const startClock = performance.now();
+  const now = typeof dependencies.now === 'function' ? dependencies.now : () => performance.now();
+  const waitUntil = typeof dependencies.delayUntil === 'function'
+    ? dependencies.delayUntil
+    : targetTime => delayUntil(targetTime, now);
+  const startClock = now();
   const plannedWindowSeconds = Math.min(config.durationSeconds, config.maxRequests / config.targetRps);
   const deadline = startClock + config.durationSeconds * 1000;
   const intervalMs = 1000 / config.targetRps;
@@ -137,11 +142,12 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
     while (true) {
       const scheduledAt = claimSlot();
       if (scheduledAt === null) return;
-      await delayUntil(scheduledAt);
-      if (performance.now() >= deadline) return;
+      await waitUntil(scheduledAt);
+      if (now() >= deadline) return;
 
-      metrics.requestsStarted += 1;
-      const requestStarted = performance.now();
+      // Count only a request that is about to be invoked before the run deadline.
+      metrics.dispatched += 1;
+      const requestStarted = now();
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
       try {
@@ -151,26 +157,32 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
           signal: controller.signal,
           headers: { accept: 'application/json, text/plain;q=0.9, */*;q=0.1' },
         });
-        metrics.responses += 1;
+        metrics.completed += 1;
         const status = String(response.status);
+        if (response.status >= 500) metrics.httpServerErrors += 1;
         metrics.statusCodes[status] = (metrics.statusCodes[status] || 0) + 1;
         if (response.body && typeof response.body.cancel === 'function') {
           await response.body.cancel().catch(() => {});
         }
       } catch (error) {
-        metrics.requestErrors += 1;
+        metrics.transportErrors += 1;
         const code = error?.name === 'AbortError' ? 'timeout' : 'request_error';
         metrics.errorCodes[code] = (metrics.errorCodes[code] || 0) + 1;
       } finally {
         clearTimeout(timeout);
-        recordLatency(metrics, performance.now() - requestStarted);
+        recordLatency(metrics, now() - requestStarted);
       }
     }
   }
 
   await Promise.all(Array.from({ length: config.concurrency }, () => worker()));
   const completedAt = new Date().toISOString();
-  const elapsedMs = Math.max(1, performance.now() - startClock);
+  const elapsedMs = Math.max(1, now() - startClock);
+  const claimed = nextSlot;
+  if (!(metrics.dispatched <= claimed && claimed <= plannedRequests &&
+      metrics.completed + metrics.transportErrors === metrics.dispatched)) {
+    throw new Error('Request lifecycle accounting invariant failed.');
+  }
   const histogram = [
     ...LATENCY_BUCKETS_MS.map(bucket => metrics.latencyHistogram[String(bucket)]),
     metrics.latencyHistogram['+Inf'] || 0,
@@ -204,22 +216,23 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
     elapsedMs: Math.round(elapsedMs),
     requests: {
       scheduled: plannedRequests,
-      dispatched: nextSlot,
-      started: metrics.requestsStarted,
-      responses: metrics.responses,
-      errors: metrics.requestErrors,
-      achievedRps: Number((metrics.requestsStarted / plannedWindowSeconds).toFixed(3)),
-      completionRps: Number((metrics.responses / (elapsedMs / 1000)).toFixed(3)),
+      claimed,
+      dispatched: metrics.dispatched,
+      completed: metrics.completed,
+      transportErrors: metrics.transportErrors,
+      httpServerErrors: metrics.httpServerErrors,
+      achievedRps: Number((metrics.dispatched / plannedWindowSeconds).toFixed(3)),
+      completionRps: Number((metrics.completed / (elapsedMs / 1000)).toFixed(3)),
       statusCodes: metrics.statusCodes,
       errorCodes: metrics.errorCodes,
     },
     latency: {
-      count: metrics.requestsStarted,
-      averageMs: metrics.requestsStarted ? Number((metrics.latencySumMs / metrics.requestsStarted).toFixed(2)) : null,
+      count: metrics.dispatched,
+      averageMs: metrics.dispatched ? Number((metrics.latencySumMs / metrics.dispatched).toFixed(2)) : null,
       maxMs: Number(metrics.latencyMaxMs.toFixed(2)),
-      p50UpperBoundMs: percentileFromHistogram(histogram, metrics.requestsStarted, 0.50),
-      p95UpperBoundMs: percentileFromHistogram(histogram, metrics.requestsStarted, 0.95),
-      p99UpperBoundMs: percentileFromHistogram(histogram, metrics.requestsStarted, 0.99),
+      p50UpperBoundMs: percentileFromHistogram(histogram, metrics.dispatched, 0.50),
+      p95UpperBoundMs: percentileFromHistogram(histogram, metrics.dispatched, 0.95),
+      p99UpperBoundMs: percentileFromHistogram(histogram, metrics.dispatched, 0.99),
       histogram: histogramObject,
     },
     limitations: [
@@ -230,6 +243,10 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
       'The target origin is intentionally omitted from the report; retain it in the access-controlled run record.',
     ],
   };
+}
+
+function getExitCode(report) {
+  return report.requests.transportErrors > 0 || report.requests.httpServerErrors > 0 ? 1 : 0;
 }
 
 function parseArguments(argv) {
@@ -309,7 +326,7 @@ async function main(argv = process.argv.slice(2)) {
     latency: report.latency,
     evidence: path.relative(path.resolve(__dirname, '..'), output),
   }, null, 2));
-  if (report.requests.errors > 0) process.exitCode = 1;
+  if (getExitCode(report) !== 0) process.exitCode = 1;
 }
 
 if (require.main === module) {
@@ -325,6 +342,7 @@ module.exports = {
   isLoopback,
   validateLoadConfig,
   percentileFromHistogram,
+  getExitCode,
   runLoadQualification,
   parseArguments,
 };

@@ -1,3 +1,8 @@
+### Unreleased — load qualification lifecycle accounting hardening (PR #467)
+
+- Separate planned schedule slots (`scheduled`), claimed scheduler slots (`claimed`), actual pre-deadline request starts (`dispatched`), completed HTTP responses (`completed`), transport failures (`transportErrors`) and HTTP 5xx responses (`httpServerErrors`) in the observation report. Enforce `dispatched <= claimed <= scheduled` and `completed + transportErrors === dispatched` before evidence is returned.
+- Preserve per-status diagnostics and fail the CLI with a non-zero exit when any transport failure or HTTP 5xx occurs. Add regression coverage for HTTP 503 exit disposition and a claimed slot expiring at the deadline without being dispatched. No package version, SemVer, dependency, schema, deployment or production-status change.
+
 ### Unreleased — qualification stop-control, OTLP and evidence design (PR #467)
 
 - Add a vendor-neutral design contract for fail-closed qualification stop conditions, run/source correlation across OTLP signals, and signed source-bound immutable evidence. It reuses the existing observability deployment manifest and post-producer evidence-finalization pattern; no provider, region, retention period or WORM implementation is selected.
