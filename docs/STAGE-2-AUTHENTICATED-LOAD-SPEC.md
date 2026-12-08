@@ -83,7 +83,7 @@ The 80/20 read/write proposal must be configurable and recorded with its seed an
 
 Obtain short-lived credentials through the approved staging identity/secret mechanism. Never accept tokens as command-line arguments, include them in process logs, URLs, evidence, telemetry attributes or exception messages. Do not persist cookies or bearer tokens in the report. Use least-privilege synthetic principals and verify tenant/site separation as part of the fixture contract.
 
-## 4. Target-side telemetry correlation
+## 5. Target-side telemetry correlation
 
 The runner creates `qualification.run_id` before dispatch and passes it as a bounded, non-sensitive correlation attribute through supported request headers/context. Target instrumentation must propagate it to traces and expose it on metrics/logs as a resource or metric attribute where the backend supports that model. All signals must also bind `git.commit.sha`, `service.name`, `service.version` and `deployment.environment`.
 
@@ -98,13 +98,13 @@ Do not expose backend credentials to the load generator if a separate evidence c
 
 The existing manifest validator remains the declaration gate. Add schema fields only if required, with strict validation, compatibility tests and no default provider. Do not silently change the current OTLP/HTTP contract.
 
-## 5. Stop-condition controller
+## 6. Stop-condition controller
 
 Implement the state machine and candidate thresholds in [the Qualification Stop-Condition, OTLP and Immutable Evidence Contract](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md).
 
 The controller consumes runner observations plus target-side telemetry; it must not synthesize server-side metrics. It records the first stop reason and makes terminal states monotonic. A confirmed target threshold/invariant breach stops as `ABORTED_STOP_CONDITION`; collector/query unavailability, stale data, incomplete results, or run/SHA mismatch stops as `ABORTED_TELEMETRY_UNAVAILABLE` and sets evidence status `OBSERVATION_INCOMPLETE`. These are distinct terminal causes; both exit non-zero and remain non-passing even if later samples recover.
 
-## 6. Evidence bundle
+## 7. Evidence bundle
 
 Produce a source-bound run bundle containing:
 - Runner summary and bounded route/status/latency histograms.
@@ -118,7 +118,7 @@ Produce a source-bound run bundle containing:
 
 Use the shared evidence finalizer after every producer has completed. Do not store raw payloads or credentials. Evidence is `OBSERVATION_ONLY`; no automatic capacity PASS is emitted.
 
-## 7. Test plan
+## 8. Test plan
 
 Unit and integration coverage must include:
 - Deterministic scenario selection across seeds, route weights and concurrency changes.
@@ -134,7 +134,7 @@ Unit and integration coverage must include:
 
 Hosted Node 22/24, PostgreSQL/Memgraph integration, CodeQL, browser/accessibility and evidence-consolidation checks must pass on the exact PR head. A controlled staging dry-run is a separate gate after approvals; unit tests do not replace it.
 
-## 8. Delivery sequence
+## 9. Delivery sequence
 
 1. Merge PR #467 only after its exact-head CI passes and review is complete.
 2. Open Stage 2 implementation PR with this specification, shared scheduler extraction, scenario model, stop controller and read-only OTLP query adapter.
@@ -142,7 +142,7 @@ Hosted Node 22/24, PostgreSQL/Memgraph integration, CodeQL, browser/accessibilit
 4. Run a low-rate authenticated dry-run, verify correlation and evidence completeness, then request a separately approved measured workload window.
 5. Feed measured runtime/data bottlenecks into issue #462 and preserve #24 as the operational qualification gate.
 
-## 9. Acceptance criteria
+## 10. Acceptance criteria
 
 - One shared global scheduler; no duplicated pacing logic.
 - Deterministic, bounded, authenticated workload with disposable test data and safe idempotency.
