@@ -1,3 +1,10 @@
+### Unreleased — qualification stop-control, OTLP and evidence design (PR #467)
+
+- Add a vendor-neutral design contract for fail-closed qualification stop conditions, run/source correlation across OTLP signals, and signed source-bound immutable evidence. It reuses the existing observability deployment manifest and post-producer evidence-finalization pattern; no provider, region, retention period or WORM implementation is selected.
+- Add the Stage 2 authenticated multi-route workload specification: one shared global scheduler, deterministic weighted scenarios, synthetic tenant/site fixtures, safe idempotency and read-only target OTLP correlation. The 80/20 workload mix and numeric stop thresholds are proposals pending owner approval.
+- The current runner remains a single fixed GET-path OBSERVATION_ONLY primitive. Stop enforcement, metrics correlation and immutable storage are not yet implemented. PR #467 remains draft pending exact-head hosted CI and review. No runtime, API, schema, migration, dependency, package-version or SemVer change.
+
+
 ### Unreleased — bounded JSON request reader reuse (PR #465)
 
 - Reuse the API's bounded raw-body reader for JSON requests, removing a second request-buffering implementation and applying the established oversized-body connection-close fallback consistently. Empty-body and invalid-JSON responses remain unchanged. No package, API payload, schema, dependency, migration, or SemVer change.
