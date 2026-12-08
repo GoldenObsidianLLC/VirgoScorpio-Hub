@@ -1,3 +1,12 @@
+## Qualification gate next increment — 7 December 2026
+
+- PR #467 is OPEN / DRAFT. Its latest observed exact-head CI failed Node 22/24 tests on the missing-`approvedTargetOrigin` assertion and dependent evidence consolidation; the assertion has been corrected and exact-head revalidation is pending. Do not merge or mark ready until all required checks pass and review is complete.
+- The PR branch now carries the [stop-condition, OTLP and immutable evidence contract](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md) and [Stage 2 authenticated multi-route workload specification](STAGE-2-AUTHENTICATED-LOAD-SPEC.md). These are design artifacts, not operational qualification results.
+- **Next implementation after PR #467 merges:** Stage 2 shared global scheduler extraction, deterministic weighted authenticated scenarios against disposable tenant/site fixtures, stop-condition controller, read-only target OTLP correlation, and source-bound evidence finalization. No duplicate scheduler, no provider-specific coupling in core, no credentials in reports.
+- The proposed 80/20 workload mix and numerical stop limits remain candidate assumptions pending workload/operations approval and target-side metric validation. The uploaded provider/topology comparison is a candidate survey, not a provider or region selection.
+- #24 remains OPEN for load/soak, fault injection and backup/restore; #462 remains OPEN for runtime/data stabilization. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; package 0.6.2 remains private/unreleased. No SemVer bump, tag, deployment or promotion.
+ 
+
 ## Current qualification-gate checkpoint — 7 December 2026
 
 - Main remains `c69627a85ef912a40ae36fcf86640d3c764ca407` after runtime-bearing PR #465. Exact-main workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended `startup_failure` before any jobs started; this is an Actions startup failure, not an application test failure, and it leaves current-main CI validation unresolved.
