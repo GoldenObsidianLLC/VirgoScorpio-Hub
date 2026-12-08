@@ -195,3 +195,16 @@ npm run load:qualification -- \
 Do not run until the section 2 approvals, test window, stop conditions and target-side telemetry are complete. This initial runner is a measurement primitive, not the final multi-service workload harness or a formal gate validator. PostgreSQL/outbox/Memgraph/object-store metrics, fault injection, backup/restore and rollback remain separate stages.
 
 **Implementation status:** initial bounded HTTP measurement runner and focused unit tests are committed on the draft PR branch. Hosted CI is the validation authority for this branch; no local execution is claimed.
+
+
+## 8. Stop conditions, OTLP correlation and immutable evidence
+
+The fail-closed run-control, vendor-neutral OTLP and source-bound immutable evidence contract is specified in [Qualification Stop-Condition, OTLP and Immutable Evidence Contract](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md). It reuses the existing observability deployment validator and post-producer evidence-finalization pattern; it does not select a provider, backend, region, WORM vendor, retention period or topology.
+
+The proposed numerical stop thresholds are candidate values only. The environment owner must approve the actual thresholds, sample minima, observation windows, target-side metric sources and stop authority before any live run. The current single-path runner does not yet enforce the stop-condition state machine or query target OTLP telemetry.
+
+## 9. Stage 2 — authenticated multi-route workload
+
+The design-only specification is [Stage 2 Technical Specification](STAGE-2-AUTHENTICATED-LOAD-SPEC.md). It defines one shared global scheduler, deterministic weighted route selection, synthetic tenant/site fixtures, safe idempotency, read-only target OTLP correlation and evidence finalization. The proposed 80/20 read/write mix is a hypothesis pending workload-owner validation, not a measured production profile.
+
+Stage 2 implementation is gated on PR #467 merging and approval of the concrete staging topology, workload/data profile, SLOs, telemetry backend/query contract and test window. No authenticated or mutating staging workload is enabled by this documentation.
