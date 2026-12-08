@@ -25,7 +25,33 @@ Before implementation is enabled for a live target, record and approve:
 
 The proposed 80/20 read/write mix is a starting scenario hypothesis only. The workload owner must approve route weights and rates against observed product usage. Do not interpret 80/20 as a measured production distribution.
 
-## 3. Workload architecture
+
+## 3. Deployment and failure-domain contracts
+
+These are topology requirements to resolve in the owner-approved staging contract. They do not select a cloud provider, require Terraform/OpenTofu, or authorize infrastructure deployment.
+
+### Collector endpoint and namespace reachability
+
+- Inject the OTLP endpoint explicitly through approved deployment configuration (for example, `OTEL_EXPORTER_OTLP_ENDPOINT`); do not hardcode a host, port, or provider endpoint in the runner.
+- A loopback endpoint is valid only when the instrumented process and collector share the same network namespace (for example, a host service or intentionally shared pod/host network).
+- For bridged/container-separated deployments, use an authenticated private collector endpoint on an explicitly approved internal network, with TLS and receiver identity verification where the hop crosses a trust boundary.
+- Preflight must verify reachability, authentication, expected receiver identity, signal-pipeline availability, and run/source query capability. Missing, unreachable, stale, or mismatched telemetry aborts as `ABORTED_TELEMETRY_UNAVAILABLE`; the evidence disposition is `OBSERVATION_INCOMPLETE` and the runner exits non-zero. Never fall back to generator-side estimates.
+
+### Parameterized network zones
+
+The candidate staging topology uses four named security zones: `Ingress`, `Application`, `State`, and `Plugin-Sandbox`. Treat these as logical trust boundaries; their physical realization may be cloud subnets, Proxmox VLANs, host firewall zones, or container networks.
+
+Any infrastructure adapter must accept owner-supplied, non-overlapping network ranges rather than assuming a universal CIDR. Candidate inputs are `VPC_CIDR`, `APP_SUBNET_CIDRS`, `STATE_SUBNET_CIDRS`, and `SANDBOX_SUBNET_CIDR`. Validate containment, overlap, route reachability, existing VPC/VLAN/Docker bridge conflicts, and address capacity before deployment. Do not commit example CIDRs as environment defaults.
+
+### Plugin-runner request/response boundary
+
+If the staging topology includes a zero-egress `plugin-runner`, define its invocation transport before enabling it. Permit only narrowly scoped synchronous RPC ingress initiated by an authenticated `Application`-zone caller to a single approved listener/port in `Plugin-Sandbox` (for example, mTLS HTTP/gRPC or a Unix-domain-socket proxy with an explicit boundary). Drop new outbound connections from the sandbox at the network/namespace boundary; return traffic for an established invocation may flow only as required by connection tracking. Do not treat a generic egress-deny rule as a complete invocation design.
+
+### PostgreSQL and Memgraph failure isolation
+
+For production-equivalent staging intended to validate graph outage/replay behavior, keep PostgreSQL and Memgraph in the logical `State` zone but place them on separate compute/database instances, preferably within the same availability zone where the approved topology and latency requirements support it. This permits independent Memgraph restart/failure drills while PostgreSQL retains the authoritative outbox for replay. Record the deliberate correlated-failure trade-off, backup scope, network path, and recovery expectations; co-location on one host is not sufficient evidence of independent failure-domain behavior.
+
+## 4. Workload architecture
 
 ### Shared scheduler
 
@@ -76,7 +102,7 @@ The existing manifest validator remains the declaration gate. Add schema fields 
 
 Implement the state machine and candidate thresholds in [the Qualification Stop-Condition, OTLP and Immutable Evidence Contract](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md).
 
-The controller consumes runner observations plus target-side telemetry; it must not synthesize server-side metrics. It records the first stop reason and makes terminal states monotonic. Missing/stale telemetry stops the run as `OBSERVATION_INCOMPLETE`; a threshold breach stops it as `ABORTED_STOP_CONDITION`. The run remains non-passing even if later samples recover.
+The controller consumes runner observations plus target-side telemetry; it must not synthesize server-side metrics. It records the first stop reason and makes terminal states monotonic. A confirmed target threshold/invariant breach stops as `ABORTED_STOP_CONDITION`; collector/query unavailability, stale data, incomplete results, or run/SHA mismatch stops as `ABORTED_TELEMETRY_UNAVAILABLE` and sets evidence status `OBSERVATION_INCOMPLETE`. These are distinct terminal causes; both exit non-zero and remain non-passing even if later samples recover.
 
 ## 6. Evidence bundle
 
