@@ -1,23 +1,6 @@
 # VirgoScorpio Hub — Project Status
 
-
-## Current qualification-gate update — 7 December 2026
-
-- PR #467 remains OPEN / DRAFT at exact head `aede752695e9ba7ea283d762b31891db3e2274b8`. Exact-head push workflow [#47963489341](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47963489341) and pull-request workflow [#47963493929](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47963493929) both completed successfully: Node 22/24, PostgreSQL/Memgraph integration, CodeQL, browser/accessibility, and evidence consolidation passed. SBOM/lockfile attestation was skipped on both PR-related events; no attestation is claimed from these runs. The earlier missing-`approvedTargetOrigin` assertion failure is resolved on this exact head.
-- Added design contracts on the PR branch: [qualification stop-condition, OTLP and immutable evidence](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md) and [Stage 2 authenticated multi-route load specification](STAGE-2-AUTHENTICATED-LOAD-SPEC.md). Neither represents deployed telemetry, a WORM store, or a qualified staging run.
-- Stop thresholds, 14-day evidence retention and 80/20 workload weighting remain candidate policy values pending approval against the actual target, workload and data classification. The current load runner remains single-path GET and OBSERVATION_ONLY.
-- Issue #24 remains the operational qualification gate; #462 remains the runtime/data stabilization roadmap. Stage 2 implementation is gated on PR #467 merge, exact-head checks, review and approved target-side telemetry/workload contracts.
-- Package 0.6.2 remains private/unreleased; no SemVer bump, tag, deployment, production promotion or certification. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
-
-## Current qualification-gate checkpoint — 7 December 2026
-
-- Main remains `c69627a85ef912a40ae36fcf86640d3c764ca407` after runtime-bearing PR #465. Exact-main workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended `startup_failure` before any jobs started; this is an Actions startup failure, not an application test failure, and it leaves current-main CI validation unresolved.
-- Documentation/evidence synchronization [PR #466](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/466) is open and ready for review. Its exact-head workflow #47908246733 passed the substantive Node 22/24, PostgreSQL/Memgraph, browser/accessibility and CodeQL jobs; the SBOM attestation job was skipped on that PR event. It is not merged and does not validate current main.
-- The release-gate proposal audit and bounded staging measurement utility are in draft [PR #467](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/467), branch `docs/load-backup-restore-gate-plan-2026-12-07`. The prior exact head `aede752695e9ba7ea283d762b31891db3e2274b8` passed both push and PR workflows; subsequent documentation-only updates advanced the branch to `ba7e37e7579ee52001179e3cef15eb3791b6849d`, which requires fresh exact-head CI before readiness or merge.
-- Qualification target selected: production-equivalent staging. This is an environment-class decision only. Provider, topology, region, representative data, workload rates, concurrency, service objectives, resource budgets, RPO/RTO, test window and approvers remain explicit owner decisions.
-- The first runner is a bounded, HTTPS-only, explicitly approved, single-path GET observation utility. It emits `OBSERVATION_ONLY`, not capacity PASS. It does not yet implement authenticated/mutating workloads, target-side telemetry correlation, fault injection, backup/restore or rollback drills.
-- Issue #24 remains OPEN. No load, soak, destructive fault injection or restore test has been executed or certified. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO. Package 0.6.2 remains private/unreleased; no SemVer bump, tag, deployment or promotion is authorized.
-
+> Current mainline gate: PR #465 merged at `c69627a85ef912a40ae36fcf86640d3c764ca407`. Exact-main push workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended `startup_failure` before any jobs ran; no application tests executed on this SHA. Earlier passing workflow and readiness evidence below remains bound to its original, older source revisions and does not validate current main.
 
 > Updated: 7 December 2026 UTC / 7 December 2026 America/Chicago
 > Historical platform roadmap baseline (superseded by current checkpoint below): PR #463 merged at a31616ce5cdfd701c136865353a578e2c0afee6c; exact-main workflow [#47892567735](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47892567735) passed 7/7. Application source remains 542cc00dc03647000dcd3d08df4758cd9f0f33ac; supported Node 22/24 diagnostics are tied to source snapshot c3e2e27; Node 26 diagnostics use prior snapshot d56dcf5f7e2d01caa42e3645bceec460219ccd3b.
@@ -31,7 +14,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 | Area | Current position |
 | --- | --- |
-| Application baseline | F1.106 / [PR #433](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/433) remains the latest runtime-bearing application merge. Subsequent security-tooling, evidence-capture, and documentation updates have not changed application runtime behavior. |
+| Application baseline | [PR #465](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/465) is the latest runtime-bearing merge at `c69627a85ef912a40ae36fcf86640d3c764ca407`. Exact-main workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended in startup failure before jobs ran; current-main application validation is pending. |
 | Latest merged security increment | [PR #455](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/455) merged at 542cc00dc03647000dcd3d08df4758cd9f0f33ac; it makes bounded SAST expression-analysis exhaustion explicit as PARTIAL. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
 | Internal SAST metadata | Scanner metadata 0.6.3; five-rule catalog 2026-12-06.8. These are internal scanner identifiers, not the application package version. |

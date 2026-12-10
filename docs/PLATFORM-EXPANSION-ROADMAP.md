@@ -15,7 +15,7 @@ The requested sequence starts by stabilizing data and runtime operations. “Omn
 
 ## Verified baseline
 
-Verified against current main documentation snapshot 5bb23ca6398edab04c0ef1564279799604a41395 and current application-source baseline 542cc00dc03647000dcd3d08df4758cd9f0f33ac:
+Architecture facts below were documented against repository snapshot `5bb23ca6398edab04c0ef1564279799604a41395` and application-source baseline `542cc00dc03647000dcd3d08df4758cd9f0f33ac`. PR #465 subsequently added the bounded JSON request-reader reuse and merged as current main `c69627a85ef912a40ae36fcf86640d3c764ca407`; exact-main workflow #47900021513 failed at startup before jobs ran, so no test result is claimed for that current SHA:
 
 - Server and application source use Node.js and CommonJS JavaScript. The admin surface is static HTML, CSS, and JavaScript under apps/admin. The repository has no React or TypeScript application modules and no Vite build configuration or dependency.
 - PostgreSQL is the authoritative relational store. Memgraph is a rebuildable relationship projection driven through the existing transactional outbox. No PostGIS migration, extension contract, or spatial API exists in the current application baseline.

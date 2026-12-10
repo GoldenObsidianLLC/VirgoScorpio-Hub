@@ -1,22 +1,6 @@
 # VirgoScorpio Hub 0.6.2 — historical release-readiness snapshot
 
-
-## Qualification gate update — 7 December 2026
-
-- PR #467 remains OPEN / DRAFT on branch `docs/load-backup-restore-gate-plan-2026-12-07`, at exact head `aede752695e9ba7ea283d762b31891db3e2274b8`. Push workflow [#47963489341](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47963489341) and PR workflow [#47963493929](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47963493929) both passed Node 22/24, PostgreSQL/Memgraph integration, CodeQL, browser/accessibility, and evidence consolidation. SBOM/lockfile attestation was skipped on both PR-related events and is not claimed as produced. Any subsequent documentation edits require fresh exact-head CI before readiness or merge.
-- The fail-closed stop-condition, vendor-neutral OTLP and immutable evidence contract is documented in [QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md). It is a design contract; the current runner does not yet enforce the state machine or query target telemetry.
-- [Stage 2 authenticated load specification](STAGE-2-AUTHENTICATED-LOAD-SPEC.md) is design-only. Implementation follows PR #467 merge and approved target/workload/SLO/telemetry inputs.
-- Proposed 0.5% error, 1,500 ms p99, 10-second outbox lag, 90% pool/CPU and 15% free-disk values are candidate stop thresholds, not measured SLOs or approved deployment values. 14-day retention and the 80/20 workload split are likewise proposals pending data-owner and workload-owner approval.
-- Package 0.6.2 remains private/unreleased. No SemVer bump, tag, deployment, load execution, fault injection, restore drill or production promotion is authorized. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
-
-## Current qualification-gate checkpoint — 7 December 2026
-
-- Main remains `c69627a85ef912a40ae36fcf86640d3c764ca407` after runtime-bearing PR #465. Exact-main workflow [#47900021513](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47900021513) ended `startup_failure` before any jobs started; this is an Actions startup failure, not an application test failure, and it leaves current-main CI validation unresolved.
-- Documentation/evidence synchronization [PR #466](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/466) is open and ready for review. Its exact-head workflow #47908246733 passed the substantive Node 22/24, PostgreSQL/Memgraph, browser/accessibility and CodeQL jobs; the SBOM attestation job was skipped on that PR event. It is not merged and does not validate current main.
-- The release-gate proposal audit and bounded staging measurement utility are in draft [PR #467](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/467), branch `docs/load-backup-restore-gate-plan-2026-12-07`. The prior exact head `aede752695e9ba7ea283d762b31891db3e2274b8` passed both push and PR workflows; subsequent documentation-only updates advanced the branch to `ba7e37e7579ee52001179e3cef15eb3791b6849d`, which requires fresh exact-head CI before readiness or merge.
-- Qualification target selected: production-equivalent staging. This is an environment-class decision only. Provider, topology, region, representative data, workload rates, concurrency, service objectives, resource budgets, RPO/RTO, test window and approvers remain explicit owner decisions.
-- The first runner is a bounded, HTTPS-only, explicitly approved, single-path GET observation utility. It emits `OBSERVATION_ONLY`, not capacity PASS. It does not yet implement authenticated/mutating workloads, target-side telemetry correlation, fault injection, backup/restore or rollback drills.
-- Issue #24 remains OPEN. No load, soak, destructive fault injection or restore test has been executed or certified. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO. Package 0.6.2 remains private/unreleased; no SemVer bump, tag, deployment or promotion is authorized.
+> **Source-bound evidence warning:** This snapshot is tied to source SHA `542cc00dc03647000dcd3d08df4758cd9f0f33ac` and workflow #47729313583. Current main is `c69627a85ef912a40ae36fcf86640d3c764ca407` after runtime-bearing PR #465; exact-main workflow #47900021513 ended in startup failure before any jobs ran. The results below are historical evidence for their recorded SHA, not validation of current main.
 
 
 **As of:** 6 December 2026 (America/Chicago) / 7 December 2026 (UTC)
