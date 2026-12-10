@@ -78,3 +78,12 @@ The validator is intentionally strict about unknown keys so that secrets or unre
 A successful result means that the declarations are complete and internally consistent under this schema. It does not prove that a provider exists, a secret reference resolves, a TLS certificate is trusted, an ACL is correctly deployed, a queue is durable, an alert fired, a deletion occurred, or a measured test was honestly performed.
 
 VirgoScorpio Hub remains **NOT_PRODUCTION_CERTIFIED / NO-GO** until all independent security, deployment, operational, backup/restore, legal/governance and release gates are satisfied.
+
+
+## Qualification-run correlation and evidence extensions
+
+The existing manifest remains the declaration contract for OTLP/HTTP traces and logs, deployment identity, access, retention, delivery and ownership. It does not by itself prove metrics export, per-run correlation, live backend query completeness, stop-condition enforcement or immutable evidence retention.
+
+The qualification-specific extension is defined in [Qualification Stop-Condition, OTLP and Immutable Evidence Contract](QUALIFICATION-TELEMETRY-AND-EVIDENCE-CONTRACT.md). It requires exact `qualification.run_id` and `git.commit.sha` correlation, service/version/environment identity, fail-closed behavior on telemetry loss, and a signed source-bound evidence manifest. Collector reachability must be evaluated in the actual network namespace; loopback is not assumed to cross container boundaries. WORM storage is expressed as a capability contract, not a provider default.
+
+Do not mark three-signal correlation or immutable evidence as implemented until metrics export/query, signature verification, retention-lock enforcement and end-to-end tests exist. The structural validator remains necessary but insufficient.

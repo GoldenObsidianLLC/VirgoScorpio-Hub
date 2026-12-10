@@ -9,7 +9,7 @@
 **Canonical artifact:** [release-readiness archive #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204)
 **Decision:** NOT_PRODUCTION_CERTIFIED / NO-GO
 
-## Latest exact-main evidence after PR #455
+## Historical exact-main evidence after PR #455
 
 Post-merge [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) completed successfully with 7/7 jobs on exact main merge SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac. PR #455 adds explicit PARTIAL coverage when bounded SAST expression analysis exceeds its node/depth budget. Internal scanner metadata is 0.6.3; rule catalog 2026-12-06.8 and package virgoscorpio-hub@0.6.2 are unchanged. No production dependency, application runtime behavior, public API, schema, migration, package SemVer or release state changed. F1.106 / PR #433 remains the latest runtime-bearing application implementation.
 
