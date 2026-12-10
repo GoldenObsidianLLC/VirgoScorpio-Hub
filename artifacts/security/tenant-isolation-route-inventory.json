@@ -4,11 +4,11 @@
   "purpose": "Maintainer-prepared route, capability, data-access, and regression-test navigation inventory for independent tenant/site-isolation review issue #14.",
   "status": "MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED",
   "notAnIndependentAssessment": true,
-  "scopeNote": "Bounded tenant-isolation review — 5 December 2026 UTC / 4 December 2026 America/Chicago: F1.104 plugin invocation admission authorization is merged in PR #427 at main fc571f59d96c4e5435015bf23e2419a6e358c614; issue #426 is CLOSED under parent #124. Exact-main workflow #47476797604 passed 7/7 jobs on that SHA: Node 22.23.4 and 24.22.1 each passed 1,189/1,189 Hub and 94/94 EnginEx tests; hosted PostgreSQL/Memgraph passed 273/273 with zero failures/skips; 22/22 fresh migrations and 22/22 idempotent re-entry; browser/accessibility, CodeQL, signed lockfile/provenance/SBOM and canonical evidence consolidation passed. Readiness artifact #15914426242 reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and readyForProduction=false. The F1.104 hosted revocation barrier returns 403 with zero runner calls and zero invocation writes after plugins:manage revocation; an active reviewed plugin positive control invokes once and records one outcome. Admission is the short transaction commit; no database lock spans external runner I/O, and this does not claim cancellation of already-admitted work. Maintainer-generated inventory remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED, not independent assurance. Tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL; parent #124 remains OPEN. Package 0.6.2 remains private/unreleased. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; no SemVer change, tag, publication, deployment or promotion is authorized.",
+  "scopeNote": "Bounded tenant-isolation review — 8 December 2026 UTC: F1.105 is merged in PR #430 at main 0d106fa16f06d6d618060d21d451a0eb0a284c61; it discards queued realtime events when authorization is invalidated and applies synchronous subscription-liveness checks immediately before SSE/WebSocket delivery. F1.106 is merged in PR #433 at main 71c53ec7c196fc94622671564e3c56bde97f1032; it applies a shared 1 MiB output ceiling to container and remote plugin runners, with streamed-byte enforcement before buffering/JSON parsing and reader cancellation on overflow. These changes improve realtime revocation handling and bound remote runner response memory; neither establishes broad tenant-isolation assurance, container isolation, runtime egress restrictions or independent platform assurance. The current catalog is a maintainer-prepared navigation aid and remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED, not independent assurance. Tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL; parent #124 remains OPEN. Package 0.6.2 remains private/unreleased. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; no SemVer change, tag, publication, deployment or promotion is authorized.",
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
-    "fileCount": 26,
-    "sha256": "d9cb961bfa166d129d2ad165f1eedd738f4b229477429b36ec6f496de1c7c224",
+    "fileCount": 32,
+    "sha256": "ea6fd3e1c534653b77a18c3fa411bdb33c2210a86f6cf1049a881a881c40c0aa",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -31,16 +31,22 @@
       "packages/library/src/reconcile-local-objects.js",
       "packages/media/src/local-store.js",
       "packages/media/src/s3-store.js",
+      "packages/plugins/src/container-runner.js",
+      "packages/plugins/src/remote-runner.js",
+      "packages/plugins/src/runner-limits.js",
       "packages/realtime/src/event-contract.js",
+      "packages/realtime/src/event-hub.js",
       "packages/realtime/src/redis-presence.js",
       "packages/realtime/src/redis-realtime.js",
+      "packages/realtime/src/sse-gateway.js",
+      "packages/realtime/src/subscription-state.js",
       "packages/realtime/src/websocket-gateway.js",
       "scripts/reconcile-library-objects.js"
     ]
   },
   "testTree": {
-    "fileCount": 75,
-    "sha256": "3f5b244a2d701d6a6e1dbe67330676101ea7defe78c677c964d64c6e175b517c",
+    "fileCount": 77,
+    "sha256": "52359d101078bd5d9fe3246fe04f3dbb658378a6aece1c30823d74d39c57808c",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -109,8 +115,10 @@
       "test/outbox-delivery.test.js",
       "test/realtime-tenant-isolation.test.js",
       "test/realtime-websocket.test.js",
+      "test/realtime.test.js",
       "test/redis-realtime.test.js",
       "test/release-hardening.test.js",
+      "test/remote-runner-security.test.js",
       "test/reusable-component-audit-atomicity.test.js",
       "test/security-boundaries.test.js",
       "test/session-service.test.js",
@@ -124,8 +132,8 @@
     "httpRouteFamilyCount": 24,
     "nonHttpFamilyCount": 4,
     "declaredRoutePatternCount": 80,
-    "sourceFileCount": 26,
-    "testFileCount": 75
+    "sourceFileCount": 32,
+    "testFileCount": 77
   },
   "commonControls": [
     {
@@ -1924,17 +1932,57 @@
               ]
             }
           ]
+        },
+        {
+          "file": "packages/plugins/src/container-runner.js",
+          "anchors": [
+            {
+              "anchor": "function createContainerPluginRunner(",
+              "lines": [
+                10
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/plugins/src/remote-runner.js",
+          "anchors": [
+            {
+              "anchor": "async function readBoundedResponseBody(response)",
+              "lines": [
+                13
+              ]
+            },
+            {
+              "anchor": "function createRemotePluginRunner(",
+              "lines": [
+                51
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/plugins/src/runner-limits.js",
+          "anchors": [
+            {
+              "anchor": "const MAX_OUTPUT_BYTES = 1024 * 1024;",
+              "lines": [
+                4
+              ]
+            }
+          ]
         }
       ],
       "tests": [
         "test/security-boundaries.test.js",
         "test/security-boundaries.test.js",
         "test/integration/tenant-isolation.integration.test.js",
-        "test/integration/tenant-plugin-registry-isolation.integration.test.js"
+        "test/integration/tenant-plugin-registry-isolation.integration.test.js",
+        "test/remote-runner-security.test.js"
       ],
       "coverage": {
         "level": "targeted-two-site-lifecycle-registration-and-invocation-admission-revocation",
-        "limits": "Live PostgreSQL A/B coverage verifies site-scoped plugin listing, non-disclosing foreign plugin IDs across approve/security-review/activate/disable/invoke, and no mutation or invocation records after denied cross-site actions. Conflicting registration site selectors are rejected before writes. PR #418 / issue #417 transactionally revalidates plugins:manage before registration quota/registry/audit writes. PR #421 / issue #420 transactionally revalidates plugins:manage before lifecycle row locking for approve, security-review, activate and disable. F1.104 / PR #427 / issue #426 closes the invocation admission race: the route revalidates plugins:manage and reads the site-scoped plugin row FOR UPDATE in a short transaction, then commits before sandboxRunner.invoke. Exact-main workflow #47476797604 passed the two-site PostgreSQL barrier with a generic 403, zero runner calls and zero plugin_invocations writes after role revocation; an active reviewed plugin positive control invoked exactly once and persisted one outcome. The transaction commit is the admission boundary; already-admitted invocations are not retroactively cancelled. Hosted candidate and exact-main CI are maintainer automation evidence, not independent review. Actual isolated runner/container adversarial behavior, remote cancellation/fencing and independent review remain external release gates."
+        "limits": "Live PostgreSQL A/B coverage verifies site-scoped plugin listing, non-disclosing foreign plugin IDs across approve/security-review/activate/disable/invoke, and no mutation or invocation records after denied cross-site actions. Conflicting registration site selectors are rejected before writes. PR #418 / issue #417 transactionally revalidates plugins:manage before registration quota/registry/audit writes. PR #421 / issue #420 transactionally revalidates plugins:manage before lifecycle row locking for approve, security-review, activate and disable. F1.104 / PR #427 / issue #426 closes the invocation admission race: the route revalidates plugins:manage and reads the site-scoped plugin row FOR UPDATE in a short transaction, then commits before sandboxRunner.invoke. Exact-main workflow #47476797604 passed the two-site PostgreSQL barrier with a generic 403, zero runner calls and zero plugin_invocations writes after role revocation; an active reviewed plugin positive control invoked exactly once and persisted one outcome. The transaction commit is the admission boundary; already-admitted invocations are not retroactively cancelled. Hosted candidate and exact-main CI are maintainer automation evidence, not independent review. Actual isolated runner/container adversarial behavior, remote cancellation/fencing and independent review remain external release gates. F1.106 merged in PR #433 at main 71c53ec7c196fc94622671564e3c56bde97f1032: container and remote runners share MAX_OUTPUT_BYTES=1 MiB. The remote runner rejects an oversized Content-Length as an early hint, but enforces the actual streamed byte count before buffering or JSON parsing, including non-2xx responses, and cancels/releases the reader on overflow. Content-Length is not authoritative. This is a response-memory bound, not proof of container isolation, runtime egress restrictions or independent platform assurance."
       },
       "methods": [
         "GET",
@@ -2309,6 +2357,67 @@
               "lines": [
                 306
               ]
+            },
+            {
+              "anchor": "isRealtimeSubscriptionActive(subscription)",
+              "lines": [
+                107,
+                747
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/realtime/src/event-hub.js",
+          "anchors": [
+            {
+              "anchor": "function createAsyncQueue(maxItems)",
+              "lines": [
+                16
+              ]
+            },
+            {
+              "anchor": "close(error = null, { discardPending = true } = {})",
+              "lines": [
+                22,
+                166
+              ]
+            },
+            {
+              "anchor": "function createRealtimeHub(",
+              "lines": [
+                71
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/realtime/src/sse-gateway.js",
+          "anchors": [
+            {
+              "anchor": "async function handle(req, res, { principal, siteId, topic = 'presence', sessionId = null, expiresAt = null })",
+              "lines": [
+                52
+              ]
+            },
+            {
+              "anchor": "isRealtimeSubscriptionActive(subscription)",
+              "lines": [
+                63,
+                163,
+                169
+              ]
+            }
+          ]
+        },
+        {
+          "file": "packages/realtime/src/subscription-state.js",
+          "anchors": [
+            {
+              "anchor": "function isRealtimeSubscriptionActive(subscription)",
+              "lines": [
+                5
+              ]
             }
           ]
         }
@@ -2319,11 +2428,12 @@
         "test/redis-realtime.test.js",
         "test/integration/redis-presence.integration.test.js",
         "test/e2e/collaboration-postgres-multinode.spec.js",
-        "test/integration/tenant-websocket-reconcile-session-expiry.integration.test.js"
+        "test/integration/tenant-websocket-reconcile-session-expiry.integration.test.js",
+        "test/realtime.test.js"
       ],
       "coverage": {
         "level": "targeted-tenant-selector-and-cross-node-redis-pubsub-resubscription-hosted-validated",
-        "limits": "Realtime tenant-isolation tests exercise conflicting header/query selectors for presence, SSE and WebSocket upgrades plus heartbeat body mismatch. Tests assert rejected upgrades create no subscriptions and rejected heartbeat mismatch leaves the existing presence lease unchanged. F1.26 merged in PR #131 at main 0748f56e01421d13121ec08f7bc036579e5406835. Exact PR-head #580/#581 and exact-main #582 all executed the real Redis 7.4 stop/restore scenario: both API bridges re-subscribed, a newly published site-scoped authorization invalidation reached the remote API node exactly once, only the revoked Site A socket closed before the test-only heartbeat, and Site B remained usable. Each hosted live DB/graph suite passed 92/92 with zero failures/skips; collaboration Playwright passed 4/4. The test proves a new event after reconnection, not replay/durable delivery of messages missed during outage. PostgreSQL remains authoritative and command/heartbeat reauthorization fallbacks remain required. PR #131 has no formal review submission; evidence is maintainer/automation only. Production Redis ACL/failover, independent deployment review and production distributed quota assessment remain open. F1.103 separately addresses natural auth-session expiry during WebSocket collaboration reconciliation. The corrected pre-fix PostgreSQL barrier on clean mainline test head 6c24131b57ac0007fe5ac4e7d512ed6073038beb (#47255316197) reproduced replay after expiry of the actual persisted session; the earlier invalid-session fixture #47237227447 is withdrawn. PR #412 merged at main dfda97f5f910d21fcd481654f398613638d5cb7a. Exact PR-head post-fix regression passed 1/1 with zero skips on push #47267468950 and PR-context #47267475131; exact-main workflow #47269599592 passed the hosted PostgreSQL/Memgraph suite and canonical evidence consolidation on runtime merge SHA dfda97f5f910d21fcd481654f398613638d5cb7a; docs merge PR #413 at f1be983408456d4df82738ba09a9656ff31a8b0b also passed exact-main workflow #47272616534 7/7 with signed attestations and consolidated evidence."
+        "limits": "Realtime tenant-isolation tests exercise conflicting header/query selectors for presence, SSE and WebSocket upgrades plus heartbeat body mismatch. Tests assert rejected upgrades create no subscriptions and rejected heartbeat mismatch leaves the existing presence lease unchanged. F1.26 merged in PR #131 at main 0748f56e01421d13121ec08f7bc036579e5406835. Exact PR-head #580/#581 and exact-main #582 all executed the real Redis 7.4 stop/restore scenario: both API bridges re-subscribed, a newly published site-scoped authorization invalidation reached the remote API node exactly once, only the revoked Site A socket closed before the test-only heartbeat, and Site B remained usable. Each hosted live DB/graph suite passed 92/92 with zero failures/skips; collaboration Playwright passed 4/4. The test proves a new event after reconnection, not replay/durable delivery of messages missed during outage. PostgreSQL remains authoritative and command/heartbeat reauthorization fallbacks remain required. PR #131 has no formal review submission; evidence is maintainer/automation only. Production Redis ACL/failover, independent deployment review and production distributed quota assessment remain open. F1.103 separately addresses natural auth-session expiry during WebSocket collaboration reconciliation. The corrected pre-fix PostgreSQL barrier on clean mainline test head 6c24131b57ac0007fe5ac4e7d512ed6073038beb (#47255316197) reproduced replay after expiry of the actual persisted session; the earlier invalid-session fixture #47237227447 is withdrawn. PR #412 merged at main dfda97f5f910d21fcd481654f398613638d5cb7a. Exact PR-head post-fix regression passed 1/1 with zero skips on push #47267468950 and PR-context #47267475131; exact-main workflow #47269599592 passed the hosted PostgreSQL/Memgraph suite and canonical evidence consolidation on runtime merge SHA dfda97f5f910d21fcd481654f398613638d5cb7a; docs merge PR #413 at f1be983408456d4df82738ba09a9656ff31a8b0b also passed exact-main workflow #47272616534 7/7 with signed attestations and consolidated evidence. F1.105 merged in PR #430 at main 0d106fa16f06d6d618060d21d451a0eb0a284c61: authorization invalidation discards pending async-queue events, and synchronous subscription-liveness checks guard SSE/WebSocket writes immediately before delivery, including already-dequeued events. Regression tests cover principal/session invalidation, denied reauthorization, natural session expiry, WebSocket join race and SSE dequeue-before-revocation. This is realtime delivery/queue lifecycle protection; slow-consumer queue bounds remain distinct and this does not establish broad tenant-isolation assurance."
       },
       "methods": [
         "GET",
