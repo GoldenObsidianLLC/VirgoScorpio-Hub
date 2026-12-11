@@ -148,6 +148,224 @@ test('HTTP 503 is counted as a server error and produces a non-zero exit disposi
   assert.equal(getExitCode(report), 1);
 });
 
+test('runner re-anchors global request pacing after a delayed worker instead of catch-up bursting', async () => {
+  let clock = 0;
+  let firstWait = true;
+  const dispatchTimes = [];
+  const report = await runLoadQualification(config({
+    targetRps: 10,
+    durationSeconds: 3,
+    concurrency: 1,
+    maxRequests: 30,
+  }), {
+    allowTestTarget: true,
+    now: () => clock,
+    delayUntil: async targetTime => {
+      if (firstWait) {
+        firstWait = false;
+        clock = 1500;
+      } else if (targetTime > clock) {
+        clock = targetTime;
+      }
+    },
+    fetch: async () => {
+      dispatchTimes.push(clock);
+      return { status: 200, body: null };
+    },
+  });
+
+  assert.equal(report.requests.dispatched, dispatchTimes.length);
+  assert.ok(dispatchTimes.length > 1);
+  for (let index = 1; index < dispatchTimes.length; index += 1) {
+    assert.ok(dispatchTimes[index] - dispatchTimes[index - 1] >= 100,
+      'request starts must preserve the global interval after a scheduler pause');
+  }
+});
+
+test('multiple workers preserve global request-start spacing after a shared scheduler pause', async () => {
+  let clock = 0;
+  let firstWait = true;
+  const dispatchTimes = [];
+  const report = await runLoadQualification(config({
+    targetRps: 10,
+    durationSeconds: 3,
+    concurrency: 3,
+    maxRequests: 20,
+  }), {
+    allowTestTarget: true,
+    now: () => clock,
+    delayUntil: async targetTime => {
+      if (firstWait) {
+        firstWait = false;
+        clock = 1500;
+      } else if (targetTime > clock) {
+        clock = targetTime;
+      }
+    },
+    fetch: async () => {
+      dispatchTimes.push(clock);
+      return { status: 200, body: null };
+    },
+  });
+
+  assert.equal(report.requests.dispatched, dispatchTimes.length);
+  assert.ok(dispatchTimes.length > 1);
+  for (let index = 1; index < dispatchTimes.length; index += 1) {
+    assert.ok(dispatchTimes[index] - dispatchTimes[index - 1] >= 100,
+      'concurrent workers must share the global request-start interval after a pause');
+  }
+});
+
+test('scheduler failure stops new starts, aborts in-flight work and finalizes with unknown outcomes', async () => {
+  let waitCalls = 0;
+  let requestSignal;
+  const report = await runLoadQualification(config({
+    targetRps: 10,
+    durationSeconds: 3,
+    concurrency: 2,
+    maxRequests: 20,
+  }), {
+    allowTestTarget: true,
+    now: () => 0,
+    delayUntil: async () => {
+      waitCalls += 1;
+      if (waitCalls === 2) throw new Error('simulated scheduler clock failure');
+    },
+    fetch: async (_url, options) => {
+      requestSignal = options.signal;
+      return new Promise(() => {});
+    },
+  });
+
+  assert.equal(waitCalls, 2);
+  assert.equal(requestSignal.aborted, true);
+  assert.equal(report.stop.state, 'STOPPED');
+  assert.equal(report.stop.reason, 'scheduler_error');
+  assert.equal(report.requests.claimed, 2);
+  assert.equal(report.requests.started, 1);
+  assert.equal(report.requests.dispatched, 1);
+  assert.equal(report.requests.completed, 0);
+  assert.equal(report.requests.cancelled, 1);
+  assert.equal(report.requests.outcomeUnknown, 1);
+  assert.equal(report.requests.transportErrors, 1);
+  assert.equal(report.requests.schedulerErrors, 1);
+  assert.equal(report.requests.errorCodes.scheduler_cancelled, 1);
+  assert.equal(getExitCode(report), 1);
+});
+
+test('request timeout aborts the request and records an unknown remote outcome', async () => {
+  let requestSignal;
+  const report = await runLoadQualification(config({
+    targetRps: 1,
+    durationSeconds: 1,
+    concurrency: 1,
+    maxRequests: 1,
+    timeoutMs: 100,
+  }), {
+    allowTestTarget: true,
+    now: () => 0,
+    delayUntil: async () => {},
+    fetch: async (_url, options) => {
+      requestSignal = options.signal;
+      return new Promise(() => {});
+    },
+  });
+
+  assert.equal(requestSignal.aborted, true);
+  assert.equal(report.stop.state, 'COMPLETED');
+  assert.equal(report.requests.started, 1);
+  assert.equal(report.requests.dispatched, 1);
+  assert.equal(report.requests.completed, 0);
+  assert.equal(report.requests.cancelled, 0);
+  assert.equal(report.requests.outcomeUnknown, 1);
+  assert.equal(report.requests.transportErrors, 1);
+  assert.equal(report.requests.errorCodes.timeout, 1);
+  assert.equal(report.requests.schedulerErrors, 0);
+  assert.equal(getExitCode(report), 1);
+});
+
+test('response-body cancellation failure is reported without breaking worker finalization', async () => {
+  const report = await runLoadQualification(config({
+    targetRps: 1,
+    durationSeconds: 1,
+    concurrency: 1,
+    maxRequests: 1,
+  }), {
+    allowTestTarget: true,
+    now: () => 0,
+    delayUntil: async () => {},
+    fetch: async () => ({
+      status: 200,
+      body: {
+        cancel() {
+          throw new Error('simulated response-body cancellation failure');
+        },
+      },
+    }),
+  });
+
+  assert.equal(report.requests.started, 1);
+  assert.equal(report.requests.dispatched, 1);
+  assert.equal(report.requests.completed, 1);
+  assert.equal(report.requests.transportErrors, 0);
+  assert.equal(report.requests.responseBodyErrors, 1);
+  assert.equal(report.requests.errorCodes.response_body_cancel_failed, 1);
+  assert.equal(getExitCode(report), 1);
+});
+
+test('response-body cancellation is bounded by the request timeout', async () => {
+  let requestSignal;
+  const report = await runLoadQualification(config({
+    targetRps: 1,
+    durationSeconds: 1,
+    concurrency: 1,
+    maxRequests: 1,
+    timeoutMs: 100,
+  }), {
+    allowTestTarget: true,
+    now: () => 0,
+    delayUntil: async () => {},
+    fetch: async (_url, options) => {
+      requestSignal = options.signal;
+      return {
+        status: 200,
+        body: { cancel: () => new Promise(() => {}) },
+      };
+    },
+  });
+
+  assert.equal(requestSignal.aborted, true);
+  assert.equal(report.requests.completed, 1);
+  assert.equal(report.requests.transportErrors, 0);
+  assert.equal(report.requests.responseBodyErrors, 1);
+  assert.equal(report.requests.errorCodes.response_body_cancel_failed, 1);
+  assert.equal(getExitCode(report), 1);
+});
+
+test('synchronous request failure is accounted before dispatch without an unknown outcome', async () => {
+  const report = await runLoadQualification(config({
+    targetRps: 1,
+    durationSeconds: 1,
+    concurrency: 1,
+    maxRequests: 1,
+  }), {
+    allowTestTarget: true,
+    now: () => 0,
+    delayUntil: async () => {},
+    fetch: () => { throw new Error('synchronous request setup failure'); },
+  });
+
+  assert.equal(report.requests.claimed, 1);
+  assert.equal(report.requests.started, 1);
+  assert.equal(report.requests.dispatched, 0);
+  assert.equal(report.requests.completed, 0);
+  assert.equal(report.requests.cancelled, 0);
+  assert.equal(report.requests.preDispatchErrors, 1);
+  assert.equal(report.requests.outcomeUnknown, 0);
+  assert.equal(report.requests.transportErrors, 1);
+  assert.equal(getExitCode(report), 1);
+});
+
 test('claimed work that reaches the deadline is not counted as dispatched', async () => {
   let clock = 0;
   const report = await runLoadQualification(config({

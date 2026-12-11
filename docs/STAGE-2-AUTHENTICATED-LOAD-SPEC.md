@@ -3,7 +3,7 @@
 **Parent gate:** [Issue #24](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/24)  
 **Runtime/data coordination:** [Issue #462](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/462)  
 **Predecessor:** [PR #467](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/467)  
-**Status:** Design specification only; implementation is gated on PR #467 merging and target-contract approval
+**Status:** Stage 2 implementation in progress; predecessor PR #467 merged at `92ea65bc9ca781f3e94f80e3e1a735abd5698ca4`. Target-contract and operational approvals remain pending; live workload execution is disabled.
 
 ## 1. Goal and non-goals
 
@@ -55,7 +55,7 @@ For production-equivalent staging intended to validate graph outage/replay behav
 
 ### Shared scheduler
 
-Extract or reuse one scheduler module from `scripts/load-qualification.js`; do not create a second token bucket. One global token bucket governs aggregate request starts across every route and worker. Concurrency is an independent in-flight ceiling, never an RPS multiplier.
+Reuse one global monotonic request-start coordinator from `scripts/load-qualification.js`; do not create per-route or per-worker schedulers. The current primitive uses fixed-interval pacing based on actual request-start time, re-anchors the next start to the actual start after pauses, and never releases catch-up bursts. It is not a burst-capable token bucket; any future burst allowance requires an explicit specification change and regression coverage. Concurrency remains an independent in-flight ceiling, never an RPS multiplier.
 
 The scheduler must:
 - Use monotonic time for pacing and interval boundaries.
@@ -63,7 +63,7 @@ The scheduler must:
 - Enforce duration, global RPS, concurrency, total request and per-request timeout ceilings.
 - Stop scheduling immediately on any terminal stop state.
 - Bound in-flight cancellation and finalization; no unbounded retries or catch-up bursts after pauses.
-- Record planned, scheduled, dispatched, started, completed, cancelled and outcome-unknown counts separately.
+- Record planned, scheduled, claimed, started, dispatched, completed, cancelled and outcome-unknown counts separately; classify synchronous pre-dispatch, scheduler-stop and response-body cleanup failures without conflating them with remote outcomes.
 
 ### Scenario model
 
@@ -134,20 +134,28 @@ Unit and integration coverage must include:
 
 Hosted Node 22/24, PostgreSQL/Memgraph integration, CodeQL, browser/accessibility and evidence-consolidation checks must pass on the exact PR head. A controlled staging dry-run is a separate gate after approvals; unit tests do not replace it.
 
-## 9. Delivery sequence
+## 9. Implementation checkpoint — 11 December 2026
 
-1. Merge PR #467 only after its exact-head CI passes and review is complete.
-2. Open Stage 2 implementation PR with this specification, shared scheduler extraction, scenario model, stop controller and read-only OTLP query adapter.
-3. Keep live workload execution disabled until environment/workload/SLO/telemetry contracts are complete and approved.
-4. Run a low-rate authenticated dry-run, verify correlation and evidence completeness, then request a separately approved measured workload window.
-5. Feed measured runtime/data bottlenecks into issue #462 and preserve #24 as the operational qualification gate.
+- Predecessor PR #467 merged at `92ea65bc9ca781f3e94f80e3e1a735abd5698ca4`; the current feature work is isolated on `feat/stage-2-authenticated-load-scheduler-2026-12-10`, based on main `570129e949ee52ba1d100eca01327b6e3ce80505`.
+- The observation-only runner now uses one global monotonic start coordinator, skips overdue slots after pauses, stops fail-closed on scheduler failure, aborts active request signals, and reports explicit lifecycle accounting. It remains a single-path unauthenticated GET utility.
+- Focused load-qualification tests pass 15/15. The local repository suite reports 1,251 total: 1,247 passed, 1 failed, and 3 skipped; the remaining failure is the SAST test's inability to resolve declared, lockfile-pinned `acorn@8.19.0`, which is not installed in this worktree's `node_modules`. `node scripts/verify.js` passed (243 required paths and 343 JavaScript files syntax-checked).
+- Authentication, multi-route scenario execution, the terminal stop-condition controller, target-side OTLP correlation, immutable remote evidence and the approved staging workload contract are not implemented. No staging load, soak, fault-injection or restore run has been performed.
 
-## 10. Acceptance criteria
+## 10. Delivery sequence
+
+1. Complete owner-led review and regression coverage for the shared scheduler and request lifecycle; keep the implementation isolated until the focused and repository checks are understood.
+2. Add the versioned declarative scenario model and synthetic-identity authentication adapter without enabling live workload execution.
+3. Implement the terminal stop controller and read-only OTLP query adapter with strict run/SHA correlation and bounded failure handling.
+4. Keep live workload execution disabled until environment, workload, SLO, telemetry, secret-handling and operational contracts are explicitly approved.
+5. Run a low-rate authenticated dry-run only after those approvals; verify correlation and evidence completeness before requesting a separately approved measured workload window.
+6. Feed measured runtime/data bottlenecks into issue #462 and preserve #24 as the operational qualification gate.
+
+## 11. Acceptance criteria
 
 - One shared global scheduler; no duplicated pacing logic.
 - Deterministic, bounded, authenticated workload with disposable test data and safe idempotency.
 - Verified server-side OTLP correlation on exact run ID and source SHA.
 - Fail-closed stop behavior and immutable, signed, source-bound evidence.
-- Exact-head hosted CI and independent review pass.
+- Exact-head hosted CI and owner-led review pass. Independent assurance requirements tracked by #14 and #25 remain separate, open gates and must not be represented as completed by maintainer review or CI.
 - No package/runtime dependency, schema/migration, release version, tag or deployment change unless a separately reviewed implementation necessity is demonstrated.
 - Production remains `NOT_PRODUCTION_CERTIFIED / NO-GO` until all independent gates close.
