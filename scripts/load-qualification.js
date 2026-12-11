@@ -86,9 +86,15 @@ function percentileFromHistogram(histogram, count, percentile) {
 
 function createMetrics() {
   return {
+    started: 0,
     dispatched: 0,
     completed: 0,
+    cancelled: 0,
+    outcomeUnknown: 0,
     transportErrors: 0,
+    preDispatchErrors: 0,
+    schedulerErrors: 0,
+    responseBodyErrors: 0,
     httpServerErrors: 0,
     statusCodes: Object.create(null),
     errorCodes: Object.create(null),
@@ -129,48 +135,140 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
   const plannedRequests = Math.min(config.maxRequests, Math.ceil(config.durationSeconds * config.targetRps));
   const metrics = createMetrics();
   let nextSlot = 0;
+  let nextDispatchAt = startClock;
+  let dispatchQueue = Promise.resolve();
+  let schedulerFailure = null;
+  const activeControllers = new Set();
 
-  function claimSlot() {
-    if (nextSlot >= plannedRequests) return null;
-    const scheduledAt = startClock + nextSlot * intervalMs;
-    if (scheduledAt >= deadline) return null;
-    nextSlot += 1;
-    return scheduledAt;
+  function stopScheduler(error) {
+    if (schedulerFailure) return;
+    schedulerFailure = error instanceof Error ? error : new Error('Unknown scheduler failure.');
+    metrics.schedulerErrors += 1;
+    for (const controller of activeControllers) {
+      controller.abort({ code: 'SCHEDULER_FAILURE' });
+    }
+  }
+
+  // Serialize only request-start reservations; in-flight requests remain concurrent.
+  // Re-anchor the next start to the actual monotonic request-start time after a
+  // delayed wake-up, preserving global spacing instead of releasing overdue work in a burst.
+  function startRequest() {
+    const start = dispatchQueue.then(async () => {
+      let slotClaimed = false;
+      try {
+        if (schedulerFailure || nextSlot >= plannedRequests) return null;
+        const scheduledAt = Math.max(
+          startClock + nextSlot * intervalMs,
+          nextDispatchAt,
+          now(),
+        );
+        if (scheduledAt >= deadline) return null;
+
+        nextSlot += 1;
+        slotClaimed = true;
+        await waitUntil(scheduledAt);
+        if (schedulerFailure || now() >= deadline) {
+          metrics.cancelled += 1;
+          return null;
+        }
+
+        const requestStarted = now();
+        nextDispatchAt = requestStarted + intervalMs;
+        const controller = new AbortController();
+        const timeout = setTimeout(
+          () => controller.abort({ code: 'REQUEST_TIMEOUT' }),
+          config.timeoutMs,
+        );
+        activeControllers.add(controller);
+        let responsePromise;
+        let synchronousError = false;
+        metrics.started += 1;
+        try {
+          // Invoke fetch while holding the start coordinator so another worker cannot
+          // advance a test or real clock before this request is actually started.
+          responsePromise = Promise.resolve(request(new URL(config.path, config.url), {
+            method: 'GET',
+            redirect: 'error',
+            signal: controller.signal,
+            headers: { accept: 'application/json, text/plain;q=0.9, */*;q=0.1' },
+          }));
+          metrics.dispatched += 1;
+        } catch (error) {
+          synchronousError = true;
+          metrics.preDispatchErrors += 1;
+          responsePromise = Promise.reject(error);
+        }
+        return { requestStarted, timeout, controller, responsePromise, synchronousError };
+      } catch (error) {
+        if (slotClaimed) metrics.cancelled += 1;
+        stopScheduler(error);
+        return null;
+      }
+    });
+    dispatchQueue = start.then(() => undefined, error => {
+      stopScheduler(error);
+    });
+    return start;
   }
 
   async function worker() {
     while (true) {
-      const scheduledAt = claimSlot();
-      if (scheduledAt === null) return;
-      await waitUntil(scheduledAt);
-      if (now() >= deadline) return;
-
-      // Count only a request that is about to be invoked before the run deadline.
-      metrics.dispatched += 1;
-      const requestStarted = now();
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
+      let dispatch;
       try {
-        const response = await request(new URL(config.path, config.url), {
-          method: 'GET',
-          redirect: 'error',
-          signal: controller.signal,
-          headers: { accept: 'application/json, text/plain;q=0.9, */*;q=0.1' },
-        });
-        metrics.completed += 1;
-        const status = String(response.status);
-        if (response.status >= 500) metrics.httpServerErrors += 1;
-        metrics.statusCodes[status] = (metrics.statusCodes[status] || 0) + 1;
-        if (response.body && typeof response.body.cancel === 'function') {
-          await response.body.cancel().catch(() => {});
-        }
+        dispatch = await startRequest();
       } catch (error) {
-        metrics.transportErrors += 1;
-        const code = error?.name === 'AbortError' ? 'timeout' : 'request_error';
-        metrics.errorCodes[code] = (metrics.errorCodes[code] || 0) + 1;
+        stopScheduler(error);
+        return;
+      }
+      if (dispatch === null) return;
+
+      let abortHandler;
+      const aborted = new Promise(resolve => {
+        const resolveAbort = () => resolve({ type: 'aborted', reason: dispatch.controller.signal.reason });
+        if (dispatch.controller.signal.aborted) resolveAbort();
+        else {
+          abortHandler = resolveAbort;
+          dispatch.controller.signal.addEventListener('abort', abortHandler, { once: true });
+        }
+      });
+      const response = dispatch.responsePromise.then(
+        value => ({ type: 'response', value }),
+        error => ({ type: 'error', error }),
+      );
+
+      try {
+        const outcome = await Promise.race([response, aborted]);
+        if (outcome.type === 'response') {
+          metrics.completed += 1;
+          const status = String(outcome.value.status);
+          if (outcome.value.status >= 500) metrics.httpServerErrors += 1;
+          metrics.statusCodes[status] = (metrics.statusCodes[status] || 0) + 1;
+          if (outcome.value.body && typeof outcome.value.body.cancel === 'function') {
+            const cancellation = Promise.resolve().then(() => outcome.value.body.cancel());
+            const cancellationState = await Promise.race([
+              cancellation.then(() => 'completed', () => 'failed'),
+              aborted.then(() => 'aborted'),
+            ]);
+            if (cancellationState !== 'completed') {
+              metrics.responseBodyErrors += 1;
+              metrics.errorCodes.response_body_cancel_failed =
+                (metrics.errorCodes.response_body_cancel_failed || 0) + 1;
+            }
+          }
+        } else {
+          metrics.transportErrors += 1;
+          const reason = outcome.type === 'aborted' ? outcome.reason : outcome.error;
+          const timedOut = reason?.code === 'REQUEST_TIMEOUT' || reason?.name === 'AbortError';
+          const stopped = reason?.code === 'SCHEDULER_FAILURE';
+          if (!dispatch.synchronousError) metrics.outcomeUnknown += 1;
+          const code = stopped ? 'scheduler_cancelled' : timedOut ? 'timeout' : 'request_error';
+          metrics.errorCodes[code] = (metrics.errorCodes[code] || 0) + 1;
+        }
       } finally {
-        clearTimeout(timeout);
-        recordLatency(metrics, now() - requestStarted);
+        clearTimeout(dispatch.timeout);
+        if (abortHandler) dispatch.controller.signal.removeEventListener('abort', abortHandler);
+        activeControllers.delete(dispatch.controller);
+        recordLatency(metrics, now() - dispatch.requestStarted);
       }
     }
   }
@@ -179,8 +277,12 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
   const completedAt = new Date().toISOString();
   const elapsedMs = Math.max(1, now() - startClock);
   const claimed = nextSlot;
-  if (!(metrics.dispatched <= claimed && claimed <= plannedRequests &&
-      metrics.completed + metrics.transportErrors === metrics.dispatched)) {
+  if (!(metrics.started + metrics.cancelled === claimed &&
+      metrics.dispatched + metrics.preDispatchErrors === metrics.started &&
+      metrics.completed + metrics.outcomeUnknown === metrics.dispatched &&
+      metrics.completed + metrics.transportErrors === metrics.started &&
+      metrics.outcomeUnknown <= metrics.transportErrors &&
+      claimed <= plannedRequests)) {
     throw new Error('Request lifecycle accounting invariant failed.');
   }
   const histogram = [
@@ -198,6 +300,10 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
     gate: 'load-backup-restore',
     measurement: 'http-get-observation',
     status: 'OBSERVATION_ONLY',
+    stop: {
+      state: schedulerFailure ? 'STOPPED' : 'COMPLETED',
+      reason: schedulerFailure ? 'scheduler_error' : null,
+    },
     sourceCommit: config.sourceCommit || null,
     runId: process.env.GITHUB_RUN_ID || null,
     target: { environment: config.environment, label: config.targetLabel, path: config.path },
@@ -217,9 +323,15 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
     requests: {
       scheduled: plannedRequests,
       claimed,
+      started: metrics.started,
       dispatched: metrics.dispatched,
       completed: metrics.completed,
+      cancelled: metrics.cancelled,
+      outcomeUnknown: metrics.outcomeUnknown,
       transportErrors: metrics.transportErrors,
+      preDispatchErrors: metrics.preDispatchErrors,
+      schedulerErrors: metrics.schedulerErrors,
+      responseBodyErrors: metrics.responseBodyErrors,
       httpServerErrors: metrics.httpServerErrors,
       achievedRps: Number((metrics.dispatched / plannedWindowSeconds).toFixed(3)),
       completionRps: Number((metrics.completed / (elapsedMs / 1000)).toFixed(3)),
@@ -227,12 +339,12 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
       errorCodes: metrics.errorCodes,
     },
     latency: {
-      count: metrics.dispatched,
-      averageMs: metrics.dispatched ? Number((metrics.latencySumMs / metrics.dispatched).toFixed(2)) : null,
+      count: metrics.started,
+      averageMs: metrics.started ? Number((metrics.latencySumMs / metrics.started).toFixed(2)) : null,
       maxMs: Number(metrics.latencyMaxMs.toFixed(2)),
-      p50UpperBoundMs: percentileFromHistogram(histogram, metrics.dispatched, 0.50),
-      p95UpperBoundMs: percentileFromHistogram(histogram, metrics.dispatched, 0.95),
-      p99UpperBoundMs: percentileFromHistogram(histogram, metrics.dispatched, 0.99),
+      p50UpperBoundMs: percentileFromHistogram(histogram, metrics.started, 0.50),
+      p95UpperBoundMs: percentileFromHistogram(histogram, metrics.started, 0.95),
+      p99UpperBoundMs: percentileFromHistogram(histogram, metrics.started, 0.99),
       histogram: histogramObject,
     },
     limitations: [
@@ -246,7 +358,11 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
 }
 
 function getExitCode(report) {
-  return report.requests.transportErrors > 0 || report.requests.httpServerErrors > 0 ? 1 : 0;
+  return report.requests.transportErrors > 0 ||
+    report.requests.httpServerErrors > 0 ||
+    report.requests.schedulerErrors > 0 ||
+    report.requests.responseBodyErrors > 0 ||
+    report.requests.outcomeUnknown > 0 ? 1 : 0;
 }
 
 function parseArguments(argv) {
