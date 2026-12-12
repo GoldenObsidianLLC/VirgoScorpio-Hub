@@ -1,6 +1,6 @@
 # VirgoScorpio Hub — Project Status
 
-> **Current verified mainline snapshot (12 December 2026):** Main and latest runtime-bearing application SHA 872237ee6809e9dbe3a10473fc05df9ba454ee8d; PR #488 merged. Exact-main workflow [#48961685878](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48961685878) passed 9/9 jobs, including both supported Node runtimes, PostgreSQL/Memgraph, browser/accessibility, CodeQL, non-blocking SAST diagnostics, signed lockfile/SBOM attestation and evidence consolidation. PR #488 bounds commerce-order checkout/recovery and refunds while preserving stable idempotency; membership checkout remains without a timeout pending durable attempts under #486. Release readiness remains subject to outstanding gates; production is NOT_PRODUCTION_CERTIFIED / NO-GO.
+> **Current verified mainline snapshot (12 December 2026):** Main `c74fb4f390bfd074b277f6fb925703329055f55d` after docs-only PR #489; runtime-bearing application SHA `872237ee6809e9dbe3a10473fc05df9ba454ee8d` after PR #488. Exact-main workflow [#48997652708](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48997652708) passed 9/9 jobs including CodeQL, Node 22/24, PostgreSQL/Memgraph, browser/accessibility, internal SAST diagnostics, signed lockfile/SBOM attestation and evidence consolidation. Canonical readiness artifact [#16626896730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48997652708/artifacts/16626896730) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and `readyForProduction=false`. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
 
 > **Historical verified snapshot (superseded by current checkpoint above):** Main 4e2759e3064787da2ff8f6b857aa1dd951dc73ba; PR #485 exact-main workflow #48952447902. Retained for its source-bound readiness and SAST evidence.
 
@@ -18,7 +18,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 | Area | Current position |
 | --- | --- |
-| Application baseline | Mainline SHA `4e2759e3064787da2ff8f6b857aa1dd951dc73ba` after PR #485; latest runtime-bearing application SHA `d3c09da4547ba74112fa4a3b43e1b0a79d601fe9` after PR #484. Exact-main workflow #48952447902 passed 9/9, including signed lockfile/SBOM attestation. |
+| Application baseline | Mainline SHA `c74fb4f390bfd074b277f6fb925703329055f55d` after docs-only PR #489; latest runtime-bearing application SHA `872237ee6809e9dbe3a10473fc05df9ba454ee8d` after PR #488. Exact-main workflow #48997652708 passed 9/9, including signed lockfile/SBOM attestation. |
 | Latest SAST increment | PR #485 is the latest merged SAST precision/coverage increment: scanner 0.6.5, bounded expression-limit path reporting and no-request-source short-circuit. Current exact-main diagnostics are CLEAN/complete on Node 22/24; scanner remains report-only/non-blocking. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
 | Internal SAST metadata | Scanner metadata 0.6.5; five-rule catalog 2026-12-12.1. These are internal scanner identifiers, not the application package version. |

@@ -1,3 +1,10 @@
+### Unreleased — require TLS for credentialed AI provider destinations
+
+- Move AI provider URL validation into the shared transport so OpenAI Responses, OpenAI-compatible, Anthropic and Gemini requests all reject embedded URL credentials and unsupported URL schemes.
+- Require HTTPS whenever an AI provider credential is sent to a non-loopback destination; preserve HTTP for loopback local inference. The shared check runs before network dispatch and is covered by positive/negative provider tests.
+- Update the outbound egress inventory to the current mainline and clarify that the exact-authority S3-compatible endpoint allowlist applies in every environment, with HTTPS additionally required in production.
+- No new dependency, lockfile, product package-version, public API, schema, migration or release-state change. This does not implement a provider host allowlist, DNS/IP pinning, or network-layer egress enforcement.
+
 ### Unreleased — bound Stripe checkout/refund requests where idempotency is durable (issue #486)
 
 - Add a shared 100 ms–30 s Stripe request-timeout validator/signal. Commerce-order checkout and recovery use a 10 s deadline; refunds use a 10 s deadline; subscription retrieval reuses the helper with its existing 5 s deadline.
