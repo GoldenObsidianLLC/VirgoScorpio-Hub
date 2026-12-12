@@ -20,6 +20,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 | Latest SAST increment | PR #455 remains the latest merged scanner implementation. PR #475 merged an application filesystem-hardening increment; it does not add SAST rules or change scanner metadata. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
 | Internal SAST metadata | Scanner metadata 0.6.3; five-rule catalog 2026-12-06.8. These are internal scanner identifiers, not the application package version. |
+| Canonical readiness | 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. PostgreSQL/Memgraph formal evidence gate PASS (273/273, zero skips; 22/22 fresh and idempotent migrations). |
 | Production decision | NO-GO. CI success and maintainer evidence do not constitute production certification. |
 
 ## Stage 2 load-qualification checkpoint
@@ -29,7 +30,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 - Focused load-qualification tests pass 15/15. The local repository suite reports 1,251 total: 1,247 passed, 1 failed because the SAST test cannot resolve declared, lockfile-pinned `acorn@8.19.0`, which is not installed in this worktree, and 3 skipped. `node scripts/verify.js` passed 243 required-path checks and syntax-checked 343 JavaScript files.
 - Authenticated multi-route scenarios, target-side OTLP correlation, the terminal stop controller, immutable remote evidence and the approved staging contract remain outstanding. No staging load, soak, fault-injection or restore test has run. Issue #24 remains OPEN; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-## Verified mainline validation
+## Historical mainline validation — 6 December 2026 snapshot (superseded by current mainline checkpoint above)
 
 The application-source validation [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed 7/7 jobs on 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Documentation snapshots after PRs #456–#458 passed workflows [#47743676262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47743676262), [#47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248), and [#47767344259](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47767344259), each 7/7 jobs.
 Platform expansion roadmap PR #463 merged as a31616ce5cdfd701c136865353a578e2c0afee6c; exact-main workflow [#47892567735](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47892567735) passed 7/7. The proposal adds no runtime or schema change.
@@ -46,7 +47,7 @@ Platform expansion roadmap PR #463 merged as a31616ce5cdfd701c136865353a578e2c0a
 
 Both supported runtimes reported clean dependency evidence: 210 lockfile package paths / 208 identities; 200/200 production SBOM identities; 428/428 dependency edges; installed tree MATCHED (209 expected, 186 installed/matched, 23 permitted optional omissions); zero missing-required, extra, or metadata-mismatched paths; and zero full/production npm audit vulnerabilities.
 
-Canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+Historical canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204) was bound to source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Current canonical readiness is recorded by workflow #48922499991 above.
 
 ### Remaining release-gate evidence
 
