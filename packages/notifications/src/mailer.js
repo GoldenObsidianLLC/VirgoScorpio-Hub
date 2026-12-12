@@ -40,13 +40,13 @@ async function sendEmail({ recipient, template, payload }, env = process.env) {
   if (provider === 'resend') {
     if (!env.RESEND_API_KEY) throw Object.assign(new Error('RESEND_API_KEY is required.'), { code: 'ERR_VIRGOSCORPIO_HUB_MAIL_CONFIG' });
     response = await fetch('https://api.resend.com/emails', {
-      method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({ from, to: [recipient], subject: message.subject, text: message.text, html: message.html }), signal: AbortSignal.timeout(10_000)
     });
   } else if (provider === 'sendgrid') {
     if (!env.SENDGRID_API_KEY) throw Object.assign(new Error('SENDGRID_API_KEY is required.'), { code: 'ERR_VIRGOSCORPIO_HUB_MAIL_CONFIG' });
     response = await fetch('https://api.sendgrid.com/v3/mail/send', {
-      method: 'POST', headers: { authorization: `Bearer ${env.SENDGRID_API_KEY}`, 'content-type': 'application/json' },
+      method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${env.SENDGRID_API_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({ personalizations: [{ to: [{ email: recipient }] }], from: { email: from }, subject: message.subject, content: [{ type: 'text/plain', value: message.text }, { type: 'text/html', value: message.html }] }), signal: AbortSignal.timeout(10_000)
     });
     if (response.status === 202) return { accepted: true, provider };

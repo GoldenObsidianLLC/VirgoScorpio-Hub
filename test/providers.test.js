@@ -23,6 +23,7 @@ test('OpenAI Responses adapter uses bearer auth and structured output format', a
   assert.equal(output, '{"text":"ok"}');
   assert.equal(captured.url, 'https://example.invalid/v1/responses');
   assert.equal(captured.options.headers.authorization, 'Bearer secret-key');
+  assert.equal(captured.options.redirect, 'error');
   assert.equal(captured.body.text.format.type, 'json_schema');
   assert.equal(captured.body.text.format.strict, true);
   assert.equal(captured.body.max_output_tokens, 123);

@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const { withTransaction } = require('../../db/src/transaction');
 const { detectImageType, MAX_FILE_BYTES, MIME_TYPES } = require('./local-store');
+const { cloudEndpointAllowed } = require('../../cloud/src/storage-adapters');
 
 function mediaError(message, code = 'ERR_VIRGOSCORPIO_HUB_MEDIA_INVALID', statusCode = 400) {
   const error = new Error(message);
@@ -39,9 +40,8 @@ function createS3MediaStore({ pool, env = process.env, client: suppliedClient, c
   if (env.MEDIA_CDN_PUBLIC === 'true') {
     throw new Error('MEDIA_CDN_PUBLIC is disabled until provider-backed CDN invalidation and revocation are implemented and verified.');
   }
-  if (env.NODE_ENV === 'production' && endpoint) {
-    const url = new URL(endpoint);
-    if (url.protocol !== 'https:') throw new Error('S3_ENDPOINT must use HTTPS in production.');
+  if (env.NODE_ENV === 'production' && endpoint && !cloudEndpointAllowed(endpoint, env)) {
+    throw new Error('S3_ENDPOINT must use HTTPS and exactly match VIRGOSCORPIO_HUB_CLOUD_ENDPOINT_ALLOWLIST in production.');
   }
 
   let client = suppliedClient;

@@ -66,6 +66,35 @@ test('notification templates escape untrusted HTML and disabled delivery fails c
   await assert.rejects(() => sendEmail({ recipient: 'person@example.test', template: 'generic', payload: {} }, { VIRGOSCORPIO_HUB_MAIL_PROVIDER: 'disabled' }), { code: 'ERR_VIRGOSCORPIO_HUB_MAIL_DISABLED' });
 });
 
+test('email provider requests reject redirects while preserving the configured provider endpoints', async t => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return { ok: true, status: 202 };
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const message = { recipient: 'person@example.test', template: 'generic', payload: { subject: 'Notice', text: 'Test message' } };
+  await sendEmail(message, {
+    VIRGOSCORPIO_HUB_MAIL_PROVIDER: 'resend',
+    VIRGOSCORPIO_HUB_MAIL_FROM: 'noreply@example.test',
+    RESEND_API_KEY: 'resend-fixture'
+  });
+  await sendEmail(message, {
+    VIRGOSCORPIO_HUB_MAIL_PROVIDER: 'sendgrid',
+    VIRGOSCORPIO_HUB_MAIL_FROM: 'noreply@example.test',
+    SENDGRID_API_KEY: 'sendgrid-fixture'
+  });
+
+  assert.deepEqual(requests.map(request => request.url), [
+    'https://api.resend.com/emails',
+    'https://api.sendgrid.com/v3/mail/send'
+  ]);
+  assert.equal(requests.length, 2);
+  for (const request of requests) assert.equal(request.options.redirect, 'error');
+});
+
 test('OIDC configuration requires HTTPS in production and never accepts URL credentials', () => {
   assert.throws(() => configFromEnv({ NODE_ENV: 'production', OIDC_ISSUER: 'http://issuer.example', OIDC_CLIENT_ID: 'client', OIDC_CLIENT_SECRET: 'secret', OIDC_REDIRECT_URI: 'https://cms.example/api/v1/auth/oidc/callback' }), { code: 'ERR_VIRGOSCORPIO_HUB_OIDC_HTTPS_REQUIRED' });
   assert.throws(() => configFromEnv({ NODE_ENV: 'production', OIDC_ISSUER: 'https://issuer.example', OIDC_CLIENT_ID: 'client', OIDC_CLIENT_SECRET: 'secret', OIDC_REDIRECT_URI: 'https://user:pass@cms.example/callback' }), { code: 'ERR_VIRGOSCORPIO_HUB_OIDC_CONFIG' });

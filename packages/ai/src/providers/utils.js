@@ -65,6 +65,7 @@ async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fet
     if (signal?.aborted) throw createAICancellationError(signal.reason);
     const response = await fetchImpl(url, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
       signal: controller.signal
