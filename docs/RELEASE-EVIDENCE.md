@@ -1,10 +1,10 @@
-## Current exact-main checkpoint — 11 December 2026 America/Chicago
+## Current exact-main checkpoint — 12 December 2026 America/Chicago
 
-- **Main SHA:** `75734575e9f62cfba493e896d501a3ba9e5b22ec` (PR #472 documentation-only merge).
-- **Exact-main workflow:** [#48904651372](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48904651372) completed successfully with **7/7 jobs**: Node 22.23.4 unit/security/dependency checks; Node 24.22.1 unit/security/dependency checks; PostgreSQL/Memgraph integration; browser editor/accessibility smoke; CodeQL; lockfile/SBOM attestation; evidence consolidation. No failed or skipped jobs were reported in the final job summary.
-- **Change scope:** PR #472 added `docs/security/OBJECTIVE-EVIDENCE-REGISTER.md`; no application runtime, dependency, lockfile, schema, migration, package-version, or release-artifact change was included.
-- **Evidence boundary:** This is automated exact-SHA CI evidence. It does not establish independent tenant/site or platform assessment, load/soak or capacity qualification, destructive fault-injection/recovery, backup/restore or measured RPO/RTO, deployment/rollback rehearsal, production certification, or release approval.
-- **Current gates:** #14 and #25 remain OPEN / NOT PERFORMED for independent assessment; #23 remains OPEN / PARTIAL; #13, #24, and #26 remain open. Package `0.6.2` remains private/unreleased. Production remains `NOT_PRODUCTION_CERTIFIED / NO-GO`.
+- **Main SHA:** bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 after documentation-only PR #474.
+- **Exact-main workflow:** [#48919905098](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48919905098) completed successfully with **7/7 jobs**, including Node 22/24 checks, PostgreSQL/Memgraph integration, browser/accessibility smoke, CodeQL, lockfile/SBOM attestation and evidence consolidation.
+- **Runtime baseline:** PR #471 remains the latest runtime-bearing application merge. PR #475 is a candidate only; its local test results are not exact-main evidence.
+- **Evidence boundary:** This is automated exact-SHA CI evidence, not production certification, independent assessment, load/soak qualification, fault-injection/recovery, backup/restore, RPO/RTO, deployment/rollback rehearsal, or release approval.
+- **Current gates:** #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24 and #26 remain open. Package 0.6.2 remains private/unreleased; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
 
 ---
 
@@ -22,7 +22,7 @@
 
 ## Historical exact-main validation after PR #455 — source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac (superseded by runtime PR #465)
 
-> **Current-main boundary:** Current main is `570129e949ee52ba1d100eca01327b6e3ce80505` after documentation-only PR #466, following PR #470 at `961f0c019c86bbdc2a361bd5b989adedc78b4dd1`; PR #465 at `c69627a85ef912a40ae36fcf86640d3c764ca407` remains the latest runtime-bearing merge. PR #466 exact-head workflow #48620535487 succeeded with lockfile/SBOM attestation skipped, and PR #470 exact-head workflow #48416253895 passed the 28-family route-inventory check. No post-merge exact-main workflow is verified for `570129e`; prior workflow #47900021513 was a startup failure on pre-#466 SHA `c69627a`. The successful results in this file remain bound to the historical source SHA above and do not validate current main.
+> **Current-main boundary:** Current main is bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 after documentation-only PR #474. Exact-main push workflow [#48919905098](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48919905098) passed 7/7, including lockfile/SBOM attestation. PR #471 remains the latest runtime-bearing application merge. The successful results in this file remain bound to their historical source SHAs and do not validate application changes after those revisions.
 
 
 Post-merge [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) completed successfully with **7/7 jobs** on exact main merge SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac.

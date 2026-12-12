@@ -2,10 +2,10 @@
 
 > **Purpose:** Durable reference identifying where objective, reviewable evidence is required before security, operational, release, or production-readiness claims are made.
 >
-> **Snapshot date:** 2026-12-11
+> **Snapshot date:** 2026-12-12
 > **Operating model:** Solo-developer, owner-led engineering. Independent PR reviewers and external assessors are not assumed or required for routine development. Internal verification must be labelled accurately and never represented as independent assurance.
 > **Current release posture:** **NOT_PRODUCTION_CERTIFIED / NO-GO**. This register does not change any issue, release, deployment, or certification status.
-> **Current main validation:** `main` is at `75734575e9f62cfba493e896d501a3ba9e5b22ec` (squash merge of PR #472). Exact-main push workflow [#48904651372](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48904651372) completed successfully with **7/7 jobs**, including PostgreSQL/Memgraph integration, Node 22/24 unit/security/dependency checks, CodeQL, browser/accessibility smoke, lockfile/SBOM attestation, and evidence consolidation. This is automated CI evidence for that exact SHA—not production certification, independent assessment, a load/soak benchmark, or backup/restore qualification.
+> **Current main validation:** main is at bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 (squash merge of PR #474). Exact-main push workflow [#48919905098](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48919905098) completed successfully with 7/7 jobs, including PostgreSQL/Memgraph integration, Node 22/24 unit/security/dependency checks, CodeQL, browser/accessibility smoke, lockfile/SBOM attestation, and evidence consolidation. This is automated CI evidence for that exact SHA—not production certification, independent assessment, a load/soak benchmark, or backup/restore qualification. PR #475 is a candidate only; its local results are not exact-main evidence.
 
 ## 1. How to use this register
 
