@@ -13,11 +13,11 @@ let scannerMetadata = {
 
 const RUN_ID = process.env.GITHUB_RUN_ID || `local-${process.pid}`;
 const RUN_ATTEMPT = process.env.GITHUB_RUN_ATTEMPT || '1';
-const OUTPUT_PATH = path.join(
+const OUTPUT_DIRECTORY = fs.mkdtempSync(path.join(
   process.env.RUNNER_TEMP || os.tmpdir(),
-  `virgoscorpio-hub-sast-diagnostics-${RUN_ID}-${RUN_ATTEMPT}`,
-  'sast-diagnostics.json'
-);
+  `virgoscorpio-hub-sast-diagnostics-${RUN_ID}-${RUN_ATTEMPT}-`
+));
+const OUTPUT_PATH = path.join(OUTPUT_DIRECTORY, 'sast-diagnostics.json');
 const ITERATIONS = 2;
 const MAX_RECORDED_FINDINGS = 1000;
 
@@ -49,11 +49,11 @@ function summarizeFindings(findings) {
 }
 
 function writeReport(report) {
-  fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
   const temporaryPath = OUTPUT_PATH + `.tmp-${process.pid}`;
   fs.writeFileSync(temporaryPath, JSON.stringify(report, null, 2) + '\n', {
     encoding: 'utf8',
-    flag: 'wx'
+    flag: 'wx',
+    mode: 0o600
   });
   fs.renameSync(temporaryPath, OUTPUT_PATH);
 }

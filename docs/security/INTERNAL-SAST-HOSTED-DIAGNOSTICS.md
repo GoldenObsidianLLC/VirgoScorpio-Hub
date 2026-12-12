@@ -14,12 +14,12 @@ The internal JavaScript/TypeScript SAST scanner previously had local Node 22/24 
 - Runs the repository scanner twice: first pass and repeat pass. Both runs use the scanner's existing bounded defaults: 2,000 source files, 1 MiB per file, 100,000 AST nodes per file, and 5,000 findings.
 - Records elapsed milliseconds per pass, RSS before/after, process peak RSS in Linux KiB, Node/platform/architecture, scanner/rule/parser versions, source revision, checkout SHA, PR head SHA, workflow run/attempt, coverage counters and finding counts by rule/severity.
 - Stores up to 1,000 minimized finding records containing only rule ID, severity, confidence, repository-relative path, line and stable fingerprint. It omits finding messages and source material; the diagnostics wrapper does not include source text, raw expressions, credentials, stack traces or exception messages.
-- Writes the report under a run/attempt-specific directory in the hosted runner's temporary directory (outside the checked-out repository), then uploads it as a run-specific artifact with 14-day retention.
+- Creates a randomly suffixed, owner-only directory with `fs.mkdtempSync` under the hosted runner's temporary directory (outside the checked-out repository), writes the report with owner-only file permissions, then uploads it as a run-specific artifact with 14-day retention.
 
 ## Failure and non-blocking behavior
 
 - Scanner findings, `PARTIAL` coverage, missing parser dependencies or scanner exceptions do not fail the required CI workflow.
-- The wrapper writes `diagnosticStatus: ERROR` with only an error name and stable error code when scanner loading/execution fails; it deliberately omits exception messages and stacks. Report files are created outside the checkout in a run-specific temporary directory to avoid writing through repository-controlled paths.
+- The wrapper writes `diagnosticStatus: ERROR` with only an error name and stable error code when scanner loading/execution fails; it deliberately omits exception messages and stacks. Report files are created outside the checkout in a randomly named owner-only temporary directory and owner-only file to avoid writing through repository-controlled paths or exposing diagnostic metadata to other local users.
 - The job and its scanner step use `continue-on-error`; the artifact is uploaded with `if: always()`. An unavailable artifact or `diagnosticStatus: ERROR` is a failed diagnostic observation, never a clean scan.
 - The job is not a dependency of evidence consolidation and is not a required branch-protection check. The required CodeQL, unit/security/dependency, browser/accessibility and PostgreSQL/Memgraph checks remain unchanged.
 
