@@ -50,23 +50,23 @@ test('OpenAI-compatible provider rejects plaintext HTTP with API key to remote h
   // Pentest reproduction: remote HTTP URL with API key should be rejected
   assert.throws(
     () => createOpenAICompatibleProvider({ baseUrl: 'http://evil.example.com/v1', apiKey: 'secret-key', model: 'test' }),
-    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use https: when AI_API_KEY is configured/ }
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
   );
   
   // Various remote HTTP hosts should all be rejected when API key is present
   assert.throws(
     () => createOpenAICompatibleProvider({ baseUrl: 'http://192.168.1.100:8080/v1', apiKey: 'secret', model: 'test' }),
-    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use https: when AI_API_KEY is configured/ }
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
   );
   
   assert.throws(
     () => createOpenAICompatibleProvider({ baseUrl: 'http://10.0.0.1/v1', apiKey: 'secret', model: 'test' }),
-    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use https: when AI_API_KEY is configured/ }
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
   );
   
   assert.throws(
     () => createOpenAICompatibleProvider({ baseUrl: 'http://attacker.local/v1', apiKey: 'secret', model: 'test' }),
-    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use https: when AI_API_KEY is configured/ }
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
   );
 });
 
@@ -181,7 +181,7 @@ test('OpenAI-compatible provider loopback detection handles edge cases', () => {
       apiKey: 'key', 
       model: 'test' 
     }),
-    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use https: when AI_API_KEY is configured/ }
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
   );
   
   // localhost.localdomain should NOT be treated as loopback (only exact 'localhost')
@@ -191,7 +191,7 @@ test('OpenAI-compatible provider loopback detection handles edge cases', () => {
       apiKey: 'key', 
       model: 'test' 
     }),
-    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use https: when AI_API_KEY is configured/ }
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
   );
   
   // 128.0.0.1 is NOT in 127.0.0.0/8 range
@@ -201,7 +201,7 @@ test('OpenAI-compatible provider loopback detection handles edge cases', () => {
       apiKey: 'key', 
       model: 'test' 
     }),
-    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use https: when AI_API_KEY is configured/ }
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
   );
 });
 
@@ -231,6 +231,33 @@ test('Anthropic and Gemini adapters use headers rather than logging provider key
   } finally { global.fetch = originalFetch; }
 });
 
+
+test('all credentialed AI adapters reject remote plaintext HTTP custom endpoints', async () => {
+  const input = { system: 'Return JSON', input: 'sensitive prompt', schemaName: 'test', schema };
+  const providers = [
+    createOpenAIResponsesProvider({ apiKey: 'openai-secret', baseUrl: 'http://provider.example/v1', model: 'test', fetchImpl: async () => { throw new Error('transport must not run'); } }),
+    createAnthropicProvider({ apiKey: 'anthropic-secret', baseUrl: 'http://provider.example/v1', model: 'test' }),
+    createGeminiProvider({ apiKey: 'gemini-secret', baseUrl: 'http://provider.example/v1', model: 'test' })
+  ];
+  for (const provider of providers) {
+    await assert.rejects(provider.generate(input), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ });
+  }
+});
+
+test('shared AI transport permits credentialed plaintext HTTP only for loopback', async () => {
+  let called = false;
+  const result = await postJson('http://127.0.0.1:11434/v1/generate', { 'x-api-key': 'local-only-key' }, { prompt: 'local prompt' }, 1000, {
+    fetchImpl: async (_url, options) => { called = true; assert.equal(options.headers['x-api-key'], 'local-only-key'); return { ok: true, async json() { return { output: 'ok' }; } }; }
+  });
+  assert.equal(called, true);
+  assert.deepEqual(result, { output: 'ok' });
+});
+
+test('shared AI transport rejects embedded provider URL credentials', async () => {
+  await assert.rejects(postJson('https://user:password@provider.example/v1', {}, {}, 1000, { fetchImpl: async () => { throw new Error('transport must not run'); } }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /cannot contain embedded credentials/
+  });
+});
 
 test('provider transport distinguishes caller cancellation from its own timeout', async () => {
   const controller = new AbortController();

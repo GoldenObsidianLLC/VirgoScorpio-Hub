@@ -2,6 +2,33 @@
 
 function trimBaseUrl(value) { return String(value || '').replace(/\/+$/, ''); }
 
+function isLoopbackHost(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  return host === 'localhost' || host === '::1' || /^127(?:\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * Validate a provider URL before sending prompt data or provider credentials.
+ * Plain HTTP is allowed only for loopback endpoints; non-loopback destinations
+ * must use TLS whenever a provider credential is present.
+ */
+function assertSafeProviderUrl(value, headers = {}) {
+  const invalid = message => Object.assign(new Error(message), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', statusCode: 500 });
+  let parsed;
+  try { parsed = new URL(String(value)); }
+  catch { throw invalid('AI provider URL must be an absolute HTTP(S) URL.'); }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw invalid('AI provider URL must use https: or http:.');
+  if (!parsed.hostname || parsed.username || parsed.password) throw invalid('AI provider URL must include a hostname and cannot contain embedded credentials.');
+  const hasCredential = Object.entries(headers || {}).some(([name, credential]) =>
+    ['authorization', 'x-api-key', 'x-goog-api-key'].includes(String(name).toLowerCase()) &&
+    typeof credential === 'string' && credential.length > 0
+  );
+  if (hasCredential && parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname)) {
+    throw invalid('AI provider URL must use HTTPS when provider credentials are configured; plaintext HTTP is permitted only for loopback hosts.');
+  }
+  return parsed;
+}
+
 function createAICancellationError(cause) {
   const error = new Error('AI task was cancelled because the requesting client disconnected.');
   error.code = 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED';
@@ -29,6 +56,7 @@ function parseJson(text, providerName) {
  * provider response bodies or request credentials.
  */
 async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fetch } = {}) {
+  assertSafeProviderUrl(url, headers);
   if (signal !== undefined && (
     !signal ||
     typeof signal.aborted !== 'boolean' ||
@@ -99,6 +127,7 @@ function makeOutputInstruction(schemaName, schema) {
 }
 
 module.exports = {
+  assertSafeProviderUrl,
   trimBaseUrl,
   parseJson,
   postJson,

@@ -1,11 +1,35 @@
 # Internal Dependency and SBOM Evidence Reconciliation
 
-> **Verified mainline snapshot (2026-12-12):** `c981ae5107d5af509bcf09f15929b7d70b9b4dfc` after runtime-bearing PR #478. Exact-main workflow [#48931089042](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48931089042) passed 7/7, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. Current Node 22/24 dependency reports on this exact source SHA are CLEAN with complete coverage and installed-tree MATCHED (209 expected / 186 installed and matched / 23 explicit optional omissions / zero required gaps, extras or mismatches); both full and production npm audits report zero vulnerabilities. These are automated results, not qualified license/distribution acceptance. Issue #23 remains OPEN / PARTIAL.
+> **Verified mainline snapshot (2026-12-12):** `c74fb4f390bfd074b277f6fb925703329055f55d` after documentation-only PR #489; latest runtime-bearing application SHA `872237ee6809e9dbe3a10473fc05df9ba454ee8d` after PR #488. Exact-main workflow [#48997652708](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48997652708) passed 9/9, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, SAST diagnostics, signed lockfile/SBOM attestation and evidence consolidation. Current Node 22/24 dependency reports are CLEAN with complete coverage and installed-tree MATCHED; both full and production npm audits report zero vulnerabilities. These are automated results, not qualified license/distribution acceptance. Issue #23 remains OPEN / PARTIAL.
 > **Historical implementation baseline:** PRs #447–#449 introduced the reconciler; PR #451 added non-blocking Node 22/24 installed-tree/audit evidence capture. The original PR #451 evidence snapshot is retained for historical comparison only; current exact-main results are in section 1.1 below.
 > **Scope:** Read-only analysis of package-lock v3, CycloneDX, full/production npm audit JSON and, when explicitly supplied, npm's hidden installed lockfile (`node_modules/.package-lock.json`). No registry or advisory-feed requests are made by the reconciler.
 > **Assurance boundary:** This is a maintainer-owned evidence aid. Qualified dependency/license/SBOM review #23 and independent assurance #14/#25 remain open.
 
-## 1.1 Current exact-main dependency evidence — PR #478 merge SHA
+## 1.1 Current exact-main dependency evidence — PR #489 mainline
+
+The exact-main workflow [#48997652708](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48997652708) generated and verified dependency, installed-tree and supply-chain evidence for source revision `c74fb4f390bfd074b277f6fb925703329055f55d` after documentation-only PR #489. The latest runtime-bearing application SHA remains `872237ee6809e9dbe3a10473fc05df9ba454ee8d` after PR #488. The run-bound supply-chain artifact is [#16626548376](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48997652708/artifacts/16626548376).
+
+| Evidence | Node 22.23.4 | Node 24.22.1 |
+|---|---:|---:|
+| Package-lock SHA-256 | `b5895e89891bfe1b665128b5e64f48371b09b7e25c1c03756d9c3bb83eb318ed` | same |
+| CycloneDX components / dependency records | 200 / 201 | 200 / 201 |
+| CycloneDX SHA-256 | `390a9d997a1e0f1cae17d3bac3637373287065eefa168c4887000ac9547129cb` | `4f29fe394a15e1780c22efd35b8581d67ad2331662f92c32b80f8829ef4f07e3` |
+| Installed hidden-lockfile SHA-256 | `45a81b7e6189ed655bfb66505372647f1edc05062710042f1831e7337178c8c4` | same |
+| Reconciliation disposition | CLEAN / complete coverage / MATCHED | CLEAN / complete coverage / MATCHED |
+| Full npm audit | 0 vulnerabilities | 0 vulnerabilities |
+| Production npm audit | 0 vulnerabilities | 0 vulnerabilities |
+| Install-script flags | 0 | 0 |
+
+Both current reports are source-bound to `c74fb4f390bfd074b277f6fb925703329055f55d`. The lockfile has 210 package paths / 208 identities (23 direct, 187 transitive, 8 development and 108 optional paths; 208 integrity records). Both SBOMs contain 200 components / 201 dependency records, identical normalized component/license inventories and dependency graphs; 200/200 expected production identities match and all 200 components have identified license metadata. The dependency reconciler matches 428/428 edges with no missing/extra edges or unresolved references; four absent optional peer edges are explicitly classified.
+
+The installed tree on both supported Node runtimes compares 209 expected paths with 186 installed and 186 matched paths; 23 omissions are explicitly optional, with zero missing-required paths, extras or mismatches. The Linux x64 installed tree includes `@img/sharp-libvips-linux-x64@1.3.4` (LGPL-3.0-or-later) and `@img/sharp-linux-x64@0.35.5` (Apache-2.0). Platform-specific optional lockfile/SBOM entries do not mean every platform binary is installed or shipped on every target.
+
+Both full and production npm audit reports contain zero vulnerabilities on Node 22.23.4 and 24.22.1. The run-bound SLSA provenance and CycloneDX SBOM attestations verify the exact source revision, workflow identity and `package-lock.json` / `virgoscorpio-hub.sbom.cdx.json` subjects; the SBOM predicate matches the generated file. The supply-chain verification summary records the exact lockfile and SBOM SHA-256 values above.
+
+The license inventory and human-review items below remain applicable to the current graph: the product root and required vendored EnginEx declare GPL-2.0-or-later; ten optional Sharp/libvips components declare LGPL-3.0-or-later; four optional Sharp platform packages carry compound Apache/LGPL expressions; `sax@1.6.1` declares BlueOak-1.0.0. This automated refresh does not verify upstream license texts, bundled third-party notices, distribution compatibility or legal obligations. Keep issue #23 OPEN / PARTIAL pending qualified review.
+
+---
+## Historical exact-main dependency evidence — PR #478 merge SHA (superseded by current evidence above)
 
 The exact-main workflow #48931089042 generated and verified dependency, installed-tree and supply-chain evidence for source revision `c981ae5107d5af509bcf09f15929b7d70b9b4dfc` after PR #478. The Node 22.23.4 and Node 24.22.1 artifacts were inspected side by side:
 
