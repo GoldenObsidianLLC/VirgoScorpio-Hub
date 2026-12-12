@@ -37,6 +37,7 @@ test('subscription retrieval uses authenticated GET and validates the returned p
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.stripe.com/v1/subscriptions/' + SUBSCRIPTION_ID);
   assert.equal(calls[0].options.method, 'GET');
+  assert.equal(calls[0].options.redirect, 'error');
   assert.equal(calls[0].options.headers.authorization, 'Bearer ' + SECRET_KEY);
   assert.equal(calls[0].options.headers.accept, 'application/json');
   assert.ok(calls[0].options.signal instanceof AbortSignal);

@@ -123,6 +123,17 @@ test('remote runner preserves structured non-2xx errors within the output limit'
   );
 });
 
+test('remote runner rejects redirects before forwarding the service token', async t => {
+  let capturedOptions;
+  stubFetch(t, async (_url, options) => {
+    capturedOptions = options;
+    return new Response(JSON.stringify({ result: 'ok' }), { status: 200 });
+  });
+
+  assert.equal(await createRunner().invoke(invocation()), 'ok');
+  assert.equal(capturedOptions.redirect, 'error');
+});
+
 test('remote runner retains its bounded timeout and abort behavior', async t => {
   const keepAlive = setInterval(() => {}, 1000);
   t.after(() => clearInterval(keepAlive));

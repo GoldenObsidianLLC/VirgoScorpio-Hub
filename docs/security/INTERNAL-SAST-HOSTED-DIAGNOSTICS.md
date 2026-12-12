@@ -16,6 +16,17 @@ The internal JavaScript/TypeScript SAST scanner previously had local Node 22/24 
 - Stores up to 1,000 minimized finding records containing only rule ID, severity, confidence, repository-relative path, line and stable fingerprint. It omits finding messages and source material; the diagnostics wrapper does not include source text, raw expressions, credentials, stack traces or exception messages.
 - Creates a randomly suffixed, owner-only directory with `fs.mkdtempSync` under the hosted runner's temporary directory (outside the checked-out repository), writes the report with owner-only file permissions, then uploads it as a run-specific artifact with 14-day retention.
 
+## First exact-main observation — 12 December 2026
+
+Source SHA `7838060b69c907e91861fb9428afe78d3009583d`; exact-main workflow [#48948092031](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48948092031) passed 9/9 jobs, including both diagnostic jobs and signed lockfile/SBOM attestation. Runner image was `ubuntu24/20261129.29.1`, npm 11.20.0; Acorn 8.19.0 and Babel 7.29.17 were used.
+
+| Runtime | First pass | Repeat pass | Peak RSS | Artifact |
+|---|---:|---:|---:|---|
+| Node 22.23.4 | 634.49 ms | 410.85 ms | 162,284 KiB | [#16604868337](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48948092031/artifacts/16604868337) |
+| Node 24.22.1 | 693.61 ms | 434.48 ms | 291,160 KiB | [#16604973167](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48948092031/artifacts/16604973167) |
+
+Both scans enumerated 764 files, parsed 145 JavaScript files and processed 1,696,642 source bytes. Both reported **PARTIAL**, one expression-limit file, five request-source expression-depth-limit hits and zero findings. PARTIAL must not be represented as CLEAN. The two-pass timings are one workflow observation per runtime; they are not a median/p95, capacity claim, precision acceptance or performance budget. Repeat on comparable exact source revisions and retain artifacts before setting acceptance criteria.
+
 ## Failure and non-blocking behavior
 
 - Scanner findings, `PARTIAL` coverage, missing parser dependencies or scanner exceptions do not fail the required CI workflow.

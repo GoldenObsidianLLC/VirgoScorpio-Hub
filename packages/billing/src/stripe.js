@@ -29,7 +29,7 @@ async function createStripeCheckoutSession({ secretKey, mode = 'payment', lineIt
   if (subscriptionMetadata) for (const [key,value] of Object.entries(subscriptionMetadata)) form.set(`subscription_data[metadata][${key}]`,String(value));
   let response;
   try {
-    response = await fetchImpl('https://api.stripe.com/v1/checkout/sessions',{ method:'POST', headers:{ authorization:`Bearer ${secretKey}`, 'content-type':'application/x-www-form-urlencoded', 'idempotency-key':idempotencyKey }, body:form.toString() });
+    response = await fetchImpl('https://api.stripe.com/v1/checkout/sessions',{ method:'POST', redirect:'error', headers:{ authorization:`Bearer ${secretKey}`, 'content-type':'application/x-www-form-urlencoded', 'idempotency-key':idempotencyKey }, body:form.toString() });
   } catch (cause) {
     const error = billingError('Payment provider request outcome is unknown. Retry with the same idempotency key to recover the session.', 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN', 502);
     error.cause = cause;
@@ -90,6 +90,7 @@ async function createStripeRefund({
   try {
     response = await fetchImpl('https://api.stripe.com/v1/refunds', {
       method: 'POST',
+      redirect: 'error',
       headers: {
         authorization: `Bearer ${secretKey}`,
         'content-type': 'application/x-www-form-urlencoded',
@@ -210,6 +211,7 @@ async function retrieveStripeSubscription({
       'https://api.stripe.com/v1/subscriptions/' + encodeURIComponent(subscriptionId),
       {
         method: 'GET',
+        redirect: 'error',
         headers: {
           authorization: 'Bearer ' + secretKey,
           accept: 'application/json'

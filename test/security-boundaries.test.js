@@ -61,6 +61,20 @@ test('S3 media store keeps public objects private and requires API-gated revocab
   const poolCalls = [];
   const pool = { async query(sql, args) { poolCalls.push({ sql, args }); if (!String(sql).trim().startsWith('INSERT INTO media_assets')) return { rows: [] }; return { rows: [{ id: args[0], site_id: args[1], storage_key: args[2], mime_type: args[3], byte_size: args[4], alt_text: args[5], publicly_accessible: args[8], created_at: new Date() }] }; }, async connect() { return { query: this.query.bind(this), release() {} }; } };
   assert.throws(() => createS3MediaStore({ pool, client, commands, env: { S3_BUCKET: 'virgoscorpio-hub-assets', MEDIA_CDN_PUBLIC: 'true', CDN_BASE_URL: 'https://cdn.example.test' } }), /MEDIA_CDN_PUBLIC is disabled/);
+  assert.throws(
+    () => createS3MediaStore({ pool, client, commands, env: { NODE_ENV: 'production', S3_BUCKET: 'virgoscorpio-hub-assets', S3_ENDPOINT: 'https://minio.example.test:9000' } }),
+    /S3_ENDPOINT must use HTTPS and exactly match VIRGOSCORPIO_HUB_CLOUD_ENDPOINT_ALLOWLIST/
+  );
+  const productionStore = createS3MediaStore({
+    pool, client, commands,
+    env: {
+      NODE_ENV: 'production',
+      S3_BUCKET: 'virgoscorpio-hub-assets',
+      S3_ENDPOINT: 'https://minio.example.test:9000',
+      VIRGOSCORPIO_HUB_CLOUD_ENDPOINT_ALLOWLIST: 'minio.example.test:9000'
+    }
+  });
+  assert.equal(typeof productionStore.upload, 'function');
   const store = createS3MediaStore({ pool, client, commands, env: { S3_BUCKET: 'virgoscorpio-hub-assets', S3_REGION: 'us-east-1', CDN_BASE_URL: 'https://cdn.example.test' } });
   const png = Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00]);
   await assert.rejects(() => store.upload({ siteId: 'site-a', dataBase64: Buffer.from('<svg/>').toString('base64'), mimeType: 'image/svg+xml' }), { code: 'ERR_VIRGOSCORPIO_HUB_MEDIA_INVALID' });

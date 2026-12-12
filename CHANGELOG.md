@@ -1,3 +1,10 @@
+### Unreleased — reject credential-bearing provider redirects and align media endpoint policy (PR #484 candidate)
+
+- Set `redirect: 'error'` on the shared AI provider transport, remote plugin runner, Resend/SendGrid delivery and Stripe checkout/refund/subscription requests so bearer/API credentials are not forwarded through unexpected HTTP redirects. OIDC already used redirect rejection.
+- Reuse the existing exact-authority `VIRGOSCORPIO_HUB_CLOUD_ENDPOINT_ALLOWLIST` check for production custom media S3 endpoints, aligning media storage with cloud library storage.
+- Add regression assertions for AI, remote runner, email and Stripe redirect options and production media S3 allowlist behavior. Focused local tests pass 60/60.
+- Document current provider destinations, remaining DNS/IP and SDK gaps, and the deployment inputs required before broader egress enforcement. No new dependency, lockfile, schema, migration, package-version, API or release-state change.
+
 ### Unreleased — hosted non-blocking internal SAST diagnostics (PR #483)
 
 - Add a separate non-blocking CI job for pull requests and mainline pushes. It runs the bounded internal scanner twice on Node 22.23.4 and 24.22.1 and captures exact source/checkout/PR-head revisions, scanner/rule/parser versions, npm/runner-image versions, coverage counters, finding counts, elapsed time and RSS/peak RSS.

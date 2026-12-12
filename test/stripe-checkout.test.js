@@ -14,6 +14,7 @@ function checkoutArgs(extra = {}) {
     idempotencyKey: 'virgoscorpio_hub_test_1234',
     fetchImpl: async (_url, options) => {
       checkoutArgs.lastBody = options.body;
+      checkoutArgs.lastOptions = options;
       return { ok: true, async text() { return JSON.stringify({ id: 'cs_test_123', url: 'https://checkout.stripe.test/cs_test_123', mode: 'payment', status: 'open', payment_status: 'unpaid' }); } };
     },
     ...extra
@@ -26,6 +27,7 @@ test('Stripe checkout transmits requested session expiration and idempotency key
   const form = new URLSearchParams(checkoutArgs.lastBody);
   assert.equal(form.get('expires_at'), String(expiresAt));
   assert.equal(session.id, 'cs_test_123');
+  assert.equal(checkoutArgs.lastOptions.redirect, 'error');
 });
 
 test('Stripe checkout permits the provider default when no expiration is requested', async () => {

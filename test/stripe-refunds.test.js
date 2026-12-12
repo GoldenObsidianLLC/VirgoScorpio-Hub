@@ -212,6 +212,7 @@ test('Stripe refund helper posts the exact PaymentIntent amount, metadata and st
   });
   const options = refundArgs.lastOptions;
   assert.equal(options.method, 'POST');
+  assert.equal(options.redirect, 'error');
   assert.equal(options.headers.authorization, 'Bearer sk_test_fixture_not_a_real_key');
   assert.equal(options.headers['idempotency-key'], 'vsh_refund_333333333333');
   const form = new URLSearchParams(options.body);

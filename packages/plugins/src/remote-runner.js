@@ -92,6 +92,7 @@ function createRemotePluginRunner({
 
           const response = await fetch(new URL('/v1/invoke', endpoint), {
             method: 'POST',
+            redirect: 'error',
             signal: controller.signal,
             headers,
             body: JSON.stringify(payload)
