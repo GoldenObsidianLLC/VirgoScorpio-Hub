@@ -307,12 +307,13 @@ test('expression-level SAST traversal limits make coverage PARTIAL instead of hi
 
   const manyRoot = createRepository(t);
   for (let index = 0; index < 51; index += 1) {
-    commitFile(
-      manyRoot,
-      `apps/api/src/depth-${String(index).padStart(2, '0')}.js`,
-      `function handler(req) { fetch(${nestedBeyondLimit}); }`
-    );
+    const relativePath = `apps/api/src/depth-${String(index).padStart(2, '0')}.js`;
+    const absolutePath = path.join(manyRoot, relativePath);
+    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+    fs.writeFileSync(absolutePath, `function handler(req) { fetch(${nestedBeyondLimit}); }`, 'utf8');
   }
+  git(manyRoot, ['add', '--', 'apps/api/src']);
+  git(manyRoot, ['commit', '--quiet', '-m', 'add synthetic SAST fixtures']);
   const manyReport = scanRepository(manyRoot);
   assert.equal(manyReport.coverage.analysis.expressionLimitFiles, 51);
   assert.equal(manyReport.coverage.analysis.expressionLimitPaths.length, 50);
