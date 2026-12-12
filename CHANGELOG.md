@@ -2,7 +2,7 @@
 
 - Skip request-source expression traversal when neither a `req` nor `request` function-parameter binding exists in the current/outer lexical scope; this avoids spending the expression budget on deep but non-request-derived values. Add a negative regression for a deeply nested unrelated `input` parameter. Include up to 50 sorted repository-relative file paths when genuine request-source or HTTP-options expression analysis reaches a limit, with an explicit truncation flag. Internal scanner metadata increments to 0.6.5; rule catalog remains 2026-12-12.1. This makes PARTIAL hosted scans actionable without exposing absolute paths or source expressions. The scanner remains report-only/non-blocking; no dependency, lockfile, product package-version, runtime, schema, migration or release-state change.
 
-### Unreleased — reject credential-bearing provider redirects and align media endpoint policy (PR #484 candidate)
+### Unreleased — reject credential-bearing provider redirects and align media endpoint policy (merged PR #484)
 
 - Set `redirect: 'error'` on the shared AI provider transport, remote plugin runner, Resend/SendGrid delivery and Stripe checkout/refund/subscription requests so bearer/API credentials are not forwarded through unexpected HTTP redirects. OIDC already used redirect rejection.
 - Reuse the existing exact-authority `VIRGOSCORPIO_HUB_CLOUD_ENDPOINT_ALLOWLIST` check for production custom media S3 endpoints, aligning media storage with cloud library storage.

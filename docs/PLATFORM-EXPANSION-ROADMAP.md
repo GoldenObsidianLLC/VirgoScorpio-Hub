@@ -1,6 +1,6 @@
 # Platform Expansion Roadmap
 
-**Status:** Proposed discovery track, tracked by [issue #462](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/462). No implementation or architecture decision is approved by this document.
+**Status:** Proposed discovery track. [Issue #462](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/462) is CLOSED as a discovery/sequence record only; Gate 0 architecture and provider decisions are not thereby complete. No implementation or architecture decision is approved by this document.
 **Updated:** 12 December 2026.
 
 This roadmap records the requested React/TypeScript/Vite and JavaScript runtime work, PostgreSQL/Memgraph/PostGIS work, Omni-modal device and media support, and D3.js/Cesium.js integrations. It is additive to the existing architecture and security roadmaps; it does not replace the accepted decisions in [Architecture Decision Records](ARCHITECTURE-DECISIONS.md), close issue #445, or change the release decision.
@@ -15,7 +15,7 @@ The requested sequence starts by stabilizing data and runtime operations. “Omn
 
 ## Verified baseline
 
-Architecture facts below are anchored to verified repository mainline `fd68562abea85e4971d0ecdd3a3b389e4a022cea` after docs-only PRs #479/#480. Exact-main workflow #48938328903 passed 7/7, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. The latest runtime-bearing application SHA remains c981ae5107d5af509bcf09f15929b7d70b9b4dfc after PR #478; PR #480 corrected tenant-route evidence only. Neither documentation change alters the platform-expansion architecture. The platform baseline remains Node.js/CommonJS JavaScript with static admin HTML/CSS/JS; React/TypeScript/Vite, PostGIS, D3.js and Cesium.js are not installed or integrated.
+Architecture facts below are anchored to verified repository mainline `4e2759e3064787da2ff8f6b857aa1dd951dc73ba` after PR #485. Exact-main workflow [#48952447902](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902) passed 9/9, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, non-blocking SAST diagnostics, signed lockfile/SBOM attestation and evidence consolidation. The latest runtime-bearing application SHA is `d3c09da4547ba74112fa4a3b43e1b0a79d601fe9` after PR #484; PR #485 changed internal SAST tooling only. These security changes do not alter the platform-expansion architecture. The platform baseline remains Node.js/CommonJS JavaScript with static admin HTML/CSS/JS; React/TypeScript/Vite, PostGIS, D3.js and Cesium.js are not installed or integrated.
 
 - Server and application source use Node.js and CommonJS JavaScript. The admin surface is static HTML, CSS, and JavaScript under apps/admin. The repository has no React or TypeScript application modules and no Vite build configuration or dependency.
 - PostgreSQL is the authoritative relational store. Memgraph is a rebuildable relationship projection driven through the existing transactional outbox. No PostGIS migration, extension contract, or spatial API exists in the current application baseline.
@@ -39,7 +39,7 @@ Introducing React, TypeScript, or Vite would be an incremental client migration,
 
 ### Gate 0 — Architecture discovery and contracts
 
-This is the current gate under issue #462. Record user journeys, operators, workloads, supported deployment/database versions, performance budgets, data classification, accessibility needs, provider policies, and recovery expectations. Produce reviewed ADRs for the server/client boundary, TypeScript scope, spatial data ownership, and modality delivery. Do not add dependencies or migrations while these decisions are unresolved.
+Gate 0 remains incomplete. Issue #462 is closed as a discovery/sequence record only; it did not approve the architecture or satisfy Gate 0. Record user journeys, operators, workloads, supported deployment/database versions, performance budgets, data classification, accessibility needs, provider policies, and recovery expectations. Produce reviewed ADRs for the server/client boundary, TypeScript scope, spatial data ownership, and modality delivery. Product/provider scope remains open under #13. Do not add dependencies or migrations while these decisions are unresolved.
 
 ### Gate 1 — Stabilize existing data and runtime operations
 

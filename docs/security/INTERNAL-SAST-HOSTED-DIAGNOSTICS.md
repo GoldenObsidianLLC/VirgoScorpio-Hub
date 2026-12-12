@@ -27,6 +27,19 @@ Source SHA `7838060b69c907e91861fb9428afe78d3009583d`; exact-main workflow [#489
 
 Both scans enumerated 764 files, parsed 145 JavaScript files and processed 1,696,642 source bytes. Both reported **PARTIAL**, one expression-limit file, five request-source expression-depth-limit hits and zero findings. PARTIAL must not be represented as CLEAN. The two-pass timings are one workflow observation per runtime; they are not a median/p95, capacity claim, precision acceptance or performance budget. Repeat on comparable exact source revisions and retain artifacts before setting acceptance criteria.
 
+## Latest exact-main observations — 12 December 2026 (PR #485)
+
+Source SHA `4e2759e3064787da2ff8f6b857aa1dd951dc73ba`; exact-main workflow [#48952447902](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902) passed 9/9 jobs on attempt 1. Diagnostic-only reruns on attempts 2–5 also completed successfully; all non-diagnostic required jobs passed on attempt 1. Runner image: `ubuntu24/20261129.29.1`; npm 11.20.0; Acorn 8.19.0; Babel 7.29.17. Scanner 0.6.5; rules 2026-12-12.1.
+
+| Runtime | Same-SHA samples | First-pass median (range) | Repeat-pass median (range) | Peak RSS median (range) | Artifacts |
+|---|---:|---:|---:|---:|---|
+| Node 22.23.4 | 3 | 703.62 ms (682.40–904.38) | 398.94 ms (380.70–547.59) | 166,828 KiB (166,668–172,148) | [#16606594505](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902/artifacts/16606594505), [#16609681328](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902/artifacts/16609681328), [#16610136158](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902/artifacts/16610136158) |
+| Node 24.22.1 | 3 | 872.49 ms (495.01–903.08) | 559.19 ms (352.13–571.35) | 246,616 KiB (241,952–269,820) | [#16606739412](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902/artifacts/16606739412), [#16609882236](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902/artifacts/16609882236), [#16609723192](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902/artifacts/16609723192) |
+
+All six exact-SHA scans enumerated 765 files, parsed 145 JavaScript files and processed 1,698,522 source bytes. All reported **CLEAN / complete**, zero findings, zero expression-limit files/hits, zero parse errors and zero unsupported files. The previous five request-source depth-limit hits were in `scripts/ci-evidence.js`, which has no recognized `req`/`request` parameter source; PR #485 now skips that irrelevant traversal while retaining outer-scope request bindings and reports bounded paths for genuine limit hits.
+
+Three samples per runtime provide a small same-SHA diagnostic baseline, not p95, capacity evidence, precision acceptance or an approved performance budget. The Node 24 first-pass range is relatively wide; collect additional samples before drawing a stable latency conclusion. The scanner remains report-only/non-blocking.
+
 ## Failure and non-blocking behavior
 
 - Scanner findings, `PARTIAL` coverage, missing parser dependencies or scanner exceptions do not fail the required CI workflow.
