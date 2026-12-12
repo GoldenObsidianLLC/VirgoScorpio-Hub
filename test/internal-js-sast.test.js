@@ -304,6 +304,23 @@ test('expression-level SAST traversal limits make coverage PARTIAL instead of hi
   assert.deepEqual(report.coverage.analysis.expressionLimitPaths, ['apps/api/src/options-depth.js']);
   assert.equal(report.coverage.analysis.expressionLimitPathsTruncated, false);
   assert.equal(report.coverage.workingTree.errorCode, 'SAST_EXPRESSION_ANALYSIS_INCOMPLETE');
+
+  const manyRoot = createRepository(t);
+  for (let index = 0; index < 51; index += 1) {
+    commitFile(
+      manyRoot,
+      `apps/api/src/depth-${String(index).padStart(2, '0')}.js`,
+      `function handler(req) { fetch(${nestedBeyondLimit}); }`
+    );
+  }
+  const manyReport = scanRepository(manyRoot);
+  assert.equal(manyReport.coverage.analysis.expressionLimitFiles, 51);
+  assert.equal(manyReport.coverage.analysis.expressionLimitPaths.length, 50);
+  assert.equal(manyReport.coverage.analysis.expressionLimitPathsTruncated, true);
+  assert.deepEqual(
+    manyReport.coverage.analysis.expressionLimitPaths,
+    [...manyReport.coverage.analysis.expressionLimitPaths].sort((left, right) => left.localeCompare(right))
+  );
 });
 
 test('source scanner emits deterministic normalized findings and redacted SARIF', t => {
