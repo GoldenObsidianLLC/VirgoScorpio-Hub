@@ -1,6 +1,6 @@
 # VirgoScorpio Hub 0.6.2 — historical release-readiness snapshot
 
-> **Source-bound evidence warning:** This historical snapshot remains tied to source SHA `542cc00dc03647000dcd3d08df4758cd9f0f33ac` and workflow #47729313583. Current main is `570129e949ee52ba1d100eca01327b6e3ce80505` after documentation-only PR #466, following PR #470 at `961f0c019c86bbdc2a361bd5b989adedc78b4dd1`; PR #465 at `c69627a85ef912a40ae36fcf86640d3c764ca407` remains the latest runtime-bearing merge. PR #466 exact-head workflow #48620535487 succeeded with lockfile/SBOM attestation skipped, and PR #470 exact-head workflow #48416253895 passed the 28-family inventory check. No post-merge exact-main workflow is verified for `570129e`. The results below are historical evidence for their recorded SHA, not validation of current main.
+> **Source-bound evidence warning:** This document is a historical release-readiness snapshot tied to source SHA `542cc00dc03647000dcd3d08df4758cd9f0f33ac` and workflow #47729313583. Current main is `75734575e9f62cfba493e896d501a3ba9e5b22ec`; exact-main workflow [#48904651372](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48904651372) passed 7/7 jobs, including lockfile/SBOM attestation. That later CI result does not regenerate or revalidate the historical canonical release-readiness artifact or close its external/operational evidence gates. Do not present the historical counts below as a newly computed assessment of current main.
 
 
 **As of:** 6 December 2026 (America/Chicago) / 7 December 2026 (UTC)

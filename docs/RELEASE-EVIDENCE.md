@@ -1,3 +1,13 @@
+## Current exact-main checkpoint — 11 December 2026 America/Chicago
+
+- **Main SHA:** `75734575e9f62cfba493e896d501a3ba9e5b22ec` (PR #472 documentation-only merge).
+- **Exact-main workflow:** [#48904651372](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48904651372) completed successfully with **7/7 jobs**: Node 22.23.4 unit/security/dependency checks; Node 24.22.1 unit/security/dependency checks; PostgreSQL/Memgraph integration; browser editor/accessibility smoke; CodeQL; lockfile/SBOM attestation; evidence consolidation. No failed or skipped jobs were reported in the final job summary.
+- **Change scope:** PR #472 added `docs/security/OBJECTIVE-EVIDENCE-REGISTER.md`; no application runtime, dependency, lockfile, schema, migration, package-version, or release-artifact change was included.
+- **Evidence boundary:** This is automated exact-SHA CI evidence. It does not establish independent tenant/site or platform assessment, load/soak or capacity qualification, destructive fault-injection/recovery, backup/restore or measured RPO/RTO, deployment/rollback rehearsal, production certification, or release approval.
+- **Current gates:** #14 and #25 remain OPEN / NOT PERFORMED for independent assessment; #23 remains OPEN / PARTIAL; #13, #24, and #26 remain open. Package `0.6.2` remains private/unreleased. Production remains `NOT_PRODUCTION_CERTIFIED / NO-GO`.
+
+---
+
 ## Current qualification-gate checkpoint — 11 December 2026
 
 - Main is `570129e949ee52ba1d100eca01327b6e3ce80505` after documentation-only PR #466; PR #470 previously merged at `961f0c019c86bbdc2a361bd5b989adedc78b4dd1`. PR #465 remains the latest runtime-bearing application merge at `c69627a85ef912a40ae36fcf86640d3c764ca407`. PR #466 exact-head workflow [#48620535487](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48620535487) succeeded; lockfile/SBOM attestation was skipped under PR-event policy. No post-merge exact-main workflow has been verified for `570129e`; earlier workflow #47900021513 ended in startup failure on the pre-#466 SHA `c69627a` and does not validate the new main.
