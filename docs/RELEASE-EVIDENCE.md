@@ -1,4 +1,13 @@
-## Verified exact-main checkpoint — 12 December 2026 America/Chicago (PR #485 merged)
+## Current verified mainline checkpoint — 12 December 2026 America/Chicago (PR #488 merged; exact-main CI passed)
+
+- **Mainline and latest runtime-bearing application SHA:** 872237ee6809e9dbe3a10473fc05df9ba454ee8d. PR #488 merged Stripe commerce-order checkout/recovery and refund request/response deadlines (10 seconds) while retaining stable persisted Stripe idempotency keys and the existing ambiguous-outcome recovery contract. Membership checkout remains deliberately unbounded until durable attempt identity and webhook-before-response reconciliation are implemented under issue #486.
+- **Exact-main CI:** [workflow #48961685878](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48961685878) passed **9/9 jobs** on this exact SHA: CodeQL, PostgreSQL/Memgraph integration, Node 22.23.4, Node 24.22.1, browser/accessibility, both non-blocking internal SAST diagnostics jobs, lockfile/SBOM attestation, and evidence consolidation.
+- **PR-event versus mainline evidence:** PR #488 substantive checks passed on corrected head b223724b4e4ede561a64da522e8a3a4b374c745b; PR-event lockfile/SBOM attestation was skipped by policy. The post-merge exact-main workflow above passed the attestation job.
+- **Remaining security and release gates:** #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #24 and #26 remain OPEN. #486 remains OPEN for durable membership checkout attempts and same-key webhook reconciliation. The latest workflow produced release-readiness artifact [#16611084600](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48961685878/artifacts/16611084600); its contents must be reviewed before updating numeric readiness classifications.
+- **Release boundary:** package 0.6.2 remains private/unreleased; production remains NOT_PRODUCTION_CERTIFIED / NO-GO. Exact-main CI does not establish independent assurance, load/soak qualification, fault-injection, backup/restore, operational approval, or production certification.
+
+---
+## Historical exact-main checkpoint — 12 December 2026 (PR #485; superseded by current checkpoint above)
 
 - **Mainline snapshot:** `4e2759e3064787da2ff8f6b857aa1dd951dc73ba` after PR #485; latest runtime-bearing application SHA is `d3c09da4547ba74112fa4a3b43e1b0a79d601fe9` (PR #484).
 - **Exact-main workflow:** [#48952447902](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48952447902) completed successfully with **9/9 jobs** on attempt 1, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, both non-blocking SAST diagnostics jobs, signed lockfile/SBOM attestation and evidence consolidation.
