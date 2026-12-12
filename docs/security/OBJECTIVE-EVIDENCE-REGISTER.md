@@ -82,6 +82,8 @@ Prefer machine-readable artifacts plus a concise human-readable report. Store ar
 
 Evidence is stale when its source SHA, dependencies, configuration, infrastructure, threat surface, or operating procedure has materially changed. Re-run affected checks; do not copy an old pass to a new SHA.
 
+**Workflow-attempt consistency:** Evidence manifests are bound to both the source SHA and the GitHub Actions `run_attempt`. If a workflow reruns only failed jobs, successful producer jobs may still carry manifests from an earlier attempt; the evidence consolidator must reject that mixed-attempt bundle. After a failed-job-only retry, start a fresh full workflow run (or rerun all producer jobs together) before treating consolidated evidence as a pass. Never edit manifest metadata to make different attempts appear equivalent.
+
 ## 5. Owner-led review model and independent-assurance boundary
 
 This is a solo-developer project. The implementation owner may perform code review, threat analysis, test design, CI verification, and operational rehearsals. Record these as owner-led/internal evidence, even when rigorous and reproducible.
