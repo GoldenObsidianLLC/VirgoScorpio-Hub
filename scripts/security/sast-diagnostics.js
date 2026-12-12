@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { performance } = require('node:perf_hooks');
+const { summarizeMeasurements } = require('./sast-diagnostics-metrics');
 let scannerMetadata = {
   name: 'virgoscorpio-internal-js-sast',
   version: 'unavailable',
@@ -18,7 +19,7 @@ const OUTPUT_DIRECTORY = fs.mkdtempSync(path.join(
   `virgoscorpio-hub-sast-diagnostics-${RUN_ID}-${RUN_ATTEMPT}-`
 ));
 const OUTPUT_PATH = path.join(OUTPUT_DIRECTORY, 'sast-diagnostics.json');
-const ITERATIONS = 2;
+const ITERATIONS = 4;
 const MAX_RECORDED_FINDINGS = 1000;
 
 function roundMilliseconds(value) {
@@ -112,11 +113,16 @@ function main() {
       finalReport = scanner.scanRepository(root);
       const elapsedMs = roundMilliseconds(performance.now() - started);
       const resourceAfter = process.resourceUsage();
+      const iterationFindings = Array.isArray(finalReport.findings) ? finalReport.findings : [];
       iterations.push({
         index: iteration + 1,
-        mode: iteration === 0 ? 'first-pass' : 'repeat-pass',
+        mode: iteration === 0 ? 'warmup' : 'measurement',
+        sampleIndex: iteration === 0 ? null : iteration,
         status: finalReport.status,
         elapsedMs,
+        findingsCount: iterationFindings.length,
+        coverageComplete: finalReport.coverage?.complete === true,
+        sourceRevision: finalReport.sourceRevision || null,
         rssBeforeBytes,
         rssAfterBytes: process.memoryUsage().rss,
         peakRssBeforeKiB: resourceBefore.maxRSS,
@@ -149,6 +155,9 @@ function main() {
       },
       metrics: {
         iterations,
+        measurementSummary: summarizeMeasurements(iterations),
+        warmupIterations: 1,
+        measuredIterations: ITERATIONS - 1,
         totalElapsedMs: roundMilliseconds(performance.now() - startedAt),
         peakRssKiB: process.resourceUsage().maxRSS,
         peakRssUnit: 'KiB on the Ubuntu runner'

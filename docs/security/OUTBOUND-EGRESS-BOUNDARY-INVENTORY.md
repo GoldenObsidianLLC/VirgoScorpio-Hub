@@ -1,7 +1,7 @@
 # Outbound Egress Boundary Inventory
 
 > **Status:** Source-backed engineering inventory and proposed controls; not an approved deployment allowlist or production network policy.
-> **Reviewed mainline:** `64e847ef77757aa96883b72c2a8063c1eddb155f` after runtime-bearing PR #490; latest runtime-bearing application SHA is the same. PR #490 merged shared AI credential-transport validation, and exact-main workflow [#49005482309](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49005482309) passed 9/9. Credential-bearing AI provider requests now require HTTPS for non-loopback destinations, permit HTTP for loopback local inference, and reject embedded URL credentials and unsupported schemes. This does not implement host allowlisting, DNS/IP pinning or network-layer policy.
+> **Reviewed mainline:** docs-only commit `30d1f82d5f031614842005687cdaeca821d5c906` after PR #491; latest runtime-bearing application SHA remains `64e847ef77757aa96883b72c2a8063c1eddb155f` after PR #490. Exact-main workflow [#49007152316](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49007152316) passed 9/9. Credential-bearing AI provider requests now require HTTPS for non-loopback destinations, permit HTTP for loopback local inference, and reject embedded URL credentials and unsupported schemes. This does not implement host allowlisting, DNS/IP pinning or network-layer policy.
 > **Related gates:** [Issue #443](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/443), [Issue #445](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/445), provider/product decision #13, and operational/release gate #26.
 
 ## 1. Scope and decision boundary
