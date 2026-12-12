@@ -1,10 +1,12 @@
-## Current mainline checkpoint — 11 December 2026 America/Chicago
+## Current mainline checkpoint — 12 December 2026 America/Chicago
 
-- **Main SHA:** `75734575e9f62cfba493e896d501a3ba9e5b22ec` (PR #472, documentation-only Objective Evidence Register).
-- **Exact-main CI:** [workflow #48904651372](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48904651372) passed **7/7 jobs**, including Node 22.23.4 and 24.22.1 unit/security/dependency checks, PostgreSQL/Memgraph integration, browser/accessibility smoke, CodeQL, lockfile/SBOM attestation, and evidence consolidation.
-- **Runtime baseline:** PR #471 scheduler hardening remains the latest runtime-bearing application merge at `0c0d78bbc3d2457153d5b3c5495795218df53471`. PR #472 changed documentation only.
-- **Release boundary:** package `0.6.2` remains private/unreleased; production remains `NOT_PRODUCTION_CERTIFIED / NO-GO`. CI does not close independent assessments #14/#25, dependency/license governance #23, product/provider decision #13, load/recovery qualification #24, or operational ownership/rehearsal #26.
-- **Next gated engineering step:** Stage 2 authenticated multi-route workload implementation remains blocked on an approved target contract and operational approvals (provider/topology, synthetic tenant/site fixtures, route/role inventory, workload rates/concurrency/duration and SLO/stop thresholds, credentials/rotation, OTLP backend/query/freshness/retention, staging window/on-call/stop authority/rollback/evidence owner). Do not invent values or execute against an unapproved target.
+- **Main SHA:** bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 after documentation-only PR #474.
+- **Exact-main CI:** [workflow #48919905098](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48919905098) passed **7/7 jobs**, including Node 22.23.4 and 24.22.1 checks, PostgreSQL/Memgraph integration, browser/accessibility smoke, CodeQL, lockfile/SBOM attestation, and evidence consolidation.
+- **Runtime baseline:** PR #471 scheduler hardening remains the latest runtime-bearing application merge at 0c0d78bbc3d2457153d5b3c5495795218df53471. PR #474 changed documentation only.
+- **Security candidate:** PR #475 proposes descriptor-based KaTeX static-asset reads. Candidate-local focused tests pass 37/37 and artifact verification passed 243 required paths / 345 JavaScript syntax checks; exact-head hosted CI is pending.
+- **Next security design step:** Outbound destination policy is documented as a proposal after mapping OIDC, remote-plugin, cloud, AI, mail and Stripe call sites. Runtime enforcement remains blocked on approved provider/topology inputs; do not invent internal allowlist entries.
+- **Release boundary:** package 0.6.2 remains private/unreleased; production remains NOT_PRODUCTION_CERTIFIED / NO-GO. CI does not close independent assessments #14/#25, dependency/license governance #23, product/provider decision #13, load/recovery qualification #24, or operational ownership/rehearsal #26.
+- **Stage 2 gate:** Authenticated multi-route workload implementation remains blocked on the approved target contract and operational approvals; do not invent rates, credentials, topology, SLOs or a staging window.
 
 ---
 
