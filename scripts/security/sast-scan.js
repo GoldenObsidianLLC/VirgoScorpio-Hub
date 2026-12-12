@@ -190,6 +190,7 @@ function createScope(parent, type) {
     parent,
     type,
     bindings: new Set(),
+    parameterNames: new Set(),
     moduleBindings: new Map(),
     variableDeclarations: new Map()
   };
@@ -263,6 +264,19 @@ function nearestFunctionScope(scope) {
     current = current.parent;
   }
   return current || scope;
+}
+
+function addFunctionParameterName(scope, pattern) {
+  if (!scope || !pattern) return;
+  if (pattern.type === 'Identifier') {
+    scope.parameterNames.add(pattern.name);
+  } else if (pattern.type === 'AssignmentPattern') {
+    addFunctionParameterName(scope, pattern.left);
+  } else if (pattern.type === 'RestElement') {
+    addFunctionParameterName(scope, pattern.argument);
+  } else if (pattern.type === 'TSParameterProperty') {
+    addFunctionParameterName(scope, pattern.parameter);
+  }
 }
 
 function resolveBinding(scope, name) {
@@ -382,7 +396,10 @@ function buildScopeIndex(ast, nodeLimit) {
       } else if (node.id) {
         scope.bindings.add(node.id.name);
       }
-      for (const parameter of node.params) addPatternBindings(scope, parameter);
+      for (const parameter of node.params) {
+        addPatternBindings(scope, parameter);
+        addFunctionParameterName(scope, parameter);
+      }
     } else if (node.type === 'BlockStatement' ||
       node.type === 'CatchClause' ||
       node.type === 'ForStatement' ||
@@ -638,6 +655,16 @@ function isFunctionParameter(scope, name) {
     !bindingScope.variableDeclarations.has(name));
 }
 
+function hasRequestParameterInScopeChain(scope) {
+  let current = scope;
+  while (current) {
+    if (current.type === 'function' &&
+      (current.parameterNames.has('req') || current.parameterNames.has('request'))) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
 function isRequestDerivedMember(node, scope) {
   const segments = [];
   let current = unwrapChain(node);
@@ -658,7 +685,7 @@ function containsRequestDerivedValue(expression, scope) {
   // Only req/request function parameters are recognized request sources.
   // If neither binding exists in this lexical scope or an outer scope, a deep
   // expression cannot contain a supported request source and needs no traversal.
-  if (!isFunctionParameter(scope, 'req') && !isFunctionParameter(scope, 'request')) return false;
+  if (!hasRequestParameterInScopeChain(scope)) return false;
   const stack = [{ node: expression, depth: 0 }];
   const visited = new WeakSet();
   let nodeCount = 0;
