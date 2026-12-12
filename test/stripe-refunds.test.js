@@ -200,6 +200,11 @@ async function withFetch(fetchImpl, action) {
   }
 }
 
+function keepEventLoopAlive(promise) {
+  const timer = setTimeout(() => {}, 250);
+  return Promise.resolve(promise).finally(() => clearTimeout(timer));
+}
+
 test('Stripe refund helper posts the exact PaymentIntent amount, metadata and stable idempotency key', async () => {
   const refund = await createStripeRefund(refundArgs());
   assert.deepEqual(refund, {
@@ -449,7 +454,7 @@ test('Stripe refund timeout bounds are validated before provider dispatch', asyn
 });
 
 test('bounded Stripe refund request timeout preserves an ambiguous provider outcome', async () => {
-  await assert.rejects(
+  await keepEventLoopAlive(assert.rejects(
     createStripeRefund(refundArgs({
       timeoutMs: 100,
       fetchImpl: async (_url, options) => new Promise((resolve, reject) => {
@@ -458,11 +463,11 @@ test('bounded Stripe refund request timeout preserves an ambiguous provider outc
       })
     })),
     error => error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN' && error.statusCode === 502
-  );
+  ));
 });
 
 test('bounded Stripe refund response-body timeout preserves an ambiguous provider outcome', async () => {
-  await assert.rejects(
+  await keepEventLoopAlive(assert.rejects(
     createStripeRefund(refundArgs({
       timeoutMs: 100,
       fetchImpl: async (_url, options) => ({
@@ -474,5 +479,5 @@ test('bounded Stripe refund response-body timeout preserves an ambiguous provide
       })
     })),
     error => error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN' && error.statusCode === 502
-  );
+  ));
 });
