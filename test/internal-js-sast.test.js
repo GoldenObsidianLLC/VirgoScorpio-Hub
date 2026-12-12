@@ -301,6 +301,8 @@ test('expression-level SAST traversal limits make coverage PARTIAL instead of hi
   assert.deepEqual(report.coverage.analysis.expressionLimitKinds, {
     'http-options-analysis-depth-limit': 1
   });
+  assert.deepEqual(report.coverage.analysis.expressionLimitPaths, ['apps/api/src/options-depth.js']);
+  assert.equal(report.coverage.analysis.expressionLimitPathsTruncated, false);
   assert.equal(report.coverage.workingTree.errorCode, 'SAST_EXPRESSION_ANALYSIS_INCOMPLETE');
 });
 
