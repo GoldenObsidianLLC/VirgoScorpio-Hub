@@ -1,6 +1,6 @@
 # Outbound Destination Policy — Design Proposal
 
-> **Status:** PROPOSAL ONLY / NO RUNTIME ENFORCEMENT. Tracked under issue #445. This records a design direction and unresolved deployment inputs; it approves no endpoint, network target, credential, or provider exception.
+> **Status:** PROPOSAL ONLY / NO RUNTIME ENFORCEMENT. Tracked under issue #445. Last reviewed against runtime-bearing main SHA `c981ae5107d5af509bcf09f15929b7d70b9b4dfc` (PR #478); current repository main is `fd68562abea85e4971d0ecdd3a3b389e4a022cea` after docs-only PRs #479/#480. Exact-main workflow #48938328903 passed 7/7. This records a design direction and unresolved deployment inputs; it approves no endpoint, network target, credential, or provider exception.
 
 ## 1. Objective and boundary
 
