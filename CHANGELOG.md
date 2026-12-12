@@ -1,6 +1,6 @@
 ### Unreleased — identify bounded internal SAST expression-limit paths
 
-- Include up to 50 sorted repository-relative file paths in coverage reports when request-source or HTTP-options expression analysis reaches a configured limit; record whether the path list was truncated. This makes PARTIAL hosted scans actionable without exposing absolute paths or source expressions. The scanner remains report-only/non-blocking; no dependency, lockfile, package-version, runtime, schema, migration or release-state change.
+- Include up to 50 sorted repository-relative file paths in coverage reports when request-source or HTTP-options expression analysis reaches a configured limit; record whether the path list was truncated. Internal scanner metadata increments to 0.6.5; rule catalog remains 2026-12-12.1. This makes PARTIAL hosted scans actionable without exposing absolute paths or source expressions. The scanner remains report-only/non-blocking; no dependency, lockfile, product package-version, runtime, schema, migration or release-state change.
 
 ### Unreleased — reject credential-bearing provider redirects and align media endpoint policy (PR #484 candidate)
 
@@ -18,7 +18,7 @@
 ### Unreleased — bounded request-source object destructuring in internal SAST (PR #482)
 
 - Extend VSSEC-SAST-004 outbound-destination and VSSEC-SAST-005 filesystem-path source tracing to direct object destructuring in local `const` declarations, including nested patterns and static string-literal computed keys. Preserve lexical scope and unique-declaration resolution; add positive sink fixtures and negative unrelated-property fixtures.
-- Internal scanner metadata increments to 0.6.5 and rule catalog to 2026-12-12.1. Dynamic computed keys, rest/array patterns, destructured function parameters, mutable aliases, arbitrary helper returns, injected transports and cross-service flows remain unsupported. This is bounded syntactic tracing, not general taint analysis.
+- Internal scanner metadata incremented to 0.6.4 and rule catalog to 2026-12-12.1. Dynamic computed keys, rest/array patterns, destructured function parameters, mutable aliases, arbitrary helper returns, injected transports and cross-service flows remain unsupported. This is bounded syntactic tracing, not general taint analysis.
 - No production dependency, lockfile, application runtime, public API, schema, migration, package version or release artifact changes. Scanner remains report-only/non-blocking; CodeQL remains active. Local syntax checks passed; focused tests require hosted Node 22/24 CI because Acorn is absent from the isolated worktree and workstation npm execution is denied.
 
 ### Unreleased — general admin static-asset filesystem boundary hardening (merged PR #478)
