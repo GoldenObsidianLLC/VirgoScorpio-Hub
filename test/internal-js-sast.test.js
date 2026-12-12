@@ -255,6 +255,15 @@ test('expression-level SAST traversal limits make coverage PARTIAL instead of hi
 
   assert.equal(withinDepth.complete, true);
   assert.deepEqual(withinDepth.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
+
+  const unrelatedDeepExpression = analyzeSource(
+    `function handler(input) { fetch(${nestedBeyondLimit}); }`,
+    'scripts/unrelated-deep-expression.js'
+  );
+  assert.equal(unrelatedDeepExpression.complete, true);
+  assert.equal(unrelatedDeepExpression.analysisLimitHits, 0);
+  assert.deepEqual(unrelatedDeepExpression.findings, []);
+
   assert.equal(overDepth.complete, false);
   assert.equal(overDepth.errorCode, 'SAST_EXPRESSION_ANALYSIS_LIMIT_REACHED');
   assert.equal(overDepth.analysisLimitHits, 1);
