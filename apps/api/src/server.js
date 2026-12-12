@@ -3,6 +3,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readRegularFileWithinRoot } = require('./static-asset-files');
 const { randomUUID, timingSafeEqual } = require('node:crypto');
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { createAIService } = require('../../../packages/ai/src/service');
@@ -1019,9 +1020,13 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const relative = url.pathname.slice('/assets/katex/'.length);
         if (!/^(?:katex\.min\.css|fonts\/KaTeX_[A-Za-z0-9_-]+\.(?:woff2?|ttf))$/.test(relative)) return sendJson(res, 404, { error: 'Asset not found.', requestId });
         const root = path.resolve(__dirname, '../../admin/assets/katex');
-        const file = path.resolve(root, relative);
-        if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) return sendJson(res, 404, { error: 'Asset not found.', requestId });
-        const content = fs.readFileSync(file); const css = relative.endsWith('.css');
+        let content;
+        try {
+          content = readRegularFileWithinRoot(root, relative);
+        } catch {
+          return sendJson(res, 404, { error: 'Asset not found.', requestId });
+        }
+        const css = relative.endsWith('.css');
         res.writeHead(200, { 'content-type': css ? 'text/css; charset=utf-8' : 'font/' + (relative.endsWith('.woff2') ? 'woff2' : relative.endsWith('.woff') ? 'woff' : 'ttf'), 'content-length': content.length, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
         return res.end(content);
       }

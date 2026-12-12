@@ -413,6 +413,22 @@ test('Platform Hub and its static assets are served without exposing database-ba
   });
 });
 
+test('KaTeX static assets are served from the verified asset tree', async () => {
+  await withServer(async base => {
+    const stylesheet = await fetch(`${base}/assets/katex/katex.min.css`);
+    assert.equal(stylesheet.status, 200);
+    assert.match(stylesheet.headers.get('content-type'), /text\/css/);
+    assert.match(await stylesheet.text(), /\.katex/);
+
+    const font = await fetch(`${base}/assets/katex/fonts/KaTeX_Main-Regular.woff2`);
+    assert.equal(font.status, 200);
+    assert.match(font.headers.get('content-type'), /font\/woff2/);
+    assert.ok(Number(font.headers.get('content-length')) > 0);
+
+    const unsupported = await fetch(`${base}/assets/katex/fonts/not-a-katex-font.woff2`);
+    assert.equal(unsupported.status, 404);
+  });
+});
 test('icon library API returns curated icons and math endpoint escapes fallback output', async () => {
   await withServer(async base => {
     const headers = { authorization: 'Bearer test-secret-token' };
