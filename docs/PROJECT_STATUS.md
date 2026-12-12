@@ -1,6 +1,6 @@
 # VirgoScorpio Hub — Project Status
 
-> Current mainline: PR #475 merged at 50c928a896e90d5d7d932a9d526d1f26fe18a39a (KaTeX static-asset filesystem hardening plus security evidence/roadmap sync). Exact-main push workflow [#48922499991](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48922499991) passed 7/7, including lockfile/SBOM attestation. PR #475 is now the latest runtime-bearing application merge; its exact-head PR workflow #48921999408 passed all six applicable jobs.
+> **Verified mainline snapshot (12 December 2026):** PR #476 merged docs-only at ab79f2480b02b475109a417af0f339304e58d97c; latest runtime-bearing application SHA remains 50c928a896e90d5d7d932a9d526d1f26fe18a39a after PR #475. Exact-main workflow [#48925708729](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48925708729) passed 7/7, including Node 22/24, PostgreSQL/Memgraph integration, browser/accessibility, CodeQL, lockfile/SBOM attestation and evidence consolidation. Canonical readiness: 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false. PostgreSQL/Memgraph formal gate PASS (273/273, zero skips; 22/22 fresh and 22/22 idempotent migrations). Two PARTIAL rows: human lockfile/dependency review and service-less diagnostics (1 pass / 66 skips).
 
 > **Current release posture:** `NOT_PRODUCTION_CERTIFIED / NO-GO`. The exact-main CI result is not production certification, independent assurance, load/soak qualification, fault-injection evidence, or backup/restore qualification.
 
@@ -16,7 +16,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 | Area | Current position |
 | --- | --- |
-| Application baseline | Main is 50c928a896e90d5d7d932a9d526d1f26fe18a39a after runtime PR #475. Exact-main workflow #48922499991 passed 7/7, including lockfile/SBOM attestation. |
+| Application baseline | Mainline snapshot at PR #476 merge: ab79f2480b02b475109a417af0f339304e58d97c (docs-only); latest runtime-bearing application SHA 50c928a896e90d5d7d932a9d526d1f26fe18a39a after PR #475. Exact-main workflow #48925708729 passed 7/7, including lockfile/SBOM attestation. |
 | Latest SAST increment | PR #455 remains the latest merged scanner implementation. PR #475 merged an application filesystem-hardening increment; it does not add SAST rules or change scanner metadata. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
 | Internal SAST metadata | Scanner metadata 0.6.3; five-rule catalog 2026-12-06.8. These are internal scanner identifiers, not the application package version. |
@@ -25,7 +25,7 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 ## Stage 2 load-qualification checkpoint
 
-- Predecessor [PR #467](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/467) merged at `92ea65bc9ca781f3e94f80e3e1a735abd5698ca4`; current main is 50c928a896e90d5d7d932a9d526d1f26fe18a39a after runtime PR #475.
+- Predecessor [PR #467](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/467) merged at `92ea65bc9ca781f3e94f80e3e1a735abd5698ca4`; mainline snapshot at PR #476 merge is ab79f2480b02b475109a417af0f339304e58d97c after docs-only PR #476; latest runtime-bearing application SHA remains 50c928a896e90d5d7d932a9d526d1f26fe18a39a.
 - The isolated Stage 2 branch hardens the observation-only runner with one global monotonic start coordinator, no-catch-up pacing, fail-closed scheduler errors, active-request aborts and explicit lifecycle accounting. It remains a single-path, unauthenticated GET utility.
 - Focused load-qualification tests pass 15/15. The local repository suite reports 1,251 total: 1,247 passed, 1 failed because the SAST test cannot resolve declared, lockfile-pinned `acorn@8.19.0`, which is not installed in this worktree, and 3 skipped. `node scripts/verify.js` passed 243 required-path checks and syntax-checked 343 JavaScript files.
 - Authenticated multi-route scenarios, target-side OTLP correlation, the terminal stop controller, immutable remote evidence and the approved staging contract remain outstanding. No staging load, soak, fault-injection or restore test has run. Issue #24 remains OPEN; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
@@ -47,7 +47,7 @@ Platform expansion roadmap PR #463 merged as a31616ce5cdfd701c136865353a578e2c0a
 
 Both supported runtimes reported clean dependency evidence: 210 lockfile package paths / 208 identities; 200/200 production SBOM identities; 428/428 dependency edges; installed tree MATCHED (209 expected, 186 installed/matched, 23 permitted optional omissions); zero missing-required, extra, or metadata-mismatched paths; and zero full/production npm audit vulnerabilities.
 
-Historical canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204) was bound to source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Current canonical readiness is recorded by workflow #48922499991 above.
+Historical canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204) was bound to source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Current canonical readiness is recorded by workflow #48925708729 above.
 
 ### Remaining release-gate evidence
 
