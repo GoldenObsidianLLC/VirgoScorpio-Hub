@@ -431,6 +431,55 @@ jobs:
           path: artifacts/ci-evidence-stage/
           if-no-files-found: warn
 
+  internal-sast-diagnostics:
+    name: Internal SAST diagnostics (non-blocking)
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22.23.4", "24.22.1"]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Pin npm CLI for reproducible scanner dependencies
+        run: |
+          npm install --global --ignore-scripts npm@11.20.0
+          test "$(npm --version)" = "11.20.0"
+        continue-on-error: true
+      - name: Record hosted runner toolchain
+        if: always()
+        shell: bash
+        run: |
+          npm_version="$(npm --version 2>/dev/null || printf 'unavailable')"
+          printf 'VIRGOSCORPIO_HUB_NPM_VERSION=%s\n' "$npm_version" >> "$GITHUB_ENV"
+          printf 'VIRGOSCORPIO_HUB_RUNNER_IMAGE=%s/%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}" >> "$GITHUB_ENV"
+        continue-on-error: true
+      - name: Install the committed parser dependency graph
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        continue-on-error: true
+      - name: Run bounded internal SAST diagnostics
+        run: node scripts/security/sast-diagnostics.js
+        env:
+          VIRGOSCORPIO_HUB_CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        continue-on-error: true
+      - name: Upload non-blocking SAST diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: virgoscorpio_hub-internal-sast-diagnostics-node-${{ matrix.node-version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/virgoscorpio-hub-sast-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}/sast-diagnostics.json
+          retention-days: 14
+          if-no-files-found: warn
+
   security-static-analysis:
     name: CodeQL security analysis
     runs-on: ubuntu-24.04

@@ -1,3 +1,9 @@
+### Unreleased — hosted non-blocking internal SAST diagnostics (PR #483)
+
+- Add a separate non-blocking CI job for pull requests and mainline pushes. It runs the bounded internal scanner twice on Node 22.23.4 and 24.22.1 and captures exact source/checkout/PR-head revisions, scanner/rule/parser versions, npm/runner-image versions, coverage counters, finding counts, elapsed time and RSS/peak RSS.
+- Upload a run-specific JSON artifact with 14-day retention. Missing dependencies or scanner errors produce explicit ERROR diagnostics without source expressions, raw matched values, exception messages or stacks. The job is not required by branch protection and is not part of evidence consolidation; CodeQL and all existing required checks remain unchanged.
+- This supplies hosted-runner observations, not performance acceptance or scanner rollout approval. Compare multiple same-revision samples against a maintainer-approved budget before changing the scanner's non-blocking status. No dependency, lockfile, product runtime, package version, API, schema, migration or release-state change.
+
 ### Unreleased — bounded request-source object destructuring in internal SAST (PR #482)
 
 - Extend VSSEC-SAST-004 outbound-destination and VSSEC-SAST-005 filesystem-path source tracing to direct object destructuring in local `const` declarations, including nested patterns and static string-literal computed keys. Preserve lexical scope and unique-declaration resolution; add positive sink fixtures and negative unrelated-property fixtures.
