@@ -23,6 +23,7 @@ const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
 const MAX_FINDINGS = 5_000;
 const MAX_RECORDED_SOURCES = 5;
+const MAX_RECORDED_EXPRESSION_LIMIT_PATHS = 50;
 const MAX_REQUEST_SOURCE_EXPRESSION_NODES = 128;
 const MAX_REQUEST_SOURCE_EXPRESSION_DEPTH = 12;
 const MAX_HTTP_OPTIONS_ANALYSIS_DEPTH = 8;
@@ -1409,7 +1410,7 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       parser.nodesVisited += result.nodesVisited;
       if (result.analysisLimitHits > 0) {
         analysis.expressionLimitFiles += 1;
-        if (analysis.expressionLimitPaths.length < 50) {
+        if (analysis.expressionLimitPaths.length < MAX_RECORDED_EXPRESSION_LIMIT_PATHS) {
           analysis.expressionLimitPaths.push(repoPath);
         } else {
           analysis.expressionLimitPathsTruncated = true;
