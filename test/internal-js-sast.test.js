@@ -271,7 +271,7 @@ test('expression-level SAST traversal limits make coverage PARTIAL instead of hi
       '    fetch(req.query.url);',
       '  }',
       '}'
-    ].join('\\n'),
+    ].join('\n'),
     'apps/api/src/captured-request.js'
   );
   assert.equal(capturedRequest.complete, true);
