@@ -110,6 +110,8 @@ A separate `Internal SAST diagnostics (non-blocking)` matrix job now records two
 
 The diagnostic job is intentionally not a dependency of evidence consolidation and is not a required branch-protection check. It cannot fail required CI or imply scanner rollout acceptance. CodeQL and all existing required jobs remain unchanged. Performance acceptance still requires multiple comparable exact-SHA hosted runs and an agreed budget; precision acceptance still requires maintainer review of real findings, false positives/negatives and coverage limitations. See [INTERNAL-SAST-HOSTED-DIAGNOSTICS.md](INTERNAL-SAST-HOSTED-DIAGNOSTICS.md). Issue #445 remains OPEN.
 
+Coverage reports now include up to 50 sorted repository-relative paths for expression-analysis limits, with a truncation flag. This exposes the file-level cause of PARTIAL coverage without recording absolute paths, expressions or source excerpts.
+
 ### Outbound egress boundary hardening (PR #484 candidate)
 
 The source-backed inventory in [OUTBOUND-EGRESS-BOUNDARY-INVENTORY.md](OUTBOUND-EGRESS-BOUNDARY-INVENTORY.md) maps OIDC, remote plugin runner, AI, email, Stripe, cloud/media storage, OTLP and internal infrastructure destinations. This PR rejects redirects on credential-bearing fetch requests and applies the existing exact-authority cloud endpoint allowlist to production custom media S3 endpoints. These are application-level safeguards only; no general DNS/IP resolution policy, private-address filter, provider allowlist or network-layer egress control is claimed.
