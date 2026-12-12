@@ -655,6 +655,10 @@ function isRequestDerivedMember(node, scope) {
 
 function containsRequestDerivedValue(expression, scope) {
   if (!expression) return false;
+  // Only req/request function parameters are recognized request sources.
+  // If neither binding exists in this lexical scope or an outer scope, a deep
+  // expression cannot contain a supported request source and needs no traversal.
+  if (!isFunctionParameter(scope, 'req') && !isFunctionParameter(scope, 'request')) return false;
   const stack = [{ node: expression, depth: 0 }];
   const visited = new WeakSet();
   let nodeCount = 0;
