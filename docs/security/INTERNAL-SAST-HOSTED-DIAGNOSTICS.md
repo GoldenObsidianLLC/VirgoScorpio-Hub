@@ -11,8 +11,8 @@ The internal JavaScript/TypeScript SAST scanner previously had local Node 22/24 
 - Workflow job: `Internal SAST diagnostics (non-blocking)`.
 - Runs on pull-request events and pushes to `main`; Ubuntu 24.04, Node 22.23.4 and 24.22.1, and the fixed npm CLI 11.20.0. Each runtime uploads a separate artifact; the artifact records the actual npm and hosted-runner image versions.
 - Installs the committed dependency graph with lifecycle scripts disabled. No dependency or lockfile changes are made.
-- Runs the repository scanner twice: first pass and repeat pass. Both runs use the scanner's existing bounded defaults: 2,000 source files, 1 MiB per file, 100,000 AST nodes per file, and 5,000 findings.
-- Records elapsed milliseconds per pass, RSS before/after, process peak RSS in Linux KiB, Node/platform/architecture, scanner/rule/parser versions, source revision, checkout SHA, PR head SHA, workflow run/attempt, coverage counters and finding counts by rule/severity.
+- Runs the repository scanner four times per runtime: one warm-up pass followed by three measured samples. All four use the scanner's existing bounded defaults: 2,000 source files, 1 MiB per file, 100,000 AST nodes per file, and 5,000 findings. The warm-up is excluded from timing summaries.
+- Records each pass's elapsed milliseconds, RSS before/after and process peak RSS in Linux KiB, plus Node/platform/architecture, scanner/rule/parser versions, source revision, checkout SHA, PR head SHA, workflow run/attempt, coverage counters and finding counts by rule/severity. The three measured samples are summarized with min/median/max elapsed time and stability indicators for scan status, finding count, coverage completeness and source revision.
 - Stores up to 1,000 minimized finding records containing only rule ID, severity, confidence, repository-relative path, line and stable fingerprint. It omits finding messages and source material; the diagnostics wrapper does not include source text, raw expressions, credentials, stack traces or exception messages.
 - Creates a randomly suffixed, owner-only directory with `fs.mkdtempSync` under the hosted runner's temporary directory (outside the checked-out repository), writes the report with owner-only file permissions, then uploads it as a run-specific artifact with 14-day retention.
 
@@ -39,6 +39,23 @@ Source SHA `4e2759e3064787da2ff8f6b857aa1dd951dc73ba`; exact-main workflow [#489
 All six exact-SHA scans enumerated 765 files, parsed 145 JavaScript files and processed 1,698,522 source bytes. All reported **CLEAN / complete**, zero findings, zero expression-limit files/hits, zero parse errors and zero unsupported files. The previous five request-source depth-limit hits were in `scripts/ci-evidence.js`, which has no recognized `req`/`request` parameter source; PR #485 now skips that irrelevant traversal while retaining outer-scope request bindings and reports bounded paths for genuine limit hits.
 
 Three samples per runtime provide a small same-SHA diagnostic baseline, not p95, capacity evidence, precision acceptance or an approved performance budget. The Node 24 first-pass range is relatively wide; collect additional samples before drawing a stable latency conclusion. The scanner remains report-only/non-blocking.
+
+## Latest exact-main baseline — 12 December 2026 (PR #491)
+
+Mainline docs-only SHA `30d1f82d5f031614842005687cdaeca821d5c906`; latest runtime-bearing application SHA `64e847ef77757aa96883b72c2a8063c1eddb155f`. Exact-main workflow [#49007152316](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49007152316) passed 9/9. Runner image `ubuntu24/20261129.29.1`; npm 11.20.0; Acorn 8.19.0; Babel 7.29.17; scanner 0.6.5; rules 2026-12-12.1.
+
+| Runtime | First pass | Repeat pass | Peak RSS | Artifact |
+|---|---:|---:|---:|---|
+| Node 22.23.4 | 624.97 ms | 401.80 ms | 167,604 KiB | [#16630008757](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49007152316/artifacts/16630008757) |
+| Node 24.22.1 | 740.54 ms | 526.77 ms | 260,844 KiB | [#16629859236](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49007152316/artifacts/16629859236) |
+
+Both diagnostics were CLEAN/complete: 765 files enumerated, 145 JavaScript files parsed, 1,700,268 bytes scanned, zero findings, zero parse/unsupported files and zero expression-limit hits. This was the pre-change two-pass harness; timings are one workflow observation per runtime, not a median/p95, capacity claim, precision acceptance or performance budget.
+
+## Updated sampling model
+
+The diagnostics harness now performs one warm-up scan followed by three measured scans per runtime. Each measured sample includes its elapsed time, scanner status, finding count, coverage completeness and source revision. A deterministic summary records the minimum, median and maximum elapsed time, distinct status/finding/coverage values, source-revision consistency and a single `stable` indicator. Missing source revision or any cross-sample variation prevents the summary from claiming stability.
+
+This increases within-run repeatability without changing scanner rules, scan bounds, finding policy or CI blocking behavior. It does not establish host-to-host variance, p95 latency, scanner precision/recall, capacity, an approved performance budget or independent assurance. Additional workflow attempts on the same exact SHA are still needed for cross-run comparisons.
 
 ## Failure and non-blocking behavior
 
