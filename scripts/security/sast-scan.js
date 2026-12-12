@@ -16,8 +16,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.3';
-const RULES_VERSION = '2026-12-06.8';
+const SCANNER_VERSION = '0.6.4';
+const RULES_VERSION = '2026-12-12.1';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
@@ -113,7 +113,7 @@ const RULES = Object.freeze([
     severityRationale: 'High impact because a request-controlled destination can expose server-side network reachability; medium confidence because only a bounded set of parameter names, request fields, aliases and sinks is modeled.',
     confidence: 'medium',
     references: ['https://cwe.mitre.org/data/definitions/918.html'],
-    limitations: ['No arbitrary interprocedural parameter/return flow, destructuring, mutable alias or cross-service tracking.', 'Does not cover every HTTP library, injected fetchImpl transport, or custom network client.', 'Recognized request parameter names and source properties are deliberately finite; unrecognized shapes may be missed.'],
+    limitations: ['No arbitrary interprocedural parameter/return flow, mutable alias or cross-service tracking. Direct object destructuring is followed only when its initializer is a recognized request object/property; computed keys, rest patterns and array destructuring are not modeled.', 'Does not cover every HTTP library, injected fetchImpl transport, or custom network client.', 'Recognized request parameter names and source properties are deliberately finite; unrecognized shapes may be missed.'],
     firstSupportedVersion: '0.3.0'
   }),
   defineRule({
@@ -129,7 +129,7 @@ const RULES = Object.freeze([
     severityRationale: 'High impact because path escape can expose or modify files outside an authorized root; low confidence because the rule follows only a limited syntactic source chain and cannot establish filesystem or symlink semantics.',
     confidence: 'low',
     references: ['https://cwe.mitre.org/data/definitions/22.html', 'https://cwe.mitre.org/data/definitions/73.html'],
-    limitations: ['No arbitrary helper/return flow, destructuring, mutable aliases or path values across services.', 'The matching-root exception is a lexical string-prefix guard, not proof of symlink-safe containment.', 'realpath/lstat/symlink semantics, platform-specific filesystem behavior and custom filesystem clients are not modeled.'],
+    limitations: ['No arbitrary helper/return flow, mutable aliases or path values across services. Direct object destructuring is followed only when its initializer is a recognized request object/property; computed keys, rest patterns and array destructuring are not modeled.', 'The matching-root exception is a lexical string-prefix guard, not proof of symlink-safe containment.', 'realpath/lstat/symlink semantics, platform-specific filesystem behavior and custom filesystem clients are not modeled.'],
     firstSupportedVersion: '0.5.0'
   })
 ]);
@@ -222,6 +222,38 @@ function addPatternBindings(scope, pattern) {
     default:
       return;
   }
+}
+
+function collectDestructuredBindings(pattern) {
+  const output = [];
+  const stack = [{ pattern, sourceProperty: null }];
+  while (stack.length) {
+    const entry = stack.pop();
+    const current = entry.pattern;
+    if (!current) continue;
+    if (current.type === 'Identifier') {
+      output.push({ name: current.name, sourceProperty: entry.sourceProperty });
+      continue;
+    }
+    if (current.type === 'AssignmentPattern') {
+      stack.push({ pattern: current.left, sourceProperty: entry.sourceProperty });
+      continue;
+    }
+    if (current.type !== 'ObjectPattern') continue;
+
+    for (const property of current.properties) {
+      if (property.type !== 'Property') continue;
+      const key = property.computed
+        ? literalString(property.key)
+        : property.key.type === 'Identifier' ? property.key.name : property.key.value;
+      if (typeof key !== 'string') continue;
+      stack.push({
+        pattern: property.value,
+        sourceProperty: entry.sourceProperty || key
+      });
+    }
+  }
+  return output;
 }
 
 function nearestFunctionScope(scope) {
@@ -409,11 +441,16 @@ function buildScopeIndex(ast, nodeLimit) {
     addModuleBinding(binding.scope, binding.localName, binding.moduleName, binding.exportName);
   }
   for (const entry of pendingVariableDeclarations) {
-    if (entry.declaration.id.type !== 'Identifier') continue;
-    const name = entry.declaration.id.name;
-    const declarations = entry.scope.variableDeclarations.get(name) || [];
-    declarations.push({ kind: entry.kind, init: entry.declaration.init });
-    entry.scope.variableDeclarations.set(name, declarations);
+    const bindings = collectDestructuredBindings(entry.declaration.id);
+    for (const binding of bindings) {
+      const declarations = entry.scope.variableDeclarations.get(binding.name) || [];
+      declarations.push({
+        kind: entry.kind,
+        init: entry.declaration.init,
+        destructuredSourceProperty: binding.sourceProperty
+      });
+      entry.scope.variableDeclarations.set(binding.name, declarations);
+    }
   }
 
   const requireBindings = registerRequireBindings(ast, scopeIndex, bindingScopeIndex, nodeLimit);
@@ -645,6 +682,14 @@ function containsRequestDerivedValue(expression, scope) {
     if (node.type === 'Identifier') {
       const declaration = getUniqueVariableDeclaration(scope, node.name);
       if (declaration && declaration.kind === 'const' && declaration.init) {
+        const destructuredSourceProperty = declaration.destructuredSourceProperty;
+        const initializer = unwrapChain(declaration.init);
+        if (destructuredSourceProperty &&
+          initializer.type === 'Identifier' &&
+          isFunctionParameter(scope, initializer.name) &&
+          REQUEST_SOURCE_PROPERTIES.has(destructuredSourceProperty)) {
+          return true;
+        }
         stack.push({ node: declaration.init, depth: entry.depth + 1 });
       }
       continue;

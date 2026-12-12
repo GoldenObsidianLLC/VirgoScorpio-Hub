@@ -595,6 +595,39 @@ test('request-derived destinations are detected at outbound fetch and Node HTTP 
   );
 });
 
+test('request-derived destructured properties are followed at outbound and filesystem sinks', () => {
+  const outbound = analyzeSource([
+    'async function handler(req) {',
+    '  const { url: destination } = req.query;',
+    '  await fetch(destination);',
+    '  const { body: { callbackUrl } } = req;',
+    '  await fetch(callbackUrl);',
+    '  const { unrelated } = req;',
+    '  await fetch(unrelated);',
+    '}'
+  ].join('\n'), 'packages/example/src/destructured-outbound.js');
+
+  const filesystem = analyzeSource([
+    "const fs = require('node:fs');",
+    'function handler(request) {',
+    '  const { params: { file } } = request;',
+    '  fs.readFile(file);',
+    '  const { unrelated } = request;',
+    '  fs.readFile(unrelated);',
+    '}'
+  ].join('\n'), 'apps/api/src/destructured-filesystem.js');
+
+  assert.equal(outbound.complete, true);
+  assert.deepEqual(outbound.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-004',
+    'VSSEC-SAST-004'
+  ]);
+  assert.equal(filesystem.complete, true);
+  assert.deepEqual(filesystem.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-005'
+  ]);
+});
+
 test('outbound URL rule excludes trusted configuration, absolute URLs, shadowed fetch and browser clients', () => {
   const source = [
     "const req = { body: { url: 'https://fixed.example.test' } };",
