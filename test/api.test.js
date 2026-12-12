@@ -2,6 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { createApiServer, sameSecret } = require('../apps/api/src/server');
 
 test('shared secret comparison is byte-safe, constant-time for equal lengths, and rejects mismatches', () => {
@@ -411,6 +414,37 @@ test('Platform Hub and its static assets are served without exposing database-ba
     assert.equal(script.status, 200);
     assert.match(script.headers.get('content-type'), /javascript/);
   });
+});
+
+test('general admin asset route rejects symbolic links outside the asset tree', async t => {
+  const assetRoot = path.join(__dirname, '../apps/admin/assets');
+  const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vsh-admin-assets-outside-'));
+  const linkName = `sast-boundary-${process.pid}-${Date.now()}.js`;
+  const linkPath = path.join(assetRoot, linkName);
+  const outsideFile = path.join(outsideRoot, 'outside.js');
+  fs.writeFileSync(outsideFile, 'globalThis.untrustedAsset = true;');
+
+  try {
+    fs.symlinkSync(outsideFile, linkPath, 'file');
+  } catch (error) {
+    fs.rmSync(outsideRoot, { recursive: true, force: true });
+    if (['EPERM', 'EACCES', 'ENOTSUP', 'UNKNOWN'].includes(error.code)) {
+      t.skip('Symbolic-link creation is not permitted in this environment.');
+      return;
+    }
+    throw error;
+  }
+
+  try {
+    await withServer(async base => {
+      const response = await fetch(`${base}/assets/${linkName}`);
+      assert.equal(response.status, 404);
+      assert.match(await response.text(), /Asset not found/);
+    });
+  } finally {
+    fs.rmSync(linkPath, { force: true });
+    fs.rmSync(outsideRoot, { recursive: true, force: true });
+  }
 });
 
 test('KaTeX static assets are served from the verified asset tree', async () => {
