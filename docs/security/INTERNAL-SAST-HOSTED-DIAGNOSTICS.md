@@ -47,4 +47,4 @@ Issue #445 remains OPEN for broader source-map/precision review, outbound destin
 
 ### Expression-limit triage
 
-Coverage now includes a sorted, bounded list of repository-relative paths that hit request-source or HTTP-options expression-analysis limits, plus an explicit truncation flag. At most 50 paths are recorded; absolute paths and source expressions are never emitted. This makes a PARTIAL report actionable without changing its status or treating skipped analysis as clean.
+The scanner now skips request-source expression traversal when neither a `req` nor `request` function-parameter binding exists in the current or outer lexical scope; deep expressions with no supported request source therefore do not consume the request-source analysis budget. For genuine limit hits, coverage includes a sorted, bounded list of repository-relative paths plus an explicit truncation flag. At most 50 paths are recorded; absolute paths and source expressions are never emitted. This makes a PARTIAL report actionable without changing its status or treating skipped analysis as clean.
