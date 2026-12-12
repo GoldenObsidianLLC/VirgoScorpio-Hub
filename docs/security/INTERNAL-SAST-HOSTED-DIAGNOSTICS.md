@@ -1,0 +1,35 @@
+# Hosted Internal SAST Diagnostics
+
+> **Status:** Non-blocking diagnostics only. This job does not gate merges, releases or production promotion and does not replace CodeQL or independent assurance.
+
+## Purpose
+
+The internal JavaScript/TypeScript SAST scanner previously had local Node 22/24 timing samples but no source-bound hosted-runner measurements. The workflow now captures repeatable observations on pull requests and mainline pushes so maintainers can review runtime, memory, coverage and finding behavior on the actual CI runner.
+
+## Execution contract
+
+- Workflow job: `Internal SAST diagnostics (non-blocking)`.
+- Runs on pull-request events and pushes to `main`; Ubuntu 24.04, Node 22.23.4 and 24.22.1, and the fixed npm CLI 11.20.0. Each runtime uploads a separate artifact; the artifact records the actual npm and hosted-runner image versions.
+- Installs the committed dependency graph with lifecycle scripts disabled. No dependency or lockfile changes are made.
+- Runs the repository scanner twice: first pass and repeat pass. Both runs use the scanner's existing bounded defaults: 2,000 source files, 1 MiB per file, 100,000 AST nodes per file, and 5,000 findings.
+- Records elapsed milliseconds per pass, RSS before/after, process peak RSS in Linux KiB, Node/platform/architecture, scanner/rule/parser versions, source revision, checkout SHA, PR head SHA, workflow run/attempt, coverage counters and finding counts by rule/severity.
+- Stores up to 1,000 minimized finding records containing only rule ID, severity, confidence, repository-relative path, line and stable fingerprint. It omits finding messages and source material; the diagnostics wrapper does not include source text, raw expressions, credentials, stack traces or exception messages.
+- Creates a randomly suffixed, owner-only directory with `fs.mkdtempSync` under the hosted runner's temporary directory (outside the checked-out repository), writes the report with owner-only file permissions, then uploads it as a run-specific artifact with 14-day retention.
+
+## Failure and non-blocking behavior
+
+- Scanner findings, `PARTIAL` coverage, missing parser dependencies or scanner exceptions do not fail the required CI workflow.
+- The wrapper writes `diagnosticStatus: ERROR` with only an error name and stable error code when scanner loading/execution fails; it deliberately omits exception messages and stacks. Report files are created outside the checkout in a randomly named owner-only temporary directory and owner-only file to avoid writing through repository-controlled paths or exposing diagnostic metadata to other local users.
+- The job and its scanner step use `continue-on-error`; the artifact is uploaded with `if: always()`. An unavailable artifact or `diagnosticStatus: ERROR` is a failed diagnostic observation, never a clean scan.
+- The job is not a dependency of evidence consolidation and is not a required branch-protection check. The required CodeQL, unit/security/dependency, browser/accessibility and PostgreSQL/Memgraph checks remain unchanged.
+
+## Interpretation and acceptance
+
+- `scan.status=CLEAN` means only that this bounded scanner completed without findings. It is not proof of absence.
+- `scan.status=FINDINGS` requires finding triage and disposition; it is not automatically a release blocker or accepted risk.
+- `scan.status=PARTIAL` means one or more source files/sinks were not fully analyzed. It must never be interpreted as clean.
+- Compare first-pass and repeat-pass timings separately. Use multiple exact-SHA runs before establishing median/p95 performance baselines; one run is not performance acceptance.
+- Record runner image, Node/parser/scanner/rules versions and source SHA when comparing measurements. Do not compare unlike revisions or environments as if they were controlled samples.
+- Precision acceptance requires reviewed real-callsite findings, synthetic positive/negative and safe-wrapper fixtures, documented false positives/false negatives, coverage counters and maintainer disposition. Performance acceptance requires repeated hosted measurements against an agreed budget. Until those gates are accepted, the scanner remains report-only/non-blocking.
+
+Issue #445 remains OPEN for broader source-map/precision review, outbound destination policy inputs, hosted-runner performance acceptance criteria and explicit maintainer rollout acceptance. Independent tenant/platform assessments #14/#25 and dependency/license governance #23 remain separate gates.
