@@ -21,6 +21,11 @@ function checkoutArgs(extra = {}) {
   };
 }
 
+function keepEventLoopAlive(promise) {
+  const timer = setTimeout(() => {}, 250);
+  return Promise.resolve(promise).finally(() => clearTimeout(timer));
+}
+
 test('Stripe checkout transmits requested session expiration and idempotency key', async () => {
   const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
   const session = await createStripeCheckoutSession(checkoutArgs({ expiresAt }));
@@ -69,4 +74,50 @@ test('ambiguous Stripe server errors are distinguished from definitive request r
     createStripeCheckoutSession(checkoutArgs({ fetchImpl: async () => ({ ok: false, status: 400, async text() { return '{"error":{"message":"invalid"}}'; } }) })),
     error => error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_PROVIDER'
   );
+});
+
+test('Stripe checkout timeout bounds are optional and validated before provider dispatch', async () => {
+  for (const timeoutMs of [99, 30_001, 1.5, '100']) {
+    let called = false;
+    await assert.rejects(
+      createStripeCheckoutSession(checkoutArgs({
+        timeoutMs,
+        fetchImpl: async () => { called = true; throw new Error('should not call provider'); }
+      })),
+      error => error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_CONFIG'
+    );
+    assert.equal(called, false);
+  }
+
+  await createStripeCheckoutSession(checkoutArgs());
+  assert.equal(checkoutArgs.lastOptions.signal, undefined);
+});
+
+test('bounded Stripe checkout request timeout reports an ambiguous outcome', async () => {
+  await keepEventLoopAlive(assert.rejects(
+    createStripeCheckoutSession(checkoutArgs({
+      timeoutMs: 100,
+      fetchImpl: async (_url, options) => new Promise((resolve, reject) => {
+        assert.ok(options.signal instanceof AbortSignal);
+        options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+      })
+    })),
+    error => error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN' && error.statusCode === 502
+  ));
+});
+
+test('bounded Stripe checkout response-body timeout reports an ambiguous outcome', async () => {
+  await keepEventLoopAlive(assert.rejects(
+    createStripeCheckoutSession(checkoutArgs({
+      timeoutMs: 100,
+      fetchImpl: async (_url, options) => ({
+        ok: true,
+        status: 200,
+        text: () => new Promise((resolve, reject) => {
+          options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+        })
+      })
+    })),
+    error => error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN' && error.statusCode === 502
+  ));
 });

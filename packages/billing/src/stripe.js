@@ -2,6 +2,13 @@
 const { createHmac, timingSafeEqual, createHash, randomUUID } = require('node:crypto');
 
 function billingError(message, code = 'ERR_VIRGOSCORPIO_HUB_BILLING_CONFIG', statusCode = 400) { const error = new Error(message); error.code = code; error.statusCode = statusCode; return error; }
+
+function stripeTimeoutSignal(timeoutMs, operation) {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
+    throw billingError(`${operation} timeout must be between 100 ms and 30 seconds.`, 'ERR_VIRGOSCORPIO_HUB_BILLING_CONFIG', 503);
+  }
+  return AbortSignal.timeout(timeoutMs);
+}
 function verifyStripeSignature(rawBody, header, secret, { nowSeconds = Math.floor(Date.now()/1000), toleranceSeconds = 300 } = {}) {
   if (!Buffer.isBuffer(rawBody) || typeof header !== 'string' || typeof secret !== 'string' || !secret) return false;
   const fields = Object.create(null);
@@ -10,7 +17,7 @@ function verifyStripeSignature(rawBody, header, secret, { nowSeconds = Math.floo
   const expected = createHmac('sha256', secret).update(`${timestamp}.`).update(rawBody).digest();
   return (fields.v1 || []).some(value => { if (!/^[a-f0-9]{64}$/i.test(value)) return false; const got=Buffer.from(value,'hex'); return got.length===expected.length && timingSafeEqual(got,expected); });
 }
-async function createStripeCheckoutSession({ secretKey, mode = 'payment', lineItems, successUrl, cancelUrl, customerEmail, metadata = {}, idempotencyKey = randomUUID(), fetchImpl = fetch, subscriptionMetadata = null, expiresAt = null, nowSeconds = Math.floor(Date.now() / 1000) }) {
+async function createStripeCheckoutSession({ secretKey, mode = 'payment', lineItems, successUrl, cancelUrl, customerEmail, metadata = {}, idempotencyKey = randomUUID(), fetchImpl = fetch, subscriptionMetadata = null, expiresAt = null, nowSeconds = Math.floor(Date.now() / 1000), timeoutMs = null }) {
   if (typeof secretKey !== 'string' || !secretKey.startsWith('sk_')) throw billingError('STRIPE_SECRET_KEY is not configured.', 'ERR_VIRGOSCORPIO_HUB_BILLING_DISABLED', 503);
   if (!['payment','subscription'].includes(mode) || !Array.isArray(lineItems) || lineItems.length < 1 || lineItems.length > 100) throw billingError('Checkout mode or line items are invalid.');
   for (const item of lineItems) if (!item || !/^[A-Z]{3}$/.test(item.currency) || !Number.isSafeInteger(item.unitAmount) || item.unitAmount < 0 || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000 || typeof item.name !== 'string' || !item.name.trim() || item.name.length > 250) throw billingError('A checkout line item is invalid.');
@@ -27,9 +34,11 @@ async function createStripeCheckoutSession({ secretKey, mode = 'payment', lineIt
   for (const [key,value] of Object.entries(metadata)) { if (!/^[A-Za-z0-9_-]{1,40}$/.test(key) || String(value).length > 500) throw billingError('Checkout metadata is invalid.'); form.set(`metadata[${key}]`,String(value)); }
   lineItems.forEach((item,i) => { form.set(`line_items[${i}][quantity]`,String(item.quantity)); form.set(`line_items[${i}][price_data][currency]`,item.currency.toLowerCase()); form.set(`line_items[${i}][price_data][unit_amount]`,String(item.unitAmount)); form.set(`line_items[${i}][price_data][product_data][name]`,item.name); if (item.description) form.set(`line_items[${i}][price_data][product_data][description]`,String(item.description).slice(0,500)); if (mode === 'subscription' && item.interval && ['month','year'].includes(item.interval)) { form.set(`line_items[${i}][price_data][recurring][interval]`,item.interval); form.set(`line_items[${i}][price_data][recurring][interval_count]`,String(Math.max(1,Math.min(12,item.intervalCount||1)))); } });
   if (subscriptionMetadata) for (const [key,value] of Object.entries(subscriptionMetadata)) form.set(`subscription_data[metadata][${key}]`,String(value));
+  if (typeof fetchImpl !== 'function') throw billingError('Stripe checkout transport is not configured.', 'ERR_VIRGOSCORPIO_HUB_BILLING_CONFIG', 503);
+  const signal = timeoutMs === null ? undefined : stripeTimeoutSignal(timeoutMs, 'Stripe checkout');
   let response;
   try {
-    response = await fetchImpl('https://api.stripe.com/v1/checkout/sessions',{ method:'POST', redirect:'error', headers:{ authorization:`Bearer ${secretKey}`, 'content-type':'application/x-www-form-urlencoded', 'idempotency-key':idempotencyKey }, body:form.toString() });
+    response = await fetchImpl('https://api.stripe.com/v1/checkout/sessions',{ method:'POST', redirect:'error', headers:{ authorization:`Bearer ${secretKey}`, 'content-type':'application/x-www-form-urlencoded', 'idempotency-key':idempotencyKey }, body:form.toString(), ...(signal ? { signal } : {}) });
   } catch (cause) {
     const error = billingError('Payment provider request outcome is unknown. Retry with the same idempotency key to recover the session.', 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN', 502);
     error.cause = cause;
@@ -54,7 +63,8 @@ async function createStripeRefund({
   reason = 'requested_by_customer',
   idempotencyKey,
   metadata = {},
-  fetchImpl = fetch
+  fetchImpl = fetch,
+  timeoutMs = 10_000
 }) {
   if (typeof secretKey !== 'string' || !secretKey.startsWith('sk_')) {
     throw billingError('STRIPE_SECRET_KEY is not configured.', 'ERR_VIRGOSCORPIO_HUB_BILLING_DISABLED', 503);
@@ -74,6 +84,10 @@ async function createStripeRefund({
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
     throw billingError('Refund metadata must be an object.');
   }
+  if (typeof fetchImpl !== 'function') {
+    throw billingError('Stripe refund transport is not configured.', 'ERR_VIRGOSCORPIO_HUB_BILLING_CONFIG', 503);
+  }
+  const signal = stripeTimeoutSignal(timeoutMs, 'Stripe refund');
 
   const form = new URLSearchParams();
   form.set('payment_intent', paymentIntentId);
@@ -96,7 +110,8 @@ async function createStripeRefund({
         'content-type': 'application/x-www-form-urlencoded',
         'idempotency-key': idempotencyKey
       },
-      body: form.toString()
+      body: form.toString(),
+      signal
     });
   } catch (cause) {
     const error = billingError(
@@ -201,9 +216,10 @@ async function retrieveStripeSubscription({
   if (typeof subscriptionId !== 'string' || !/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) {
     throw billingError('A valid Stripe subscription ID is required.', 'ERR_VIRGOSCORPIO_HUB_BILLING_WEBHOOK_INVALID', 400);
   }
-  if (typeof fetchImpl !== 'function' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
+  if (typeof fetchImpl !== 'function') {
     throw billingError('Stripe subscription retrieval is not configured.', 'ERR_VIRGOSCORPIO_HUB_BILLING_CONFIG', 503);
   }
+  const signal = stripeTimeoutSignal(timeoutMs, 'Stripe subscription retrieval');
 
   let response;
   try {
@@ -216,7 +232,7 @@ async function retrieveStripeSubscription({
           authorization: 'Bearer ' + secretKey,
           accept: 'application/json'
         },
-        signal: AbortSignal.timeout(timeoutMs)
+        signal
       }
     );
   } catch (cause) {

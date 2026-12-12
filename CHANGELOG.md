@@ -1,3 +1,10 @@
+### Unreleased — bound Stripe checkout/refund requests where idempotency is durable (issue #486)
+
+- Add a shared 100 ms–30 s Stripe request-timeout validator/signal. Commerce-order checkout and recovery use a 10 s deadline; refunds use a 10 s deadline; subscription retrieval reuses the helper with its existing 5 s deadline.
+- The same AbortSignal bounds response-body consumption. Fetch/body timeout and transport interruption retain the existing `ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN` contract so order/refund rows remain pending and retries reuse their persisted idempotency keys.
+- Membership checkout deliberately remains without a function-level deadline until issue #486 adds durable attempt identity and webhook-before-response race handling; do not apply timeout in isolation to its per-request random key.
+- Add regression coverage for timeout validation, stalled fetch, stalled response body and the bounded refund signal. No dependency, lockfile, schema, migration, public API, application package-version or release-state change.
+
 ### Unreleased — identify bounded internal SAST expression-limit paths
 
 - Skip request-source expression traversal when neither a `req` nor `request` function-parameter binding exists in the current/outer lexical scope; this avoids spending the expression budget on deep but non-request-derived values. Add a negative regression for a deeply nested unrelated `input` parameter. Include up to 50 sorted repository-relative file paths when genuine request-source or HTTP-options expression analysis reaches a limit, with an explicit truncation flag. Internal scanner metadata increments to 0.6.5; rule catalog remains 2026-12-12.1. This makes PARTIAL hosted scans actionable without exposing absolute paths or source expressions. The scanner remains report-only/non-blocking; no dependency, lockfile, product package-version, runtime, schema, migration or release-state change.

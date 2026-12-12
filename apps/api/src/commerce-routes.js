@@ -190,6 +190,7 @@ async function handleCommerceRoute(ctx) {
         amountMinor: Number(refund.amount_minor),
         reason: refund.reason,
         idempotencyKey: `vsh_refund_${refund.id}`,
+        timeoutMs: 10_000,
         metadata: { site_id: siteId, order_id: orderId, refund_id: refund.id }
       });
     } catch (error) {
@@ -354,7 +355,8 @@ async function handleCommerceRoute(ctx) {
         customerEmail: existing.email,
         metadata: { site_id: siteId, order_id: existing.id },
         idempotencyKey: `vsh_${existing.id}`,
-        expiresAt: checkoutExpiresAt
+        expiresAt: checkoutExpiresAt,
+        timeoutMs: 10_000
       });
       const recoveredOrder = await localPool.query(
         `UPDATE commerce_orders
@@ -480,7 +482,7 @@ async function handleCommerceRoute(ctx) {
         secretKey: env.STRIPE_SECRET_KEY, mode: 'payment', lineItems: checkoutLineItems,
         successUrl: env.STRIPE_CHECKOUT_SUCCESS_URL, cancelUrl: env.STRIPE_CHECKOUT_CANCEL_URL,
         customerEmail: email, metadata: { site_id: siteId, order_id: order.id },
-        idempotencyKey: `vsh_${order.id}`, expiresAt: checkoutExpiresAt
+        idempotencyKey: `vsh_${order.id}`, expiresAt: checkoutExpiresAt, timeoutMs: 10_000
       });
     } catch (error) {
       // A transport failure or provider 5xx may occur after the session was
