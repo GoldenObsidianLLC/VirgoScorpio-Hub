@@ -1,6 +1,6 @@
 # VirgoScorpio Hub — Project Status
 
-> Current mainline: PR #474 merged at bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 (documentation-only security evidence sync). Exact-main push workflow [#48919905098](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48919905098) passed 7/7, including lockfile/SBOM attestation. PR #471 remains the latest runtime-bearing application merge at 0c0d78bbc3d2457153d5b3c5495795218df53471. PR #475 is an open candidate for KaTeX static-asset filesystem hardening; no merge or exact-main validation is claimed for it.
+> Current mainline: PR #475 merged at 50c928a896e90d5d7d932a9d526d1f26fe18a39a (KaTeX static-asset filesystem hardening plus security evidence/roadmap sync). Exact-main push workflow [#48922499991](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48922499991) passed 7/7, including lockfile/SBOM attestation. PR #475 is now the latest runtime-bearing application merge; its exact-head PR workflow #48921999408 passed all six applicable jobs.
 
 > **Current release posture:** `NOT_PRODUCTION_CERTIFIED / NO-GO`. The exact-main CI result is not production certification, independent assurance, load/soak qualification, fault-injection evidence, or backup/restore qualification.
 
@@ -16,20 +16,21 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 | Area | Current position |
 | --- | --- |
-| Application baseline | Main is bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 after docs-only PR #474. Exact-main workflow #48919905098 passed 7/7, including lockfile/SBOM attestation. PR #471 remains the latest runtime-bearing merge. |
-| Latest SAST increment | PR #455 remains the latest merged scanner implementation. PR #475 is an open application filesystem-hardening candidate; it does not add SAST rules or change scanner metadata. |
+| Application baseline | Main is 50c928a896e90d5d7d932a9d526d1f26fe18a39a after runtime PR #475. Exact-main workflow #48922499991 passed 7/7, including lockfile/SBOM attestation. |
+| Latest SAST increment | PR #455 remains the latest merged scanner implementation. PR #475 merged an application filesystem-hardening increment; it does not add SAST rules or change scanner metadata. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
 | Internal SAST metadata | Scanner metadata 0.6.3; five-rule catalog 2026-12-06.8. These are internal scanner identifiers, not the application package version. |
+| Canonical readiness | 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. PostgreSQL/Memgraph formal evidence gate PASS (273/273, zero skips; 22/22 fresh and idempotent migrations). |
 | Production decision | NO-GO. CI success and maintainer evidence do not constitute production certification. |
 
 ## Stage 2 load-qualification checkpoint
 
-- Predecessor [PR #467](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/467) merged at `92ea65bc9ca781f3e94f80e3e1a735abd5698ca4`; current main is bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 after docs-only PR #474.
+- Predecessor [PR #467](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/467) merged at `92ea65bc9ca781f3e94f80e3e1a735abd5698ca4`; current main is 50c928a896e90d5d7d932a9d526d1f26fe18a39a after runtime PR #475.
 - The isolated Stage 2 branch hardens the observation-only runner with one global monotonic start coordinator, no-catch-up pacing, fail-closed scheduler errors, active-request aborts and explicit lifecycle accounting. It remains a single-path, unauthenticated GET utility.
 - Focused load-qualification tests pass 15/15. The local repository suite reports 1,251 total: 1,247 passed, 1 failed because the SAST test cannot resolve declared, lockfile-pinned `acorn@8.19.0`, which is not installed in this worktree, and 3 skipped. `node scripts/verify.js` passed 243 required-path checks and syntax-checked 343 JavaScript files.
 - Authenticated multi-route scenarios, target-side OTLP correlation, the terminal stop controller, immutable remote evidence and the approved staging contract remain outstanding. No staging load, soak, fault-injection or restore test has run. Issue #24 remains OPEN; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
 
-## Verified mainline validation
+## Historical mainline validation — 6 December 2026 snapshot (superseded by current mainline checkpoint above)
 
 The application-source validation [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) passed 7/7 jobs on 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Documentation snapshots after PRs #456–#458 passed workflows [#47743676262](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47743676262), [#47765298248](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47765298248), and [#47767344259](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47767344259), each 7/7 jobs.
 Platform expansion roadmap PR #463 merged as a31616ce5cdfd701c136865353a578e2c0afee6c; exact-main workflow [#47892567735](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47892567735) passed 7/7. The proposal adds no runtime or schema change.
@@ -46,7 +47,7 @@ Platform expansion roadmap PR #463 merged as a31616ce5cdfd701c136865353a578e2c0a
 
 Both supported runtimes reported clean dependency evidence: 210 lockfile package paths / 208 identities; 200/200 production SBOM identities; 428/428 dependency edges; installed tree MATCHED (209 expected, 186 installed/matched, 23 permitted optional omissions); zero missing-required, extra, or metadata-mismatched paths; and zero full/production npm audit vulnerabilities.
 
-Canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204): 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false; NOT_PRODUCTION_CERTIFIED / NO-GO.
+Historical canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204) was bound to source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Current canonical readiness is recorded by workflow #48922499991 above.
 
 ### Remaining release-gate evidence
 
@@ -91,7 +92,7 @@ The first bounded source-backed spot review is recorded in [INTERNAL-SAST-SOURCE
 The next engineering gate is broader SAST precision acceptance under issue #445, not a scanner rule-count increase or production release.
 
 1. Complete the direct source-to-sink inventory for the five rules — documented in the source map at application source SHA 542cc00 and repository snapshot d56dcf5. The configured OIDC, remote-plugin, and custom-AI endpoint policy remains undecided; see security/OUTBOUND-DESTINATION-POLICY-DESIGN.md. No runtime egress enforcement is approved.
-2. Continue the static-asset containment review. PR #475 proposes a descriptor-based KaTeX asset reader with symlink-segment rejection, canonical containment checks, O_NOFOLLOW where supported, descriptor/path identity checks and an 8 MiB read bound. Focused local API/filesystem tests pass 37/37; exact-head hosted CI and merge are pending. Read-only deployment asset trees and OS/container controls remain required; no complete ancestor-race immunity is claimed.
+2. Continue the static-asset containment review. PR #475 merged a descriptor-based KaTeX asset reader with symlink-segment rejection, canonical containment checks, O_NOFOLLOW where supported, descriptor/path identity checks and an 8 MiB read bound. Focused local API/filesystem tests pass 37/37; exact-head PR workflow #48921999408 passed all six applicable jobs and post-merge workflow #48922499991 passed 7/7. Read-only deployment asset trees and OS/container controls remain required; no complete ancestor-race immunity is claimed.
 3. Add representative positive, negative, safe-wrapper, false-positive, and false-negative regression cases for helper returns, destructuring, mutable aliases, and alternate HTTP clients.
 4. Supported-runtime local diagnostics are now recorded through PR #461 for Node 22.23.4 and 24.22.1 on source snapshot c3e2e27. All scans remain PARTIAL with five request-expression depth-limit hits and zero findings. This completes the local measurement step only; hosted-runner performance criteria, broader precision review, and maintainer rollout acceptance remain open.
 5. Record a separate maintainer acceptance before considering any required-CI rollout. Keep the scanner report-only/non-blocking and retain CodeQL and independent assurance gates.

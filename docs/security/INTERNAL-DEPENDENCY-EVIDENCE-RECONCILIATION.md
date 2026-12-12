@@ -1,10 +1,36 @@
 # Internal Dependency and SBOM Evidence Reconciliation
 
-> **Current mainline checkpoint (2026-12-12):** Current `main` is `38aec123c1f5c92caf2d92c0aad4eeec21282cde`. Exact-SHA push workflow [48917038435](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48917038435) completed 7/7, including Node 22.23.4 and Node 24.22.1 dependency checks, lockfile/SBOM attestation, and evidence consolidation. This confirms configured CI and revision-bound evidence passed on this SHA; it does not replace qualified human review of SPDX/license compatibility, distribution obligations, dependency-risk dispositions, SBOM completeness policy, or provenance governance. Issue #23 remains OPEN / PARTIAL pending those decisions. Historical reconciliation counts below remain bound to their original source revision and artifacts.
-
+> **Current mainline checkpoint (2026-12-12):** Current `main` is `50c928a896e90d5d7d932a9d526d1f26fe18a39a` after runtime PR #475. Exact-SHA push workflow [#48922499991](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48922499991) completed 7/7, including Node 22.23.4 and Node 24.22.1 dependency checks, CodeQL, PostgreSQL/Memgraph integration, browser/accessibility smoke, lockfile/SBOM attestation and evidence consolidation. This confirms configured CI and revision-bound evidence passed on this SHA; it does not replace qualified human review of SPDX/license compatibility, distribution obligations, dependency-risk dispositions, SBOM completeness policy or provenance governance. Issue #23 remains OPEN / PARTIAL pending those decisions. Reconciliation counts and detailed comparator outcomes below remain bound to their original source revisions and retained artifacts unless explicitly identified as current.
+> **Status and historical evidence:** Phase 3 dependency reconciliation and the optional installed-tree metadata comparator are on main through PRs #447, #448 and #449. PR #451 merged non-blocking capture of fresh npm hidden lockfiles, full/production audit JSON, comparator reports and command exit metadata for Node 22/24. At the PR #451 evidence snapshot, hosted PR run #47702555694 and post-merge mainline workflow #47704295681 both passed 7/7; both runtimes reported `overallStatus=CLEAN`: 200/200 production SBOM identities, 428/428 dependency edges, installed-tree `MATCHED` (205 expected / 182 installed / 23 permitted optional omissions / zero required gaps, extras or mismatches), and zero audit vulnerabilities. Those historical counts are not asserted as a recalculation for PR #475. The comparator remains non-blocking and issue #23 remains OPEN / PARTIAL pending qualified human dependency/license/distribution/SBOM/provenance review.
 > **Status:** Phase 3 dependency reconciliation and the optional installed-tree metadata comparator are on main through PRs #447, #448 and #449. PR #451 merged non-blocking capture of fresh npm hidden lockfiles, full/production audit JSON, comparator reports and command exit metadata for Node 22/24. Final hosted PR run #47702555694 and post-merge mainline workflow #47704295681 both passed 7/7; mainline also verified signed SLSA provenance/SBOM attestations and evidence checksums. Both runtimes report `overallStatus=CLEAN`: 200/200 production SBOM identities, 428/428 dependency edges, installed-tree `MATCHED` (205 expected / 182 installed / 23 permitted optional omissions / zero required gaps, extras or mismatches), and zero audit vulnerabilities. The comparator remains non-blocking and issue #23 remains OPEN / PARTIAL pending qualified human dependency/license/distribution/SBOM/provenance review.
 > **Scope:** Read-only analysis of package-lock v3, CycloneDX, full/production npm audit JSON and, when explicitly supplied, npm's hidden installed lockfile (`node_modules/.package-lock.json`). No registry or advisory-feed requests are made by the reconciler.
 > **Assurance boundary:** This is a maintainer-owned evidence aid. Qualified dependency/license/SBOM review #23 and independent assurance #14/#25 remain open.
+
+## 1.1 Current exact-main dependency evidence — PR #475 merge SHA
+
+The exact-main workflow #48922499991 generated and verified dependency/supply-chain evidence for source SHA `50c928a896e90d5d7d932a9d526d1f26fe18a39a`. The Node 22.23.4 and 24.22.1 artifacts were inspected side by side:
+
+| Evidence | Node 22.23.4 | Node 24.22.1 |
+|---|---:|---:|
+| Package-lock SHA-256 | `b5895e89891bfe1b665128b5e64f48371b09b7e25c1c03756d9c3bb83eb318ed` | same |
+| CycloneDX components / dependency records | 200 / 201 | 200 / 201 |
+| CycloneDX SHA-256 | `629e427d38daac749e4a189957f2b6c706d686eff0432af5556d9a8119ea43a9` | `ea727033ed78e517de06d10068288bb62c856159618e788ac4ec32b02ce42ee2` |
+| Full npm audit | 0 vulnerabilities | 0 vulnerabilities |
+| Production npm audit | 0 vulnerabilities | 0 vulnerabilities |
+| Lockfile install-script flags | 0 | 0 |
+
+The two SBOMs have identical normalized component/license identities (200/200) and dependency records/edges (201/201). The lockfile contains 210 non-root package paths, 209 distinct package identities, 108 optional entries and 25 OS/CPU-constrained entries. The package declares 16 direct production dependencies, four optional direct dependencies, and three development dependencies. Fresh isolated `npm ci` passed on both supported Node versions. The run-bound provenance/SBOM verification summary binds the exact source revision and verifies both `package-lock.json` and the generated CycloneDX SBOM subjects; the attestation artifact is retained with workflow #48922499991.
+
+### License inventory requiring human disposition
+
+- The product root declares `GPL-2.0-or-later`; vendored `enginex-ai-native@7.0.0` is also identified as `GPL-2.0-or-later`.
+- The SBOM identifies 14 optional Sharp platform packages with LGPL-bearing expressions: ten `@img/sharp-libvips-*@1.3.4` components under `LGPL-3.0-or-later`, plus `@img/sharp-wasm32@0.35.5` and three Windows Sharp platform packages carrying combined Apache-2.0/LGPL-3.0-or-later/MIT expressions. The parent `sharp@0.35.5` is an optional dependency and declares Apache-2.0. These are platform-specific optional lockfile/SBOM components, not evidence that every binary is installed or distributed on every target.
+- The SBOM reports an identified license expression for all 200 components; no component is missing license metadata. This is metadata completeness only, not verification of the upstream license text, bundled notices, source correspondence or distribution compliance.
+- No dependency is automatically removed or downgraded on this evidence. Before any external binary/source distribution, a qualified reviewer must assess the GPL/LGPL version/compatibility choices, Sharp/libvips linking and packaging model, which optional platform artifacts are shipped, required notices/source offers, modification status, and the vendored EnginEx license and notices. Confirm that distribution policy and the chosen project license election satisfy all applicable obligations.
+
+### Maintainer disposition and remaining scope
+
+This is an evidence-backed maintainer technical pre-review, not a qualified legal opinion, independent assessment or formal acceptance. The current automated evidence supports clean lockfile installation, SBOM graph parity, zero reported npm audit vulnerabilities and successful provenance/SBOM subject verification on the exact main SHA. It does not satisfy issue #23's qualified human review of license compatibility/distribution obligations, individual historic Aikido dependency-finding reconciliation, risk acceptance or provenance governance. Keep #23 OPEN / PARTIAL and package `0.6.2` private/unreleased.
 
 ## 1. Purpose and reuse
 

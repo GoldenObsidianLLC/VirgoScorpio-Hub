@@ -29,7 +29,13 @@ The current exact-main readiness matrix, evidence hashes and artifact inventory 
 
 Current GitHub main at that report snapshot was d2e0ba8fc1574c2da0008b779a4372d7b3d161ef after docs-only PR #362; the latest runtime-bearing baseline was PR #363. That snapshot is retained for its historical evidence lineage.
 
-### Current source pointer — 1 December 2026 America/Chicago
+### Current source pointer — 12 December 2026 America/Chicago
+
+Current GitHub `main` is `50c928a896e90d5d7d932a9d526d1f26fe18a39a` after runtime PR #475 (KaTeX static-asset filesystem hardening). Exact-main [workflow #48922499991](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48922499991) passed 7/7 jobs, including Node 22/24, PostgreSQL/Memgraph integration, browser/accessibility smoke, CodeQL, lockfile/SBOM attestation and evidence consolidation. The canonical readiness artifact finalized by that run records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN** and `readyForProduction=false`. The formal PostgreSQL/Memgraph gate passed 273/273 with zero failures/skips and 22/22 fresh plus 22/22 idempotent migrations.
+
+This remains a technical scope recommendation, not an adopted release-owner decision. The named-owner and explicit release-approval criteria in issue #13 remain unchecked. Package `0.6.2` remains private/unreleased. Independent tenant/platform reviews #14/#25, qualified dependency/license review #23, load/backup/restore qualification #24 and operational/release approval #26 remain separate open gates. Production remains **NOT_PRODUCTION_CERTIFIED / NO-GO**. The original source pointer and CI evidence below are retained as historical scope lineage, not current-main validation.
+
+### Historical source pointer — 1 December 2026 America/Chicago (superseded by the current source pointer below)
 
 Current GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950 after PR #367. Exact-main [workflow #46702680278](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278) passed 7/7 jobs; source-bound readiness [artifact #15515329131](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/46702680278/artifacts/15515329131) remains NOT_PRODUCTION_CERTIFIED / NO-GO (8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE). PR #367 is a bounded tenant-read authorization tranche; it does not alter release scope or authorize production promotion. Package 0.6.2 remains private/unreleased.
 
@@ -38,7 +44,7 @@ Current GitHub main is 889860dcf89a881de5c5fe4a62a31dc2428b0950 after PR #367. E
 On the Windows development host using Node.js 26.12.1, `npm run check` passed **563/566 tests, zero failures and three platform-specific skips**. The artifact/syntax check passed **230 required paths** and syntax-checked **236 JavaScript files**. The tenant inventory generator passed with **27 flow families, 78 declared route patterns, 19 implementation source files and 41 referenced test files**. Node 26.12.1 is a local validation environment only; the declared support floor remains Node.js >=22.23.4, and hosted acceptance is represented by the Node 22.23.4/24.22.1 run #472 above.
 
 
-### Mainline CI evidence
+### Historical mainline CI evidence — original scope baseline (source SHA `36220abf4ebcc629fa616961879f5a2ffe1f847d`)
 
 Mainline run #472 passed the Node 22.23.4 and 24.22.1 unit/security/dependency jobs, dedicated PostgreSQL/Memgraph integration, browser editor/accessibility smoke, CodeQL, and evidence aggregation. The revision-bound producer/aggregator artifacts are tied to source SHA `36220abf4ebcc629fa616961879f5a2ffe1f847d`.
 
