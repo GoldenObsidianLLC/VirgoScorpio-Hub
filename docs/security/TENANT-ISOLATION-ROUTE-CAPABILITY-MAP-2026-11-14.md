@@ -8,8 +8,8 @@ Maintainer-prepared route, capability, data-access, and regression-test navigati
 
 - Status: MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED.
 - Generated from the current working-tree implementation anchors and the catalog at docs/security/tenant-isolation-route-inventory.catalog.json.
-- Implementation-source digest: 9c91a3f517204d2ee7f23a1cd653b1d7d2a5d4dcb909c3686f749d65a5167429 across 32 files.
-- Referenced-test digest: 8b0493884c89c782f32219457cd37c2f8b8d732b2fda8535a04202c0f4192828 across 77 files.
+- Implementation-source digest: c8ece87e496c3bf6e3a383b91cfb391aa720119dd2e39830d9b7d833f17d0bda across 32 files.
+- Referenced-test digest: a377fa2a34856fb6c5ed71cdc048e1971636775e807d0e3f0759594a1ee2c2c8 across 77 files.
 - Inventory size: 28 route/flow families, 80 declared route patterns, 32 source files, and 77 test files.
 - Regenerate with npm run security:tenant-inventory; CI checks freshness with node scripts/generate-tenant-isolation-route-inventory.js --check.
 
