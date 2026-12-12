@@ -1,6 +1,6 @@
 # VirgoScorpio Hub 0.6.2 — historical release-readiness snapshot
 
-> **Source-bound evidence warning:** This document is a historical release-readiness snapshot tied to source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac and workflow #47729313583. Current main is bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000; exact-main workflow [#48919905098](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48919905098) passed 7/7, including lockfile/SBOM attestation. That later CI result does not regenerate or revalidate the historical canonical release-readiness artifact or close external/operational evidence gates. Do not present historical counts below as a newly computed assessment of current main.
+> **Source-bound evidence warning:** This document remains a historical release-readiness snapshot tied to source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac and workflow #47729313583. Current main is 50c928a896e90d5d7d932a9d526d1f26fe18a39a; exact-main workflow [#48922499991](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48922499991) passed 7/7, including lockfile/SBOM attestation. That later CI result does not regenerate or revalidate the historical canonical release-readiness artifact or close external/operational evidence gates. Do not present historical counts below as a newly computed assessment of current main.
 
 
 **As of:** 6 December 2026 (America/Chicago) / 7 December 2026 (UTC)

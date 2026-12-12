@@ -1,8 +1,8 @@
 ## Current exact-main checkpoint — 12 December 2026 America/Chicago
 
-- **Main SHA:** bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 after documentation-only PR #474.
-- **Exact-main workflow:** [#48919905098](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48919905098) completed successfully with **7/7 jobs**, including Node 22/24 checks, PostgreSQL/Memgraph integration, browser/accessibility smoke, CodeQL, lockfile/SBOM attestation and evidence consolidation.
-- **Runtime baseline:** PR #471 remains the latest runtime-bearing application merge. PR #475 is a candidate only; its local test results are not exact-main evidence.
+- **Main SHA:** 50c928a896e90d5d7d932a9d526d1f26fe18a39a (PR #475 runtime and security-evidence merge).
+- **Exact-main workflow:** [#48922499991](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48922499991) completed successfully with **7/7 jobs**, including Node 22/24 checks, PostgreSQL/Memgraph integration, browser/accessibility smoke, CodeQL, lockfile/SBOM attestation and evidence consolidation.
+- **Runtime change:** PR #475 hardens KaTeX static-asset file reads and refreshes the source-anchored tenant-route inventory/capability map. No dependency, lockfile, schema, migration, package-version or release-artifact changes.
 - **Evidence boundary:** This is automated exact-SHA CI evidence, not production certification, independent assessment, load/soak qualification, fault-injection/recovery, backup/restore, RPO/RTO, deployment/rollback rehearsal, or release approval.
 - **Current gates:** #14/#25 remain OPEN / NOT PERFORMED; #23 remains OPEN / PARTIAL; #13, #24 and #26 remain open. Package 0.6.2 remains private/unreleased; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
 
@@ -22,7 +22,7 @@
 
 ## Historical exact-main validation after PR #455 — source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac (superseded by runtime PR #465)
 
-> **Current-main boundary:** Current main is bfdd8157283e8caa0c76fb6a0ab4b13f0e2a60000 after documentation-only PR #474. Exact-main push workflow [#48919905098](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48919905098) passed 7/7, including lockfile/SBOM attestation. PR #471 remains the latest runtime-bearing application merge. The successful results in this file remain bound to their historical source SHAs and do not validate application changes after those revisions.
+> **Current-main boundary:** Current main is 50c928a896e90d5d7d932a9d526d1f26fe18a39a after runtime PR #475. Exact-main push workflow [#48922499991](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48922499991) passed 7/7, including lockfile/SBOM attestation. PR #475 is the latest runtime-bearing application merge. The historical evidence sections below remain bound to their original source SHAs and are not a current production certification.
 
 
 Post-merge [workflow #47729313583](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583) completed successfully with **7/7 jobs** on exact main merge SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac.
