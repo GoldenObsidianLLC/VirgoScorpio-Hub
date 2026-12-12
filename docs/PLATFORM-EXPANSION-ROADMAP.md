@@ -1,7 +1,7 @@
 # Platform Expansion Roadmap
 
 **Status:** Proposed discovery track, tracked by [issue #462](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/462). No implementation or architecture decision is approved by this document.
-**Updated:** 7 December 2026.
+**Updated:** 12 December 2026.
 
 This roadmap records the requested React/TypeScript/Vite and JavaScript runtime work, PostgreSQL/Memgraph/PostGIS work, Omni-modal device and media support, and D3.js/Cesium.js integrations. It is additive to the existing architecture and security roadmaps; it does not replace the accepted decisions in [Architecture Decision Records](ARCHITECTURE-DECISIONS.md), close issue #445, or change the release decision.
 
@@ -15,7 +15,7 @@ The requested sequence starts by stabilizing data and runtime operations. “Omn
 
 ## Verified baseline
 
-Architecture facts below were documented against repository snapshot `5bb23ca6398edab04c0ef1564279799604a41395` and application-source baseline `542cc00dc03647000dcd3d08df4758cd9f0f33ac`. PR #465 subsequently added bounded JSON request-reader reuse and remains the latest runtime-bearing application merge at `c69627a85ef912a40ae36fcf86640d3c764ca407`. Documentation/evidence PR #470 merged at `961f0c019c86bbdc2a361bd5b989adedc78b4dd1` and PR #466 at current main `570129e949ee52ba1d100eca01327b6e3ce80505`; exact-head workflows #48416253895 and #48620535487 succeeded, with PR #466's lockfile/SBOM attestation skipped under branch-event policy. No post-merge exact-main workflow is verified for `570129e`; earlier workflow #47900021513 was a startup failure on the pre-#466 SHA `c69627a`.
+Architecture facts below are now anchored to the verified repository mainline `c981ae5107d5af509bcf09f15929b7d70b9b4dfc` after PR #478. Exact-main workflow #48931089042 passed 7/7, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. PR #478 is a targeted filesystem-security improvement to the admin static-asset route; it does not change the platform-expansion architecture. The platform baseline remains Node.js/CommonJS JavaScript with static admin HTML/CSS/JS; React/TypeScript/Vite, PostGIS, D3.js and Cesium.js are not installed or integrated.
 
 - Server and application source use Node.js and CommonJS JavaScript. The admin surface is static HTML, CSS, and JavaScript under apps/admin. The repository has no React or TypeScript application modules and no Vite build configuration or dependency.
 - PostgreSQL is the authoritative relational store. Memgraph is a rebuildable relationship projection driven through the existing transactional outbox. No PostGIS migration, extension contract, or spatial API exists in the current application baseline.

@@ -1,13 +1,13 @@
 # Internal Dependency and SBOM Evidence Reconciliation
 
-> **Verified mainline snapshot (2026-12-12):** ab79f2480b02b475109a417af0f339304e58d97c after docs-only PR #476; latest runtime-bearing application SHA 50c928a896e90d5d7d932a9d526d1f26fe18a39a. Exact-main workflow [#48925708729](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48925708729) passed 7/7, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. Current Node 22/24 dependency reports are CLEAN and installed-tree MATCHED on this exact source revision; this is automated evidence, not qualified license/distribution acceptance. Issue #23 remains OPEN / PARTIAL.
+> **Verified mainline snapshot (2026-12-12):** `c981ae5107d5af509bcf09f15929b7d70b9b4dfc` after runtime-bearing PR #478. Exact-main workflow [#48931089042](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48931089042) passed 7/7, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, signed lockfile/SBOM attestation and evidence consolidation. Current Node 22/24 dependency reports on this exact source SHA are CLEAN with complete coverage and installed-tree MATCHED (209 expected / 186 installed and matched / 23 explicit optional omissions / zero required gaps, extras or mismatches); both full and production npm audits report zero vulnerabilities. These are automated results, not qualified license/distribution acceptance. Issue #23 remains OPEN / PARTIAL.
 > **Historical implementation baseline:** PRs #447–#449 introduced the reconciler; PR #451 added non-blocking Node 22/24 installed-tree/audit evidence capture. The original PR #451 evidence snapshot is retained for historical comparison only; current exact-main results are in section 1.1 below.
 > **Scope:** Read-only analysis of package-lock v3, CycloneDX, full/production npm audit JSON and, when explicitly supplied, npm's hidden installed lockfile (`node_modules/.package-lock.json`). No registry or advisory-feed requests are made by the reconciler.
 > **Assurance boundary:** This is a maintainer-owned evidence aid. Qualified dependency/license/SBOM review #23 and independent assurance #14/#25 remain open.
 
-## 1.1 Current exact-main dependency evidence — PR #476 merge SHA (docs-only; runtime source unchanged)
+## 1.1 Current exact-main dependency evidence — PR #478 merge SHA
 
-The exact-main workflow #48925708729 generated and verified dependency, installed-tree and supply-chain evidence for source revision ab79f2480b02b475109a417af0f339304e58d97c. PR #476 changed documentation only; latest runtime-bearing application SHA remains 50c928a896e90d5d7d932a9d526d1f26fe18a39a. The Node 22.23.4 and Node 24.22.1 artifacts were inspected side by side:
+The exact-main workflow #48931089042 generated and verified dependency, installed-tree and supply-chain evidence for source revision `c981ae5107d5af509bcf09f15929b7d70b9b4dfc` after PR #478. The Node 22.23.4 and Node 24.22.1 artifacts were inspected side by side:
 
 | Evidence | Node 22.23.4 | Node 24.22.1 |
 |---|---:|---:|
