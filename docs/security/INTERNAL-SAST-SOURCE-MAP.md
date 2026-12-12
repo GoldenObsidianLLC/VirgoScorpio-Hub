@@ -194,3 +194,8 @@ Code commit 280dfd41062386dedd912912a40aa56884f9b86f merged via PR #475 at 50c92
 
 
 Outbound destination policy is now mapped in [OUTBOUND-DESTINATION-POLICY-DESIGN.md](OUTBOUND-DESTINATION-POLICY-DESIGN.md). It is proposal-only: provider/topology inputs are unresolved and no runtime egress policy has been enabled.
+
+
+### General admin static assets — filesystem boundary follow-up
+
+The flat `/assets/<name>` JavaScript/CSS route now uses the same `readRegularFileWithinRoot` descriptor-safe reader as the KaTeX route. The existing filename allowlist remains in place; the reader additionally rejects symlinked leaf/parent paths, checks descriptor/path identity and canonical containment, and applies the shared 8 MiB read bound. The API regression test creates a temporary symlink from the admin asset directory to an external file and requires the route to return the same generic 404 used for missing assets. The test skips only when the host cannot create symlinks. Normal `/assets/platform.js` delivery remains covered. This does not eliminate every adversarial ancestor-directory race; deployed asset trees must remain read-only and protected by OS/container filesystem controls.

@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 32,
-    "sha256": "61276ca6cedae0a091730be0790f30c4cfd538021298c00f8e0501c5858d9c16",
+    "sha256": "9c91a3f517204d2ee7f23a1cd653b1d7d2a5d4dcb909c3686f749d65a5167429",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -46,7 +46,7 @@
   },
   "testTree": {
     "fileCount": 77,
-    "sha256": "2326de3d68f740ff67fee010399d191236ed04be5b85a15c88b564ca9956c044",
+    "sha256": "8b0493884c89c782f32219457cd37c2f8b8d732b2fda8535a04202c0f4192828",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -253,10 +253,10 @@
               "anchor": "canEditContent",
               "lines": [
                 597,
-                2163,
-                2194,
-                2341,
-                2373
+                2166,
+                2197,
+                2344,
+                2376
               ]
             }
           ]
@@ -324,7 +324,7 @@
             {
               "anchor": "url.pathname === '/ready'",
               "lines": [
-                1042
+                1045
               ]
             },
             {
@@ -442,8 +442,8 @@
             {
               "anchor": "url.pathname === '/api/v1/sites'",
               "lines": [
-                1609,
-                1613
+                1612,
+                1616
               ]
             }
           ]
@@ -523,7 +523,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2403
+                2406
               ]
             }
           ]
@@ -589,55 +589,55 @@
             {
               "anchor": "const designSystemMatch",
               "lines": [
-                1620
+                1623
               ]
             },
             {
               "anchor": "const reusableCollectionMatch",
               "lines": [
-                1653
+                1656
               ]
             },
             {
               "anchor": "const auditMutation = async (action, component, queryable) =>",
               "lines": [
-                1658
+                1661
               ]
             },
             {
               "anchor": "const templateCollectionMatch",
               "lines": [
-                1714
+                1717
               ]
             },
             {
               "anchor": "const termsCollectionMatch",
               "lines": [
-                1751
+                1754
               ]
             },
             {
               "anchor": "const relationshipsCollectionMatch",
               "lines": [
-                1823
+                1826
               ]
             },
             {
               "anchor": "const menuCollectionMatch",
               "lines": [
-                1888
+                1891
               ]
             },
             {
               "anchor": "const aiPolicyMatch",
               "lines": [
-                1974
+                1977
               ]
             },
             {
               "anchor": "async function reconcileRouteSiteContext(routeSiteId, body = {})",
               "lines": [
-                1516
+                1519
               ]
             }
           ]
@@ -813,32 +813,32 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2281
+                2284
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2308
+                2311
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2337
+                2340
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2356
+                2359
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/pages/drafts'",
               "lines": [
-                2144,
-                2158
+                2147,
+                2161
               ]
             }
           ]
@@ -906,7 +906,7 @@
             {
               "anchor": "const collaborationMatch",
               "lines": [
-                2176
+                2179
               ]
             },
             {
@@ -922,20 +922,20 @@
               "lines": [
                 15,
                 538,
-                2207,
-                2262
+                2210,
+                2265
               ]
             },
             {
               "anchor": "const sync = canUseTransactionalContentAccess()",
               "lines": [
-                2260
+                2263
               ]
             },
             {
               "anchor": "const result = canUseTransactionalContentAccess()",
               "lines": [
-                2205
+                2208
               ]
             },
             {
@@ -943,8 +943,8 @@
               "lines": [
                 575,
                 595,
-                2222,
-                2227
+                2225,
+                2230
               ]
             },
             {
@@ -1111,7 +1111,7 @@
             {
               "anchor": "url.pathname === '/api/v1/ai/page-draft'",
               "lines": [
-                2021
+                2024
               ]
             },
             {
@@ -1123,19 +1123,19 @@
             {
               "anchor": "url.pathname === '/api/v1/ai/content-assist'",
               "lines": [
-                2037
+                2040
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/seo'",
               "lines": [
-                2042
+                2045
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/translate'",
               "lines": [
-                2047
+                2050
               ]
             }
           ]
@@ -1176,7 +1176,7 @@
             {
               "anchor": "url.pathname === '/api/v1/ai/page-draft'",
               "lines": [
-                2021
+                2024
               ]
             },
             {
@@ -1246,19 +1246,19 @@
             {
               "anchor": "url.pathname === '/api/v1/media'",
               "lines": [
-                2078
+                2081
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/media/uploads'",
               "lines": [
-                2088
+                2091
               ]
             },
             {
               "anchor": "const authorizeUpload = identity && actor.user.id && !actor.isDeveloper",
               "lines": [
-                2091
+                2094
               ]
             }
           ]
@@ -1436,31 +1436,31 @@
             {
               "anchor": "const publicSearchMatch",
               "lines": [
-                1116
+                1119
               ]
             },
             {
               "anchor": "const publicProductsMatch",
               "lines": [
-                1144
+                1147
               ]
             },
             {
               "anchor": "const publicPlansMatch",
               "lines": [
-                1153
+                1156
               ]
             },
             {
               "anchor": "const publicProductPath",
               "lines": [
-                1485
+                1488
               ]
             },
             {
               "anchor": "const publicPlansPath",
               "lines": [
-                1500
+                1503
               ]
             }
           ]
@@ -1508,19 +1508,19 @@
             {
               "anchor": "const mediaPublicMatch",
               "lines": [
-                1107
+                1110
               ]
             },
             {
               "anchor": "const libraryVariantMatch",
               "lines": [
-                1125
+                1128
               ]
             },
             {
               "anchor": "const libraryPublicMatch",
               "lines": [
-                1134
+                1137
               ]
             }
           ]
@@ -1692,7 +1692,7 @@
             {
               "anchor": "url.pathname === '/api/v1/billing/stripe/webhook'",
               "lines": [
-                1161
+                1164
               ]
             }
           ]
@@ -1898,37 +1898,37 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2420
+                2423
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2449
+                2452
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2499
+                2502
               ]
             },
             {
               "anchor": "if (action === 'invoke') {",
               "lines": [
-                2503
+                2506
               ]
             },
             {
               "anchor": "return getPlugin(siteId, pluginId, { queryable: client, forUpdate: true });",
               "lines": [
-                2514
+                2517
               ]
             },
             {
               "anchor": "const output = await sandboxRunner.invoke(",
               "lines": [
-                2521
+                2524
               ]
             }
           ]
@@ -2177,14 +2177,14 @@
             {
               "anchor": "const menuCollectionMatch",
               "lines": [
-                1888
+                1891
               ]
             },
             {
               "anchor": "withIdentityAuditTransaction(",
               "lines": [
-                1905,
-                1941
+                1908,
+                1944
               ]
             }
           ]
@@ -2237,13 +2237,13 @@
             {
               "anchor": "url.pathname === '/api/v1/billing/stripe/webhook'",
               "lines": [
-                1161
+                1164
               ]
             },
             {
               "anchor": "verifyStripeSignature(",
               "lines": [
-                1167
+                1170
               ]
             }
           ]
@@ -2297,25 +2297,25 @@
             {
               "anchor": "const presenceMatch",
               "lines": [
-                1520
+                1523
               ]
             },
             {
               "anchor": "const realtimeEventsMatch",
               "lines": [
-                1522
+                1525
               ]
             },
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2651
+                2654
               ]
             },
             {
               "anchor": "async function reconcileRouteSiteContext(routeSiteId, body = {})",
               "lines": [
-                1516
+                1519
               ]
             }
           ]

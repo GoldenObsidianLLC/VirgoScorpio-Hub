@@ -150,3 +150,8 @@ Code commit 280dfd41062386dedd912912a40aa56884f9b86f merged via PR #475 at 50c92
 
 
 Outbound destination policy is now mapped in [OUTBOUND-DESTINATION-POLICY-DESIGN.md](OUTBOUND-DESTINATION-POLICY-DESIGN.md). It is proposal-only: provider/topology inputs are unresolved and no runtime egress policy has been enabled.
+
+
+### General admin static assets — follow-up to the KaTeX boundary hardening
+
+The flat `/assets/<name>` route for JavaScript/CSS now delegates to `apps/api/src/static-asset-files.js` rather than relying on lexical path-prefix containment plus `existsSync/readFileSync`. The existing flat filename allowlist is unchanged. The shared helper adds symlink-segment rejection, no-follow opening where supported, descriptor/path identity and canonical-root checks, same-descriptor bounded reads, and the 8 MiB limit. An API-level regression test proves a symlink to an external file receives a generic 404. This is a targeted route hardening, not a claim of complete filesystem race immunity; keep deployed admin asset trees read-only and rely on OS/container isolation as defense in depth.

@@ -1033,10 +1033,13 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       if (req.method === 'GET' && url.pathname.startsWith('/assets/')) {
         const name = url.pathname.slice('/assets/'.length);
         if (!/^[a-z0-9._-]+\.(?:js|css)$/i.test(name)) return sendJson(res, 404, { error: 'Asset not found.', requestId });
-        const file = path.resolve(__dirname, '../../admin/assets', name);
-        const base = path.resolve(__dirname, '../../admin/assets') + path.sep;
-        if (!file.startsWith(base) || !fs.existsSync(file)) return sendJson(res, 404, { error: 'Asset not found.', requestId });
-        const content = fs.readFileSync(file);
+        const root = path.resolve(__dirname, '../../admin/assets');
+        let content;
+        try {
+          content = readRegularFileWithinRoot(root, name);
+        } catch {
+          return sendJson(res, 404, { error: 'Asset not found.', requestId });
+        }
         res.writeHead(200, { 'content-type': name.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8', 'content-length': content.length, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' }); return res.end(content);
       }
       if (req.method === 'GET' && url.pathname === '/ready') {
