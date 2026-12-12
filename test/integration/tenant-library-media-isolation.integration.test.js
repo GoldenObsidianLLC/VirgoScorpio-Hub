@@ -413,6 +413,39 @@ test(
         await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
       }
     });
+    await t.test('library metadata mutation serializes with concurrent library:manage revocation', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      const raceAsset = await seedLibraryAsset({
+        pool, libraryRoot, siteId: siteB, id: randomUUID(),
+        bytes: Buffer.from('LIBRARY_MUTATION_REVOCATION_RACE'),
+        displayName: 'library-mutation-revocation-race',
+        isPublic: false,
+        createdBy: actor.id,
+      });
+      try {
+        const before = await librarySideEffects(pool, siteB, raceAsset.id);
+        await assertCapabilityRevocationBlocksRequest({
+          pool, base, siteId: siteB, userId: actor.id, roleId,
+          headers: { ...headers, 'content-type': 'application/json' },
+          path: '/api/v1/sites/' + siteB + '/library/items/' + raceAsset.id,
+          capability: 'library:manage',
+          responseField: 'item',
+          method: 'PATCH',
+          body: {
+            expectedVersion: 1,
+            patch: { description: 'must-not-commit-after-revocation' },
+          },
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+        assert.deepEqual(await librarySideEffects(pool, siteB, raceAsset.id), before);
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
     await t.test('library version history serializes with concurrent capability revocation', async () => {
       const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       const originalCapabilities = saved.rows[0].capabilities;
