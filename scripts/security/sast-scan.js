@@ -1385,6 +1385,8 @@ function scanRepository(root = process.cwd(), configuration = {}) {
     expressionLimitFiles: 0,
     expressionLimitHits: 0,
     expressionLimitKinds: {},
+    expressionLimitPaths: [],
+    expressionLimitPathsTruncated: false,
     maximumRequestSourceExpressionNodes: MAX_REQUEST_SOURCE_EXPRESSION_NODES,
     maximumRequestSourceExpressionDepth: MAX_REQUEST_SOURCE_EXPRESSION_DEPTH,
     maximumHttpOptionsAnalysisDepth: MAX_HTTP_OPTIONS_ANALYSIS_DEPTH
@@ -1407,6 +1409,11 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       parser.nodesVisited += result.nodesVisited;
       if (result.analysisLimitHits > 0) {
         analysis.expressionLimitFiles += 1;
+        if (analysis.expressionLimitPaths.length < 50) {
+          analysis.expressionLimitPaths.push(repoPath);
+        } else {
+          analysis.expressionLimitPathsTruncated = true;
+        }
         analysis.expressionLimitHits += result.analysisLimitHits;
         for (const [limitName, hits] of Object.entries(result.analysisLimitKinds)) {
           analysis.expressionLimitKinds[limitName] =
@@ -1441,6 +1448,7 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       ? 'SAST_PARSER_COVERAGE_INCOMPLETE'
       : 'SAST_EXPRESSION_ANALYSIS_INCOMPLETE';
   }
+  analysis.expressionLimitPaths.sort((left, right) => left.localeCompare(right));
   analysis.expressionLimitKinds = Object.fromEntries(
     Object.entries(analysis.expressionLimitKinds).sort(([left], [right]) => left.localeCompare(right))
   );
