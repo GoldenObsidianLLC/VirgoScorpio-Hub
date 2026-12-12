@@ -18,7 +18,7 @@
 ### Unreleased — bounded request-source object destructuring in internal SAST (PR #482)
 
 - Extend VSSEC-SAST-004 outbound-destination and VSSEC-SAST-005 filesystem-path source tracing to direct object destructuring in local `const` declarations, including nested patterns and static string-literal computed keys. Preserve lexical scope and unique-declaration resolution; add positive sink fixtures and negative unrelated-property fixtures.
-- Internal scanner metadata increments to 0.6.4 and rule catalog to 2026-12-12.1. Dynamic computed keys, rest/array patterns, destructured function parameters, mutable aliases, arbitrary helper returns, injected transports and cross-service flows remain unsupported. This is bounded syntactic tracing, not general taint analysis.
+- Internal scanner metadata increments to 0.6.5 and rule catalog to 2026-12-12.1. Dynamic computed keys, rest/array patterns, destructured function parameters, mutable aliases, arbitrary helper returns, injected transports and cross-service flows remain unsupported. This is bounded syntactic tracing, not general taint analysis.
 - No production dependency, lockfile, application runtime, public API, schema, migration, package version or release artifact changes. Scanner remains report-only/non-blocking; CodeQL remains active. Local syntax checks passed; focused tests require hosted Node 22/24 CI because Acorn is absent from the isolated worktree and workstation npm execution is denied.
 
 ### Unreleased — general admin static-asset filesystem boundary hardening (merged PR #478)
