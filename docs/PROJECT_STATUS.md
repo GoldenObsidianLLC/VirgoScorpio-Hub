@@ -1,6 +1,6 @@
 # VirgoScorpio Hub — Project Status
 
-> **Verified mainline snapshot (12 December 2026):** PR #476 merged docs-only at ab79f2480b02b475109a417af0f339304e58d97c; latest runtime-bearing application SHA remains 50c928a896e90d5d7d932a9d526d1f26fe18a39a after PR #475. Exact-main workflow [#48925708729](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48925708729) passed 7/7, including Node 22/24, PostgreSQL/Memgraph integration, browser/accessibility, CodeQL, lockfile/SBOM attestation and evidence consolidation. Canonical readiness: 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false. PostgreSQL/Memgraph formal gate PASS (273/273, zero skips; 22/22 fresh and 22/22 idempotent migrations). Two PARTIAL rows: human lockfile/dependency review and service-less diagnostics (1 pass / 66 skips).
+> **Verified mainline snapshot (12 December 2026):** PR #478 merged the general admin static-asset filesystem hardening at main/runtime SHA `c981ae5107d5af509bcf09f15929b7d70b9b4dfc`. Exact-main workflow [#48931089042](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48931089042) passed **7/7 jobs**, including Node 22.23.4/24.22.1 unit/security/dependency checks, CodeQL, browser/accessibility smoke, PostgreSQL/Memgraph integration, signed lockfile/SBOM attestation, and evidence consolidation. Canonical release readiness: **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`. The formal PostgreSQL/Memgraph gate passed **273/273 with zero skips**; **22/22 fresh migrations** and **22/22 idempotent re-entries** passed. Node 22.23.4 passed **1,286/1,286 Hub tests** and **94/94 EnginEx tests**; Node 24.22.1 passed the same suite; both npm audit scopes report zero vulnerabilities. The two PARTIAL rows remain qualified human dependency/license review and service-less integration diagnostics (1 pass / 66 skips). Canonical readiness artifact: [#16597628834](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48931089042/artifacts/16597628834).
 
 > **Current release posture:** `NOT_PRODUCTION_CERTIFIED / NO-GO`. The exact-main CI result is not production certification, independent assurance, load/soak qualification, fault-injection evidence, or backup/restore qualification.
 
@@ -16,8 +16,8 @@ This is the canonical project-status page. It consolidates the verified engineer
 
 | Area | Current position |
 | --- | --- |
-| Application baseline | Mainline snapshot at PR #476 merge: ab79f2480b02b475109a417af0f339304e58d97c (docs-only); latest runtime-bearing application SHA 50c928a896e90d5d7d932a9d526d1f26fe18a39a after PR #475. Exact-main workflow #48925708729 passed 7/7, including lockfile/SBOM attestation. |
-| Latest SAST increment | PR #455 remains the latest merged scanner implementation. PR #475 merged an application filesystem-hardening increment; it does not add SAST rules or change scanner metadata. |
+| Application baseline | Mainline and latest runtime-bearing application SHA: `c981ae5107d5af509bcf09f15929b7d70b9b4dfc` after PR #478. Exact-main workflow #48931089042 passed 7/7, including signed lockfile/SBOM attestation. |
+| Latest SAST increment | PR #455 remains the latest merged scanner-rule implementation; PR #478 extends the descriptor-safe reader to the flat admin JavaScript/CSS asset route without changing SAST rules or scanner metadata. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
 | Internal SAST metadata | Scanner metadata 0.6.3; five-rule catalog 2026-12-06.8. These are internal scanner identifiers, not the application package version. |
 | Canonical readiness | 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. PostgreSQL/Memgraph formal evidence gate PASS (273/273, zero skips; 22/22 fresh and idempotent migrations). |
@@ -47,7 +47,7 @@ Platform expansion roadmap PR #463 merged as a31616ce5cdfd701c136865353a578e2c0a
 
 Both supported runtimes reported clean dependency evidence: 210 lockfile package paths / 208 identities; 200/200 production SBOM identities; 428/428 dependency edges; installed tree MATCHED (209 expected, 186 installed/matched, 23 permitted optional omissions); zero missing-required, extra, or metadata-mismatched paths; and zero full/production npm audit vulnerabilities.
 
-Historical canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204) was bound to source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Current canonical readiness is recorded by workflow #48925708729 above.
+Historical canonical [readiness artifact #16021392204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/47729313583/artifacts/16021392204) was bound to source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac. Current canonical readiness is recorded by workflow #48931089042 above.
 
 ### Remaining release-gate evidence
 
@@ -92,7 +92,7 @@ The first bounded source-backed spot review is recorded in [INTERNAL-SAST-SOURCE
 The next engineering gate is broader SAST precision acceptance under issue #445, not a scanner rule-count increase or production release.
 
 1. Complete the direct source-to-sink inventory for the five rules — documented in the source map at application source SHA 542cc00 and repository snapshot d56dcf5. The configured OIDC, remote-plugin, and custom-AI endpoint policy remains undecided; see security/OUTBOUND-DESTINATION-POLICY-DESIGN.md. No runtime egress enforcement is approved.
-2. Continue the static-asset containment review. PR #475 merged a descriptor-based KaTeX asset reader with symlink-segment rejection, canonical containment checks, O_NOFOLLOW where supported, descriptor/path identity checks and an 8 MiB read bound. Focused local API/filesystem tests pass 37/37; exact-head PR workflow #48921999408 passed all six applicable jobs and post-merge workflow #48922499991 passed 7/7. Read-only deployment asset trees and OS/container controls remain required; no complete ancestor-race immunity is claimed.
+2. Static-asset filesystem hardening now covers both KaTeX assets and the flat `/assets/<name>` JavaScript/CSS route. PR #475 introduced the descriptor-safe reader; PR #478 reused it for the general admin asset route and added an external-symlink HTTP regression. Local API tests passed 33/33 and helper tests 5/5; exact-main workflow #48931089042 passed 7/7. Read-only deployment asset trees and OS/container controls remain required; no complete ancestor-race immunity is claimed.
 3. Add representative positive, negative, safe-wrapper, false-positive, and false-negative regression cases for helper returns, destructuring, mutable aliases, and alternate HTTP clients.
 4. Supported-runtime local diagnostics are now recorded through PR #461 for Node 22.23.4 and 24.22.1 on source snapshot c3e2e27. All scans remain PARTIAL with five request-expression depth-limit hits and zero findings. This completes the local measurement step only; hosted-runner performance criteria, broader precision review, and maintainer rollout acceptance remain open.
 5. Record a separate maintainer acceptance before considering any required-CI rollout. Keep the scanner report-only/non-blocking and retain CodeQL and independent assurance gates.
