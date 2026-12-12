@@ -113,7 +113,7 @@ const RULES = Object.freeze([
     severityRationale: 'High impact because a request-controlled destination can expose server-side network reachability; medium confidence because only a bounded set of parameter names, request fields, aliases and sinks is modeled.',
     confidence: 'medium',
     references: ['https://cwe.mitre.org/data/definitions/918.html'],
-    limitations: ['No arbitrary interprocedural parameter/return flow, mutable alias or cross-service tracking. Direct object destructuring is followed only when its initializer is a recognized request object/property; computed keys, rest patterns and array destructuring are not modeled.', 'Does not cover every HTTP library, injected fetchImpl transport, or custom network client.', 'Recognized request parameter names and source properties are deliberately finite; unrecognized shapes may be missed.'],
+    limitations: ['No arbitrary interprocedural parameter/return flow, mutable alias or cross-service tracking. Direct object destructuring is followed only when its initializer is a recognized request object/property; dynamic computed keys, default-value expressions, rest patterns and array destructuring are not modeled.', 'Does not cover every HTTP library, injected fetchImpl transport, or custom network client.', 'Recognized request parameter names and source properties are deliberately finite; unrecognized shapes may be missed.'],
     firstSupportedVersion: '0.3.0'
   }),
   defineRule({
@@ -129,7 +129,7 @@ const RULES = Object.freeze([
     severityRationale: 'High impact because path escape can expose or modify files outside an authorized root; low confidence because the rule follows only a limited syntactic source chain and cannot establish filesystem or symlink semantics.',
     confidence: 'low',
     references: ['https://cwe.mitre.org/data/definitions/22.html', 'https://cwe.mitre.org/data/definitions/73.html'],
-    limitations: ['No arbitrary helper/return flow, mutable aliases or path values across services. Direct object destructuring is followed only when its initializer is a recognized request object/property; computed keys, rest patterns and array destructuring are not modeled.', 'The matching-root exception is a lexical string-prefix guard, not proof of symlink-safe containment.', 'realpath/lstat/symlink semantics, platform-specific filesystem behavior and custom filesystem clients are not modeled.'],
+    limitations: ['No arbitrary helper/return flow, mutable aliases or path values across services. Direct object destructuring is followed only when its initializer is a recognized request object/property; dynamic computed keys, default-value expressions, rest patterns and array destructuring are not modeled.', 'The matching-root exception is a lexical string-prefix guard, not proof of symlink-safe containment.', 'realpath/lstat/symlink semantics, platform-specific filesystem behavior and custom filesystem clients are not modeled.'],
     firstSupportedVersion: '0.5.0'
   })
 ]);
