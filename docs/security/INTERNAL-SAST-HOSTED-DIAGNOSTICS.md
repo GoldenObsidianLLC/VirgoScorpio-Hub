@@ -44,3 +44,7 @@ Both scans enumerated 764 files, parsed 145 JavaScript files and processed 1,696
 - Precision acceptance requires reviewed real-callsite findings, synthetic positive/negative and safe-wrapper fixtures, documented false positives/false negatives, coverage counters and maintainer disposition. Performance acceptance requires repeated hosted measurements against an agreed budget. Until those gates are accepted, the scanner remains report-only/non-blocking.
 
 Issue #445 remains OPEN for broader source-map/precision review, outbound destination policy inputs, hosted-runner performance acceptance criteria and explicit maintainer rollout acceptance. Independent tenant/platform assessments #14/#25 and dependency/license governance #23 remain separate gates.
+
+### Expression-limit triage
+
+The scanner now skips request-source expression traversal when neither a `req` nor `request` function-parameter binding exists in the current or outer lexical scope; deep expressions with no supported request source therefore do not consume the request-source analysis budget. For genuine limit hits, coverage includes a sorted, bounded list of repository-relative paths plus an explicit truncation flag. At most 50 paths are recorded; absolute paths and source expressions are never emitted. This makes a PARTIAL report actionable without changing its status or treating skipped analysis as clean.

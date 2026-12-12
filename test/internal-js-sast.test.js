@@ -255,6 +255,28 @@ test('expression-level SAST traversal limits make coverage PARTIAL instead of hi
 
   assert.equal(withinDepth.complete, true);
   assert.deepEqual(withinDepth.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
+
+  const unrelatedDeepExpression = analyzeSource(
+    `function handler(input) { fetch(${nestedBeyondLimit}); }`,
+    'scripts/unrelated-deep-expression.js'
+  );
+  assert.equal(unrelatedDeepExpression.complete, true);
+  assert.equal(unrelatedDeepExpression.analysisLimitHits, 0);
+  assert.deepEqual(unrelatedDeepExpression.findings, []);
+
+  const capturedRequest = analyzeSource(
+    [
+      'function outer(req) {',
+      '  function inner() {',
+      '    fetch(req.query.url);',
+      '  }',
+      '}'
+    ].join('\n'),
+    'apps/api/src/captured-request.js'
+  );
+  assert.equal(capturedRequest.complete, true);
+  assert.deepEqual(capturedRequest.findings.map(item => item.ruleId), ['VSSEC-SAST-004']);
+
   assert.equal(overDepth.complete, false);
   assert.equal(overDepth.errorCode, 'SAST_EXPRESSION_ANALYSIS_LIMIT_REACHED');
   assert.equal(overDepth.analysisLimitHits, 1);
@@ -301,7 +323,27 @@ test('expression-level SAST traversal limits make coverage PARTIAL instead of hi
   assert.deepEqual(report.coverage.analysis.expressionLimitKinds, {
     'http-options-analysis-depth-limit': 1
   });
+  assert.deepEqual(report.coverage.analysis.expressionLimitPaths, ['apps/api/src/options-depth.js']);
+  assert.equal(report.coverage.analysis.expressionLimitPathsTruncated, false);
   assert.equal(report.coverage.workingTree.errorCode, 'SAST_EXPRESSION_ANALYSIS_INCOMPLETE');
+
+  const manyRoot = createRepository(t);
+  for (let index = 0; index < 51; index += 1) {
+    const relativePath = `apps/api/src/depth-${String(index).padStart(2, '0')}.js`;
+    const absolutePath = path.join(manyRoot, relativePath);
+    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+    fs.writeFileSync(absolutePath, `function handler(req) { fetch(${nestedBeyondLimit}); }`, 'utf8');
+  }
+  git(manyRoot, ['add', '--', 'apps/api/src']);
+  git(manyRoot, ['commit', '--quiet', '-m', 'add synthetic SAST fixtures']);
+  const manyReport = scanRepository(manyRoot);
+  assert.equal(manyReport.coverage.analysis.expressionLimitFiles, 51);
+  assert.equal(manyReport.coverage.analysis.expressionLimitPaths.length, 50);
+  assert.equal(manyReport.coverage.analysis.expressionLimitPathsTruncated, true);
+  assert.deepEqual(
+    manyReport.coverage.analysis.expressionLimitPaths,
+    [...manyReport.coverage.analysis.expressionLimitPaths].sort((left, right) => left.localeCompare(right))
+  );
 });
 
 test('source scanner emits deterministic normalized findings and redacted SARIF', t => {

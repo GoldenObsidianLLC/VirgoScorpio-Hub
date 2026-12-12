@@ -16,13 +16,14 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.4';
+const SCANNER_VERSION = '0.6.5';
 const RULES_VERSION = '2026-12-12.1';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
 const MAX_FINDINGS = 5_000;
 const MAX_RECORDED_SOURCES = 5;
+const MAX_RECORDED_EXPRESSION_LIMIT_PATHS = 50;
 const MAX_REQUEST_SOURCE_EXPRESSION_NODES = 128;
 const MAX_REQUEST_SOURCE_EXPRESSION_DEPTH = 12;
 const MAX_HTTP_OPTIONS_ANALYSIS_DEPTH = 8;
@@ -189,6 +190,7 @@ function createScope(parent, type) {
     parent,
     type,
     bindings: new Set(),
+    parameterNames: new Set(),
     moduleBindings: new Map(),
     variableDeclarations: new Map()
   };
@@ -262,6 +264,19 @@ function nearestFunctionScope(scope) {
     current = current.parent;
   }
   return current || scope;
+}
+
+function addFunctionParameterName(scope, pattern) {
+  if (!scope || !pattern) return;
+  if (pattern.type === 'Identifier') {
+    scope.parameterNames.add(pattern.name);
+  } else if (pattern.type === 'AssignmentPattern') {
+    addFunctionParameterName(scope, pattern.left);
+  } else if (pattern.type === 'RestElement') {
+    addFunctionParameterName(scope, pattern.argument);
+  } else if (pattern.type === 'TSParameterProperty') {
+    addFunctionParameterName(scope, pattern.parameter);
+  }
 }
 
 function resolveBinding(scope, name) {
@@ -381,7 +396,10 @@ function buildScopeIndex(ast, nodeLimit) {
       } else if (node.id) {
         scope.bindings.add(node.id.name);
       }
-      for (const parameter of node.params) addPatternBindings(scope, parameter);
+      for (const parameter of node.params) {
+        addPatternBindings(scope, parameter);
+        addFunctionParameterName(scope, parameter);
+      }
     } else if (node.type === 'BlockStatement' ||
       node.type === 'CatchClause' ||
       node.type === 'ForStatement' ||
@@ -637,6 +655,16 @@ function isFunctionParameter(scope, name) {
     !bindingScope.variableDeclarations.has(name));
 }
 
+function hasRequestParameterInScopeChain(scope) {
+  let current = scope;
+  while (current) {
+    if (current.type === 'function' &&
+      (current.parameterNames.has('req') || current.parameterNames.has('request'))) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
 function isRequestDerivedMember(node, scope) {
   const segments = [];
   let current = unwrapChain(node);
@@ -654,6 +682,10 @@ function isRequestDerivedMember(node, scope) {
 
 function containsRequestDerivedValue(expression, scope) {
   if (!expression) return false;
+  // Only req/request function parameters are recognized request sources.
+  // If neither binding exists in this lexical scope or an outer scope, a deep
+  // expression cannot contain a supported request source and needs no traversal.
+  if (!hasRequestParameterInScopeChain(scope)) return false;
   const stack = [{ node: expression, depth: 0 }];
   const visited = new WeakSet();
   let nodeCount = 0;
@@ -1385,6 +1417,8 @@ function scanRepository(root = process.cwd(), configuration = {}) {
     expressionLimitFiles: 0,
     expressionLimitHits: 0,
     expressionLimitKinds: {},
+    expressionLimitPaths: [],
+    expressionLimitPathsTruncated: false,
     maximumRequestSourceExpressionNodes: MAX_REQUEST_SOURCE_EXPRESSION_NODES,
     maximumRequestSourceExpressionDepth: MAX_REQUEST_SOURCE_EXPRESSION_DEPTH,
     maximumHttpOptionsAnalysisDepth: MAX_HTTP_OPTIONS_ANALYSIS_DEPTH
@@ -1407,6 +1441,11 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       parser.nodesVisited += result.nodesVisited;
       if (result.analysisLimitHits > 0) {
         analysis.expressionLimitFiles += 1;
+        if (analysis.expressionLimitPaths.length < MAX_RECORDED_EXPRESSION_LIMIT_PATHS) {
+          analysis.expressionLimitPaths.push(repoPath);
+        } else {
+          analysis.expressionLimitPathsTruncated = true;
+        }
         analysis.expressionLimitHits += result.analysisLimitHits;
         for (const [limitName, hits] of Object.entries(result.analysisLimitKinds)) {
           analysis.expressionLimitKinds[limitName] =
@@ -1441,6 +1480,7 @@ function scanRepository(root = process.cwd(), configuration = {}) {
       ? 'SAST_PARSER_COVERAGE_INCOMPLETE'
       : 'SAST_EXPRESSION_ANALYSIS_INCOMPLETE';
   }
+  analysis.expressionLimitPaths.sort((left, right) => left.localeCompare(right));
   analysis.expressionLimitKinds = Object.fromEntries(
     Object.entries(analysis.expressionLimitKinds).sort(([left], [right]) => left.localeCompare(right))
   );
