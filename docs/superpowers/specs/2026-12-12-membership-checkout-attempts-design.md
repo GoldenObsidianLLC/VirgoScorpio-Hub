@@ -1,8 +1,8 @@
 # Membership Checkout Attempt Durability — Design Proposal
 
-> **Status:** Engineering proposal only. This document does not approve a public API contract, a second-active-membership policy, a database migration, live Stripe testing, or release scope. Track implementation under [issue #486](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/486).
+> **Status:** Owner-approved for implementation under [issue #486](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/486). Approval is recorded in issue comments #7659325866 and #7659360960. The approved decisions are a required caller-supplied `Idempotency-Key` header, rejection of distinct purchases while the same site/user/plan has an active membership or unresolved attempt, and same-attempt/same-Stripe-key retry reconciliation. The approval explicitly does not authorize a polling/status endpoint, an invented retention TTL/cleanup job, live Stripe calls, or production configuration changes.
 >
-> **Baseline:** Mainline after PR #492 merge. The current route still dispatches a Stripe Checkout Session with a fresh random idempotency key and inserts `paid_memberships` only after the provider responds. The existing unique key `(site_id,user_id,plan_id,provider_subscription_id)` does not serialize rows whose subscription ID is NULL.
+> **Baseline:** Mainline after PR #493 merge (`5e9a7b9a217ef211c3ec173afa7bc068c6448d5f`). The current route still dispatches a Stripe Checkout Session with a fresh random idempotency key and inserts `paid_memberships` only after the provider responds. The existing unique key `(site_id,user_id,plan_id,provider_subscription_id)` does not serialize rows whose subscription ID is NULL.
 
 ## 1. Problem statement
 
@@ -25,7 +25,7 @@ A timeout alone does not solve this. It makes the ambiguous-outcome window more 
 
 Return the stable `attemptId` and explicit attempt state on every response. A known Checkout URL may be returned when the session is created. When provider outcome is still unknown, return a retryable/pollable response with the same attempt identity; never fabricate a URL or report a terminal failure solely because the HTTP request timed out.
 
-The exact status-code and polling contract should be finalized with the API owner before implementation. Recommended states are:
+Use the existing POST route for retries; do not add a read/poll endpoint. Return HTTP 201 for a newly created attempt, 200 for a replay with a known session or completed payment, 202 when dispatch is currently leased or the provider outcome remains unknown, and 409 for a conflicting fingerprint or a distinct purchase blocked by an active/unresolved record. A 202 response includes the stable `attemptId` and state and instructs the caller to retry the same POST with the same key. Recommended states are:
 
 - `prepared`: immutable attempt and Stripe idempotency key persisted; no provider dispatch recorded.
 - `dispatching`: a worker/request has claimed dispatch.
@@ -83,15 +83,17 @@ Do not rely on a nullable composite unique key to serialize pending attempts: Po
 - Preserve the current rule that a delayed Checkout event cannot revive a membership whose authoritative subscription lifecycle event has already moved it to a terminal state.
 - Record unmatched or contradictory events as reconciliation failures for operator review; never attach them to an arbitrary pending row.
 
-## 6. Product decisions required before implementation
+## 6. Owner decisions and implementation boundaries
 
-The following are not inferable from the current code or issue history and must be explicitly accepted or amended:
+The owner approved the following defaults in issue #486:
 
-1. **Second purchase while active:** Recommended conservative default is to reject a distinct new attempt while the same site/user/plan has an active membership or unresolved checkout attempt. If upgrades, renewals, parallel subscriptions or multiple concurrent purchases are intended, define the exact policy and serialization key.
-2. **Client key contract:** Confirm required `Idempotency-Key` header and whether the existing body field is supported temporarily.
-3. **Retry/response UX:** Confirm whether the client polls a read endpoint, retries POST with the same key, or both; define the status codes and expiry behavior.
-4. **One-time plans:** Confirm whether one-time membership checkout creates an access membership only after a paid/no-payment-required event, and how refunds/reversals affect access.
-5. **Key retention:** Define how long completed/expired attempt keys remain replayable and how old attempts are pruned without permitting accidental duplicate purchases.
+1. **Second purchase while active:** Reject a distinct new attempt while the same site/user/plan has an active membership or unresolved checkout attempt. Same-key retries always resolve the existing attempt first and are not treated as distinct purchases.
+2. **Client key contract:** Require the `Idempotency-Key` header with 8–120 ASCII characters matching `^[A-Za-z0-9_-]{8,120}$`. Do not silently generate a key and do not accept a body-only alias that weakens the header requirement. The tracked repository has no existing client call site for this checkout route; document the required header as a public API contract.
+3. **Retry/response UX:** Retry the existing POST with the same key. Do not add a polling/status endpoint. Use 201 for a new attempt, 200 for a known session/completed replay, 202 for active dispatch/unknown outcome, and 409 for conflicting or blocked requests.
+4. **One-time plans:** Preserve the current `mode='payment'` flow and existing webhook rule that membership access is activated only after a verified paid/no-payment-required Checkout event. Preserve existing refund/reversal behavior; do not introduce new access-revocation semantics in this change.
+5. **Key retention:** Keep attempt-key records replayable; do not invent a TTL, pruning job, or deletion policy. Retention requires a separate owner decision.
+
+These decisions authorize the durable attempt schema, route, webhook, and regression-test implementation only. Add the membership Checkout timeout after durable attempt creation and same-key recovery have passed their tests. Formal live Stripe test-mode acceptance remains separate under the existing Stripe lifecycle evidence gate.
 
 ## 7. Required validation before adding a checkout timeout
 
