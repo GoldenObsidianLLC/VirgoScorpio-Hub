@@ -583,11 +583,17 @@ test('ambiguous Stripe response retains the same attempt and Stripe key for same
 function useShortStripeTimeout(t) {
   const originalTimeout = AbortSignal.timeout;
   const requestedTimeouts = [];
+  // AbortSignal.timeout uses an unreferenced timer. Keep the event loop alive
+  // while fake fetch implementations wait for its abort event.
+  const keepAlive = setTimeout(() => {}, 50);
   AbortSignal.timeout = timeoutMs => {
     requestedTimeouts.push(timeoutMs);
     return originalTimeout.call(AbortSignal, 5);
   };
-  t.after(() => { AbortSignal.timeout = originalTimeout; });
+  t.after(() => {
+    AbortSignal.timeout = originalTimeout;
+    clearTimeout(keepAlive);
+  });
   return requestedTimeouts;
 }
 
