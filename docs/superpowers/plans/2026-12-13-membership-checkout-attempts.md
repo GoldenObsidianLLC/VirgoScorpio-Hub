@@ -86,7 +86,8 @@
 
 **Files:**
 - Modify: `apps/api/src/commerce-routes.js`
-- Modify: `test/commerce-routes.test.js`
+- Create: `test/membership-checkout-route.test.js`
+- Regression: `test/commerce-routes.test.js`
 
 **Interfaces:**
 - `POST /api/v1/sites/{siteId}/memberships/checkout` accepts `planId` in the JSON body and a required `Idempotency-Key` header.
@@ -102,7 +103,7 @@
 - [ ] **Step 1: Write failing route tests** for missing/malformed header, header-only key acceptance, same-key replay, changed snapshot conflict, different-key active-membership rejection, different-key unresolved-attempt rejection, same-key concurrent convergence, live dispatch lease response, expired lease recovery, provider response persistence, and completed-state non-regression.
 - [ ] **Step 2: Run** `node --test test/commerce-routes.test.js` **and verify the new cases fail** against the current route.
 - [ ] **Step 3: Implement route orchestration** using the helpers from Task 1 and schema from Task 2. Keep the existing authenticated actor/site resolution and server-owned plan pricing. Do not yet add a Checkout timeout.
-- [ ] **Step 4: Run** `node --test test/membership-checkout-attempts.test.js test/commerce-routes.test.js`.
+- [ ] **Step 4: Run** `node --test test/membership-checkout-attempts.test.js test/membership-checkout-route.test.js test/commerce-routes.test.js`.
   Expected: helper and route tests PASS.
 - [ ] **Step 5: Commit**:
   `git add apps/api/src/commerce-routes.js test/commerce-routes.test.js && git commit -m "feat(billing): make membership checkout attempts durable"`

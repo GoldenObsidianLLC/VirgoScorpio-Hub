@@ -6,6 +6,386 @@ const { createStripeCheckoutSession, createStripeRefund, normalizeStripeRefundSt
 const { releaseOrderStockReservations } = require('../../../packages/commerce/src/stock-reservations');
 const { isBoundedJsonObject } = require('./request-validation');
 const { withTransaction } = require('../../../packages/db/src/transaction');
+const {
+  validateMembershipCheckoutIdempotencyKey,
+  digestMembershipCheckoutKey,
+  buildMembershipCheckoutSnapshot,
+  fingerprintMembershipCheckoutSnapshot,
+} = require('../../../packages/billing/src/membership-checkout-attempts');
+
+const MEMBERSHIP_CHECKOUT_DISPATCH_LEASE_SECONDS = 30;
+
+function membershipCheckoutAttemptSnapshot(attempt) {
+  if (typeof attempt.plan_snapshot === 'string') {
+    try { return JSON.parse(attempt.plan_snapshot); } catch {}
+  }
+  return attempt.plan_snapshot;
+}
+
+function membershipCheckoutAttemptState(attempt) {
+  return {
+    attemptId: attempt.id,
+    status: attempt.status,
+    ...(attempt.checkout_url ? { checkoutUrl: attempt.checkout_url } : {}),
+  };
+}
+
+async function handleMembershipCheckout(ctx, siteId, body) {
+  const {
+    req, res, actor, sendJson, fail, requestId, localPool, env,
+  } = ctx;
+  let clientKey;
+  try {
+    clientKey = validateMembershipCheckoutIdempotencyKey(req.headers?.['idempotency-key']);
+  } catch (error) {
+    throw fail(error.statusCode || 400, error.code || 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_IDEMPOTENCY_KEY', error.message);
+  }
+
+  if (typeof body.planId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.planId)) {
+    throw fail(422, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_PLAN_INVALID', 'A valid membership plan ID is required.');
+  }
+
+  const userId = actor.user.id;
+  const planId = body.planId;
+  const clientKeyDigest = digestMembershipCheckoutKey(clientKey);
+  const dispatchLeaseToken = randomUUID();
+
+  const decision = await withTransaction(localPool, async client => {
+    // Serialize active-membership and unresolved-attempt checks for this exact
+    // tenant/user/plan tuple. Webhook reconciliation uses the same lock order.
+    await client.query(
+      'SELECT pg_advisory_xact_lock(hashtext($1))',
+      [`membership-checkout:${siteId}:${userId}:${planId}`],
+    );
+
+    const existingResult = await client.query(
+      `SELECT *
+         FROM membership_checkout_attempts
+        WHERE site_id=$1 AND user_id=$2 AND plan_id=$3 AND client_key_digest=$4
+        FOR UPDATE`,
+      [siteId, userId, planId, clientKeyDigest],
+    );
+    let attempt = existingResult.rows[0] || null;
+    let isReplay = Boolean(attempt);
+
+    if (attempt) {
+      const snapshot = membershipCheckoutAttemptSnapshot(attempt);
+      let fingerprint;
+      try {
+        fingerprint = fingerprintMembershipCheckoutSnapshot(snapshot);
+      } catch {
+        throw fail(409, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_ATTEMPT_CORRUPT', 'The existing membership checkout attempt cannot be safely reconciled.', membershipCheckoutAttemptState(attempt));
+      }
+      if (fingerprint !== attempt.request_fingerprint) {
+        throw fail(409, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_IDEMPOTENCY_CONFLICT', 'This Idempotency-Key is bound to a different membership purchase snapshot.', membershipCheckoutAttemptState(attempt));
+      }
+
+      if (attempt.status === 'completed') return { attempt, action: 'completed', isReplay };
+      if (attempt.status === 'session_created' && attempt.checkout_url && attempt.stripe_checkout_session_id) return { attempt, action: 'replay', isReplay };
+      if (attempt.status === 'session_created') {
+        await client.query(
+          `UPDATE membership_checkout_attempts
+              SET status='outcome_unknown',last_error_code='missing_saved_session_binding',updated_at=now()
+            WHERE site_id=$1 AND id=$2 AND status='session_created'
+              AND (checkout_url IS NULL OR stripe_checkout_session_id IS NULL)`,
+          [siteId, attempt.id],
+        );
+        attempt.status = 'outcome_unknown';
+      }
+      if (attempt.status === 'expired' || attempt.status === 'failed') {
+        return { attempt, action: 'terminal', isReplay };
+      }
+      if (attempt.status === 'dispatching') {
+        const leaseUntil = attempt.dispatch_lease_until instanceof Date
+          ? attempt.dispatch_lease_until.getTime()
+          : new Date(attempt.dispatch_lease_until).getTime();
+        if (Number.isFinite(leaseUntil) && leaseUntil > Date.now()) {
+          return { attempt, action: 'leased', isReplay };
+        }
+      } else if (!['prepared', 'outcome_unknown'].includes(attempt.status)) {
+        throw fail(409, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_ATTEMPT_STATE', 'The membership checkout attempt is in an unsupported state.', membershipCheckoutAttemptState(attempt));
+      }
+    } else {
+      const planResult = await client.query(
+        `SELECT id,name,description,price_minor,currency,interval_unit,interval_count
+           FROM membership_plans
+          WHERE site_id=$1 AND id=$2 AND active=true
+          FOR SHARE`,
+        [siteId, planId],
+      );
+      const plan = planResult.rows[0];
+      if (!plan) {
+        throw fail(404, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_PLAN_NOT_FOUND', 'Membership plan not found.');
+      }
+
+      const snapshot = buildMembershipCheckoutSnapshot(plan);
+      const requestFingerprint = fingerprintMembershipCheckoutSnapshot(snapshot);
+
+      const activeMembership = await client.query(
+        `SELECT id
+           FROM paid_memberships
+          WHERE site_id=$1 AND user_id=$2 AND plan_id=$3 AND status='active'
+          LIMIT 1
+          FOR UPDATE`,
+        [siteId, userId, planId],
+      );
+      if (activeMembership.rows[0]) {
+        throw fail(409, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_ACTIVE', 'An active membership already exists for this plan.', { membershipId: activeMembership.rows[0].id });
+      }
+
+      const unresolved = await client.query(
+        `SELECT id,status
+           FROM membership_checkout_attempts
+          WHERE site_id=$1 AND user_id=$2 AND plan_id=$3
+            AND status IN ('prepared','dispatching','outcome_unknown','session_created')
+          LIMIT 1
+          FOR UPDATE`,
+        [siteId, userId, planId],
+      );
+      if (unresolved.rows[0]) {
+        throw fail(409, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_ATTEMPT_EXISTS', 'An unresolved membership checkout attempt already exists. Retry that purchase with its original Idempotency-Key.', { attemptId: unresolved.rows[0].id, status: unresolved.rows[0].status });
+      }
+
+      const attemptId = randomUUID();
+      const inserted = await client.query(
+        `INSERT INTO membership_checkout_attempts
+          (id,site_id,user_id,plan_id,client_key_digest,request_fingerprint,
+           stripe_idempotency_key,status,plan_snapshot)
+         VALUES($1,$2,$3,$4,$5,$6,$7,'prepared',$8::jsonb)
+         RETURNING *`,
+        [
+          attemptId,
+          siteId,
+          userId,
+          planId,
+          clientKeyDigest,
+          requestFingerprint,
+          `vsh_mem_${attemptId}`,
+          JSON.stringify(snapshot),
+        ],
+      );
+      attempt = inserted.rows[0];
+      if (!attempt) {
+        throw fail(500, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_ATTEMPT_CREATE', 'Membership checkout attempt could not be persisted.');
+      }
+      isReplay = false;
+    }
+
+    // The row is durable before dispatch. A lease permits safe recovery after a
+    // process crash; every reclaim uses the same attempt-derived Stripe key.
+    const claimed = await client.query(
+      `UPDATE membership_checkout_attempts
+          SET status='dispatching',
+              dispatch_lease_token=$3,
+              dispatch_lease_until=now() + ($4::int * interval '1 second'),
+              dispatch_started_at=COALESCE(dispatch_started_at,now()),
+              last_error_code=NULL,
+              updated_at=now()
+        WHERE site_id=$1 AND id=$2
+          AND (status IN ('prepared','outcome_unknown')
+               OR (status='dispatching' AND dispatch_lease_until <= now()))
+        RETURNING *`,
+      [siteId, attempt.id, dispatchLeaseToken, MEMBERSHIP_CHECKOUT_DISPATCH_LEASE_SECONDS],
+    );
+    if (claimed.rows[0]) {
+      return { attempt: claimed.rows[0], action: 'dispatch', isReplay, dispatchLeaseToken };
+    }
+
+    const latestResult = await client.query(
+      'SELECT * FROM membership_checkout_attempts WHERE site_id=$1 AND id=$2 FOR UPDATE',
+      [siteId, attempt.id],
+    );
+    const latest = latestResult.rows[0] || attempt;
+    if (latest.status === 'completed') return { attempt: latest, action: 'completed', isReplay };
+    if (latest.status === 'session_created') return { attempt: latest, action: 'replay', isReplay };
+    if (latest.status === 'expired' || latest.status === 'failed') return { attempt: latest, action: 'terminal', isReplay };
+    return { attempt: latest, action: 'leased', isReplay };
+  });
+
+  if (decision.action === 'completed') {
+    return sendJson(res, 200, {
+      ...membershipCheckoutAttemptState(decision.attempt),
+      checkoutUrl: null,
+      paymentComplete: true,
+      idempotentReplay: true,
+      requestId,
+    });
+  }
+  if (decision.action === 'replay') {
+    return sendJson(res, 200, {
+      ...membershipCheckoutAttemptState(decision.attempt),
+      idempotentReplay: true,
+      requestId,
+    });
+  }
+  if (decision.action === 'terminal') {
+    throw fail(
+      409,
+      decision.attempt.status === 'expired'
+        ? 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_CHECKOUT_EXPIRED'
+        : 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_CHECKOUT_FAILED',
+      'This membership checkout attempt is terminal. Start a new intended purchase with a new Idempotency-Key.',
+      membershipCheckoutAttemptState(decision.attempt),
+    );
+  }
+  if (decision.action === 'leased') {
+    return sendJson(res, 202, {
+      ...membershipCheckoutAttemptState(decision.attempt),
+      retryWithSameKey: true,
+      requestId,
+    });
+  }
+
+  const attempt = decision.attempt;
+  const snapshot = membershipCheckoutAttemptSnapshot(attempt);
+  const metadata = {
+    site_id: siteId,
+    membership_plan_id: attempt.plan_id,
+    user_id: userId,
+    purchase_type: 'membership',
+    checkout_attempt_id: attempt.id,
+  };
+
+  let checkout;
+  try {
+    checkout = await createStripeCheckoutSession({
+      secretKey: env.STRIPE_SECRET_KEY,
+      mode: snapshot.mode,
+      lineItems: [{
+        currency: snapshot.currency,
+        unitAmount: snapshot.priceMinor,
+        quantity: 1,
+        name: snapshot.name,
+        ...(snapshot.description ? { description: snapshot.description } : {}),
+        ...(snapshot.mode === 'subscription'
+          ? { interval: snapshot.intervalUnit, intervalCount: snapshot.intervalCount }
+          : {}),
+      }],
+      successUrl: env.STRIPE_CHECKOUT_SUCCESS_URL,
+      cancelUrl: env.STRIPE_CHECKOUT_CANCEL_URL,
+      customerEmail: actor.user.email,
+      metadata,
+      subscriptionMetadata: snapshot.mode === 'subscription' ? metadata : null,
+      idempotencyKey: attempt.stripe_idempotency_key,
+    });
+  } catch (error) {
+    const ambiguous = error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN';
+    const preflight = error.statusCode < 500
+      || ['ERR_VIRGOSCORPIO_HUB_BILLING_DISABLED', 'ERR_VIRGOSCORPIO_HUB_BILLING_CONFIG'].includes(error.code);
+    const nextStatus = ambiguous ? 'outcome_unknown' : preflight ? 'prepared' : 'failed';
+    await withTransaction(localPool, async client => {
+      await client.query(
+        `UPDATE membership_checkout_attempts
+            SET status=$4,
+                dispatch_lease_token=NULL,
+                dispatch_lease_until=NULL,
+                last_error_code=$5,
+                updated_at=now()
+          WHERE site_id=$1 AND id=$2 AND status='dispatching' AND dispatch_lease_token=$3`,
+        [siteId, attempt.id, decision.dispatchLeaseToken, nextStatus, String(error.code || 'ERR_VIRGOSCORPIO_HUB_BILLING_PROVIDER').slice(0, 120)],
+      );
+    });
+    throw fail(
+      error.statusCode || 502,
+      error.code || 'ERR_VIRGOSCORPIO_HUB_BILLING_PROVIDER',
+      error.message || 'Membership checkout could not be created.',
+    );
+  }
+
+  const persisted = await withTransaction(localPool, async client => {
+    const currentResult = await client.query(
+      'SELECT * FROM membership_checkout_attempts WHERE site_id=$1 AND id=$2 FOR UPDATE',
+      [siteId, attempt.id],
+    );
+    const current = currentResult.rows[0];
+    if (!current) {
+      throw fail(502, 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN', 'Stripe returned a Checkout Session but its durable attempt could not be found.');
+    }
+    if (['completed', 'expired', 'failed'].includes(current.status)) {
+      return { attempt: current, membership: null };
+    }
+    if (current.status !== 'dispatching' || current.dispatch_lease_token !== decision.dispatchLeaseToken) {
+      return { attempt: current, membership: null };
+    }
+
+    const savedResult = await client.query(
+      `UPDATE membership_checkout_attempts
+          SET status='session_created',
+              stripe_checkout_session_id=$3,
+              stripe_customer_id=$4,
+              stripe_subscription_id=$5,
+              checkout_url=$6,
+              provider_expires_at=$7,
+              dispatch_lease_token=NULL,
+              dispatch_lease_until=NULL,
+              last_error_code=NULL,
+              updated_at=now()
+        WHERE site_id=$1 AND id=$2
+          AND status='dispatching' AND dispatch_lease_token=$8
+        RETURNING *`,
+      [
+        siteId,
+        attempt.id,
+        checkout.id,
+        checkout.customerId,
+        checkout.subscriptionId,
+        checkout.url,
+        checkout.expiresAt || null,
+        decision.dispatchLeaseToken,
+      ],
+    );
+    const savedAttempt = savedResult.rows[0];
+    if (!savedAttempt) {
+      const latestResult = await client.query(
+        'SELECT * FROM membership_checkout_attempts WHERE site_id=$1 AND id=$2 FOR UPDATE',
+        [siteId, attempt.id],
+      );
+      return { attempt: latestResult.rows[0] || current, membership: null };
+    }
+
+    const membershipResult = await client.query(
+      `INSERT INTO paid_memberships
+        (site_id,user_id,plan_id,status,provider,provider_customer_id,provider_subscription_id,checkout_attempt_id)
+       VALUES($1,$2,$3,'pending','stripe',$4,$5,$6)
+       ON CONFLICT (checkout_attempt_id) WHERE checkout_attempt_id IS NOT NULL
+       DO UPDATE SET
+         provider_customer_id=COALESCE(paid_memberships.provider_customer_id,EXCLUDED.provider_customer_id),
+         provider_subscription_id=COALESCE(paid_memberships.provider_subscription_id,EXCLUDED.provider_subscription_id),
+         updated_at=now()
+       RETURNING id,status,plan_id,provider_subscription_id,checkout_attempt_id`,
+      [siteId, userId, planId, checkout.customerId, checkout.subscriptionId, attempt.id],
+    );
+
+    return { attempt: savedAttempt, membership: membershipResult.rows[0] || null };
+  });
+
+  if (persisted.attempt.status === 'completed') {
+    return sendJson(res, 200, {
+      ...membershipCheckoutAttemptState(persisted.attempt),
+      checkoutUrl: null,
+      paymentComplete: true,
+      idempotentReplay: true,
+      requestId,
+    });
+  }
+  if (persisted.attempt.status === 'expired' || persisted.attempt.status === 'failed') {
+    throw fail(409, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_CHECKOUT_TERMINAL', 'The membership checkout attempt reached a terminal state while Stripe was responding.');
+  }
+  if (persisted.attempt.status !== 'session_created') {
+    return sendJson(res, 202, {
+      ...membershipCheckoutAttemptState(persisted.attempt),
+      retryWithSameKey: true,
+      requestId,
+    });
+  }
+
+  return sendJson(res, decision.isReplay ? 200 : 201, {
+    ...membershipCheckoutAttemptState(persisted.attempt),
+    membership: persisted.membership,
+    ...(decision.isReplay ? { idempotentReplay: true } : {}),
+    requestId,
+  });
+}
 
 function productInput(body) {
   return { slug: body.slug, name: body.name, description: body.description || '', productType: body.productType || 'simple', status: body.status || 'draft', currency: body.currency || 'USD', priceMinor: body.priceMinor, compareAtPriceMinor: body.compareAtPriceMinor ?? null, sku: body.sku || null, inventoryQuantity: body.inventoryQuantity === undefined ? null : body.inventoryQuantity, stockStatus: body.stockStatus || (body.inventoryQuantity === 0 ? 'out_of_stock' : 'in_stock'), requiresShipping: body.requiresShipping === true, weightGrams: body.weightGrams ?? null, images: body.images || [], attributes: body.attributes || {}, metadata: body.metadata || {} };
@@ -522,7 +902,14 @@ async function handleCommerceRoute(ctx) {
     const q=await localPool.query('INSERT INTO membership_plans(site_id,slug,name,description,price_minor,currency,interval_unit,interval_count,access_rules,active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10) RETURNING *',[siteId,body.slug,body.name.trim(),String(body.description||'').slice(0,8000),body.priceMinor,body.currency||'USD',body.intervalUnit,body.intervalCount||1,JSON.stringify(body.accessRules||{}),body.active!==false]);return sendJson(res,201,{plan:q.rows[0],requestId});
   }
   const membershipCheckout=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/memberships\/checkout$/i);
-  if(method==='POST'&&membershipCheckout){if(!localPool)throw fail(503,'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED','Membership checkout requires PostgreSQL.');if(!actor.user.id)throw fail(401,'ERR_VIRGOSCORPIO_HUB_UNAUTHORIZED','A user account is required for membership checkout.');const siteId=membershipCheckout[1],body=await readJson(req,Math.min(maxBody,32_000));await siteIdFor({ req, url, body, actor, routeSiteId: siteId });const q=await localPool.query('SELECT * FROM membership_plans WHERE site_id=$1 AND id=$2 AND active=true',[siteId,body.planId]);const plan=q.rows[0];if(!plan)throw fail(404,'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_PLAN_NOT_FOUND','Membership plan not found.');const mode=plan.interval_unit==='one_time'?'payment':'subscription';const checkout=await createStripeCheckoutSession({secretKey:env.STRIPE_SECRET_KEY,mode,lineItems:[{currency:plan.currency,unitAmount:Number(plan.price_minor),quantity:1,name:plan.name,description:plan.description,interval:mode==='subscription'?plan.interval_unit:undefined,intervalCount:plan.interval_count}],successUrl:env.STRIPE_CHECKOUT_SUCCESS_URL,cancelUrl:env.STRIPE_CHECKOUT_CANCEL_URL,customerEmail:actor.user.email,metadata:{site_id:siteId,membership_plan_id:plan.id,user_id:actor.user.id,purchase_type:'membership'},subscriptionMetadata:{site_id:siteId,membership_plan_id:plan.id,user_id:actor.user.id,purchase_type:'membership'},idempotencyKey:`vsh_mem_${siteId}_${actor.user.id}_${plan.id}_${randomUUID()}`});const saved=await localPool.query('INSERT INTO paid_memberships(site_id,user_id,plan_id,status,provider,provider_customer_id,provider_subscription_id) VALUES($1,$2,$3,\'pending\',\'stripe\',$4,$5) RETURNING id,status,plan_id,provider_subscription_id',[siteId,actor.user.id,plan.id,checkout.customerId,checkout.subscriptionId]);return sendJson(res,201,{membership:saved.rows[0],checkoutUrl:checkout.url,requestId});}
+  if (method === 'POST' && membershipCheckout) {
+    if (!localPool) throw fail(503, 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', 'Membership checkout requires PostgreSQL.');
+    if (!actor.user.id) throw fail(401, 'ERR_VIRGOSCORPIO_HUB_UNAUTHORIZED', 'A user account is required for membership checkout.');
+    const siteId = membershipCheckout[1];
+    const body = await readJson(req, Math.min(maxBody, 32_000));
+    await siteIdFor({ req, url, body, actor, routeSiteId: siteId });
+    return handleMembershipCheckout(ctx, siteId, body);
+  }
   const memberships=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/memberships$/i);
   if (method === 'GET' && memberships) {
     if (!localPool) throw fail(503, 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', 'Memberships require PostgreSQL.');
