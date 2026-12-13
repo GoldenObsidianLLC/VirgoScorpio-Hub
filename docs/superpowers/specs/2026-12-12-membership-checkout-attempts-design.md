@@ -25,7 +25,7 @@ A timeout alone does not solve this. It makes the ambiguous-outcome window more 
 
 Return the stable `attemptId` and explicit attempt state on every response. A known Checkout URL may be returned when the session is created. When provider outcome is still unknown, return a retryable/pollable response with the same attempt identity; never fabricate a URL or report a terminal failure solely because the HTTP request timed out.
 
-Use the existing POST route for retries; do not add a read/poll endpoint. Return HTTP 201 for a newly created attempt, 200 for a replay with a known session or completed payment, 202 when dispatch is currently leased or the provider outcome remains unknown, and 409 for a conflicting fingerprint or a distinct purchase blocked by an active/unresolved record. A 202 response includes the stable `attemptId` and state and instructs the caller to retry the same POST with the same key. Recommended states are:
+Use the existing POST route for retries; do not add a read/poll endpoint. Return HTTP 201 for a newly created attempt, 200 for a replay with a known session or completed payment, 202 when dispatch is currently leased or the provider outcome remains unknown, and 409 for a conflicting fingerprint or a distinct purchase blocked by an active/unresolved record. A 202 response includes the stable `attemptId` and state, `retryWithSameKey: true`, `retryAfterSeconds: 2`, and the `Retry-After: 2` header; the caller retries the same POST with the same key. Recommended states are:
 
 - `prepared`: immutable attempt and Stripe idempotency key persisted; no provider dispatch recorded.
 - `dispatching`: a worker/request has claimed dispatch.
@@ -110,6 +110,6 @@ These decisions authorize the durable attempt schema, route, webhook, and regres
 
 ## 8. Scope boundary
 
-This proposal does not change the public API, schema, runtime, dependencies, package version, release scope or Stripe configuration. Commerce-order checkout/recovery and refunds already have bounded 10-second deadlines from PR #488; subscription retrieval retains its existing 5-second timeout. Membership checkout remains without a new timeout until this durable attempt design and the required owner decisions are approved and implemented.
+This feature adds a membership-specific durable attempt schema and changes the membership checkout/webhook API behavior as defined above. Commerce-order checkout/recovery and refunds retain their existing bounded 10-second deadlines from PR #488; subscription retrieval retains its existing 5-second timeout. The membership Checkout timeout remains gated until the durable attempt, webhook correlation, and recovery tests pass; only then may a bounded timeout be added using the same stable attempt-derived Stripe key.
 
 Production remains `NOT_PRODUCTION_CERTIFIED / NO-GO`; package 0.6.2 remains private/unreleased.

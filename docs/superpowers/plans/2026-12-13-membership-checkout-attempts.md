@@ -65,8 +65,8 @@
 - Modify: `test/integration/tenant-commerce-isolation.integration.test.js` (or add the dedicated integration test in Task 5)
 
 **Interfaces:**
-- Table: `membership_checkout_attempts` with UUID primary key; site/user/plan scope; nullable client key digest only for explicitly marked legacy reconciliation rows if the webhook compatibility path requires them; immutable request fingerprint and JSON snapshot; stable Stripe idempotency key; constrained status; provider session/customer/subscription IDs; checkout URL/expiry; dispatch lease timestamps; created/updated timestamps.
-- Unique scoped client key for non-legacy attempts.
+- Table: `membership_checkout_attempts` with UUID primary key; site/user/plan scope; required client key digest and immutable request fingerprint/JSON snapshot; stable Stripe idempotency key; constrained status; provider session/customer/subscription IDs; checkout URL/expiry; dispatch lease timestamps; created/updated timestamps.
+- Unique scoped client key for every durable attempt. The legacy webhook path updates pre-migration `paid_memberships` rows only and does not create synthetic attempts.
 - Unique non-null provider Checkout Session ID and non-null provider subscription ID.
 - Partial unique unresolved-attempt index on `(site_id,user_id,plan_id)`.
 - Add nullable unique `paid_memberships.checkout_attempt_id` with a tenant-scoped foreign key to the attempt.
@@ -100,19 +100,20 @@
 - Use a conditional dispatch lease/state transition. An expired dispatch lease may be reclaimed only with the same attempt and Stripe key.
 - A provider response may persist session identifiers/URL only if the attempt has not already reached a webhook-written terminal state.
 
-- [ ] **Step 1: Write failing route tests** for missing/malformed header, header-only key acceptance, same-key replay, changed snapshot conflict, different-key active-membership rejection, different-key unresolved-attempt rejection, same-key concurrent convergence, live dispatch lease response, expired lease recovery, provider response persistence, and completed-state non-regression.
-- [ ] **Step 2: Run** `node --test test/commerce-routes.test.js` **and verify the new cases fail** against the current route.
-- [ ] **Step 3: Implement route orchestration** using the helpers from Task 1 and schema from Task 2. Keep the existing authenticated actor/site resolution and server-owned plan pricing. Do not yet add a Checkout timeout.
-- [ ] **Step 4: Run** `node --test test/membership-checkout-attempts.test.js test/membership-checkout-route.test.js test/commerce-routes.test.js`.
-  Expected: helper and route tests PASS.
-- [ ] **Step 5: Commit**:
-  `git add apps/api/src/commerce-routes.js test/commerce-routes.test.js && git commit -m "feat(billing): make membership checkout attempts durable"`
-
+- [x] **Step 1: Write route tests** in `test/membership-checkout-route.test.js` for missing/malformed header, header-only key acceptance, same-key replay, immutable snapshot replay after plan changes, active-membership rejection, unresolved-attempt rejection, live dispatch lease response, expired lease recovery, provider response persistence, and completed-state non-regression.
+- [x] **Step 2: Run** `node --test test/membership-checkout-route.test.js` **and verify the new cases fail** against the original route.
+- [x] **Step 3: Implement route orchestration** using the helpers from Task 1 and schema from Task 2. Preserve authenticated actor/site resolution and server-owned plan pricing; defer the Checkout timeout.
+- [x] **Step 4: Run** `node --test test/membership-checkout-attempts.test.js test/membership-checkout-attempts-migration.test.js test/membership-checkout-route.test.js test/commerce-routes.test.js`.
+  Expected: helper, migration-contract, route, and commerce regression tests PASS.
+- [x] **Step 5: Commit** `031109a` (`feat(billing): make membership checkout attempts durable`).
 ### Task 4: Exact webhook correlation and race-safe membership reconciliation
 
 **Files:**
 - Modify: `apps/api/src/server.js`
+- Create: `packages/billing/src/membership-webhooks.js`
 - Modify: `test/billing-webhook-tenant.test.js`
+- Create: `test/membership-checkout-webhooks.test.js`
+- Create: `test/membership-checkout-webhook-route.test.js`
 
 **Interfaces:**
 - Checkout Session and Subscription metadata include `checkout_attempt_id` in addition to the existing site/user/plan/purchase metadata.
@@ -120,19 +121,16 @@
 - Verified subscription lifecycle/invoice events resolve the exact attempt before updating the linked membership; continue retrieving canonical current Stripe subscription state under the existing membership lock.
 - Membership rows are inserted/updated with the attempt's unique `checkout_attempt_id`; duplicate and out-of-order events are idempotent.
 - The later HTTP response handler cannot downgrade a completed/expired/failed attempt.
-- Events without an attempt UUID use only a narrow legacy path for a uniquely bound existing membership/session. Ambiguous or contradictory events fail closed and remain retryable/observable; never guess the newest pending membership.
+- Events without an attempt UUID use only a narrow legacy path for a uniquely bound pre-migration membership row (`checkout_attempt_id IS NULL`). Ambiguous or contradictory events fail closed and remain retryable/observable; never guess the newest pending membership.
+- Failed webhook receipts persist `status='failed'` and `last_error_code`; a later Stripe redelivery re-enters reconciliation instead of being acknowledged as a duplicate.
 
-- [ ] **Step 1: Write failing signed-webhook tests** for webhook-before-HTTP-response, duplicate checkout event, duplicate subscription event, out-of-order subscription lifecycle event, expiry/async failure, mismatched attempt/site/user/plan/mode/session IDs, missing attempt UUID, and ambiguous legacy pending rows.
-- [ ] **Step 2: Run** `node --test test/billing-webhook-tenant.test.js` **and verify the new tests fail**.
-- [ ] **Step 3: Implement exact attempt lookup and state transitions** in the webhook transaction. Preserve event receipt deduplication, current Stripe subscription retrieval, lock order, and the rule that delayed Checkout events cannot revive terminal membership states.
-- [ ] **Step 4: Run** `node --test test/billing-webhook-tenant.test.js test/stripe-webhook-security.test.js`.
-  Expected: webhook reconciliation and existing signature/tenant regression tests PASS.
+- [x] **Step 1: Write signed-webhook and reconciliation tests** for exact attempt correlation, duplicate delivery, webhook-before-HTTP-response, subscription-before-Checkout, expiry/async failure, provider metadata contradiction, failed-receipt redelivery, and ambiguous legacy pending rows.
+- [x] **Step 2: Run** the focused webhook suites and verify the new attempt-bound cases fail against the original implementation.
+- [x] **Step 3: Implement exact attempt lookup and state transitions** in the webhook transaction. Preserve event receipt deduplication, current Stripe subscription retrieval, lock order, terminal-state non-regression, and failed-receipt reprocessing.
+- [x] **Step 4: Run** `node --test test/membership-checkout-webhooks.test.js test/membership-checkout-webhook-route.test.js test/billing-webhook-tenant.test.js test/stripe-webhook-security.test.js`.
+  Expected: **79/79 focused tests PASS**, including route, module, tenant, webhook signature, and duplicate-delivery regressions.
 - [ ] **Step 5: Commit**:
-  `git add apps/api/src/server.js test/billing-webhook-tenant.test.js && git commit -m "fix(billing): reconcile membership webhooks by attempt"`
-
-### Task 5: PostgreSQL concurrency, API documentation, and evidence
-
-**Files:**
+  `git add apps/api/src/server.js apps/api/src/commerce-routes.js packages/billing/src/membership-webhooks.js test/billing-webhook-tenant.test.js test/membership-checkout-route.test.js test/membership-checkout-webhooks.test.js test/membership-checkout-webhook-route.test.js test/stripe-webhook-security.test.js docs/superpowers/specs/2026-12-12-membership-checkout-attempts-design.md docs/superpowers/plans/2026-12-13-membership-checkout-attempts.md && git commit -m "fix(billing): reconcile membership webhooks by attempt"`
 - Create: `test/integration/membership-checkout-attempts.integration.test.js`
 - Modify: `docs/API-CONTRACTS.md`
 - Modify: `openapi.yaml`

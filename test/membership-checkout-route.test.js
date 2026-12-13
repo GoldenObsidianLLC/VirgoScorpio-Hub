@@ -37,7 +37,7 @@ function fail(statusCode, code, message, details) {
 }
 
 function createContext({ pool, key = KEY, body = { planId: PLAN_ID }, actor = { id: USER_ID, email: 'buyer@example.test' } } = {}) {
-  const res = { statusCode: 0, payload: null };
+  const res = { statusCode: 0, payload: null, headers: {}, setHeader(name, value) { this.headers[name] = value; } };
   const events = [];
   const headers = {};
   if (typeof key === 'string') headers['idempotency-key'] = key;
@@ -219,6 +219,26 @@ function createPool({ plan = PLAN, attempts = [], memberships = [] } = {}) {
             return { rows: [{ ...row }] };
           }
 
+          if (sql.includes('UPDATE paid_memberships') && sql.includes("SET status='expired'")) {
+            const [siteId, userId, planId, attemptId] = values;
+            const row = state.memberships.find(item =>
+              item.site_id === siteId && item.user_id === userId
+              && item.plan_id === planId && item.checkout_attempt_id === attemptId
+            );
+            if (row && row.status === 'pending') row.status = 'expired';
+            return { rows: row ? [{ id: row.id }] : [] };
+          }
+
+          if (sql.includes('UPDATE membership_checkout_attempts') && sql.includes('SET status=$4')) {
+            const [siteId, attemptId, leaseToken, nextStatus, errorCode] = values;
+            const row = state.attempts.find(item => item.site_id === siteId && item.id === attemptId);
+            const updated = Boolean(row && row.status === 'dispatching' && row.dispatch_lease_token === leaseToken);
+            if (updated) {
+              Object.assign(row, { status: nextStatus, dispatch_lease_token: null, dispatch_lease_until: null, last_error_code: errorCode });
+            }
+            return { rows: updated ? [{ ...row }] : [] };
+          }
+
           if (sql.includes('UPDATE membership_checkout_attempts')) {
             return { rows: [] };
           }
@@ -245,6 +265,8 @@ function mockStripeCheckout(t, state, session = {}) {
     state.stripeCalls.push({ url: String(url), options });
     assert.equal(state.attempts.length, 1, 'attempt must be durable before Stripe dispatch');
     assert.equal(state.attempts[0].status, 'dispatching');
+    const { beforeResponse, ...responseSession } = session;
+    if (typeof beforeResponse === 'function') beforeResponse();
     return {
       ok: true,
       status: 200,
@@ -256,7 +278,7 @@ function mockStripeCheckout(t, state, session = {}) {
           status: 'open',
           customer: 'cus_test_membership',
           subscription: 'sub_test_membership',
-          ...session,
+          ...responseSession,
         });
       },
     };
@@ -329,6 +351,42 @@ test('membership checkout creates a durable attempt before Stripe and links the 
   assert.equal(form.get('metadata[checkout_attempt_id]'), state.attempts[0].id);
   assert.equal(form.get('metadata[site_id]'), SITE_ID);
   assert.equal(form.get('subscription_data[metadata][checkout_attempt_id]'), state.attempts[0].id);
+});
+
+test('a webhook that completes the attempt before Stripe returns is never regressed by the HTTP response', async t => {
+  const { pool, state } = createPool();
+  mockStripeCheckout(t, state, {
+    beforeResponse() {
+      const attempt = state.attempts[0];
+      Object.assign(attempt, {
+        status: 'completed',
+        stripe_checkout_session_id: 'cs_test_membership_attempt',
+        stripe_customer_id: 'cus_test_membership',
+        stripe_subscription_id: 'sub_test_membership',
+        dispatch_lease_token: null,
+        dispatch_lease_until: null,
+      });
+      state.memberships.push({
+        id: 'membership-from-webhook',
+        site_id: SITE_ID,
+        user_id: USER_ID,
+        plan_id: PLAN_ID,
+        status: 'active',
+        provider: 'stripe',
+        checkout_attempt_id: attempt.id,
+      });
+    },
+  });
+  const ctx = createContext({ pool });
+
+  await handleCommerceRoute(ctx);
+
+  assert.equal(ctx.res.statusCode, 200);
+  assert.equal(ctx.res.payload.status, 'completed');
+  assert.equal(ctx.res.payload.paymentComplete, true);
+  assert.equal(state.attempts[0].status, 'completed');
+  assert.equal(state.memberships.length, 1);
+  assert.equal(state.memberships[0].status, 'active');
 });
 
 test('same-key membership checkout replay returns the saved session without another Stripe request', async t => {
@@ -438,6 +496,8 @@ test('same-key retry returns 202 while another request holds a live dispatch lea
   assert.equal(ctx.res.payload.attemptId, attempt.id);
   assert.equal(ctx.res.payload.status, 'dispatching');
   assert.equal(ctx.res.payload.retryWithSameKey, true);
+  assert.equal(ctx.res.payload.retryAfterSeconds, 2);
+  assert.equal(ctx.res.headers['retry-after'], '2');
   assert.equal(state.stripeCalls.length, 0);
 });
 
@@ -484,6 +544,76 @@ test('one-time membership plans retain payment mode and omit subscription metada
   assert.equal(form.get('metadata[checkout_attempt_id]'), state.attempts[0].id);
   assert.equal(form.has('subscription_data[metadata][checkout_attempt_id]'), false);
   assert.equal(state.memberships[0].provider_subscription_id, null);
+});
+
+test('ambiguous Stripe response retains the same attempt and Stripe key for same-key recovery', async t => {
+  const { pool, state } = createPool();
+  const originalFetch = global.fetch;
+  global.fetch = async () => { throw new TypeError('socket reset after dispatch'); };
+  const firstContext = createContext({ pool });
+  try {
+    await handleCommerceRoute(firstContext);
+  } finally {
+    global.fetch = originalFetch;
+  }
+
+  const attempt = state.attempts[0];
+  assert.ok(attempt);
+  assert.equal(firstContext.res.statusCode, 202);
+  assert.equal(firstContext.res.payload.attemptId, attempt.id);
+  assert.equal(firstContext.res.payload.status, 'outcome_unknown');
+  assert.equal(firstContext.res.payload.retryWithSameKey, true);
+  assert.equal(firstContext.res.payload.retryAfterSeconds, 2);
+  assert.equal(firstContext.res.headers['retry-after'], '2');
+  assert.equal(attempt.status, 'outcome_unknown');
+  const stableStripeKey = attempt.stripe_idempotency_key;
+
+  mockStripeCheckout(t, state);
+  const retryContext = createContext({ pool });
+  await handleCommerceRoute(retryContext);
+
+  assert.equal(retryContext.res.statusCode, 200);
+  assert.equal(retryContext.res.payload.attemptId, attempt.id);
+  assert.equal(retryContext.res.payload.status, 'session_created');
+  assert.equal(state.attempts.length, 1);
+  assert.equal(state.stripeCalls[0].options.headers['idempotency-key'], stableStripeKey);
+});
+
+test('provider-confirmed checkout rejection closes the attempt and expires its pending membership row', async t => {
+  const { pool, state } = createPool();
+  const originalFetch = global.fetch;
+  global.fetch = async () => {
+    // Model a subscription webhook creating a linked pending row before the
+    // Checkout request returns a provider-confirmed rejection.
+    state.memberships.push({
+      id: 'membership-from-webhook',
+      site_id: SITE_ID,
+      user_id: USER_ID,
+      plan_id: PLAN_ID,
+      status: 'pending',
+      provider: 'stripe',
+      checkout_attempt_id: state.attempts[0].id,
+    });
+    return {
+      ok: false,
+      status: 400,
+      async text() { return JSON.stringify({ error: { message: 'invalid provider request' } }); },
+    };
+  };
+  try {
+    await assert.rejects(
+      handleCommerceRoute(createContext({ pool })),
+      error => error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_PROVIDER'
+        && error.statusCode === 502
+        && error.details.status === 'failed',
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+
+  assert.equal(state.attempts[0].status, 'failed');
+  assert.equal(state.memberships.length, 1);
+  assert.equal(state.memberships[0].status, 'expired');
 });
 
 test('completed same-key membership attempts replay payment completion without dispatch', async t => {

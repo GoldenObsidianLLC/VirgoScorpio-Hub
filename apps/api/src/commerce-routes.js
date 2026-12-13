@@ -229,9 +229,11 @@ async function handleMembershipCheckout(ctx, siteId, body) {
     );
   }
   if (decision.action === 'leased') {
+    if (typeof res.setHeader === 'function') res.setHeader('retry-after', '2');
     return sendJson(res, 202, {
       ...membershipCheckoutAttemptState(decision.attempt),
       retryWithSameKey: true,
+      retryAfterSeconds: 2,
       requestId,
     });
   }
@@ -273,22 +275,45 @@ async function handleMembershipCheckout(ctx, siteId, body) {
     const preflight = error.statusCode < 500
       || ['ERR_VIRGOSCORPIO_HUB_BILLING_DISABLED', 'ERR_VIRGOSCORPIO_HUB_BILLING_CONFIG'].includes(error.code);
     const nextStatus = ambiguous ? 'outcome_unknown' : preflight ? 'prepared' : 'failed';
+    if (ambiguous && typeof res.setHeader === 'function') res.setHeader('retry-after', '2');
     await withTransaction(localPool, async client => {
-      await client.query(
+      const stateUpdate = await client.query(
         `UPDATE membership_checkout_attempts
             SET status=$4,
                 dispatch_lease_token=NULL,
                 dispatch_lease_until=NULL,
                 last_error_code=$5,
                 updated_at=now()
-          WHERE site_id=$1 AND id=$2 AND status='dispatching' AND dispatch_lease_token=$3`,
+          WHERE site_id=$1 AND id=$2 AND status='dispatching' AND dispatch_lease_token=$3
+          RETURNING id,status`,
         [siteId, attempt.id, decision.dispatchLeaseToken, nextStatus, String(error.code || 'ERR_VIRGOSCORPIO_HUB_BILLING_PROVIDER').slice(0, 120)],
       );
+      if (nextStatus === 'failed' && stateUpdate.rows[0]) {
+        await client.query(
+          `UPDATE paid_memberships
+              SET status='expired',updated_at=now()
+            WHERE site_id=$1 AND user_id=$2 AND plan_id=$3
+              AND checkout_attempt_id=$4 AND status='pending'`,
+          [siteId, actor.user.id, snapshot.planId, attempt.id],
+        );
+      }
     });
+    if (ambiguous) {
+      return sendJson(res, 202, {
+        ...membershipCheckoutAttemptState({ id: attempt.id, status: nextStatus }),
+        retryWithSameKey: true,
+        retryAfterSeconds: 2,
+        requestId,
+      });
+    }
     throw fail(
       error.statusCode || 502,
       error.code || 'ERR_VIRGOSCORPIO_HUB_BILLING_PROVIDER',
       error.message || 'Membership checkout could not be created.',
+      {
+        ...membershipCheckoutAttemptState({ id: attempt.id, status: nextStatus }),
+        ...(nextStatus === 'prepared' ? { retryWithSameKey: true } : {}),
+      },
     );
   }
 
@@ -372,9 +397,11 @@ async function handleMembershipCheckout(ctx, siteId, body) {
     throw fail(409, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_CHECKOUT_TERMINAL', 'The membership checkout attempt reached a terminal state while Stripe was responding.');
   }
   if (persisted.attempt.status !== 'session_created') {
+    if (typeof res.setHeader === 'function') res.setHeader('retry-after', '2');
     return sendJson(res, 202, {
       ...membershipCheckoutAttemptState(persisted.attempt),
       retryWithSameKey: true,
+      retryAfterSeconds: 2,
       requestId,
     });
   }
