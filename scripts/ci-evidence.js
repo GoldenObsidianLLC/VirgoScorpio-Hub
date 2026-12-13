@@ -7,6 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { PRODUCT_VERSION } = require('../packages/domain/src/version');
 const { renderReleaseReadinessMarkdown } = require('./release-readiness-report');
 const { REQUIRED_EVIDENCE_GATE_IDS } = require('./release-readiness-gates');
+const { assertSupportedNodeRuntime } = require('./node-runtime-policy');
 const {
   parseNpmAuditSummary,
   hasSuccessfulPlaywrightSummary,
@@ -81,29 +82,10 @@ function compareSbomInventories(leftSbom, rightSbom) {
 
 const JOBS = [
   {
-    key: 'node-22.23.4',
-    artifactName: 'virgoscorpio_hub-ci-evidence-node-22.23.4',
-    jobName: 'Unit, security, and dependency checks (Node 22.23.4)',
-    runtime: 'v22.23.4',
-    requiredFiles: [
-      'artifacts/release-readiness.json',
-      'artifacts/release-readiness.md',
-      'artifacts/virgoscorpio-hub.sbom.cdx.json',
-      'artifacts/evidence/npm-audit-all.log',
-      'artifacts/evidence/npm-audit.log',
-      'artifacts/evidence/sbom-generation.log',
-      'artifacts/evidence/artifact-check.log',
-      'artifacts/evidence/unit-tests.tap.log',
-      'artifacts/evidence/enginex-tests.tap.log',
-      'artifacts/evidence/integration-tests.tap.log',
-      'package-lock.json',
-    ],
-  },
-  {
-    key: 'node-24.22.1',
-    artifactName: 'virgoscorpio_hub-ci-evidence-node-24.22.1',
-    jobName: 'Unit, security, and dependency checks (Node 24.22.1)',
-    runtime: 'v24.22.1',
+    key: 'node-26.15.0',
+    artifactName: 'virgoscorpio_hub-ci-evidence-node-26.15.0',
+    jobName: 'Unit, security, and dependency checks (Node 26.15.0)',
+    runtime: 'v26.15.0',
     requiredFiles: [
       'artifacts/release-readiness.json',
       'artifacts/release-readiness.md',
@@ -122,7 +104,7 @@ const JOBS = [
     key: 'postgres-memgraph-integration',
     artifactName: 'virgoscorpio_hub-ci-evidence-postgres-memgraph-integration',
     jobName: 'PostgreSQL and Memgraph integration',
-    runtime: 'v22.23.4',
+    runtime: 'v26.15.0',
     requiredFiles: [
       'artifacts/evidence/integration-live.json',
       'artifacts/evidence/integration-tests.tap.log',
@@ -137,7 +119,7 @@ const JOBS = [
     key: 'browser-and-accessibility',
     artifactName: 'virgoscorpio_hub-ci-evidence-browser-and-accessibility',
     jobName: 'Browser editor and accessibility smoke tests',
-    runtime: 'v22.23.4',
+    runtime: 'v26.15.0',
     requiredFiles: ['artifacts/evidence/browser-smoke.log'],
   },
   {
@@ -824,30 +806,21 @@ function evaluateCiEvidence({ artifactRoot, expected, run, jobs }) {
     }
   }
 
-  const node22Job = validatedJobs.find(job => job.key === 'node-22.23.4');
-  const node24Job = validatedJobs.find(job => job.key === 'node-24.22.1');
-  if (node22Job?.status === 'PASS' && node24Job?.status === 'PASS') {
+  const nodeRuntimeJob = validatedJobs.find(job => job.key === 'node-26.15.0');
+  if (nodeRuntimeJob?.status === 'PASS') {
     try {
-      const node22Directory = path.join(artifactRoot, node22Job.artifactName);
-      const node24Directory = path.join(artifactRoot, node24Job.artifactName);
-      const node22Sbom = JSON.parse(readEvidenceFile(node22Directory, 'artifacts/virgoscorpio-hub.sbom.cdx.json').toString('utf8'));
-      const node24Sbom = JSON.parse(readEvidenceFile(node24Directory, 'artifacts/virgoscorpio-hub.sbom.cdx.json').toString('utf8'));
-      const comparison = compareSbomInventories(node22Sbom, node24Sbom);
-      const delta = [
-        ...comparison.leftOnlyComponents.map(value => 'Node 22 only: ' + value),
-        ...comparison.rightOnlyComponents.map(value => 'Node 24 only: ' + value),
-        ...comparison.leftOnlyEdges.map(value => 'Node 22 only dependency: ' + value),
-        ...comparison.rightOnlyEdges.map(value => 'Node 24 only dependency: ' + value),
-      ];
-      add('sbom-runtime-parity', comparison.same,
-        comparison.same
-          ? 'Node.js 22.23.4 and 24.22.1 produced identical CycloneDX component inventories and dependency graphs with npm ' + EXPECTED_NPM_VERSION + '.'
-          : 'CycloneDX component/dependency inventory differs across supported runtimes: ' + delta.slice(0, 12).join('; ') + (delta.length > 12 ? '; additional differences omitted.' : ''));
+      const runtimeDirectory = path.join(artifactRoot, nodeRuntimeJob.artifactName);
+      const sbom = JSON.parse(readEvidenceFile(runtimeDirectory, 'artifacts/virgoscorpio-hub.sbom.cdx.json').toString('utf8'));
+      const inventory = normalizeSbomInventory(sbom);
+      add('sbom-runtime-inventory', inventory.components.length > 0,
+        'Node.js 26.15.0 produced a valid CycloneDX component inventory (' +
+        inventory.components.length + ' components, ' + inventory.dependencies.length +
+        ' dependency records) with pinned npm ' + EXPECTED_NPM_VERSION + '.');
     } catch (error) {
-      add('sbom-runtime-parity', false, 'Could not compare supported-runtime SBOM inventories: ' + String(error.message || error));
+      add('sbom-runtime-inventory', false, 'Node.js 26.15.0 SBOM inventory validation failed: ' + String(error.message || error));
     }
   } else {
-    add('sbom-runtime-parity', false, 'Both Node.js matrix jobs must pass and publish validated CycloneDX inventories before parity can pass.');
+    add('sbom-runtime-inventory', false, 'The Node.js 26.15.0 producer must pass and publish a validated CycloneDX inventory.');
   }
 
   const releaseReady = false;
@@ -1163,7 +1136,7 @@ function verifyPostgresMemgraphReleaseRecord({ root, evidence, expected, manifes
     throw new Error('Copied database migration evidence failed exact-source and idempotency re-validation.');
   }
   const live = JSON.parse(fs.readFileSync(livePath, 'utf8'));
-  if (live.status !== 'PASS' || live.node !== 'v22.23.4' ||
+  if (live.status !== 'PASS' || live.node !== 'v26.15.0' ||
       live.tests !== integration.tests || live.passed !== integration.passed ||
       live.failed !== 0 || live.skipped !== 0 || live.todo !== 0) {
     throw new Error('Copied live database evidence does not match the validated zero-skip final record.');
@@ -1230,25 +1203,13 @@ function finalizeReleaseReadiness({
     });
   }
 
-  const nodeReports = {};
-  for (const key of ['node-22.23.4', 'node-24.22.1']) {
-    const producer = validations.get(key);
-    const readinessBytes = readEvidenceFile(producer.directory, 'artifacts/release-readiness.json');
-    const readiness = requireReadinessSnapshot(JSON.parse(readinessBytes.toString('utf8')), producer.config.runtime, expected);
-    nodeReports[key] = readiness;
-  }
-  const node22 = nodeReports['node-22.23.4'];
-  const node24 = nodeReports['node-24.22.1'];
-  const dispositionSnapshot = items => items
-    .map(item => [item.id, item.status])
-    .sort((left, right) => left[0].localeCompare(right[0]));
-  for (const collection of ['checks', 'evidenceGates', 'supplementalEvidence']) {
-    if (JSON.stringify(dispositionSnapshot(node22[collection])) !==
-        JSON.stringify(dispositionSnapshot(node24[collection]))) {
-      throw new Error('Node 22 and Node 24 preliminary reports disagree on ' +
-        collection + ' identities or dispositions.');
-    }
-  }
+  const runtimeProducer = validations.get('node-26.15.0');
+  const readinessBytes = readEvidenceFile(runtimeProducer.directory, 'artifacts/release-readiness.json');
+  const runtimeReadiness = requireReadinessSnapshot(
+    JSON.parse(readinessBytes.toString('utf8')),
+    runtimeProducer.config.runtime,
+    expected,
+  );
 
   const databaseProducer = validations.get('postgres-memgraph-integration');
   verifyPostgresMemgraphReleaseRecord({
@@ -1258,7 +1219,7 @@ function finalizeReleaseReadiness({
     manifestSha256: databaseProducer.manifestSha256,
   });
 
-  const report = JSON.parse(JSON.stringify(node22));
+  const report = JSON.parse(JSON.stringify(runtimeReadiness));
   const databaseGates = report.evidenceGates.filter(gate => gate.id === 'postgres-memgraph-live');
   if (databaseGates.length !== 1) {
     throw new Error('Preliminary release-readiness report must contain exactly one postgres-memgraph-live gate.');
@@ -1294,7 +1255,7 @@ function finalizeReleaseReadiness({
   // checksums are taken from the validated producer manifests, never recomputed
   // from a mutable or unverified post-copy file.
   const preliminaryReports = [];
-  for (const key of ['node-22.23.4', 'node-24.22.1']) {
+  for (const key of ['node-26.15.0']) {
     const producer = validations.get(key);
     const runtimeVersion = producer.config.runtime.replace(/^v/, '');
     for (const extension of ['json', 'md']) {
@@ -1359,6 +1320,7 @@ function finalizeReleaseReadiness({
 async function main() {
   const command = process.argv[2];
   const root = path.resolve(__dirname, '..');
+  assertSupportedNodeRuntime();
   if (command === 'stage') {
     const key = process.env.VIRGOSCORPIO_HUB_CI_JOB_KEY;
     const config = JOBS.find(job => job.key === key);

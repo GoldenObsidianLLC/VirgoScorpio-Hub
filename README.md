@@ -14,7 +14,7 @@
 [![EnginEx](https://img.shields.io/badge/EnginEx-v7.0.0-6f42c1)](vendor/enginex/package.json)
 [![VirgoScorpio Hub CI](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/workflows/ci.yml)
 [![License: GPL-2.0-or-later](https://img.shields.io/badge/License-GPL--2.0--or--later-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.23.4-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D26.0.0-%3C27.0.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 
 [Overview](#overview) · [Capabilities](#capabilities) · [Quick start](#quick-start) · [Architecture](#architecture) · [Project status](docs/PROJECT_STATUS.md) · [Documentation](docs/README.md) · [Brand assets](docs/BRAND-ASSETS.md) · [Change record](change.md) · [Governance](GOVERNANCE.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Contributors](CONTRIBUTOR_RECOGNITION.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Research & Collaboration](RESEARCH_COLLABORATION.md)
 
@@ -91,20 +91,20 @@ See [Architecture and data flow](docs/ARCHITECTURE.md) for component responsibil
 
 | Component | Role | Notes |
 |---|---|---|
-| Node.js | Application runtime | Current supported baseline in project checks: Node.js `>=22.23.4`. |
+| Node.js | Application runtime | Supported application runtime: Node.js `>=26.0.0 <27.0.0`; CI and the development container pin Node.js `26.15.0`. |
 | npm | Dependency installation and scripts | Prefer `npm ci` for reproducible dependency installation from the lockfile. |
 | PostgreSQL | Relational persistence and transactional workflows | Live integration tests use a dedicated `virgoscorpio_hub_test` database; do not point destructive test setup at production data. |
 | Memgraph | Graph projection and relationship-oriented operations | Required for live graph integration tests. |
 | EnginEx | Separately maintained rendering/runtime project | Git submodule at **vendor/enginex/**; canonical source is [GoldenObsidianLLC/EnginEx](https://github.com/GoldenObsidianLLC/EnginEx). Current original project materials use GPL-2.0-or-later. |
 | GitHub Actions | CI and static analysis | The live workflow badge reflects the latest workflow status, not production certification. |
 
-The authoritative dependency declarations and exact scripts are `package.json`, the lockfile, the code under `apps/` and `packages/`, and `.github/workflows/ci.yml`.
+The authoritative dependency declarations and exact scripts are `package.json`, `.npmrc`, the lockfile, the code under `apps/` and `packages/`, and `.github/workflows/ci.yml`. The Hub application supports only Node.js 26; the vendored EnginEx package's wider standalone engine range does not expand that policy.
 
 ## Quick star
 
 ### Prerequisites
 
-- Node.js `>=22.23.4` and npm.
+- Node.js `26.15.0` and npm `11.19.1` (the supported Node.js range is `>=26.0.0 <27.0.0`).
 - Git.
 - PostgreSQL and Memgraph for live database integration tests.
 - Additional credentials or external services only for the specific provider-backed workflows you intend to exercise.

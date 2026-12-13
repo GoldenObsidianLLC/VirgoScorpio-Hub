@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readRegularFileWithinRoot } = require('./static-asset-files');
 const { randomUUID, timingSafeEqual } = require('node:crypto');
+const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-policy');
+assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { createAIService } = require('../../../packages/ai/src/service');
 const { createPostgresPool, createPostgresStore, extractPageText } = require('../../../packages/db/src/postgres-store');

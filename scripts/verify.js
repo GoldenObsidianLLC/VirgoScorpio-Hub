@@ -4,10 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { PRODUCT_VERSION } = require('../packages/domain/src/version');
+const { assertSupportedNodeRuntime, isSupportedNodeVersion } = require('./node-runtime-policy');
 
 const root = path.resolve(__dirname, '..');
+assertSupportedNodeRuntime();
 const required = [
-  'README.md', 'change.md', 'package.json', '.env.example', '.editorconfig', '.nvmrc', 'VirgoScorpio-Hub.code-workspace', '.vscode/settings.json', '.vscode/extensions.json', '.vscode/launch.json', '.vscode/tasks.json', '.devcontainer/devcontainer.json', '.devcontainer/Dockerfile', '.devcontainer/docker-compose.devcontainer.yml', 'docker/postgres/init/01-create-test-db.sh', 'docs/VSCODE-DEV-SETUP.md', 'docs/CODEBASE-ARCHITECTURE-REVIEW.md', 'scripts/setup-dev.js', 'scripts/bootstrap-dev.js', 'scripts/dev-doctor.js', 'scripts/dev-doctor-postgres.js', 'scripts/test-integration-live.js', 'scripts/test-memgraph-outage.js', 'scripts/load-qualification.js', 'test/load-qualification.test.js', 'docs/RELEASE-EVIDENCE.md', 'scripts/release-readiness.js', 'scripts/release-integration-env.js', 'scripts/release-readiness-validation.js', 'scripts/ci-evidence.js', 'compose.yaml', 'openapi.yaml', 'RELEASE-MANIFEST.json', 'THIRD-PARTY-NOTICES.md', 'docs/LOCAL-VALIDATION.md', 'docker/otel/collector.yaml', 'scripts/configure-otel-dev.js', 'scripts/test-otel-collector.js', 'scripts/validate-observability-deployment.js', 'packages/observability/src/deployment-contract.js', 'packages/observability/src/trace-identifiers.js', 'docs/OBSERVABILITY-DEPLOYMENT.md', 'docs/templates/observability-deployment.evidence.template.json', 'docs/security/PUBLIC-ASSET-DELIVERY-DEPLOYMENT-CONTRACT.md', 'docs/templates/public-asset-delivery.evidence.template.json', 'packages/media/src/public-asset-delivery-contract.js', 'scripts/validate-public-asset-delivery.js', 'test/public-asset-delivery-contract.test.js', 'test/public-asset-delivery-cli.test.js', 'test/fixtures/public-asset-delivery-manifest.js', 'test/observability-deployment.test.js', 'test/observability-deployment-cli.test.js', 'test/observability-collector.test.js', 'test/observability-collector-smoke.test.js', 'test/observability-trace-identifiers.test.js',
+  'README.md', 'change.md', 'package.json', '.npmrc', '.env.example', '.editorconfig', '.nvmrc', 'VirgoScorpio-Hub.code-workspace', '.vscode/settings.json', '.vscode/extensions.json', '.vscode/launch.json', '.vscode/tasks.json', '.devcontainer/devcontainer.json', '.devcontainer/Dockerfile', '.devcontainer/docker-compose.devcontainer.yml', 'docker/postgres/init/01-create-test-db.sh', 'docs/VSCODE-DEV-SETUP.md', 'docs/CODEBASE-ARCHITECTURE-REVIEW.md', 'scripts/setup-dev.js', 'scripts/bootstrap-dev.js', 'scripts/dev-doctor.js', 'scripts/dev-doctor-postgres.js', 'scripts/node-runtime-policy.js', 'test/node-runtime-policy.test.js', 'scripts/test-integration-live.js', 'scripts/test-memgraph-outage.js', 'scripts/load-qualification.js', 'test/load-qualification.test.js', 'docs/RELEASE-EVIDENCE.md', 'scripts/release-readiness.js', 'scripts/release-integration-env.js', 'scripts/release-readiness-validation.js', 'scripts/ci-evidence.js', 'compose.yaml', 'openapi.yaml', 'RELEASE-MANIFEST.json', 'THIRD-PARTY-NOTICES.md', 'docs/LOCAL-VALIDATION.md', 'docker/otel/collector.yaml', 'scripts/configure-otel-dev.js', 'scripts/test-otel-collector.js', 'scripts/validate-observability-deployment.js', 'packages/observability/src/deployment-contract.js', 'packages/observability/src/trace-identifiers.js', 'docs/OBSERVABILITY-DEPLOYMENT.md', 'docs/templates/observability-deployment.evidence.template.json', 'docs/security/PUBLIC-ASSET-DELIVERY-DEPLOYMENT-CONTRACT.md', 'docs/templates/public-asset-delivery.evidence.template.json', 'packages/media/src/public-asset-delivery-contract.js', 'scripts/validate-public-asset-delivery.js', 'test/public-asset-delivery-contract.test.js', 'test/public-asset-delivery-cli.test.js', 'test/fixtures/public-asset-delivery-manifest.js', 'test/observability-deployment.test.js', 'test/observability-deployment-cli.test.js', 'test/observability-collector.test.js', 'test/observability-collector-smoke.test.js', 'test/observability-trace-identifiers.test.js',
   'docs/VIRGOSCORPIO-HUB-MASTER-TECHNICAL-SPECIFICATION.md', 'docs/ENGINEX-7-MIGRATION.md', 'docs/AI-INTEGRATION.md',
   'docs/SECURITY-AND-THREAT-MODEL.md', 'docs/DATA-MODEL.md', 'docs/API-CONTRACTS.md',
   'docs/IMPLEMENTATION-ROADMAP.md', 'docs/OPERATIONS.md', 'docs/ARCHITECTURE-DECISIONS.md', 'docs/FEATURE-PARITY.md', 'docs/RELEASE-GATE.md', 'docs/PLATFORM-FEATURES.md', 'docs/LIBRARIES-AND-MEDIA.md', 'docs/COMMERCE-AND-MEMBERSHIPS.md', 'docs/CLOUD-INTEGRATIONS.md',
@@ -34,6 +36,10 @@ const packageLock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.jso
 if (packageJson.version !== PRODUCT_VERSION || releaseManifest.version !== PRODUCT_VERSION || packageLock.version !== PRODUCT_VERSION || packageLock.packages?.['']?.version !== PRODUCT_VERSION) {
   throw new Error('Package, lockfile, release manifest, and shared product version must match.');
 }
+if (packageJson.engines?.node !== packageLock.packages?.['']?.engines?.node ||
+    packageJson.engines?.node !== releaseManifest.runtime?.nodeMinimum) {
+  throw new Error('package.json, package-lock.json, and RELEASE-MANIFEST.json must declare the same supported Node.js range.');
+}
 const packageManagerParts = typeof packageJson.packageManager === 'string' ? packageJson.packageManager.split('@') : [];
 const npmVersionParts = packageManagerParts[1]?.split('.') || [];
 const isNumericVersionPart = part => part.length > 0 && [...part].every(character => character >= '0' && character <= '9');
@@ -44,11 +50,19 @@ const packageManagerVersion = packageManagerParts.length === 2 && packageManager
 if (!packageManagerVersion || releaseManifest.runtime?.packageManager !== packageManagerVersion) {
   throw new Error('package.json and RELEASE-MANIFEST.json must declare the same exact npm package-manager version.');
 }
+const nodePin = fs.readFileSync(path.join(root, '.nvmrc'), 'utf8').trim();
+if (!isSupportedNodeVersion(nodePin) || releaseManifest.runtime?.nodePinned !== nodePin) {
+  throw new Error('.nvmrc and RELEASE-MANIFEST.json must declare the same supported Node.js 26 pin.');
+}
+const npmConfig = fs.readFileSync(path.join(root, '.npmrc'), 'utf8');
+if (!/^engine-strict=true\s*$/m.test(npmConfig) || releaseManifest.runtime?.npmEngineStrict !== true) {
+  throw new Error('.npmrc and RELEASE-MANIFEST.json must enforce npm engine-strict.');
+}
 const vendorJson = JSON.parse(fs.readFileSync(path.join(root, 'vendor/enginex/package.json'), 'utf8'));
 if (vendorJson.version !== '7.0.0') throw new Error(`Expected vendored EnginEx 7.0.0, got ${vendorJson.version}`);
 if (packageLock.packages?.['vendor/enginex']?.version !== vendorJson.version) throw new Error('Vendored EnginEx package version does not match the package lockfile.');
 if (fs.existsSync(path.join(root, 'vendor/enginex/engine-legacy.js'))) throw new Error('Unsafe legacy EnginEx renderer must not be present.');
-if (packageJson.engines?.node !== vendorJson.engines?.node) throw new Error('VirgoScorpio Hub Node minimum must match vendored EnginEx minimum.');
+if (!vendorJson.engines?.node || !packageJson.engines?.node) throw new Error('Hub and vendored EnginEx must each declare a Node.js engine range.');
 
 function walk(dir) {
   const result = [];
@@ -73,10 +87,6 @@ for (const file of [
   'config/cpt/article.json', 'config/widgets/core.widgets.json', 'docs/templates/observability-deployment.evidence.template.json', 'docs/templates/public-asset-delivery.evidence.template.json', 'RELEASE-MANIFEST.json'
 ]) JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 
-const current = process.versions.node.split('.').map(Number);
-const minimum = [22, 23, 4];
-const tooOld = current.some((part, index) => part !== minimum[index] && (index === 0 ? part < minimum[index] : current.slice(0, index).every((v, i) => v === minimum[i]) && part < minimum[index]));
 console.log(`VirgoScorpio Hub artifact check passed (${required.length} required paths, ${jsFiles.length} JavaScript files syntax-checked).`);
-console.log(`Vendored EnginEx version: ${vendorJson.version}; required Node.js: ${vendorJson.engines.node}; current Node.js: ${process.versions.node}.`);
-if (tooOld) console.warn('WARNING: current runtime is below the declared minimum; results are development checks only, not supported-runtime validation.');
+console.log(`Hub-supported Node.js: ${packageJson.engines.node}; vendored EnginEx standalone range: ${vendorJson.engines.node}; current Node.js: ${process.versions.node}.`);
 console.log('Database migrations, Memgraph Cypher, live provider calls, and production security are not validated by this script.');

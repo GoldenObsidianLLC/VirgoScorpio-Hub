@@ -1,6 +1,8 @@
 'use strict';
 
 const path = require('node:path');
+const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-policy');
+assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { createPostgresPool, createPostgresStore } = require('../../../packages/db/src/postgres-store');
 const { reconcileExpiredStripeCheckouts } = require('../../../packages/billing/src/checkout-reconciliation');

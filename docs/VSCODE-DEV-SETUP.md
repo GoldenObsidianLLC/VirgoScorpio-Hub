@@ -13,7 +13,7 @@ Prerequisites on the host:
 1. Clone the repository with `git clone --recurse-submodules https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub.git` into a dedicated folder. Archive downloads and ordinary clones without submodules are incomplete development checkouts.
 2. Open that folder in VS Code.
 3. Run **Dev Containers: Reopen in Container** from the Command Palette.
-4. The container uses Node.js 22.23.4 and starts PostgreSQL plus Memgraph. The first post-create step creates `.env` if absent, installs dependencies, generates `package-lock.json` when it is missing, materializes optional assets, and installs Playwright Chromium.
+4. The container uses Node.js 26.15.0 with npm 11.19.1 and starts PostgreSQL plus Memgraph. The first post-create step creates `.env` if absent, installs dependencies, generates `package-lock.json` when it is missing, materializes optional assets, and installs Playwright Chromium.
 5. Once the bootstrap terminal completes, run `npm run dev:doctor`. Bootstrap checks recursive submodule state before creating local configuration or installing dependencies.
 
 The first dependency install intentionally uses `npm install` if no lockfile exists. Review the generated `package-lock.json`, commit it, and verify `npm ci` from a clean workspace before treating dependency resolution as reproducible. Subsequent dev-container bootstraps use `npm ci` when a lockfile exists.
@@ -26,7 +26,7 @@ The bootstrap invokes Node and npm without `shell=true`, so installations under 
 
 ## Host-based VS Code setup
 
-If you do not use Dev Containers, install Node.js 22.23.4 or newer and Docker Compose. From the repository root:
+If you do not use Dev Containers, install Node.js 26.15.0 with npm 11.19.1 and Docker Compose. The application supports Node.js `>=26.0.0 <27.0.0`; npm `engine-strict` rejects unsupported Node versions during package installation. From the repository root:
 
 ```bash
 npm run dev:setup
@@ -106,7 +106,7 @@ OIDC/SAML, real email delivery, and Stripe lifecycle checks require dedicated sa
 
 | Current blocker | Developer setup / command | Evidence to retain |
 |---|---|---|
-| Unsupported local Node version | Dev Container or Node >=22.23.4; `npm run dev:doctor` | Node version plus successful `npm ci` and `npm run check` logs |
+| Unsupported local Node version | Dev Container or Node 26.15.0 (supported range `>=26.0.0 <27.0.0`); `npm run dev:doctor` | Node version plus successful `npm ci` and `npm run check` logs |
 | Missing/unreviewed lockfile | First bootstrap generates it; review it and run clean `npm ci` | `package-lock.json`, npm install/ci log, dependency review |
 | PostgreSQL migrations / transactions | Compose PostgreSQL; `npm run test:integration:live` | Fresh install + upgrade-fixture migration logs; transaction and outbox test output |
 | Memgraph projection/replay | Compose Memgraph; `npm run test:integration:live` | Live connectivity, outage/replay/reconciliation output |

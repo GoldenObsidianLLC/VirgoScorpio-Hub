@@ -3,11 +3,13 @@
 **Document version:** 0.6.0<br>
 **Status:** Foundation baseline / architecture RFC accepted for implementation  
 **Product classification:** AI-integrated, contract-driven headless CMS and HTML rendering runtime  
-**Primary runtime:** Node.js 22.23.4+  
+**Primary application runtime:** Node.js `>=26.0.0 <27.0.0`; development/CI pin `26.15.0` with npm `11.19.1`
 **Authoritative content store:** PostgreSQL  
 **Relationship query projection:** Memgraph  
 **Renderer:** EnginEx 7.0.0, vendored and pinned under `vendor/enginex/`; legacy JavaScript template execution is removed<br>
-**Last updated:** 2026-11-04
+**Last updated:** 2026-12-13
+
+The Hub application is Node.js 26-only. The bounded engine policy is declared in `package.json`, mirrored in `package-lock.json` and `RELEASE-MANIFEST.json`, enforced by npm `engine-strict`, and checked at every API, MCP, worker, and plugin-runner process entrypoint. `.nvmrc`, the Dev Container, and hosted CI pin Node.js `26.15.0` and npm `11.19.1`. The vendored EnginEx package keeps its independent standalone engine declaration; that does not widen the Hub application runtime policy.
 
 > This specification defines the intended architecture and the current starter implementation. Sections marked “implemented baseline” exist in the repository. “Planned / release gate” items are not claimed to be complete. VirgoScorpio Hub 0.6.0 remains a developer-preview candidate and is not production-certified. Its EnginEx 7.0.0 dependency rejects and removes legacy arbitrary-JavaScript `<?njs ?>` template execution.
 

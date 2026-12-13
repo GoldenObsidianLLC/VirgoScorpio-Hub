@@ -8,6 +8,10 @@
 >
 > This document reconciles the current 0.6.2 source manifest, sample environment, package metadata, CI workflow, feature matrix, and mainline evidence. It defines a conservative self-hosted developer-preview boundary. It is not a production release authorization, provider certification, security attestation, service-level commitment, or waiver of any production gate.
 
+## Runtime policy — 13 December 2026
+
+The maintainer has selected a Node.js 26-only application architecture. The supported range is `>=26.0.0 <27.0.0`; `.nvmrc`, the Dev Container, and hosted CI pin Node.js `26.15.0`, with npm `11.19.1` and `engine-strict=true`. API, MCP, worker, and plugin-runner entrypoints fail fast outside the supported major. Vendored EnginEx retains its own independent engine declaration. This policy is a feature-branch change and is not yet merged or hosted-CI certified; Node.js `26.12.1` local checks pass, while the pinned `26.15.0` hosted validation remains pending.
+
 ## 1. Decision summary
 
 Recommend retaining VirgoScorpio Hub 0.6.2 as an **isolated, self-hosted, non-production developer preview**. The candidate includes more implementation than the sample environment enables. Code, migrations, route handlers, provider adapters, configuration records, unit tests, and CI definitions must not be conflated with an enabled-by-default feature or a validated provider.
@@ -67,7 +71,7 @@ The following table separates sample defaults from available code and from valid
 
 | Area | Implemented capability | 0.6.2 sample/default posture | Permitted preview claim and boundary |
 |---|---|---|---|
-| Runtime | Node.js application; pinned npm; EnginEx 7.0.0 renderer | Development environment | Node >=22.23.4; CI tests 22.23.4/24.22.1 on Ubuntu 24.04. No broad OS, HA, or production support commitment. |
+| Runtime | Node.js 26-only application; npm 11.19.1; EnginEx 7.0.0 renderer | Development environment; Node.js 26.15.0 pin | Node `>=26.0.0 <27.0.0`; `.nvmrc`, Dev Container and CI pin 26.15.0. Feature-branch policy; hosted 26.15.0 validation pending. No broad OS, HA, or production support commitment. |
 | Transactional data | PostgreSQL source of truth; versioned migrations; transactional outbox | Local PostgreSQL development URL; PostgreSQL remains authoritative | PostgreSQL-backed preview and current CI integration are evidenced. No managed provider, production HA, failover SLA, RPO, or RTO claim. |
 | Graph projection | Optional Memgraph relationship projection and replay/rebuild path | `MEMGRAPH_ENABLED=false` | Optional local/CI projection only. PostgreSQL remains authoritative; no production graph HA or service commitment. |
 | Realtime/presence | Authorization-aware event gateway, Redis relay, bounded WebSocket/SSE, presence leases, collaborative draft foundations | `VIRGOSCORPIO_HUB_REALTIME_ENABLED=false`; in-memory presence default; sample Redis URL is a local endpoint | Opt-in developer-preview feature. F1.12–F1.18 qualify selected browser/multi-node correctness and authorization revalidation paths. They do not establish production SLOs, instantaneous revocation, Redis Cluster/failover, broad outage recovery, or load/soak capacity. |

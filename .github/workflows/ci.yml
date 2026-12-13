@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ["22.23.4", "24.22.1"]
+        node-version: ["26.15.0"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -210,7 +210,13 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22.23.4"
+          node-version: "26.15.0"
+      - name: Pin npm CLI for reproducible dependency execution
+        run: |
+          expected_npm="$(node -p "require('./package.json').packageManager")"
+          npm install --global "$expected_npm"
+          expected_version="$(node -p "require('./package.json').packageManager.split('@')[1]")"
+          test "$(npm --version)" = "$expected_version"
       - name: Install exact reviewed dependency graph (requires committed package-lock.json)
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Create isolated integration database
@@ -344,7 +350,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: virgoscorpio_hub-live-integration-node-22.23.4
+          name: virgoscorpio_hub-live-integration-node-26.15.0
           path: |
             artifacts/evidence/integration-tests.tap.log
             artifacts/evidence/integration-migrations.log
@@ -359,7 +365,7 @@ jobs:
         env:
           VIRGOSCORPIO_HUB_CI_JOB_KEY: postgres-memgraph-integration
           VIRGOSCORPIO_HUB_CI_JOB_NAME: PostgreSQL and Memgraph integration
-          VIRGOSCORPIO_HUB_CI_RUNTIME: v22.23.4
+          VIRGOSCORPIO_HUB_CI_RUNTIME: v26.15.0
           VIRGOSCORPIO_HUB_CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/ci-evidence.js stage
       - name: Upload revision-bound live database evidence
@@ -392,7 +398,13 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22.23.4"
+          node-version: "26.15.0"
+      - name: Pin npm CLI for reproducible dependency execution
+        run: |
+          expected_npm="$(node -p "require('./package.json').packageManager")"
+          npm install --global "$expected_npm"
+          expected_version="$(node -p "require('./package.json').packageManager.split('@')[1]")"
+          test "$(npm --version)" = "$expected_version"
       - name: Install exact reviewed dependency graph (requires committed package-lock.json)
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Materialize optional local assets
@@ -419,7 +431,7 @@ jobs:
         env:
           VIRGOSCORPIO_HUB_CI_JOB_KEY: browser-and-accessibility
           VIRGOSCORPIO_HUB_CI_JOB_NAME: Browser editor and accessibility smoke tests
-          VIRGOSCORPIO_HUB_CI_RUNTIME: v22.23.4
+          VIRGOSCORPIO_HUB_CI_RUNTIME: v26.15.0
           VIRGOSCORPIO_HUB_CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/ci-evidence.js stage
       - name: Upload revision-bound browser evidence
@@ -439,7 +451,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ["22.23.4", "24.22.1"]
+        node-version: ["26.15.0"]
     timeout-minutes: 10
     permissions:
       contents: read
@@ -452,8 +464,10 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Pin npm CLI for reproducible scanner dependencies
         run: |
-          npm install --global --ignore-scripts npm@11.20.0
-          test "$(npm --version)" = "11.20.0"
+          expected_npm="$(node -p "require('./package.json').packageManager")"
+          npm install --global --ignore-scripts "$expected_npm"
+          expected_version="$(node -p "require('./package.json').packageManager.split('@')[1]")"
+          test "$(npm --version)" = "$expected_version"
         continue-on-error: true
       - name: Record hosted runner toolchain
         if: always()
@@ -500,7 +514,7 @@ jobs:
           category: "/language:javascript"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22.23.4"
+          node-version: "26.15.0"
       - name: Stage revision-bound CodeQL evidence
         if: always()
         env:
@@ -533,14 +547,14 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - name: Download the Node.js 22 dependency evidence
+      - name: Download the Node.js 26 dependency evidence
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: virgoscorpio_hub-dependency-evidence-node-22.23.4
+          name: virgoscorpio_hub-dependency-evidence-node-26.15.0
           path: supply-chain
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22.23.4"
+          node-version: "26.15.0"
       - name: Verify lockfile and CycloneDX SBOM identity
         run: |
           node <<'NODE'
@@ -741,7 +755,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22.23.4"
+          node-version: "26.15.0"
       - name: Require signed dependency attestations on mainline runs
         env:
           ATTESTATION_JOB_RESULT: ${{ needs.attest-supply-chain.result }}
@@ -781,10 +795,8 @@ jobs:
             artifacts/release-readiness-ci.md
             artifacts/release-readiness.json
             artifacts/release-readiness.md
-            artifacts/release-readiness-preliminary-node-22.23.4.json
-            artifacts/release-readiness-preliminary-node-22.23.4.md
-            artifacts/release-readiness-preliminary-node-24.22.1.json
-            artifacts/release-readiness-preliminary-node-24.22.1.md
+            artifacts/release-readiness-preliminary-node-26.15.0.json
+            artifacts/release-readiness-preliminary-node-26.15.0.md
             artifacts/evidence/postgres-memgraph/integration-live.json
             artifacts/evidence/postgres-memgraph/integration-tests.tap.log
             artifacts/evidence/postgres-memgraph/integration-migrations.log

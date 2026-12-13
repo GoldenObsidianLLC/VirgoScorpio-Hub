@@ -5,7 +5,7 @@ New contributors can start with the step-by-step [First Contribution Quickstart]
 ## Prerequisites
 
 - Git.
-- Node.js `>=22.23.4` and npm.
+- Node.js `26.15.0` and npm `11.19.1` (supported Node.js range: `>=26.0.0 <27.0.0`).
 - PostgreSQL and Memgraph only when running live database integration tests.
 - Playwright and the configured Chrome browser channel for the end-to-end suite; see [Contributor Quickstart](CONTRIBUTOR-QUICKSTART.md) for browser installation notes.
 - Provider accounts/credentials only for explicit live provider validation; ordinary unit tests should use deterministic mocks.

@@ -1,5 +1,11 @@
 # VirgoScorpio Hub — Project Status
 
+## Runtime policy transition — 13 December 2026
+
+The maintainer has approved a Node.js 26-only application architecture. The local feature branch `feat/membership-checkout-attempts-2026-12-13` updates the root engine range to `>=26.0.0 <27.0.0`, pins Node.js `26.15.0` in `.nvmrc`, the Dev Container and hosted CI, enables npm `engine-strict`, and replaces two-major CI evidence/parity logic with one Node.js 26 producer. A shared runtime-policy helper enforces the same bounded range in verification, development preflight, CI evidence, release readiness, and API/MCP/worker/plugin-runner startup. The vendored EnginEx submodule retains its own broader standalone engine declaration; it does not widen the Hub application's range.
+
+This is a feature-branch policy change, not yet merged to main. The verified-mainline snapshot below remains an accurate historical record of the prior Node 22/24 workflow. Node.js 26.12.1 local validation passes on this feature branch; Node.js 26.15.0 is the pinned CI target and still requires full hosted validation. Production remains NO-GO.
+
 > **Current verified mainline snapshot (12 December 2026):** Mainline and latest runtime-bearing SHA `1b7f1cb0c6bd347703fe927d479bdb68ab9ecc95` after PR #492. Exact-main workflow [#49013327403](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49013327403) passed 9/9 jobs, including CodeQL, Node 22/24, PostgreSQL/Memgraph, browser/accessibility, both internal SAST diagnostics jobs, signed lockfile/SBOM attestation and evidence consolidation. PR #492 adds one warm-up plus three measured SAST scans per runtime with min/median/max summaries and cross-sample stability checks; diagnostics remain non-blocking and do not establish precision/recall or a performance budget. The prior readiness snapshot remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; a new exact-source readiness artifact must be inspected before changing classifications. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
 
 > **Historical verified snapshot (superseded by current checkpoint above):** Main 4e2759e3064787da2ff8f6b857aa1dd951dc73ba; PR #485 exact-main workflow #48952447902. Retained for its source-bound readiness and SAST evidence.

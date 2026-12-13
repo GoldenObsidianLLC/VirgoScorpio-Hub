@@ -54,7 +54,7 @@ function createMinimalFixtures(t, { gateIds = REQUIRED_EVIDENCE_GATE_IDS } = {})
     version: PRODUCT_VERSION,
     sourceRevision: expected.mergeSha,
     sourceTree: { clean: true, changedPaths: [], approvedGeneratedPaths: [], blockingPaths: [] },
-    host: { node: 'v22.23.4' },
+    host: { node: 'v26.15.0' },
     readyForProduction: false,
     releaseClassification: 'NOT_PRODUCTION_CERTIFIED',
     checks: readinessChecks,
@@ -104,7 +104,7 @@ function createMinimalFixtures(t, { gateIds = REQUIRED_EVIDENCE_GATE_IDS } = {})
 
   const live = {
     status: 'PASS',
-    node: 'v22.23.4',
+    node: 'v26.15.0',
     tests: 22,
     passed: 22,
     failed: 0,
@@ -119,13 +119,13 @@ function createMinimalFixtures(t, { gateIds = REQUIRED_EVIDENCE_GATE_IDS } = {})
     sourceRevision: expected.mergeSha,
     gate: 'fresh-migrations',
     status: 'PASS',
-    environment: { node: 'v22.23.4' },
+    environment: { node: 'v26.15.0' },
     migrationCount: CURRENT_MIGRATION_COUNT,
     firstPass: CURRENT_MIGRATION_COUNT + '/' + CURRENT_MIGRATION_COUNT + ' migrations applied',
     secondPass: CURRENT_MIGRATION_COUNT + '/' + CURRENT_MIGRATION_COUNT + ' migrations skipped as already applied',
     cleanup: 'disposable database dropped',
   };
-  for (const file of JOBS[2].requiredFiles) {
+  for (const file of JOBS[1].requiredFiles) {
     if (file.endsWith('integration-live.json')) write(root, file, live);
     else if (file.endsWith('fresh-migrations.json')) write(root, file, migrations);
     else if (file.endsWith('integration-tests.tap.log')) {
@@ -134,10 +134,10 @@ function createMinimalFixtures(t, { gateIds = REQUIRED_EVIDENCE_GATE_IDS } = {})
     else if (file.endsWith('graph-rebuild-live.log')) write(root, file, 'GRAPH REBUILD LIVE RESULT: PASS\n');
     else write(root, file, 'PASS\n');
   }
-  write(root, JOBS[3].requiredFiles[0], 'Running 5 tests\n5 passed (2.1s)\n');
+  write(root, JOBS[2].requiredFiles[0], 'Running 5 tests\n5 passed (2.1s)\n');
 
   const jobApi = [];
-  const producerOrder = [JOBS[2], JOBS[0], JOBS[1], JOBS[3], JOBS[4]];
+  const producerOrder = [JOBS[1], JOBS[0], JOBS[2], JOBS[3]];
   for (const config of producerOrder) {
     const stageDirectory = 'artifacts/ci-stage';
     if (config.key.startsWith('node-')) {
@@ -412,8 +412,8 @@ test('gate inventory validation enforces exact required set without allowing ext
   assert.match(error.message, /omits required evidence gates/i);
 });
 
-test('gate inventory validation is enforced for both Node 22 and Node 24 reports', t => {
-  // Test that both runtime reports must have all required gates
+test('gate inventory validation is enforced for the single Node.js 26 runtime report', t => {
+  // The single supported Node.js 26 runtime report must contain every required gate.
   const gatesWithoutDependencyGate = REQUIRED_EVIDENCE_GATE_IDS.filter(
     id => id !== 'dependency-sbom-codeql'
   );
@@ -431,7 +431,7 @@ test('gate inventory validation is enforced for both Node 22 and Node 24 reports
     path.join(root, 'artifacts/evidence/postgres-memgraph-live.json'), 'utf8'
   ));
 
-  // Both Node 22 and Node 24 reports are missing the gate, so validation should fail
+  // The Node.js 26 report is missing the gate, so validation should fail.
   let error;
   try {
     finalizeReleaseReadiness({

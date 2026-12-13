@@ -7,7 +7,7 @@ This guide takes a new contributor from a fresh Windows or macOS/Linux checkout 
 Required for the basic setup:
 
 - Git.
-- Node.js **22.23.4 or later** and npm. The repository's `.nvmrc` pins 22.23.4; the package engine requires `>=22.23.4`.
+- Node.js **26.15.0** and npm 11.19.1. The application supports only `>=26.0.0 <27.0.0`; `.nvmrc`, the Dev Container and hosted CI pin 26.15.0.
 - A terminal (PowerShell on Windows, or your preferred shell on macOS/Linux).
 
 Check the installed versions:
@@ -18,11 +18,11 @@ node --version
 npm --version
 ```
 
-Use Node.js 22.23.4 when reproducing CI or when troubleshooting runtime-specific behavior. A version manager such as nvm-windows can install and select that version:
+Use Node.js 26.15.0 when reproducing CI or troubleshooting runtime-specific behavior. A version manager such as nvm-windows can install and select that version:
 
 ```powershell
-nvm install 22.23.4
-nvm use 22.23.4
+nvm install 26.15.0
+nvm use 26.15.0
 ```
 
 You do **not** need PostgreSQL, Memgraph, Docker, Chromium, or third-party provider credentials to install dependencies and run the basic unit/security checks.
@@ -132,7 +132,7 @@ Ordinary unit tests mock external providers where applicable. Credentials are ne
 
 | Symptom | Safe next step |
 |---|---|
-| `npm ci` reports an unsupported Node engine | Check `node --version`; select Node.js 22.23.4 or later, then rerun `npm ci`. |
+| `npm ci` reports an unsupported Node engine | Check `node --version`; select Node.js 26.15.0, then rerun `npm ci`. |
 | `npm ci` reports a lockfile/package mismatch | Do not regenerate the lockfile just to silence the error. Fetch the maintained branch, inspect the dependency change, and ask in the relevant issue if the committed lockfile appears inconsistent. |
 | A required module cannot be resolved | Confirm the pinned `vendor/enginex` submodule is initialized with `git submodule status --recursive`, then confirm `npm ci` completed successfully. Run `npm run dev:doctor` for the preflight summary. |
 | EnginEx submodule is missing or at a different commit | Use a recursive clone or inspect the submodule status before initializing it. The bootstrap reports missing/conflicted/mismatched submodules without resetting them. |

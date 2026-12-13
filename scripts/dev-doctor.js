@@ -7,20 +7,11 @@ const { spawnSync } = require('node:child_process');
 const { loadEnvFile } = require('./load-env');
 const { checkPostgresConnection } = require('./dev-doctor-postgres');
 const { assertGitSubmodulesReady } = require('./git-submodules');
+const { isSupportedNodeVersion, SUPPORTED_NODE_RANGE } = require('./node-runtime-policy');
 
 const root = path.resolve(__dirname, '..');
-const minimumNode = [22, 23, 4];
 const results = [];
 function add(name, ok, details, fatal = true) { results.push({ name, ok, details, fatal }); }
-function versionAtLeast(actual, minimum) {
-  const a = String(actual).replace(/^v/, '').split('.').map(Number);
-  for (let i = 0; i < minimum.length; i += 1) {
-    const delta = (a[i] || 0) - minimum[i];
-    if (delta > 0) return true;
-    if (delta < 0) return false;
-  }
-  return true;
-}
 function commandOk(command, args) {
   // Docker is an executable on supported development hosts. Avoid shell=true: it breaks paths with spaces and triggers DEP0190 on recent Node.js.
   const result = spawnSync(command, args, { encoding: 'utf8', timeout: 5000, windowsHide: true, shell: false });
@@ -56,7 +47,7 @@ async function main() {
   } catch (error) {
     add('Git submodules', false, error.message);
   }
-  add('Node.js runtime', versionAtLeast(process.versions.node, minimumNode), `Found ${process.version}; requires >=22.23.4.`);
+  add('Node.js runtime', isSupportedNodeVersion(process.versions.node), `Found ${process.version}; requires ${SUPPORTED_NODE_RANGE}.`);
   add('Dependency lockfile', fs.existsSync(path.join(root, 'package-lock.json')), fs.existsSync(path.join(root, 'package-lock.json'))
     ? 'package-lock.json exists; verify its provenance by running npm ci and reviewing the diff.'
     : 'package-lock.json is absent. Run npm run dev:bootstrap on a network-enabled development machine and review the generated file.');

@@ -60,7 +60,7 @@ function createFixtures(t, { npmVersion = EXPECTED_NPM_VERSION } = {}) {
     version: PRODUCT_VERSION,
     sourceRevision: expected.mergeSha,
     sourceTree: { clean: true, changedPaths: [], approvedGeneratedPaths: [], blockingPaths: [] },
-    host: { node: 'v22.23.4' },
+    host: { node: 'v26.15.0' },
     readyForProduction: false,
     releaseClassification: 'NOT_PRODUCTION_CERTIFIED',
     checks: readinessChecks,
@@ -103,7 +103,7 @@ function createFixtures(t, { npmVersion = EXPECTED_NPM_VERSION } = {}) {
 
   const live = {
     status: 'PASS',
-    node: 'v22.23.4',
+    node: 'v26.15.0',
     tests: 22,
     passed: 22,
     failed: 0,
@@ -118,13 +118,13 @@ function createFixtures(t, { npmVersion = EXPECTED_NPM_VERSION } = {}) {
     sourceRevision: expected.mergeSha,
     gate: 'fresh-migrations',
     status: 'PASS',
-    environment: { node: 'v22.23.4' },
+    environment: { node: 'v26.15.0' },
     migrationCount: EXPECTED_MIGRATION_COUNT,
     firstPass: EXPECTED_MIGRATION_COUNT + '/' + EXPECTED_MIGRATION_COUNT + ' migrations applied',
     secondPass: EXPECTED_MIGRATION_COUNT + '/' + EXPECTED_MIGRATION_COUNT + ' migrations skipped as already applied',
     cleanup: 'disposable database dropped',
   };
-  for (const file of JOBS[2].requiredFiles) {
+  for (const file of JOBS[1].requiredFiles) {
     if (file.endsWith('integration-live.json')) write(root, file, live);
     else if (file.endsWith('fresh-migrations.json')) write(root, file, migrations);
     else if (file.endsWith('integration-tests.tap.log')) {
@@ -151,10 +151,10 @@ function createFixtures(t, { npmVersion = EXPECTED_NPM_VERSION } = {}) {
     else if (file.endsWith('graph-rebuild-live.log')) write(root, file, 'GRAPH REBUILD LIVE RESULT: PASS\n');
     else write(root, file, 'PASS\n');
   }
-  write(root, JOBS[3].requiredFiles[0], 'Running 5 tests\n5 passed (2.1s)\n');
+  write(root, JOBS[2].requiredFiles[0], 'Running 5 tests\n5 passed (2.1s)\n');
 
   const jobApi = [];
-  const producerOrder = [JOBS[2], JOBS[0], JOBS[1], JOBS[3], JOBS[4]];
+  const producerOrder = [JOBS[1], JOBS[0], JOBS[2], JOBS[3]];
   for (const config of producerOrder) {
     const stageDirectory = 'artifacts/ci-stage';
     if (config.key.startsWith('node-')) {
@@ -287,7 +287,7 @@ test('materializes the formal PostgreSQL/Memgraph release evidence from checksum
   assert.ok(!serializedEvidence.includes('UNTRUSTED-API-TIMESTAMP'));
   assert.ok(!serializedEvidence.includes('987654321'));
   assert.match(stored.command, /test:migrations:fresh.*test:integration:live.*test:integration:memgraph-outage.*test:graph:rebuild/);
-  assert.match(stored.environment, /Node\.js v22\.23\.4.*PostgreSQL service postgres:18-alpine/);
+  assert.match(stored.environment, /Node\.js v26\.15\.0.*PostgreSQL service postgres:18-alpine/);
   assert.equal(stored.results.integration.tests, 22);
   assert.equal(stored.results.migrations.migrationCount, EXPECTED_MIGRATION_COUNT);
   assert.equal(stored.ciEvidence.jobName, config.jobName);
@@ -462,14 +462,10 @@ test('consolidates all successful producers but never marks production certified
   assert.equal(report.workflowRun.conclusion, null);
   assert.equal(report.workflowRun.headSha, expected.headSha);
   assert.equal(report.workflowRun.mergeSha, expected.mergeSha);
-  assert.equal(report.jobs.length, 5);
-  assert.ok(report.artifacts.length >= 20);
+  assert.equal(report.jobs.length, 4);
+  assert.ok(report.artifacts.length >= 16, 'Expected at least 16 consolidated artifacts, got ' + report.artifacts.length);
   assert.equal(
-    report.checks.find(check => check.id === 'service-less-integration-node-22.23.4')?.status,
-    'PARTIAL',
-  );
-  assert.equal(
-    report.checks.find(check => check.id === 'service-less-integration-node-24.22.1')?.status,
+    report.checks.find(check => check.id === 'service-less-integration-node-26.15.0')?.status,
     'PARTIAL',
   );
 });
@@ -517,14 +513,14 @@ test('accepts npm 11 moderate-only audit reports and retains severity counts in 
   }
   const markdown = renderMarkdown(report);
   assert.ok(markdown.includes('| Runtime | Scope | Total | Info | Low | Moderate | High | Critical |'));
-  assert.ok(markdown.includes('| v22.23.4 | full | 1 | 0 | 0 | 1 | 0 | 0 |'));
-  assert.ok(markdown.includes('| v24.22.1 | production | 1 | 0 | 0 | 1 | 0 | 0 |'));
+  assert.ok(markdown.includes('| v26.15.0 | full | 1 | 0 | 0 | 1 | 0 | 0 |'));
+  assert.ok(markdown.includes('| v26.15.0 | production | 1 | 0 | 0 | 1 | 0 | 0 |'));
 
   const highFixture = createFixtures(t);
-  const node22 = JOBS.find(job => job.key === 'node-22.23.4');
+  const nodeRuntime = JOBS.find(job => job.key === 'node-26.15.0');
   updateAuditEvidence(
     highFixture.artifactRoot,
-    node22,
+    nodeRuntime,
     'npm-audit-all.log',
     moderateReport.replace('1 moderate severity vulnerability', '1 high severity vulnerability'),
   );
@@ -534,21 +530,21 @@ test('accepts npm 11 moderate-only audit reports and retains severity counts in 
     run: highFixture.runApi,
     jobs: highFixture.jobApi,
   });
-  const blockedNode22 = blocked.jobs.find(item => item.key === node22.key);
-  assert.equal(blockedNode22.status, 'BLOCKED');
-  assert.ok(blockedNode22.errors.some(error => error.includes('high/critical findings')));
+  const blockedNodeRuntime = blocked.jobs.find(item => item.key === nodeRuntime.key);
+  assert.equal(blockedNodeRuntime.status, 'BLOCKED');
+  assert.ok(blockedNodeRuntime.errors.some(error => error.includes('high/critical findings')));
 });
 
 test('rejects Node.js producer SBOMs generated with an unpinned npm CLI', t => {
   const { artifactRoot, jobApi, runApi } = createFixtures(t, { npmVersion: '10.9.9' });
   const report = evaluateCiEvidence({ artifactRoot, expected, run: runApi, jobs: jobApi });
   assert.equal(report.ciStatus, 'BLOCKED');
-  for (const key of ['node-22.23.4', 'node-24.22.1']) {
+  for (const key of ['node-26.15.0']) {
     const job = report.jobs.find(item => item.key === key);
     assert.equal(job.status, 'BLOCKED');
     assert.ok(job.errors.some(error => /pinned npm CLI 11\.19\.1/.test(error)));
   }
-  assert.equal(report.checks.find(check => check.id === 'sbom-runtime-parity')?.status, 'BLOCKED');
+  assert.equal(report.checks.find(check => check.id === 'sbom-runtime-inventory')?.status, 'BLOCKED');
 });
 
 test('accepts an empty CodeQL evidence inventory when artifact download omits empty directories', t => {
@@ -630,14 +626,14 @@ test('rejects stale attempt, wrong source revision and a mismatched job identity
   });
   assert.equal(wrongSha.ciStatus, 'BLOCKED');
 
-  const failedJobs = jobApi.map(job => job.name === JOBS[4].jobName ? { ...job, conclusion: 'failure' } : job);
+  const failedJobs = jobApi.map(job => job.name === JOBS[3].jobName ? { ...job, conclusion: 'failure' } : job);
   const failed = evaluateCiEvidence({ artifactRoot, expected, run: runApi, jobs: failedJobs });
   assert.equal(failed.ciStatus, 'BLOCKED');
 });
 
 test('rejects modified evidence content after the manifest checksum was created', t => {
   const { artifactRoot, jobApi, runApi } = createFixtures(t);
-  const directory = path.join(artifactRoot, JOBS[2].artifactName, 'files', 'artifacts', 'evidence');
+  const directory = path.join(artifactRoot, JOBS[1].artifactName, 'files', 'artifacts', 'evidence');
   fs.appendFileSync(path.join(directory, 'memgraph-outage-live.log'), 'tampered\n');
   const report = evaluateCiEvidence({ artifactRoot, expected, run: runApi, jobs: jobApi });
   const integrationJob = report.jobs.find(job => job.key === 'postgres-memgraph-integration');
@@ -648,7 +644,7 @@ test('rejects modified evidence content after the manifest checksum was created'
 
 test('rejects missing job artifacts and incomplete live evidence', t => {
   const { artifactRoot, jobApi, runApi } = createFixtures(t);
-  fs.rmSync(path.join(artifactRoot, JOBS[2].artifactName, 'files', 'artifacts', 'evidence', 'fresh-migrations.json'));
+  fs.rmSync(path.join(artifactRoot, JOBS[1].artifactName, 'files', 'artifacts', 'evidence', 'fresh-migrations.json'));
   const report = evaluateCiEvidence({ artifactRoot, expected, run: runApi, jobs: jobApi });
   const integrationJob = report.jobs.find(job => job.key === 'postgres-memgraph-integration');
   assert.equal(integrationJob.status, 'BLOCKED');
@@ -657,11 +653,11 @@ test('rejects missing job artifacts and incomplete live evidence', t => {
 
 test('requires zero skipped/failing live integration tests even when status claims PASS', t => {
   const { root, artifactRoot, jobApi, runApi } = createFixtures(t);
-  const liveFile = path.join(artifactRoot, JOBS[2].artifactName, 'files', 'artifacts', 'evidence', 'integration-live.json');
+  const liveFile = path.join(artifactRoot, JOBS[1].artifactName, 'files', 'artifacts', 'evidence', 'integration-live.json');
   const live = JSON.parse(fs.readFileSync(liveFile, 'utf8'));
   live.skipped = 1;
   fs.writeFileSync(liveFile, JSON.stringify(live, null, 2) + '\n');
-  const manifestFile = path.join(artifactRoot, JOBS[2].artifactName, 'manifest.json');
+  const manifestFile = path.join(artifactRoot, JOBS[1].artifactName, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
   const artifact = manifest.artifacts.find(item => item.path === 'files/artifacts/evidence/integration-live.json');
   const tamperedBytes = fs.readFileSync(liveFile);
@@ -846,7 +842,7 @@ test('finalizes canonical readiness only after every exact-source producer and m
   assert.equal(report.ciFinalization.workflow.sourceRevision, expected.mergeSha);
   assert.equal(report.ciFinalization.producers.length, JOBS.length);
   assert.deepEqual(report.ciFinalization.producers.map(item => item.key), JOBS.map(item => item.key).sort());
-  assert.equal(report.ciFinalization.preliminaryReports.length, 4);
+  assert.equal(report.ciFinalization.preliminaryReports.length, 2);
   assert.ok(report.ciFinalization.preliminaryReports.every(item => /^[a-f0-9]{64}$/.test(item.sha256)));
   assert.ok(finalized.markdown.includes('Finalized after exact-source producer validation'));
 });
@@ -869,7 +865,7 @@ test('final readiness finalization fails closed for missing producer, wrong SHA,
   {
     const fixture = build();
     assert.throws(() => finalizeReleaseReadiness({
-      ...fixture, expected, githubJobs: fixture.jobApi.filter(job => job.name !== JOBS[4].jobName),
+      ...fixture, expected, githubJobs: fixture.jobApi.filter(job => job.name !== JOBS[3].jobName),
       attestationStatus: 'skipped', requireAttestation: false,
     }), /missing or duplicated producer/i);
   }
@@ -880,7 +876,7 @@ test('final readiness finalization fails closed for missing producer, wrong SHA,
     assert.throws(() => finalizeReleaseReadiness({
       ...fixture, expected, githubJobs: wrongAttempt,
       attestationStatus: 'skipped', requireAttestation: false,
-    }), /producer node-22\.23\.4 failed exact-source validation/i);
+    }), /producer node-26\.15\.0 failed exact-source validation/i);
   }
   {
     const fixture = build();
@@ -891,16 +887,16 @@ test('final readiness finalization fails closed for missing producer, wrong SHA,
     assert.throws(() => finalizeReleaseReadiness({
       ...fixture, expected, githubJobs: fixture.jobApi,
       attestationStatus: 'skipped', requireAttestation: false,
-    }), /producer node-22\.23\.4 failed exact-source validation/i);
+    }), /producer node-26\.15\.0 failed exact-source validation/i);
   }
   {
     const fixture = build();
-    const failedJobs = fixture.jobApi.map(job => job.name === JOBS[1].jobName
+    const failedJobs = fixture.jobApi.map(job => job.name === JOBS[0].jobName
       ? { ...job, conclusion: 'failure' } : job);
     assert.throws(() => finalizeReleaseReadiness({
       ...fixture, expected, githubJobs: failedJobs,
       attestationStatus: 'skipped', requireAttestation: false,
-    }), /producer node-24\.22\.1 failed exact-source validation/i);
+    }), /producer node-26\.15\.0 failed exact-source validation/i);
   }
   {
     const fixture = build();
@@ -912,24 +908,11 @@ test('final readiness finalization fails closed for missing producer, wrong SHA,
   }
   {
     const fixture = build();
-    const directory = path.join(fixture.artifactRoot, JOBS[1].artifactName);
-    const readinessFile = path.join(directory, 'files', 'artifacts', 'release-readiness.json');
-    const readiness = JSON.parse(fs.readFileSync(readinessFile, 'utf8'));
-    readiness.evidenceGates[1].status = 'PASS';
-    readiness.summary.pass += 1;
-    readiness.summary.missingEvidence -= 1;
-    const bytes = Buffer.from(JSON.stringify(readiness, null, 2) + String.fromCharCode(10));
-    fs.writeFileSync(readinessFile, bytes);
-    const manifestFile = path.join(directory, 'manifest.json');
-    const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
-    const artifact = manifest.artifacts.find(item => item.path === 'files/artifacts/release-readiness.json');
-    artifact.sizeBytes = bytes.length;
-    artifact.sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
-    fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + String.fromCharCode(10));
+    const missingNodeRuntime = fixture.jobApi.filter(job => job.name !== JOBS[0].jobName);
     assert.throws(() => finalizeReleaseReadiness({
-      ...fixture, expected, githubJobs: fixture.jobApi,
+      ...fixture, expected, githubJobs: missingNodeRuntime,
       attestationStatus: 'skipped', requireAttestation: false,
-    }), /Node 22 and Node 24 preliminary reports disagree/i);
+    }), /missing or duplicated producer/i);
   }
   {
     const fixture = build();

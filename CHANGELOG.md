@@ -1,3 +1,11 @@
+### Unreleased — standardize the application architecture on Node.js 26
+
+- Make Node.js 26 the only supported application runtime (`>=26.0.0 <27.0.0`), with Node.js `26.15.0` pinned in `.nvmrc`, the development container and hosted CI.
+- Enforce the bounded runtime range in the repository verifier, development preflight, release-readiness checks, and every API/MCP/worker/plugin-runner process entrypoint; configure npm `engine-strict` so unsupported Node majors are rejected during installation.
+- Collapse CI runtime evidence to one Node.js 26 producer, remove Node 22/24 matrix parity assumptions, and validate one source-bound CycloneDX inventory. PostgreSQL/Memgraph, browser, SAST, attestation and aggregate jobs now execute on Node.js 26.
+- Keep the vendored EnginEx package's broader engine declaration independent; it does not widen the Hub application's supported runtime. Historical release evidence remains unchanged.
+- No application API, schema, migration, or dependency-version change. The root lockfile metadata is updated to mirror the engine policy. Node.js 26.15.0 hosted CI validation remains pending; local validation is performed on Node.js 26.12.1.
+
 ### Unreleased — require TLS for credentialed AI provider destinations
 
 - Move AI provider URL validation into the shared transport so OpenAI Responses, OpenAI-compatible, Anthropic and Gemini requests all reject embedded URL credentials and unsupported URL schemes.

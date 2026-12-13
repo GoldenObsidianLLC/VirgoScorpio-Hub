@@ -53,8 +53,8 @@ test('SBOM generation log records exact counts, lockfile/SBOM hashes, host and l
       unidentified: [{ name: 'example-no-license', version: '1.0.0' }],
       lgplComponents: [{ name: '@img/sharp-libvips-linux-x64', version: '1.3.4', licenses: ['LGPL-3.0-or-later'] }]
     },
-    nodeVersion: 'v22.23.4',
-    npmUserAgent: 'npm/10.9.4 node/v22.23.4 linux x64 workspaces/false',
+    nodeVersion: 'v26.15.0',
+    npmUserAgent: 'npm/11.19.1 node/v26.15.0 linux x64 workspaces/false',
     platform: 'linux',
     architecture: 'x64',
     lockHash: 'lock-hash',
@@ -65,7 +65,7 @@ test('SBOM generation log records exact counts, lockfile/SBOM hashes, host and l
   assert.match(log, /Components: 167/);
   assert.match(log, /Root package license: GPL-2.0-or-later/);
   assert.match(log, /Dependency records: 168/);
-  assert.match(log, /npm: 10\.9\.4/);
+  assert.match(log, /npm: 11\.19\.1/);
   assert.match(log, /package-lock\.json SHA-256: lock-hash/);
   assert.match(log, /virgoscorpio-hub\.sbom\.cdx\.json SHA-256: sbom-hash/);
   assert.match(log, /Components without an identified license: 1/);

@@ -6,7 +6,7 @@
 
 **Architecture:** Add a dedicated PostgreSQL `membership_checkout_attempts` table with immutable plan snapshots, SHA-256 client-key digests, request fingerprints, stable attempt-derived Stripe idempotency keys, and explicit dispatch/reconciliation states. Keep route orchestration in the existing commerce route family, centralize pure key/snapshot helpers in the billing package, and bind signed Stripe webhooks directly to the attempt UUID.
 
-**Tech Stack:** Node.js CommonJS (>=22.23.4), PostgreSQL migrations, built-in `node:test`, existing Stripe Checkout helper, existing GitHub Actions Node 22/24 matrices.
+**Tech Stack:** Node.js 26 only (`>=26.0.0 <27.0.0`; CI pinned to 26.15.0), PostgreSQL migrations, built-in `node:test`, existing Stripe Checkout helper, and a single-runtime GitHub Actions workflow.
 
 **Spec:** `docs/superpowers/specs/2026-12-12-membership-checkout-attempts-design.md`
 

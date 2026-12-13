@@ -20,6 +20,7 @@ const { validateObservabilityDeploymentManifest } = require('../packages/observa
 const { readRegularFile } = require('./configure-otel-dev');
 const { renderReleaseReadinessMarkdown } = require('./release-readiness-report');
 const { REQUIRED_EVIDENCE_GATES } = require('./release-readiness-gates');
+const { isSupportedNodeVersion } = require('./node-runtime-policy');
 const { inspectMigrationDirectory, describeMigrationInventory } = require('./migration-inventory');
 
 const root = path.resolve(__dirname, '..');
@@ -47,15 +48,6 @@ const report = {
 
 function addCheck(id, title, status, details, evidencePath = null) {
   report.checks.push({ id, title, status, details, evidencePath });
-}
-function compareVersions(a, b) {
-  const av = String(a).replace(/^v/, '').split('.').map(Number);
-  const bv = String(b).replace(/^v/, '').split('.').map(Number);
-  for (let i = 0; i < Math.max(av.length, bv.length); i += 1) {
-    const delta = (av[i] || 0) - (bv[i] || 0);
-    if (delta) return Math.sign(delta);
-  }
-  return 0;
 }
 function saveLog(filename, output) {
   const file = path.join(evidenceDir, filename);
@@ -186,8 +178,7 @@ const sourceTreeDetails = !gitHead || !sourceTreeInspection
       '; ' + enginexSubmoduleDetails;
 addCheck('clean-source-tree', 'Clean, revision-identified release source tree', sourceTreeClean ? 'PASS' : 'BLOCKED', sourceTreeDetails);
 
-const minimumNode = String(pkg.engines?.node || '>=22.23.4').replace(/^>=?/, '').split(' ')[0];
-const runtimeOk = compareVersions(process.versions.node, minimumNode) >= 0;
+const runtimeOk = isSupportedNodeVersion(process.versions.node);
 addCheck('supported-runtime', 'Supported Node.js runtime', runtimeOk ? 'PASS' : 'BLOCKED',
   `Required ${pkg.engines.node}; running ${process.version}.`);
 
