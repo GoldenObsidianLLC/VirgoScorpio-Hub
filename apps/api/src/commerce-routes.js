@@ -269,6 +269,7 @@ async function handleMembershipCheckout(ctx, siteId, body) {
       metadata,
       subscriptionMetadata: snapshot.mode === 'subscription' ? metadata : null,
       idempotencyKey: attempt.stripe_idempotency_key,
+      timeoutMs: 10_000,
     });
   } catch (error) {
     const ambiguous = error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN';

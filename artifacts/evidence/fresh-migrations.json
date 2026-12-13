@@ -1,19 +1,20 @@
 {
   "schemaVersion": 1,
   "product": "VirgoScorpio Hub",
-  "version": "0.5.1",
+  "version": "0.6.2",
+  "sourceRevision": "dcbc1d38b6ef1f1003a5b3d0d8120b9f1a964376",
   "gate": "fresh-migrations",
-  "generatedAt": "2026-10-31T19:31:14.639Z",
+  "generatedAt": "2026-12-13T08:51:48.342Z",
   "status": "PASS",
   "environment": {
     "node": "v26.12.1",
     "platform": "win32",
     "arch": "x64"
   },
-  "databaseName": "virgoscorpio_hub_fresh_0b58b856619f_test",
-  "migrationCount": 14,
-  "firstPass": "14/14 migrations applied",
-  "secondPass": "14/14 migrations skipped as already applied",
+  "databaseName": "virgoscorpio_hub_fresh_685494904e24_test",
+  "migrationCount": 23,
+  "firstPass": "23/23 migrations applied",
+  "secondPass": "23/23 migrations skipped as already applied",
   "cleanup": "disposable database dropped",
   "error": null
 }

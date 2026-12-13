@@ -115,6 +115,13 @@ test(
     const user = userResult.rows[0];
     userIds.push(user.id);
 
+    const siteOwnerRole = await pool.query("SELECT id FROM roles WHERE slug='site-owner'");
+    assert.equal(siteOwnerRole.rowCount, 1, 'the site-owner role must be seeded');
+    await pool.query(
+      'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3),($4,$2,$3)',
+      [siteA, user.id, siteOwnerRole.rows[0].id, siteB],
+    );
+
     async function createPlan(siteId, suffix) {
       const result = await pool.query(
         `INSERT INTO membership_plans(

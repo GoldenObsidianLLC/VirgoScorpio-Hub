@@ -33,7 +33,7 @@ function makeRefundWebhookHarness(t, {
   providerRefundId = null
 } = {}) {
   const state = {
-    seenEvents: new Set(),
+    eventStatuses: new Map(),
     refund: {
       id: REFUND_ID,
       site_id: SITE_ID,
@@ -64,9 +64,17 @@ function makeRefundWebhookHarness(t, {
 
       if (sql.includes('INSERT INTO billing_webhook_events')) {
         const eventId = params[0];
-        if (state.seenEvents.has(eventId)) return { rows: [] };
-        state.seenEvents.add(eventId);
+        if (sql.includes('DO UPDATE SET')) {
+          state.eventStatuses.set(eventId, 'failed');
+          return { rows: [] };
+        }
+        if (state.eventStatuses.has(eventId)) return { rows: [] };
+        state.eventStatuses.set(eventId, 'received');
         return { rows: [{ provider_event_id: eventId }] };
+      }
+      if (sql.includes('SELECT status FROM billing_webhook_events')) {
+        const status = state.eventStatuses.get(params[0]);
+        return { rows: status ? [{ status }] : [] };
       }
 
       if (sql.includes('FROM commerce_orders') && sql.includes('FOR UPDATE')) {
@@ -113,7 +121,14 @@ function makeRefundWebhookHarness(t, {
         return { rows: [] };
       }
 
-      if (sql.includes('UPDATE billing_webhook_events')) return { rows: [] };
+      if (sql.includes("UPDATE billing_webhook_events SET status='received'")) {
+        state.eventStatuses.set(params[0], 'received');
+        return { rows: [] };
+      }
+      if (sql.includes("UPDATE billing_webhook_events SET status='processed'")) {
+        state.eventStatuses.set(params[0], 'processed');
+        return { rows: [] };
+      }
       throw new Error('Unexpected refund webhook query: ' + sql);
     },
     release() {}

@@ -579,6 +579,112 @@ test('ambiguous Stripe response retains the same attempt and Stripe key for same
   assert.equal(state.stripeCalls[0].options.headers['idempotency-key'], stableStripeKey);
 });
 
+
+function useShortStripeTimeout(t) {
+  const originalTimeout = AbortSignal.timeout;
+  const requestedTimeouts = [];
+  AbortSignal.timeout = timeoutMs => {
+    requestedTimeouts.push(timeoutMs);
+    return originalTimeout.call(AbortSignal, 5);
+  };
+  t.after(() => { AbortSignal.timeout = originalTimeout; });
+  return requestedTimeouts;
+}
+
+test('membership Checkout request timeout preserves the attempt and recovers with the same Stripe key', async t => {
+  const { pool, state } = createPool();
+  const originalFetch = global.fetch;
+  const requestedTimeouts = useShortStripeTimeout(t);
+  global.fetch = async (url, options) => {
+    state.stripeCalls.push({ url: String(url), options });
+    if (!options?.signal) throw new Error('Expected a bounded Stripe request signal.');
+    return new Promise((resolve, reject) => {
+      const abort = () => reject(options.signal.reason || new Error('request aborted'));
+      if (options.signal.aborted) abort();
+      else options.signal.addEventListener('abort', abort, { once: true });
+    });
+  };
+
+  const firstContext = createContext({ pool });
+  try {
+    await handleCommerceRoute(firstContext);
+  } finally {
+    global.fetch = originalFetch;
+  }
+
+  const attempt = state.attempts[0];
+  assert.ok(attempt);
+  assert.deepEqual(requestedTimeouts, [10_000]);
+  assert.equal(firstContext.res.statusCode, 202);
+  assert.equal(firstContext.res.payload.status, 'outcome_unknown');
+  assert.equal(attempt.status, 'outcome_unknown');
+  const stableStripeKey = attempt.stripe_idempotency_key;
+
+  mockStripeCheckout(t, state);
+  const retryContext = createContext({ pool });
+  await handleCommerceRoute(retryContext);
+
+  assert.equal(retryContext.res.statusCode, 200);
+  assert.equal(retryContext.res.payload.attemptId, attempt.id);
+  assert.equal(retryContext.res.payload.status, 'session_created');
+  assert.equal(state.attempts.length, 1);
+  assert.equal(state.stripeCalls.length, 2);
+  assert.deepEqual(
+    state.stripeCalls.map(call => call.options.headers['idempotency-key']),
+    [stableStripeKey, stableStripeKey],
+  );
+});
+
+test('membership Checkout response-body timeout preserves the attempt and recovers with the same Stripe key', async t => {
+  const { pool, state } = createPool();
+  const originalFetch = global.fetch;
+  const requestedTimeouts = useShortStripeTimeout(t);
+  global.fetch = async (url, options) => {
+    state.stripeCalls.push({ url: String(url), options });
+    if (!options?.signal) throw new Error('Expected a bounded Stripe response signal.');
+    return {
+      ok: true,
+      status: 200,
+      async text() {
+        return new Promise((resolve, reject) => {
+          const abort = () => reject(options.signal.reason || new Error('response body aborted'));
+          if (options.signal.aborted) abort();
+          else options.signal.addEventListener('abort', abort, { once: true });
+        });
+      },
+    };
+  };
+
+  const firstContext = createContext({ pool });
+  try {
+    await handleCommerceRoute(firstContext);
+  } finally {
+    global.fetch = originalFetch;
+  }
+
+  const attempt = state.attempts[0];
+  assert.ok(attempt);
+  assert.deepEqual(requestedTimeouts, [10_000]);
+  assert.equal(firstContext.res.statusCode, 202);
+  assert.equal(firstContext.res.payload.status, 'outcome_unknown');
+  assert.equal(attempt.status, 'outcome_unknown');
+  const stableStripeKey = attempt.stripe_idempotency_key;
+
+  mockStripeCheckout(t, state);
+  const retryContext = createContext({ pool });
+  await handleCommerceRoute(retryContext);
+
+  assert.equal(retryContext.res.statusCode, 200);
+  assert.equal(retryContext.res.payload.attemptId, attempt.id);
+  assert.equal(retryContext.res.payload.status, 'session_created');
+  assert.equal(state.attempts.length, 1);
+  assert.equal(state.stripeCalls.length, 2);
+  assert.deepEqual(
+    state.stripeCalls.map(call => call.options.headers['idempotency-key']),
+    [stableStripeKey, stableStripeKey],
+  );
+});
+
 test('provider-confirmed checkout rejection closes the attempt and expires its pending membership row', async t => {
   const { pool, state } = createPool();
   const originalFetch = global.fetch;

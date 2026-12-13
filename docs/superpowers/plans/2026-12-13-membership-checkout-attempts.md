@@ -152,12 +152,40 @@
   Expected: database-backed concurrency and fresh/idempotent migration checks must pass before Task 6; repository verification is run independently. Local integration execution skipped because no dedicated database URL or integration flag is configured; repository verification passed (243 required paths, 356 JavaScript files).
 - [ ] **Step 5: Commit**:
   `git add test/integration/membership-checkout-attempts.integration.test.js docs/API-CONTRACTS.md openapi.yaml docs/DATA-MODEL.md CHANGELOG.md docs/superpowers/plans/2026-12-13-membership-checkout-attempts.md && git commit -m "test(billing): add membership checkout concurrency coverage"`
+### Task 5: PostgreSQL concurrency, API documentation, and evidence
+
+**Files:**
+- Create: `test/integration/membership-checkout-attempts.integration.test.js`
+- Modify: `docs/API-CONTRACTS.md`
+- Modify: `openapi.yaml`
+- Modify: `docs/DATA-MODEL.md`
+- Modify: `CHANGELOG.md`
+- Modify: generated tenant-isolation inventory only through its repository generator, if the new table changes the generated inventory.
+
+**Interfaces:**
+- Integration coverage proves same-key concurrent POSTs converge to one attempt and one Stripe key; distinct keys serialize and are rejected while an active membership or unresolved attempt exists; different sites/users remain isolated.
+- OpenAPI documents the required `Idempotency-Key` header and 201/200/202/409 behavior. No polling/status endpoint is added.
+- Documentation records the breaking required-header contract, same-key POST retry behavior, one-time/recurring semantics, and indefinite replay pending a separately approved retention policy.
+
+- [x] **Step 1: Write PostgreSQL concurrency and tenant-scope integration coverage** in test/integration/membership-checkout-attempts.integration.test.js: simultaneous same-key requests, distinct-key serialization, stable Stripe key/metadata, and key scope across site/plan.
+- [x] **Step 2: Execute the PostgreSQL integration test against a dedicated disposable test database.** PASS on 13 December 2026: the dedicated loopback-only PostgreSQL 18 test database ran the membership checkout concurrency/tenant-scope integration test (1/1 passed). The fixture grants the test user site-owner membership on both test sites; no production database was used.
+- [x] **Step 3: Update API contract, OpenAPI, data-model, and changelog documentation.** A repository search found no in-repository caller of /memberships/checkout that needs key migration.
+- [x] **Step 4: Run**:
+  `node --test test/integration/membership-checkout-attempts.integration.test.js`
+  `npm run test:migrations:fresh`
+  `node scripts/verify.js`
+  Expected and observed: PostgreSQL concurrency integration PASS (1/1); fresh/idempotent migrations PASS (23/23 applied, 23/23 skipped on the second pass; disposable database dropped); repository verification PASS (243 required paths, 356 JavaScript files syntax-checked). These database checks ran against the dedicated disposable local PostgreSQL 18 database on Node.js 26.12.1.
+- [x] **Step 5: Commit** dcbc1d3 (test(billing): add membership checkout concurrency coverage).
+  `git add test/integration/membership-checkout-attempts.integration.test.js docs/API-CONTRACTS.md openapi.yaml docs/DATA-MODEL.md CHANGELOG.md && git commit -m "test(billing): verify durable membership checkout recovery"`
+
 ### Task 6: Add the bounded membership Checkout deadline after durable recovery is proven
 
 **Files:**
 - Modify: `apps/api/src/commerce-routes.js`
-- Modify: `test/commerce-routes.test.js`
-- Modify: `test/stripe-checkout.test.js`
+- Modify: test/membership-checkout-route.test.js
+- Regression: test/commerce-routes.test.js
+- Regression: test/billing-webhook-tenant.test.js
+- Regression: test/stripe-checkout.test.js
 
 **Interfaces:**
 - Membership Checkout calls the existing `createStripeCheckoutSession` with `timeoutMs: 10_000`.
@@ -167,18 +195,20 @@
 - [ ] **Step 1: Write failing timeout/recovery tests** for a never-resolving fetch, stalled response body, preserved attempt state, same-key retry, and stable Stripe key.
 - [ ] **Step 2: Run the focused timeout tests and verify they fail** before route timeout wiring.
 - [ ] **Step 3: Pass the existing validated 10-second timeout option** into membership Checkout and classify ambiguous provider outcomes without releasing or replacing the attempt.
-- [ ] **Step 4: Run** `node --test test/stripe-checkout.test.js test/commerce-routes.test.js test/billing-webhook-tenant.test.js`.
-  Expected: timeout and recovery tests PASS.
-- [ ] **Step 5: Commit**:
+- [x] **Step 4: Run** the membership route timeout tests, Stripe provider tests, commerce route tests, and billing webhook tenant regression tests.
+  Commands: node --test test/membership-checkout-route.test.js test/commerce-routes.test.js test/stripe-checkout.test.js; node --test test/stripe-checkout.test.js test/commerce-routes.test.js test/billing-webhook-tenant.test.js. Expected and observed: timeout, ambiguous-outcome recovery, stable idempotency, and existing Stripe/commerce/webhook regressions PASS.
+- [x] **Step 5: Commit** the reviewed membership checkout timeout implementation, recovery tests, PostgreSQL fixture correction, updated validation evidence, generated tenant-isolation inventory, and this plan.
   `git add apps/api/src/commerce-routes.js test/commerce-routes.test.js test/stripe-checkout.test.js && git commit -m "fix(billing): bound durable membership checkout requests"`
 
 ---
 
 ## Final verification and review
 
-- Run `npm test` on Node 22 and the repository's Node 24 CI matrix.
-- Run the PostgreSQL integration and fresh/idempotent migration checks with the dedicated local test database only.
-- Run `node scripts/verify.js` and inspect the exact generated tenant-isolation inventory diff.
+- Full serial suite on Node.js 26.12.1: 1,344 passed, 0 failed, 3 skipped.
+
+- Node 22 and Node 24 matrix validation remains outstanding; the connected workstation currently resolves the test command to Node.js 26.12.1.
+- [x] PostgreSQL membership concurrency integration: 1/1 passed; fresh migration validation: 23/23 applied, 23/23 skipped on repeat using the dedicated disposable local PostgreSQL database.
+- [x] node scripts/verify.js: 243 required paths and 356 JavaScript files syntax-checked; regenerated and reviewed the tenant-isolation inventory.
 - Review the complete branch against `origin/main`; verify no unrelated files, package changes, production configuration, or release artifacts changed.
 - Verify the final PR body describes the actual implementation, links `Closes #486`, lists validation and known gaps, and does not claim live Stripe lifecycle acceptance.
 - Keep the PR draft until automated review, required CI, and the release-gate evidence are satisfactory. Do not merge or deploy without a separate explicit instruction.
