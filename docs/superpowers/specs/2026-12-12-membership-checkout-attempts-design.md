@@ -110,6 +110,6 @@ These decisions authorize the durable attempt schema, route, webhook, and regres
 
 ## 8. Scope boundary
 
-This feature adds a membership-specific durable attempt schema and changes the membership checkout/webhook API behavior as defined above. Commerce-order checkout/recovery and refunds retain their existing bounded 10-second deadlines from PR #488; subscription retrieval retains its existing 5-second timeout. The membership Checkout timeout remains gated until the durable attempt, webhook correlation, and recovery tests pass; only then may a bounded timeout be added using the same stable attempt-derived Stripe key.
+This feature adds a membership-specific durable attempt schema and changes the membership checkout/webhook API behavior as defined above. Commerce-order checkout/recovery and refunds retain their existing bounded 10-second deadlines from PR #488; subscription retrieval retains its existing 5-second timeout. Membership Checkout remains without a new timeout until the database-backed concurrency, crash-recovery, and webhook reconciliation integration tests pass. The later timeout must use the same attempt-derived Stripe idempotency key and bound both request dispatch and response-body consumption.
 
 Production remains `NOT_PRODUCTION_CERTIFIED / NO-GO`; package 0.6.2 remains private/unreleased.

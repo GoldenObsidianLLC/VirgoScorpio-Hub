@@ -129,8 +129,7 @@
 - [x] **Step 3: Implement exact attempt lookup and state transitions** in the webhook transaction. Preserve event receipt deduplication, current Stripe subscription retrieval, lock order, terminal-state non-regression, and failed-receipt reprocessing.
 - [x] **Step 4: Run** `node --test test/membership-checkout-webhooks.test.js test/membership-checkout-webhook-route.test.js test/billing-webhook-tenant.test.js test/stripe-webhook-security.test.js`.
   Expected: **79/79 focused tests PASS**, including route, module, tenant, webhook signature, and duplicate-delivery regressions.
-- [ ] **Step 5: Commit**:
-  `git add apps/api/src/server.js apps/api/src/commerce-routes.js packages/billing/src/membership-webhooks.js test/billing-webhook-tenant.test.js test/membership-checkout-route.test.js test/membership-checkout-webhooks.test.js test/membership-checkout-webhook-route.test.js test/stripe-webhook-security.test.js docs/superpowers/specs/2026-12-12-membership-checkout-attempts-design.md docs/superpowers/plans/2026-12-13-membership-checkout-attempts.md && git commit -m "fix(billing): reconcile membership webhooks by attempt"`
+- [x] **Step 5: Commit** `7721dec` (`fix(billing): reconcile membership webhooks by attempt`).
 - Create: `test/integration/membership-checkout-attempts.integration.test.js`
 - Modify: `docs/API-CONTRACTS.md`
 - Modify: `openapi.yaml`
@@ -143,17 +142,16 @@
 - OpenAPI documents the required `Idempotency-Key` header and 201/200/202/409 behavior. No polling/status endpoint is added.
 - Documentation records the breaking required-header contract, same-key POST retry behavior, one-time/recurring semantics, and indefinite replay pending a separately approved retention policy.
 
-- [ ] **Step 1: Write failing PostgreSQL concurrency and tenant-isolation tests** using the existing integration harness; include two simultaneous same-key calls and two distinct-key calls for the same site/user/plan.
-- [ ] **Step 2: Run the focused integration test and verify it fails** against the current route/schema.
-- [ ] **Step 3: Implement the integration harness and update API/data-model/changelog documentation**. Confirm no in-repository caller currently invokes the membership checkout route; if a caller is discovered during implementation, update it to supply a fresh key per intended purchase and reuse it only on retries.
+- [x] **Step 1: Write PostgreSQL concurrency and tenant-scope integration coverage** in `test/integration/membership-checkout-attempts.integration.test.js`: simultaneous same-key requests, distinct-key serialization, stable Stripe key/metadata, and key scope across site/plan.
+- [ ] **Step 2: Execute the PostgreSQL integration test against a dedicated disposable test database.** Local execution is currently blocked: neither `DATABASE_URL` nor `TEST_DATABASE_URL` is configured and `VIRGOSCORPIO_HUB_RUN_POSTGRES_INTEGRATION` is not enabled. The test was invoked and correctly skipped; do not substitute production credentials.
+- [x] **Step 3: Update API contract, OpenAPI, data-model, and changelog documentation.** A repository search found no in-repository caller of `/memberships/checkout` that needs key migration.
 - [ ] **Step 4: Run**:
-  `node --test test/integration/membership-checkout-attempts.integration.test.js`
-  `npm run test:migrations:fresh`
+  `node --test test/integration/membership-checkout-attempts.integration.test.js` (requires dedicated PostgreSQL test DB)
+  `npm run test:migrations:fresh` (requires dedicated PostgreSQL test DB)
   `node scripts/verify.js`
-  Expected: concurrency, migration, tenant, and repository verification checks PASS.
+  Expected: database-backed concurrency and fresh/idempotent migration checks must pass before Task 6; repository verification is run independently. Local integration execution skipped because no dedicated database URL or integration flag is configured; repository verification passed (243 required paths, 356 JavaScript files).
 - [ ] **Step 5: Commit**:
-  `git add test/integration/membership-checkout-attempts.integration.test.js docs/API-CONTRACTS.md openapi.yaml docs/DATA-MODEL.md CHANGELOG.md && git commit -m "test(billing): verify durable membership checkout recovery"`
-
+  `git add test/integration/membership-checkout-attempts.integration.test.js docs/API-CONTRACTS.md openapi.yaml docs/DATA-MODEL.md CHANGELOG.md docs/superpowers/plans/2026-12-13-membership-checkout-attempts.md && git commit -m "test(billing): add membership checkout concurrency coverage"`
 ### Task 6: Add the bounded membership Checkout deadline after durable recovery is proven
 
 **Files:**
