@@ -117,15 +117,17 @@ test('requested RPS is global across all workers rather than multiplied by concu
   const address = server.address();
   const report = await runLoadQualification(config({
     url: 'http://127.0.0.1:' + address.port,
-    targetRps: 10,
-    durationSeconds: 1,
+    targetRps: 5,
+    durationSeconds: 2,
     concurrency: 4,
     maxRequests: 100,
   }), { allowTestTarget: true });
-  assert.equal(requests, 10);
-  assert.equal(report.requests.dispatched, 10);
-  assert.equal(report.requests.completed, 10);
-  assert.equal(report.requests.achievedRps, 10);
+  // A bounded wall-clock test allows one scheduler tick of host jitter while
+  // still proving that four workers share one global rate instead of 4x it.
+  assert.ok(requests >= 9 && requests <= 10, `expected 9-10 global requests, received ${requests}`);
+  assert.equal(report.requests.dispatched, requests);
+  assert.equal(report.requests.completed, requests);
+  assert.ok(report.requests.achievedRps >= 4.5 && report.requests.achievedRps <= 5);
   assert.ok(report.requests.completionRps >= 0);
 });
 

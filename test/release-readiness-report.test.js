@@ -8,7 +8,7 @@ test('renders preliminary and finalized readiness snapshots through one safe Mar
   const report = {
     version: '0.6.2',
     generatedAt: '2026-11-13T01:00:00.000Z',
-    host: { node: 'v22.23.4', platform: 'linux', arch: 'x64' },
+    host: { node: 'v26.15.0', platform: 'linux', arch: 'x64' },
     sourceRevision: 'a'.repeat(40),
     readyForProduction: false,
     releaseClassification: 'NOT_PRODUCTION_CERTIFIED',
@@ -25,7 +25,7 @@ test('renders preliminary and finalized readiness snapshots through one safe Mar
       status: 'FINALIZED_AFTER_PRODUCER_VALIDATION',
       generatedAt: '2026-11-13T01:00:00.000Z',
       workflow: { workflow: 'VirgoScorpio Hub CI', runId: '123456789', runAttempt: 2, sourceRevision: 'a'.repeat(40) },
-      preliminaryReports: [{ runtime: 'v22.23.4' }, { runtime: 'v24.22.1' }],
+      preliminaryReports: [{ runtime: 'v26.15.0' }],
     },
   };
 

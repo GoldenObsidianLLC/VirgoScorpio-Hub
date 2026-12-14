@@ -6,6 +6,7 @@
 |---|---|---|---|
 | Site | PostgreSQL `sites` | site memberships, content, assets | Tenant boundary |
 | User / role / membership | PostgreSQL | site, role, audit event | Authority for access decisions |
+| Membership checkout attempt | PostgreSQL `membership_checkout_attempts` | site/user/plan; one-to-one link from `paid_memberships`; provider session/customer/subscription | Durable idempotent purchase intent; raw client key is never stored |
 | Content item | PostgreSQL `content_items` | site, revisions, asset refs, relationships | Draft / review / published lifecycle |
 | Page document | JSONB `content_items.body` | widget node IDs, content references | Versioned schema; no executable HTML |
 | Revision | PostgreSQL `content_revisions` | content ID and version | Immutable snapshot of a content version |
@@ -87,6 +88,14 @@ Start with PostgreSQL full-text search over normalized text derived from the doc
 ## JSONB policy
 
 Use JSONB for versioned structured documents and flexible metadata. Use relational columns for high-cardinality filters, uniqueness, foreign keys, statuses, timestamps, and transactionally important values. Index only demonstrated query patterns. Large media payloads remain in object storage; Memgraph carries only identifiers and the minimal properties required for traversals.
+
+## Membership checkout attempt lifecycle
+
+- `membership_checkout_attempts` is the durable source of truth for a single intended membership purchase. It stores the site/user/plan scope, SHA-256 `client_key_digest`, immutable `request_fingerprint`, server-derived plan/price snapshot, stable attempt-derived Stripe idempotency key, state, provider IDs, Checkout URL/expiry, dispatch lease, and last reconciliation error code.
+- The raw `Idempotency-Key` header is never persisted. A unique `(site_id,user_id,plan_id,client_key_digest)` constraint makes same-key concurrent requests converge; a partial unique index permits at most one unresolved attempt for a site/user/plan.
+- Non-null Stripe Checkout Session and subscription IDs are unique. `paid_memberships.checkout_attempt_id` is a nullable unique one-to-one link; existing pre-migration memberships remain null and are handled only by the fail-closed legacy webhook path.
+- The immutable snapshot, not client-supplied price data or a later plan edit, determines the Stripe request. Stripe's idempotency key is stable for the life of the attempt (`vsh_mem_<attempt UUID>`).
+- Completed and terminal attempt keys are retained; no pruning occurs until a retention policy and safe archival procedure are explicitly approved.
 
 
 ## 0.4.0 persistence additions (historical)

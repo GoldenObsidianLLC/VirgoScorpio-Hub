@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
+const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-policy.js');
+assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env.js');
 const { createAIService } = require('../../../packages/ai/src/service.js');
 const { createWidgetRegistry } = require('../../../packages/widgets/src/registry.js');

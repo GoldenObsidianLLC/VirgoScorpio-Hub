@@ -1,5 +1,7 @@
 'use strict';
 
+const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-policy');
+assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { createPostgresPool } = require('../../../packages/db/src/postgres-store');
 const { createIdentityService } = require('../../../packages/auth/src/service');

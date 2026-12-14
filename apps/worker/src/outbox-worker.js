@@ -2,6 +2,8 @@
 
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-policy');
+assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { createPostgresPool } = require('../../../packages/db/src/postgres-store');
 const { createOutboxDeliveryWorker } = require('../../../packages/db/src/outbox-delivery');

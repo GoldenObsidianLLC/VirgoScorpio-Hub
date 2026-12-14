@@ -53,7 +53,9 @@ function createSubscriptionWebhookHarness(t, {
     queries: [],
     commits: 0,
     rollbacks: 0,
-    updates: []
+    updates: [],
+    eventStatuses: new Map(),
+    failureRecords: []
   };
   const client = {
     async query(sql, params = []) {
@@ -61,7 +63,28 @@ function createSubscriptionWebhookHarness(t, {
       if (sql === 'BEGIN') return { rows: [] };
       if (sql === 'COMMIT') { state.commits += 1; return { rows: [] }; }
       if (sql === 'ROLLBACK') { state.rollbacks += 1; return { rows: [] }; }
-      if (sql.includes('INSERT INTO billing_webhook_events')) return { rows: [{ provider_event_id: params[0] }], rowCount: 1 };
+      if (sql.includes('INSERT INTO billing_webhook_events') && sql.includes("'failed'")) {
+        state.eventStatuses.set(params[0], 'failed');
+        state.failureRecords.push({ eventId: params[0], errorCode: params[3] });
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes('INSERT INTO billing_webhook_events')) {
+        if (state.eventStatuses.has(params[0])) return { rows: [] };
+        state.eventStatuses.set(params[0], 'received');
+        return { rows: [{ provider_event_id: params[0] }], rowCount: 1 };
+      }
+      if (sql.includes('SELECT status FROM billing_webhook_events')) {
+        return { rows: state.eventStatuses.has(params[0]) ? [{ status: state.eventStatuses.get(params[0]) }] : [] };
+      }
+      if (sql.includes("UPDATE billing_webhook_events SET status='received'")) {
+        state.eventStatuses.set(params[0], 'received');
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE billing_webhook_events SET status='processed'")) {
+        state.eventStatuses.set(params[0], 'processed');
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
       if (sql.includes('FROM paid_memberships') && sql.includes('FOR UPDATE')) {
         return { rows: state.membershipRows.map(row => ({ ...row })) };
       }
@@ -147,10 +170,10 @@ test('Stripe subscription webhooks reconcile the current provider state, not sta
 
   const scopedUpdate = state.updates[0];
   assert.ok(scopedUpdate, 'a tenant-bound membership must be updated');
-  assert.match(scopedUpdate.sql, /WHERE id=\$1 AND site_id=\$2 AND user_id=\$3 AND plan_id=\$9/);
+  assert.match(scopedUpdate.sql, /WHERE id=\$1 AND site_id=\$2 AND user_id=\$3 AND plan_id=\$4/);
   assert.deepEqual(scopedUpdate.params, [
-    'membership-row-1', SITE_A, USER_A, SUBSCRIPTION_ID, 'active', true,
-    1_800_000_000, 1_802_592_000, PLAN_A
+    'membership-row-1', SITE_A, USER_A, PLAN_A, SUBSCRIPTION_ID, 'active', true,
+    1_800_000_000, 1_802_592_000, null, null
   ]);
 });
 
@@ -180,9 +203,9 @@ test('Basil and legacy invoice subscription metadata both trigger canonical stat
       data: { object: { id: 'in_fixture', ...details } }
     });
     assert.equal(response.status, 200);
-    assert.equal(state.updates.at(-1).params[4], 'paused', 'the current Stripe subscription state is authoritative');
-    assert.equal(state.updates.at(-1).params[6], 1_800_300_000, 'Basil item periods use the latest item start');
-    assert.equal(state.updates.at(-1).params[7], 1_802_592_000, 'Basil item periods use the earliest item end');
+    assert.equal(state.updates.at(-1).params[5], 'paused', 'the current Stripe subscription state is authoritative');
+    assert.equal(state.updates.at(-1).params[7], 1_800_300_000, 'Basil item periods use the latest item start');
+    assert.equal(state.updates.at(-1).params[8], 1_802_592_000, 'Basil item periods use the earliest item end');
   }
   assert.equal(state.providerCalls.length, 2);
 });
@@ -209,9 +232,10 @@ test('provider read failures roll back the webhook receipt so delivery can be re
     data: { object: { id: SUBSCRIPTION_ID, metadata: membershipMetadata() } }
   });
   assert.equal(response.status, 503);
-  assert.equal(state.commits, 0);
+  assert.equal(state.commits, 1, 'the failed webhook receipt is durably recorded for reconciliation');
   assert.equal(state.rollbacks, 1);
   assert.equal(state.updates.length, 0);
+  assert.equal(state.failureRecords.length, 1);
 });
 
 test('subscription events received before the local membership row are retried, not acknowledged', async t => {
@@ -223,9 +247,10 @@ test('subscription events received before the local membership row are retried, 
   });
   assert.equal(response.status, 503);
   assert.equal(state.providerCalls.length, 0);
-  assert.equal(state.commits, 0);
+  assert.equal(state.commits, 1, 'the failed webhook receipt is durably recorded for reconciliation');
   assert.equal(state.rollbacks, 1);
   assert.equal(state.updates.length, 0);
+  assert.equal(state.failureRecords.length, 1);
 });
 
 test('mismatched current provider metadata cannot be rebound through an older signed event', async t => {
@@ -241,9 +266,10 @@ test('mismatched current provider metadata cannot be rebound through an older si
     type: 'customer.subscription.updated',
     data: { object: { id: SUBSCRIPTION_ID, metadata: membershipMetadata() } }
   });
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 503);
   assert.equal(state.providerCalls.length, 1);
   assert.equal(state.updates.length, 0);
+  assert.equal(state.eventStatuses.get('evt_subscription_mismatched_current_metadata'), 'failed');
 });
 
 const ORDER_A = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -256,6 +282,8 @@ function createOrderWebhookHarness(t, { providerSessionId = SESSION_A } = {}) {
       provider_session_id: providerSessionId, status: 'pending_payment'
     },
     seenEvents: new Set(),
+    eventStatuses: new Map(),
+    failureRecords: [],
     paidQueries: [],
     failedQueries: [],
     paidUpdates: 0,
@@ -268,11 +296,28 @@ function createOrderWebhookHarness(t, { providerSessionId = SESSION_A } = {}) {
     async query(sql, params = []) {
       if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [] };
 
+      if (sql.includes('INSERT INTO billing_webhook_events') && sql.includes("'failed'")) {
+        state.eventStatuses.set(params[0], 'failed');
+        state.failureRecords.push({ eventId: params[0], errorCode: params[3] });
+        return { rows: [], rowCount: 1 };
+      }
       if (sql.includes('INSERT INTO billing_webhook_events')) {
         const eventId = params[0];
-        if (state.seenEvents.has(eventId)) return { rows: [] };
+        if (state.eventStatuses.has(eventId)) return { rows: [] };
         state.seenEvents.add(eventId);
+        state.eventStatuses.set(eventId, 'received');
         return { rows: [{ provider_event_id: eventId }] };
+      }
+      if (sql.includes('SELECT status FROM billing_webhook_events')) {
+        return { rows: state.eventStatuses.has(params[0]) ? [{ status: state.eventStatuses.get(params[0]) }] : [] };
+      }
+      if (sql.includes("UPDATE billing_webhook_events SET status='received'")) {
+        state.eventStatuses.set(params[0], 'received');
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE billing_webhook_events SET status='processed'")) {
+        state.eventStatuses.set(params[0], 'processed');
+        return { rows: [], rowCount: 1 };
       }
 
       if (sql.includes('UPDATE commerce_orders') && sql.includes("SET status='paid'")) {

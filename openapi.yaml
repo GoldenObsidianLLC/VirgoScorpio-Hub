@@ -958,21 +958,52 @@ paths:
         '422': { description: Plan validation failed }
   /api/v1/sites/{siteId}/memberships/checkout:
     post:
-      summary: Start hosted checkout for an active membership plan
+      operationId: createMembershipCheckoutAttempt
+      summary: Start or reconcile hosted checkout for an active membership plan
+      description: >
+        Requires a caller-supplied Idempotency-Key. Reuse the same key for retries
+        of the same purchase intent. A different key is rejected while an active
+        membership or unresolved attempt exists. No separate polling endpoint is
+        provided; retry this POST with the same key.
       parameters:
         - $ref: '#/components/parameters/SiteId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 8–120 ASCII characters; reuse only for retries of this purchase intent.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 120
+            pattern: '^[A-Za-z0-9_-]{8,120}$'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [planId]
               properties:
                 planId: { type: string, format: uuid }
       responses:
-        '201': { description: Pending membership and hosted checkout URL }
+        '200':
+          description: Same-key replay returned the saved session, or the attempt is already completed.
+        '201':
+          description: New durable attempt with a persisted hosted Checkout Session.
+        '202':
+          description: Dispatch is in progress or provider outcome is unknown; retry this POST with the same key.
+          headers:
+            Retry-After:
+              description: Suggested delay before retrying the same POST.
+              schema: { type: integer, example: 2 }
+        '400': { description: Missing or malformed Idempotency-Key }
+        '401': { description: Authentication required }
         '404': { description: Membership plan not found }
+        '409': { description: Key fingerprint conflict, active membership, unresolved distinct attempt, terminal attempt, or ambiguous provider outcome beyond the safe Stripe idempotency replay window requiring manual reconciliation }
+        '422': { description: Invalid membership plan or purchase configuration }
+        '502': { description: Provider-confirmed checkout rejection }
+        '503': { description: Database or billing service unavailable }
   /api/v1/sites/{siteId}/mega-menus:
     get:
       summary: List mega-menu definitions

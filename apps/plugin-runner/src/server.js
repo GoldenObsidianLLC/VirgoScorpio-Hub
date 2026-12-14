@@ -2,6 +2,8 @@
 
 const http = require('node:http');
 const { createHash, timingSafeEqual } = require('node:crypto');
+const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-policy');
+assertSupportedNodeRuntime();
 const { createContainerPluginRunner } = require('../../../packages/plugins/src/container-runner');
 const { validatePinnedImageDigest } = require('../../../packages/plugins/src/manifest');
 const { createTraceContext } = require('../../../packages/observability/src/trace-context');

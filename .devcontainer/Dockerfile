@@ -1,5 +1,8 @@
 # Reproducible local development image. This is not a production image.
-FROM node:22.23.4-bookworm
+FROM node:26.15.0-bookworm
+
+# Keep local installs aligned with the repository's exact npm packageManager pin.
+RUN npm install --global npm@11.19.1 && test "$(npm --version)" = "11.19.1"
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \

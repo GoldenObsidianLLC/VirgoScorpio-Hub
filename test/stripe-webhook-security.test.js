@@ -25,6 +25,7 @@ function createWebhookSecurityHarness(t, { webhookRateLimit = '5', webhookBodyTi
   const state = {
     queries: [],
     processedEvents: new Set(),
+    eventStatuses: new Map(),
     commits: 0,
     rollbacks: 0
   };
@@ -34,10 +35,26 @@ function createWebhookSecurityHarness(t, { webhookRateLimit = '5', webhookBodyTi
       if (sql === 'BEGIN') return { rows: [] };
       if (sql === 'COMMIT') { state.commits += 1; return { rows: [] }; }
       if (sql === 'ROLLBACK') { state.rollbacks += 1; return { rows: [] }; }
+      if (sql.includes('INSERT INTO billing_webhook_events') && sql.includes("'failed'")) {
+        state.eventStatuses.set(params[0], 'failed');
+        return { rows: [], rowCount: 1 };
+      }
       if (sql.includes('INSERT INTO billing_webhook_events')) {
         if (state.processedEvents.has(params[0])) return { rows: [], rowCount: 0 };
         state.processedEvents.add(params[0]);
+        state.eventStatuses.set(params[0], 'received');
         return { rows: [{ provider_event_id: params[0] }], rowCount: 1 };
+      }
+      if (sql.includes('SELECT status FROM billing_webhook_events')) {
+        return { rows: state.eventStatuses.has(params[0]) ? [{ status: state.eventStatuses.get(params[0]) }] : [] };
+      }
+      if (sql.includes("UPDATE billing_webhook_events SET status='received'")) {
+        state.eventStatuses.set(params[0], 'received');
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("UPDATE billing_webhook_events SET status='processed'")) {
+        state.eventStatuses.set(params[0], 'processed');
+        return { rows: [], rowCount: 1 };
       }
       if (sql.includes('UPDATE billing_webhook_events')) return { rows: [], rowCount: 1 };
       throw new Error('Unexpected transaction query: ' + sql);
