@@ -31,6 +31,18 @@ function membershipCheckoutReconciliationTimestamp(value) {
   return Number.isFinite(milliseconds) ? milliseconds : null;
 }
 
+function membershipCheckoutReconciliationCanonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(membershipCheckoutReconciliationCanonicalJson).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => (
+      `${JSON.stringify(key)}:${membershipCheckoutReconciliationCanonicalJson(value[key])}`
+    )).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function membershipCheckoutReconciliationSnapshotMatches(current, original) {
   const fields = [
     'id',
@@ -48,6 +60,10 @@ function membershipCheckoutReconciliationSnapshotMatches(current, original) {
     'dispatch_lease_token',
   ];
   if (fields.some(field => current[field] !== original[field])) return false;
+  if (
+    membershipCheckoutReconciliationCanonicalJson(membershipCheckoutAttemptSnapshot(current)) !==
+    membershipCheckoutReconciliationCanonicalJson(membershipCheckoutAttemptSnapshot(original))
+  ) return false;
   for (const field of ['updated_at', 'dispatch_started_at', 'dispatch_lease_until']) {
     if (
       membershipCheckoutReconciliationTimestamp(current[field]) !==
