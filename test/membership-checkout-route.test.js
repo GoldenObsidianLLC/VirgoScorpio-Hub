@@ -96,14 +96,26 @@ function createPool({ plan = PLAN, attempts = [], memberships = [] } = {}) {
           if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
 
           if (sql.includes('FROM membership_checkout_attempts') && sql.includes('client_key_digest')) {
-            const [siteId, userId, planId, digest] = values;
+            const [siteId, userId, planId, digest, windowHours] = values;
+            const replayWindowMs = Number(windowHours) * 60 * 60 * 1000;
             return {
               rows: state.attempts.filter(row =>
                 row.site_id === siteId
                 && row.user_id === userId
                 && row.plan_id === planId
                 && row.client_key_digest === digest
-              ).map(row => ({ ...row })),
+              ).map(row => {
+                const startedAt = row.dispatch_started_at instanceof Date
+                  ? row.dispatch_started_at.getTime()
+                  : Date.parse(row.dispatch_started_at || '');
+                const now = Date.now();
+                return {
+                  ...row,
+                  stripe_idempotency_replay_safe: Number.isFinite(startedAt)
+                    && now >= startedAt
+                    && now - startedAt < replayWindowMs,
+                };
+              }),
             };
           }
 

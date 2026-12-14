@@ -17,15 +17,12 @@ const MEMBERSHIP_CHECKOUT_DISPATCH_LEASE_SECONDS = 30;
 // Stripe API v1 can prune idempotency keys after they are at least 24 hours
 // old. Stop automatic ambiguous retries one hour earlier so a retry can never
 // silently become a second Checkout Session after provider-side key pruning.
-const STRIPE_IDEMPOTENCY_SAFE_REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
+const STRIPE_IDEMPOTENCY_SAFE_REPLAY_WINDOW_HOURS = 23;
 
-function stripeIdempotencyReplayIsSafe(attempt, now = Date.now()) {
-  const startedAt = attempt.dispatch_started_at instanceof Date
-    ? attempt.dispatch_started_at.getTime()
-    : Date.parse(attempt.dispatch_started_at || '');
-  return Number.isFinite(startedAt)
-    && now >= startedAt
-    && now - startedAt < STRIPE_IDEMPOTENCY_SAFE_REPLAY_WINDOW_MS;
+function stripeIdempotencyReplayIsSafe(attempt) {
+  // The timestamp comparison is evaluated by PostgreSQL's clock, avoiding
+  // cross-node application clock skew in this multi-instance API.
+  return attempt.stripe_idempotency_replay_safe === true;
 }
 
 function membershipCheckoutAttemptSnapshot(attempt) {
@@ -72,11 +69,14 @@ async function handleMembershipCheckout(ctx, siteId, body) {
     );
 
     const existingResult = await client.query(
-      `SELECT *
+      `SELECT *,
+              dispatch_started_at IS NOT NULL
+                AND dispatch_started_at > clock_timestamp() - ($5 * interval '1 hour')
+                AS stripe_idempotency_replay_safe
          FROM membership_checkout_attempts
         WHERE site_id=$1 AND user_id=$2 AND plan_id=$3 AND client_key_digest=$4
         FOR UPDATE`,
-      [siteId, userId, planId, clientKeyDigest],
+      [siteId, userId, planId, clientKeyDigest, STRIPE_IDEMPOTENCY_SAFE_REPLAY_WINDOW_HOURS],
     );
     let attempt = existingResult.rows[0] || null;
     let isReplay = Boolean(attempt);
