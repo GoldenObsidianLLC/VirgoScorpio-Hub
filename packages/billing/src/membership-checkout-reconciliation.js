@@ -217,10 +217,10 @@ function verifySessionSnapshot(session, attempt, snapshot, accountContext) {
   if (attempt.stripe_checkout_session_id && attempt.stripe_checkout_session_id !== session.id) {
     return 'provider_binding_conflict';
   }
-  if (attempt.stripe_customer_id && customerId && attempt.stripe_customer_id !== customerId) {
+  if (attempt.stripe_customer_id && attempt.stripe_customer_id !== customerId) {
     return 'provider_binding_conflict';
   }
-  if (attempt.stripe_subscription_id && subscriptionId && attempt.stripe_subscription_id !== subscriptionId) {
+  if (attempt.stripe_subscription_id && attempt.stripe_subscription_id !== subscriptionId) {
     return 'provider_binding_conflict';
   }
   if (snapshot.mode === 'subscription' && session.status === 'complete' && !subscriptionId) {
@@ -245,6 +245,13 @@ async function retrieveCandidate({ candidate, attempt, snapshot, accountContext,
   if (session.id !== candidate.id) return { conflict: 'session_id_invalid' };
   const conflict = verifySessionSnapshot(session, attempt, snapshot, accountContext);
   if (conflict) return { conflict };
+  const eventTypes = Array.isArray(candidate.eventTypes) ? candidate.eventTypes : [];
+  if (
+    (eventTypes.includes('checkout.session.completed') && session.status !== 'complete') ||
+    (eventTypes.includes('checkout.session.async_payment_succeeded') && (session.status !== 'complete' || session.payment_status !== 'paid')) ||
+    (eventTypes.includes('checkout.session.async_payment_failed') && (session.status !== 'complete' || session.payment_status === 'paid')) ||
+    eventTypes.includes('checkout.session.expired')
+  ) return { conflict: 'event_session_state_conflict' };
 
   let subscription = null;
   const subscriptionId = providerId(session.subscription, SUBSCRIPTION_ID_RE);
@@ -269,6 +276,97 @@ async function retrieveCandidate({ candidate, attempt, snapshot, accountContext,
 
 function incomplete(errorCode) {
   return { classification: 'search_incomplete', errorCode };
+}
+
+async function discoverRecentCheckoutEvents({
+  attempt,
+  window,
+  secretKey,
+  fetchImpl,
+  nowSeconds,
+  maxPages,
+  maxRecords,
+}) {
+  if (typeof attempt.stripe_idempotency_key !== 'string' || !attempt.stripe_idempotency_key) {
+    return { errorCode: 'stable_idempotency_key_missing' };
+  }
+  const retentionStart = Math.max(window.createdGte, nowSeconds - (30 * 24 * 60 * 60));
+  const retentionEnd = Math.min(window.createdLte, nowSeconds);
+  if (retentionStart > retentionEnd) return { candidates: new Map() };
+
+  const eventTypes = [
+    'checkout.session.completed',
+    'checkout.session.async_payment_succeeded',
+    'checkout.session.async_payment_failed',
+    'checkout.session.expired',
+  ];
+  const candidates = new Map();
+  const eventPageLimit = Math.min(maxPages, 5);
+  let scannedRecords = 0;
+
+  for (const eventType of eventTypes) {
+    let startingAfter = null;
+    let hasMore = false;
+    for (let pageNumber = 0; pageNumber < eventPageLimit; pageNumber += 1) {
+      const params = new URLSearchParams({
+        type: eventType,
+        limit: '100',
+        'created[gte]': String(retentionStart),
+        'created[lte]': String(retentionEnd),
+      });
+      if (startingAfter) params.set('starting_after', startingAfter);
+
+      let page;
+      try {
+        page = await stripeJson(fetchImpl, secretKey, `/events?${params.toString()}`);
+      } catch {
+        return { errorCode: 'event_provider_unavailable' };
+      }
+      if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean') {
+        return { errorCode: 'event_response_invalid' };
+      }
+      scannedRecords += page.data.length;
+      if (scannedRecords > maxRecords) return { errorCode: 'event_record_limit' };
+
+      for (const event of page.data) {
+        if (!event || event.type !== eventType || !event.data?.object) {
+          return { errorCode: 'event_payload_invalid' };
+        }
+        const object = event.data.object;
+        if (object.metadata?.checkout_attempt_id !== attempt.id) continue;
+        if (!exactMetadata(object.metadata, attempt)) {
+          return { conflict: 'event_metadata_conflict' };
+        }
+        if (
+          event.request?.idempotency_key &&
+          event.request.idempotency_key !== attempt.stripe_idempotency_key
+        ) {
+          return { conflict: 'event_idempotency_key_conflict' };
+        }
+        if (
+          typeof event.id !== 'string' ||
+          !/^evt_[A-Za-z0-9_]+$/.test(event.id) ||
+          typeof object.id !== 'string' ||
+          !CHECKOUT_SESSION_ID_RE.test(object.id)
+        ) {
+          return { conflict: 'event_session_id_invalid' };
+        }
+        const existing = candidates.get(object.id) || { id: object.id, metadata: object.metadata, eventTypes: [] };
+        existing.eventTypes.push(eventType);
+        candidates.set(object.id, existing);
+      }
+
+      hasMore = page.has_more;
+      if (!hasMore) break;
+      const nextCursor = page.data.at(-1)?.id;
+      if (!nextCursor || nextCursor === startingAfter) return { errorCode: 'event_cursor_invalid' };
+      startingAfter = nextCursor;
+      if (pageNumber === eventPageLimit - 1) return { errorCode: 'event_pagination_limit' };
+    }
+    if (hasMore) return { errorCode: 'event_pagination_limit' };
+  }
+
+  return { candidates };
 }
 
 async function discoverMembershipCheckoutSession({
@@ -353,6 +451,24 @@ async function discoverMembershipCheckoutSession({
   }
 
   if (hasMore) return incomplete('pagination_limit');
+  if (candidates.size === 0) {
+    const eventSearch = await discoverRecentCheckoutEvents({
+      attempt,
+      window,
+      secretKey,
+      fetchImpl,
+      nowSeconds,
+      maxPages,
+      maxRecords,
+    });
+    if (eventSearch.conflict) {
+      return { classification: 'conflict', errorCode: eventSearch.conflict };
+    }
+    if (eventSearch.errorCode) return incomplete(eventSearch.errorCode);
+    for (const [sessionId, candidate] of eventSearch.candidates) {
+      candidates.set(sessionId, candidate);
+    }
+  }
   if (candidates.size === 0) {
     return { classification: 'no_match_complete' };
   }

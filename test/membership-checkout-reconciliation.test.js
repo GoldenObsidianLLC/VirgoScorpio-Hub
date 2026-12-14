@@ -93,7 +93,7 @@ function session(id = 'cs_test_membership_match', overrides = {}) {
   };
 }
 
-function createFetch({ listed = [], sessions = {}, pages = null } = {}) {
+function createFetch({ listed = [], sessions = {}, pages = null, eventsByType = {} } = {}) {
   const calls = [];
   const fetchImpl = async (input, options = {}) => {
     const url = new URL(String(input));
@@ -104,6 +104,9 @@ function createFetch({ listed = [], sessions = {}, pages = null } = {}) {
     if (url.pathname === '/v1/checkout/sessions') {
       if (pages) return response(pages.shift());
       return response({ data: listed, has_more: false });
+    }
+    if (url.pathname === '/v1/events') {
+      return response({ data: eventsByType[url.searchParams.get('type')] || [], has_more: false });
     }
     const match = url.pathname.match(/^\/v1\/checkout\/sessions\/(cs_[A-Za-z0-9_]+)$/);
     if (match) return response(sessions[match[1]] || { error: { type: 'invalid_request_error' } }, sessions[match[1]] ? 200 : 404);
@@ -283,6 +286,110 @@ test('rejects a matching session whose immutable price snapshot differs', async 
 
   assert.equal(result.classification, 'conflict');
   assert.equal(result.errorCode, 'purchase_snapshot_conflict');
+});
+
+test('recovers a Checkout Session from recent event evidence and verifies its stable idempotency key', async () => {
+  const record = attempt();
+  record.plan_snapshot = {
+    ...record.plan_snapshot,
+    mode: 'payment',
+    intervalUnit: 'one_time',
+    intervalCount: 1,
+  };
+  const recovered = session('cs_test_event_recovered', {
+    mode: 'payment',
+    status: 'complete',
+    payment_status: 'paid',
+    line_items: {
+      has_more: false,
+      data: [{
+        quantity: 1,
+        amount_subtotal: 1299,
+        amount_total: 1299,
+        currency: 'usd',
+        price: { unit_amount: 1299, currency: 'usd', recurring: null },
+      }],
+    },
+  });
+  const event = {
+    id: 'evt_test_checkout_completed',
+    type: 'checkout.session.completed',
+    request: { idempotency_key: record.stripe_idempotency_key },
+    data: { object: { id: recovered.id, metadata: metadata() } },
+  };
+  const { fetchImpl } = createFetch({
+    sessions: { [recovered.id]: recovered },
+    eventsByType: { 'checkout.session.completed': [event] },
+  });
+
+  const result = await discoverMembershipCheckoutSession({
+    attempt: record,
+    accountContext: { accountId: ACCOUNT_ID, livemode: false, mode: 'test' },
+    secretKey: SECRET_KEY,
+    fetchImpl,
+    nowSeconds: 1_800_000_100,
+  });
+
+  assert.equal(result.classification, 'exact_match');
+  assert.equal(result.session.id, recovered.id);
+  assert.equal(result.session.payment_status, 'paid');
+});
+
+test('rejects recent event evidence with a different Stripe request idempotency key', async () => {
+  const record = attempt();
+  const event = {
+    id: 'evt_test_wrong_idempotency',
+    type: 'checkout.session.completed',
+    request: { idempotency_key: 'another-provider-request-key' },
+    data: { object: { id: 'cs_test_event_wrong_key', metadata: metadata() } },
+  };
+  const { fetchImpl } = createFetch({
+    eventsByType: { 'checkout.session.completed': [event] },
+  });
+
+  const result = await discoverMembershipCheckoutSession({
+    attempt: record,
+    accountContext: { accountId: ACCOUNT_ID, livemode: false, mode: 'test' },
+    secretKey: SECRET_KEY,
+    fetchImpl,
+    nowSeconds: 1_800_000_100,
+  });
+
+  assert.equal(result.classification, 'conflict');
+  assert.equal(result.errorCode, 'event_idempotency_key_conflict');
+});
+
+test('does not claim no match when recent Checkout event pagination is incomplete', async () => {
+  const record = attempt();
+  const event = {
+    id: 'evt_test_page_1',
+    type: 'checkout.session.completed',
+    request: { idempotency_key: record.stripe_idempotency_key },
+    data: { object: { id: 'cs_test_event_page_1', metadata: metadata() } },
+  };
+  const fetchImpl = async input => {
+    const url = new URL(String(input));
+    if (url.pathname === '/v1/checkout/sessions') return response({ data: [], has_more: false });
+    if (url.pathname === '/v1/events') {
+      return response({
+        data: url.searchParams.get('type') === 'checkout.session.completed' ? [event] : [],
+        has_more: url.searchParams.get('type') === 'checkout.session.completed',
+      });
+    }
+    throw new Error('Unexpected Stripe request in event pagination test.');
+  };
+
+  const result = await discoverMembershipCheckoutSession({
+    attempt: record,
+    accountContext: { accountId: ACCOUNT_ID, livemode: false, mode: 'test' },
+    secretKey: SECRET_KEY,
+    fetchImpl,
+    nowSeconds: 1_800_000_100,
+    maxPages: 1,
+  });
+
+  assert.equal(result.classification, 'search_incomplete');
+  assert.equal(result.errorCode, 'event_pagination_limit');
 });
 
 test('classifies multiple exact provider sessions as ambiguous', async () => {

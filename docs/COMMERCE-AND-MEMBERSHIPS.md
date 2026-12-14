@@ -14,7 +14,18 @@ The coupon table is groundwork only and must not be exposed as supported checkou
 
 ## Stripe configuration
 
-Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CHECKOUT_SUCCESS_URL`, and `STRIPE_CHECKOUT_CANCEL_URL` as deployment secrets/configuration. Use test-mode keys and a private test webhook before any live test. Never store raw card details in VirgoScorpio Hub. Card collection belongs to Stripe-hosted Checkout; the application stores references and status only.
+Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CHECKOUT_SUCCESS_URL`, and `STRIPE_CHECKOUT_CANCEL_URL` as deployment secrets/configuration. `STRIPE_ACCOUNT_ID` is an optional server-side account pin; when set, the account returned by Stripe's authenticated `/v1/account` endpoint must match it. New membership checkout attempts persist the authenticated account ID and test/live mode before the first Checkout Session request. Use test-mode keys and a private test webhook before any live test. Never store raw card details in VirgoScorpio Hub. Card collection belongs to Stripe-hosted Checkout; the application stores references and status only.
+
+### Membership Checkout attempt reconciliation
+
+The operator-only endpoints are tenant-scoped and require `memberships:manage`:
+
+- `GET /api/v1/sites/{siteId}/memberships/checkout-attempts/{attemptId}/reconciliation` returns a sanitized diagnostic. It does not expose the client idempotency-key digest, Checkout URL, or raw provider payload.
+- `POST` to the same path requires an `Idempotency-Key` header and accepts either `{"action":"attach_matching_session"}` or `{"action":"confirm_no_session","reason":"...","evidenceReference":"..."}`. Provider session IDs and account selectors are never accepted from the caller.
+
+Discovery scans the bounded Checkout Session creation window with complete cursor pagination and, when still retained, recent Checkout Session events. It verifies the attempt/tenant metadata, authenticated account and mode, immutable price snapshot, and any locally bound customer/subscription/session IDs. Incomplete pagination, provider outages, missing historical account context, ambiguous sessions, and conflicting event/request-idempotency evidence all fail closed. Stripe event payloads are only available for a limited retention window; older attempts rely on the exhaustive bounded session search and remain unresolved when evidence is incomplete.
+
+Attaching a matching open or unpaid/incomplete session records provider bindings and leaves membership pending. Only a verified paid one-time session or a subscription whose canonical current state is active/trialing may use the existing successful webhook reconciliation path. Confirming no session is allowed only after a complete no-match result, an explicit operator reason/evidence reference, no provider bindings, and no active membership; it fails that attempt and expires only its pending membership. The state transition, operator idempotency record, and audit event commit atomically. Neither action creates a replacement Checkout Session or grants access directly.
 
 ### Checkout reservation reconciliation
 

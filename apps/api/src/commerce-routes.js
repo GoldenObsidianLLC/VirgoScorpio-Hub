@@ -12,6 +12,11 @@ const {
   buildMembershipCheckoutSnapshot,
   fingerprintMembershipCheckoutSnapshot,
 } = require('../../../packages/billing/src/membership-checkout-attempts');
+const { resolveStripeAccountContext } = require('../../../packages/billing/src/membership-checkout-reconciliation');
+const {
+  handleMembershipCheckoutReconciliationDiagnostic,
+  handleMembershipCheckoutReconciliationAction,
+} = require('../../../packages/billing/src/membership-checkout-reconciliation-service');
 
 const MEMBERSHIP_CHECKOUT_DISPATCH_LEASE_SECONDS = 30;
 // Stripe API v1 can prune idempotency keys after they are at least 24 hours
@@ -43,6 +48,7 @@ function membershipCheckoutAttemptState(attempt) {
 async function handleMembershipCheckout(ctx, siteId, body) {
   const {
     req, res, actor, sendJson, fail, requestId, localPool, env,
+    assertSiteCapabilityInTransaction,
   } = ctx;
   let clientKey;
   try {
@@ -61,6 +67,7 @@ async function handleMembershipCheckout(ctx, siteId, body) {
   const dispatchLeaseToken = randomUUID();
 
   const decision = await withTransaction(localPool, async client => {
+    await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'memberships:manage');
     // Serialize active-membership and unresolved-attempt checks for this exact
     // tenant/user/plan tuple. Webhook reconciliation uses the same lock order.
     await client.query(
@@ -213,6 +220,9 @@ async function handleMembershipCheckout(ctx, siteId, body) {
 
     // The row is durable before dispatch. A lease permits safe recovery after a
     // process crash; every reclaim uses the same attempt-derived Stripe key.
+    // A missing first-dispatch timestamp identifies an attempt that has never
+    // been sent to Stripe; only that case may establish its trusted account.
+    const firstDispatch = attempt.status === 'prepared' && !attempt.dispatch_started_at;
     const claimed = await client.query(
       `UPDATE membership_checkout_attempts
           SET status='dispatching',
@@ -228,7 +238,7 @@ async function handleMembershipCheckout(ctx, siteId, body) {
       [siteId, attempt.id, dispatchLeaseToken, MEMBERSHIP_CHECKOUT_DISPATCH_LEASE_SECONDS],
     );
     if (claimed.rows[0]) {
-      return { attempt: claimed.rows[0], action: 'dispatch', isReplay, dispatchLeaseToken };
+      return { attempt: claimed.rows[0], action: 'dispatch', isReplay, dispatchLeaseToken, firstDispatch };
     }
 
     const latestResult = await client.query(
@@ -291,6 +301,104 @@ async function handleMembershipCheckout(ctx, siteId, body) {
   }
 
   const attempt = decision.attempt;
+  const releaseDispatchLease = async (nextStatus, errorCode) => withTransaction(localPool, async client => {
+    await client.query(
+      `UPDATE membership_checkout_attempts
+          SET status=$4,
+              dispatch_lease_token=NULL,
+              dispatch_lease_until=NULL,
+              dispatch_started_at=CASE WHEN $4='prepared' THEN NULL ELSE dispatch_started_at END,
+              last_error_code=$5,
+              updated_at=now()
+        WHERE site_id=$1 AND id=$2 AND status='dispatching' AND dispatch_lease_token=$3`,
+      [siteId, attempt.id, decision.dispatchLeaseToken, nextStatus, String(errorCode || 'stripe_account_context_unavailable').slice(0, 120)],
+    );
+  });
+
+  // Historical ambiguous attempts without persisted provider identity must
+  // remain unresolved. Never bind them to whichever account happens to be
+  // configured today.
+  if (!decision.firstDispatch && (!attempt.stripe_account_id || typeof attempt.stripe_livemode !== 'boolean')) {
+    await releaseDispatchLease('outcome_unknown', 'stripe_account_context_missing');
+    throw fail(
+      409,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_REQUIRED',
+      'This attempt predates trusted Stripe account binding and requires explicit operator review.',
+      { ...membershipCheckoutAttemptState(attempt), manualReconciliationRequired: true, retryWithSameKey: false },
+    );
+  }
+
+  let accountContext;
+  try {
+    accountContext = await resolveStripeAccountContext({
+      secretKey: env.STRIPE_SECRET_KEY,
+      expectedAccountId: env.STRIPE_ACCOUNT_ID || null,
+      fetchImpl: ctx.stripeFetch || fetch,
+    });
+  } catch (error) {
+    await releaseDispatchLease(decision.firstDispatch ? 'prepared' : 'outcome_unknown', error.code);
+    if (decision.firstDispatch) {
+      throw fail(
+        error.statusCode || 503,
+        error.code || 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_PROVIDER',
+        'Stripe account identity could not be verified. No Checkout Session was dispatched.',
+        membershipCheckoutAttemptState({ ...attempt, status: 'prepared' }),
+      );
+    }
+    throw fail(
+      409,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_REQUIRED',
+      'The original Stripe account identity cannot be verified; automatic replay remains blocked.',
+      { ...membershipCheckoutAttemptState(attempt), manualReconciliationRequired: true, retryWithSameKey: false },
+    );
+  }
+
+  if (!decision.firstDispatch && (
+    attempt.stripe_account_id !== accountContext.accountId ||
+    attempt.stripe_livemode !== accountContext.livemode
+  )) {
+    await releaseDispatchLease('outcome_unknown', 'stripe_account_context_conflict');
+    throw fail(
+      409,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_REQUIRED',
+      'The configured Stripe account or mode differs from the account bound to this attempt.',
+      { ...membershipCheckoutAttemptState(attempt), manualReconciliationRequired: true, retryWithSameKey: false },
+    );
+  }
+
+  if (decision.firstDispatch) {
+    const bound = await withTransaction(localPool, async client => {
+      await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'memberships:manage');
+      await client.query(
+        'SELECT pg_advisory_xact_lock(hashtext($1))',
+        [`membership-checkout:${siteId}:${userId}:${planId}`],
+      );
+      const result = await client.query(
+        `UPDATE membership_checkout_attempts
+            SET stripe_account_id=COALESCE(stripe_account_id,$3),
+                stripe_livemode=COALESCE(stripe_livemode,$4),
+                updated_at=now()
+          WHERE site_id=$1 AND id=$2 AND status='dispatching'
+            AND dispatch_lease_token=$5
+            AND (stripe_account_id IS NULL OR stripe_account_id=$3)
+            AND (stripe_livemode IS NULL OR stripe_livemode=$4)
+          RETURNING *`,
+        [siteId, attempt.id, accountContext.accountId, accountContext.livemode, decision.dispatchLeaseToken],
+      );
+      return result.rows[0] || null;
+    });
+    if (!bound) {
+      await releaseDispatchLease('prepared', 'stripe_account_context_conflict');
+      throw fail(
+        409,
+        'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_REQUIRED',
+        'The attempt could not be bound to the authenticated Stripe account safely.',
+        { ...membershipCheckoutAttemptState({ ...attempt, status: 'prepared' }), manualReconciliationRequired: true },
+      );
+    }
+    Object.assign(attempt, bound);
+  }
+
   const snapshot = membershipCheckoutAttemptSnapshot(attempt);
   const metadata = {
     site_id: siteId,
@@ -322,6 +430,7 @@ async function handleMembershipCheckout(ctx, siteId, body) {
       subscriptionMetadata: snapshot.mode === 'subscription' ? metadata : null,
       idempotencyKey: attempt.stripe_idempotency_key,
       timeoutMs: 10_000,
+      fetchImpl: ctx.stripeFetch || fetch,
     });
   } catch (error) {
     const ambiguous = error.code === 'ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN';
@@ -498,6 +607,7 @@ function checkoutOrderResponse(row) {
  * remain owned by their existing transactional persistence modules.
  * Returns false only when the path/method is not owned by this route family.
  */
+
 async function handleCommerceRoute(ctx) {
   const { req, res, url, actor, siteIdFor, requireCapability, assertSiteCapabilityInTransaction, readJson, sendJson, fail, requestId, localPool, env, identity, maxBody } = ctx;
   const pathName = url.pathname;
@@ -982,6 +1092,21 @@ async function handleCommerceRoute(ctx) {
     if(typeof body.slug!=='string'||!/^[a-z0-9][a-z0-9-]{0,100}$/.test(body.slug)||typeof body.name!=='string'||!body.name.trim()||body.name.length>180||!Number.isSafeInteger(body.priceMinor)||body.priceMinor<0||!['one_time','month','year'].includes(body.intervalUnit)||!Number.isInteger(body.intervalCount||1)||(body.intervalCount||1)<1||(body.intervalCount||1)>12||!/^[A-Z]{3}$/.test(body.currency||'USD')||!isBoundedJsonObject(body.accessRules||{},16_384))throw fail(422,'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_PLAN_INVALID','Plan must specify a valid slug, name, price, currency, interval, and accessRules object.');
     const q=await localPool.query('INSERT INTO membership_plans(site_id,slug,name,description,price_minor,currency,interval_unit,interval_count,access_rules,active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10) RETURNING *',[siteId,body.slug,body.name.trim(),String(body.description||'').slice(0,8000),body.priceMinor,body.currency||'USD',body.intervalUnit,body.intervalCount||1,JSON.stringify(body.accessRules||{}),body.active!==false]);return sendJson(res,201,{plan:q.rows[0],requestId});
   }
+  const membershipCheckoutReconciliation = pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/memberships\/checkout-attempts\/([0-9a-f-]{36})\/reconciliation$/i);
+  if (membershipCheckoutReconciliation && ['GET', 'POST'].includes(method)) {
+    if (!localPool) throw fail(503, 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', 'Membership checkout reconciliation requires PostgreSQL.');
+    if (!actor.user.id) throw fail(401, 'ERR_VIRGOSCORPIO_HUB_UNAUTHORIZED', 'A user account is required for membership checkout reconciliation.');
+    const siteId = membershipCheckoutReconciliation[1];
+    const attemptId = membershipCheckoutReconciliation[2];
+    const body = method === 'POST' ? await readJson(req, Math.min(maxBody, 4_096)) : {};
+    await siteIdFor({ req, url, body, actor, routeSiteId: siteId });
+    await requireCapability(actor, siteId, 'memberships:manage');
+    if (method === 'GET') {
+      return handleMembershipCheckoutReconciliationDiagnostic(ctx, siteId, attemptId);
+    }
+    return handleMembershipCheckoutReconciliationAction(ctx, siteId, attemptId, body);
+  }
+
   const membershipCheckout=pathName.match(/^\/api\/v1\/sites\/([0-9a-f-]{36})\/memberships\/checkout$/i);
   if (method === 'POST' && membershipCheckout) {
     if (!localPool) throw fail(503, 'ERR_VIRGOSCORPIO_HUB_DATABASE_DISABLED', 'Membership checkout requires PostgreSQL.');
