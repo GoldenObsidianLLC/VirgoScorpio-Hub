@@ -812,9 +812,17 @@ function evaluateCiEvidence({ artifactRoot, expected, run, jobs }) {
       const runtimeDirectory = path.join(artifactRoot, nodeRuntimeJob.artifactName);
       const sbom = JSON.parse(readEvidenceFile(runtimeDirectory, 'artifacts/virgoscorpio-hub.sbom.cdx.json').toString('utf8'));
       const inventory = normalizeSbomInventory(sbom);
+      const rootComponent = sbom.metadata?.component;
+      const rootComponentId = rootComponent?.purl
+        || rootComponent?.['bom-ref']
+        || (rootComponent?.name && rootComponent?.version ? rootComponent.name + '@' + rootComponent.version : null);
+      const rootComponentCount = rootComponentId && inventory.components.includes(rootComponentId) ? 1 : 0;
+      const nonRootComponentCount = inventory.components.length - rootComponentCount;
       add('sbom-runtime-inventory', inventory.components.length > 0,
-        'Node.js 26.15.0 produced a valid CycloneDX component inventory (' +
-        inventory.components.length + ' components, ' + inventory.dependencies.length +
+        'Node.js 26.15.0 produced a valid CycloneDX inventory (' +
+        nonRootComponentCount + ' non-root component records + ' + rootComponentCount +
+        ' root metadata component record; ' + inventory.components.length +
+        ' unique package identities; ' + inventory.dependencies.length +
         ' dependency records) with pinned npm ' + EXPECTED_NPM_VERSION + '.');
     } catch (error) {
       add('sbom-runtime-inventory', false, 'Node.js 26.15.0 SBOM inventory validation failed: ' + String(error.message || error));

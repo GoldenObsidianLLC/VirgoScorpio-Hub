@@ -463,6 +463,8 @@ test('consolidates all successful producers but never marks production certified
   assert.equal(report.workflowRun.headSha, expected.headSha);
   assert.equal(report.workflowRun.mergeSha, expected.mergeSha);
   assert.equal(report.jobs.length, 4);
+  const sbomInventoryCheck = report.checks.find(check => check.id === 'sbom-runtime-inventory');
+  assert.match(sbomInventoryCheck.details, /1 non-root component records \+ 1 root metadata component record; 2 unique package identities; 0 dependency records/);
   assert.ok(report.artifacts.length >= 16, 'Expected at least 16 consolidated artifacts, got ' + report.artifacts.length);
   assert.equal(
     report.checks.find(check => check.id === 'service-less-integration-node-26.15.0')?.status,
