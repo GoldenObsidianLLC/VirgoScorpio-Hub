@@ -1000,7 +1000,7 @@ paths:
         '400': { description: Missing or malformed Idempotency-Key }
         '401': { description: Authentication required }
         '404': { description: Membership plan not found }
-        '409': { description: Key fingerprint conflict, active membership, unresolved distinct attempt, or terminal attempt }
+        '409': { description: Key fingerprint conflict, active membership, unresolved distinct attempt, terminal attempt, or ambiguous provider outcome beyond the safe Stripe idempotency replay window requiring manual reconciliation }
         '422': { description: Invalid membership plan or purchase configuration }
         '502': { description: Provider-confirmed checkout rejection }
         '503': { description: Database or billing service unavailable }

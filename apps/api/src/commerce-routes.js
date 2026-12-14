@@ -14,6 +14,19 @@ const {
 } = require('../../../packages/billing/src/membership-checkout-attempts');
 
 const MEMBERSHIP_CHECKOUT_DISPATCH_LEASE_SECONDS = 30;
+// Stripe API v1 can prune idempotency keys after they are at least 24 hours
+// old. Stop automatic ambiguous retries one hour earlier so a retry can never
+// silently become a second Checkout Session after provider-side key pruning.
+const STRIPE_IDEMPOTENCY_SAFE_REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
+function stripeIdempotencyReplayIsSafe(attempt, now = Date.now()) {
+  const startedAt = attempt.dispatch_started_at instanceof Date
+    ? attempt.dispatch_started_at.getTime()
+    : Date.parse(attempt.dispatch_started_at || '');
+  return Number.isFinite(startedAt)
+    && now >= startedAt
+    && now - startedAt < STRIPE_IDEMPOTENCY_SAFE_REPLAY_WINDOW_MS;
+}
 
 function membershipCheckoutAttemptSnapshot(attempt) {
   if (typeof attempt.plan_snapshot === 'string') {
@@ -104,6 +117,33 @@ async function handleMembershipCheckout(ctx, siteId, body) {
         }
       } else if (!['prepared', 'outcome_unknown'].includes(attempt.status)) {
         throw fail(409, 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_ATTEMPT_STATE', 'The membership checkout attempt is in an unsupported state.', membershipCheckoutAttemptState(attempt));
+      }
+
+      // Stripe API v1 only guarantees idempotency-key retention for at least
+      // 24 hours. Once the conservative 23-hour replay window has elapsed, a
+      // repeated POST could create a second Checkout Session if Stripe pruned
+      // the key. Keep the durable attempt unresolved and fail closed instead.
+      if (
+        ['dispatching', 'outcome_unknown'].includes(attempt.status)
+        && !stripeIdempotencyReplayIsSafe(attempt)
+      ) {
+        const blocked = await client.query(
+          `UPDATE membership_checkout_attempts
+              SET status='outcome_unknown',
+                  dispatch_lease_token=NULL,
+                  dispatch_lease_until=NULL,
+                  last_error_code='stripe_idempotency_window_elapsed',
+                  updated_at=now()
+            WHERE site_id=$1 AND id=$2
+              AND status IN ('dispatching','outcome_unknown')
+            RETURNING *`,
+          [siteId, attempt.id],
+        );
+        return {
+          attempt: blocked.rows[0] || attempt,
+          action: 'reconciliation_required',
+          isReplay,
+        };
       }
     } else {
       const planResult = await client.query(
@@ -228,6 +268,18 @@ async function handleMembershipCheckout(ctx, siteId, body) {
       membershipCheckoutAttemptState(decision.attempt),
     );
   }
+  if (decision.action === 'reconciliation_required') {
+    throw fail(
+      409,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_REQUIRED',
+      'The Stripe idempotency replay window may have elapsed. Automatic retry is disabled until the provider outcome is manually reconciled.',
+      {
+        ...membershipCheckoutAttemptState(decision.attempt),
+        manualReconciliationRequired: true,
+        retryWithSameKey: false,
+      },
+    );
+  }
   if (decision.action === 'leased') {
     if (typeof res.setHeader === 'function') res.setHeader('retry-after', '2');
     return sendJson(res, 202, {
@@ -283,6 +335,7 @@ async function handleMembershipCheckout(ctx, siteId, body) {
             SET status=$4,
                 dispatch_lease_token=NULL,
                 dispatch_lease_until=NULL,
+                dispatch_started_at=CASE WHEN $4='prepared' THEN NULL ELSE dispatch_started_at END,
                 last_error_code=$5,
                 updated_at=now()
           WHERE site_id=$1 AND id=$2 AND status='dispatching' AND dispatch_lease_token=$3

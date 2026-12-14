@@ -158,6 +158,7 @@ function createPool({ plan = PLAN, attempts = [], memberships = [] } = {}) {
               checkout_url: null,
               dispatch_lease_token: null,
               dispatch_lease_until: null,
+              dispatch_started_at: null,
             };
             state.attempts.push(row);
             return { rows: [{ ...row }] };
@@ -173,6 +174,7 @@ function createPool({ plan = PLAN, attempts = [], memberships = [] } = {}) {
             row.status = 'dispatching';
             row.dispatch_lease_token = leaseToken;
             row.dispatch_lease_until = Date.now() + leaseSeconds * 1000;
+            row.dispatch_started_at = row.dispatch_started_at || new Date();
             return { rows: [{ ...row }] };
           }
 
@@ -234,9 +236,28 @@ function createPool({ plan = PLAN, attempts = [], memberships = [] } = {}) {
             const row = state.attempts.find(item => item.site_id === siteId && item.id === attemptId);
             const updated = Boolean(row && row.status === 'dispatching' && row.dispatch_lease_token === leaseToken);
             if (updated) {
-              Object.assign(row, { status: nextStatus, dispatch_lease_token: null, dispatch_lease_until: null, last_error_code: errorCode });
+              Object.assign(row, {
+                status: nextStatus,
+                dispatch_lease_token: null,
+                dispatch_lease_until: null,
+                dispatch_started_at: nextStatus === 'prepared' ? null : row.dispatch_started_at,
+                last_error_code: errorCode,
+              });
             }
             return { rows: updated ? [{ ...row }] : [] };
+          }
+
+          if (sql.includes("SET status='outcome_unknown'") && sql.includes("stripe_idempotency_window_elapsed")) {
+            const [siteId, attemptId] = values;
+            const row = state.attempts.find(item => item.site_id === siteId && item.id === attemptId);
+            if (!row || !['dispatching', 'outcome_unknown'].includes(row.status)) return { rows: [] };
+            Object.assign(row, {
+              status: 'outcome_unknown',
+              dispatch_lease_token: null,
+              dispatch_lease_until: null,
+              last_error_code: 'stripe_idempotency_window_elapsed',
+            });
+            return { rows: [{ ...row }] };
           }
 
           if (sql.includes('UPDATE membership_checkout_attempts')) {
@@ -290,6 +311,7 @@ function makeAttempt({
   key = KEY,
   status = 'session_created',
   leaseUntil = null,
+  dispatchStartedAt = ['dispatching', 'outcome_unknown'].includes(status) ? new Date() : null,
   snapshot = buildMembershipCheckoutSnapshot(PLAN),
   requestFingerprint = fingerprintMembershipCheckoutSnapshot(snapshot),
 } = {}) {
@@ -310,6 +332,7 @@ function makeAttempt({
     checkout_url: status === 'session_created' ? 'https://checkout.stripe.com/c/pay/existing' : null,
     dispatch_lease_token: status === 'dispatching' ? 'existing-dispatch-lease' : null,
     dispatch_lease_until: status === 'dispatching' ? leaseUntil : null,
+    dispatch_started_at: dispatchStartedAt,
   };
 }
 
@@ -579,6 +602,67 @@ test('ambiguous Stripe response retains the same attempt and Stripe key for same
   assert.equal(state.stripeCalls[0].options.headers['idempotency-key'], stableStripeKey);
 });
 
+
+test('ambiguous membership checkout remains retryable within the conservative Stripe idempotency window', async t => {
+  const attempt = makeAttempt({
+    status: 'outcome_unknown',
+    dispatchStartedAt: new Date(Date.now() - 22 * 60 * 60 * 1000),
+  });
+  const { pool, state } = createPool({ attempts: [attempt] });
+  mockStripeCheckout(t, state);
+  const ctx = createContext({ pool });
+
+  await handleCommerceRoute(ctx);
+
+  assert.equal(ctx.res.statusCode, 200);
+  assert.equal(ctx.res.payload.status, 'session_created');
+  assert.equal(state.stripeCalls.length, 1);
+  assert.equal(state.stripeCalls[0].options.headers['idempotency-key'], attempt.stripe_idempotency_key);
+});
+
+test('ambiguous membership checkout fails closed after the Stripe idempotency replay window', async t => {
+  const attempt = makeAttempt({
+    status: 'outcome_unknown',
+    dispatchStartedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+  });
+  const { pool, state } = createPool({ attempts: [attempt] });
+  mockStripeCheckout(t, state);
+  const ctx = createContext({ pool });
+
+  await assert.rejects(
+    handleCommerceRoute(ctx),
+    error => error.code === 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_REQUIRED'
+      && error.statusCode === 409
+      && error.details.manualReconciliationRequired === true
+      && error.details.retryWithSameKey === false,
+  );
+
+  assert.equal(state.stripeCalls.length, 0);
+  assert.equal(state.attempts[0].status, 'outcome_unknown');
+  assert.equal(state.attempts[0].last_error_code, 'stripe_idempotency_window_elapsed');
+});
+
+test('expired dispatch lease outside the Stripe idempotency replay window is not reclaimed', async t => {
+  const attempt = makeAttempt({
+    status: 'dispatching',
+    leaseUntil: Date.now() - 1_000,
+    dispatchStartedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+  });
+  const { pool, state } = createPool({ attempts: [attempt] });
+  mockStripeCheckout(t, state);
+  const ctx = createContext({ pool });
+
+  await assert.rejects(
+    handleCommerceRoute(ctx),
+    error => error.code === 'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_REQUIRED'
+      && error.statusCode === 409,
+  );
+
+  assert.equal(state.stripeCalls.length, 0);
+  assert.equal(state.attempts[0].status, 'outcome_unknown');
+  assert.equal(state.attempts[0].dispatch_lease_token, null);
+  assert.equal(state.attempts[0].dispatch_lease_until, null);
+});
 
 function useShortStripeTimeout(t) {
   const originalTimeout = AbortSignal.timeout;

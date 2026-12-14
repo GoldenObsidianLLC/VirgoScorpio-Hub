@@ -17,6 +17,7 @@
 
 - **Breaking API contract:** membership purchase callers must send a valid `Idempotency-Key` and reuse it for retries. Persist only its SHA-256 digest, an immutable purchase fingerprint/snapshot, and a stable attempt-derived Stripe idempotency key.
 - Serialize distinct purchases per site/user/plan: an active membership or unresolved attempt blocks a new key, while same-key retries recover the same durable attempt.
+- Bound ambiguous provider retries to a conservative 23-hour window because Stripe API v1 may prune idempotency keys after they are at least 24 hours old. Beyond that window, return a reconciliation-required conflict and retain the unresolved attempt; this is not a record TTL or cleanup policy.
 - Correlate Checkout and subscription webhooks through `checkout_attempt_id`; verify tenant, user, plan, mode, session, customer and subscription bindings. Legacy webhook reconciliation is restricted to a uniquely matched pre-migration membership row.
 - Persist failed webhook receipts for operator visibility and reprocess them on Stripe redelivery. No new dependency, package-version, or release-state change in this unreleased branch; recommend `0.7.0` for the next public SemVer to reflect the breaking request/runtime contracts. PostgreSQL concurrency and crash-recovery integration passed locally and in exact-head hosted CI run #49195457995 (274/274 tests, zero failures/skips); 23/23 migrations applied and 23/23 skipped on repeat.
 ### Unreleased — bound Stripe checkout/refund requests where idempotency is durable (issue #486)

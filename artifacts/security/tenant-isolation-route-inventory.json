@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 32,
-    "sha256": "fc32dccd497efbd3faa2d0a9161d243a10b7149cf25a50b9c173d1cf0dc17488",
+    "sha256": "b8fd416b7ae1125cda0a468a19a33feef7dac512ef6cf1bbeb4a9fa9978fb429",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -1593,26 +1593,26 @@
             {
               "anchor": "const products=",
               "lines": [
-                452,
-                456
+                505,
+                509
               ]
             },
             {
               "anchor": "const orders=",
               "lines": [
-                465
+                518
               ]
             },
             {
               "anchor": "const orderCheckout =",
               "lines": [
-                707
+                760
               ]
             },
             {
               "anchor": "const orderRefunds",
               "lines": [
-                485
+                538
               ]
             }
           ]
@@ -1669,19 +1669,19 @@
             {
               "anchor": "const planCollection=",
               "lines": [
-                925
+                978
               ]
             },
             {
               "anchor": "const membershipCheckout=",
               "lines": [
-                932
+                985
               ]
             },
             {
               "anchor": "const memberships=",
               "lines": [
-                941
+                994
               ]
             }
           ]
