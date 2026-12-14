@@ -310,6 +310,11 @@ async function handleMembershipCheckoutReconciliationAction(ctx, siteId, attempt
       'SELECT pg_advisory_xact_lock(hashtext($1))',
       [`membership-checkout:${siteId}:${attemptIdentity.user_id}:${attemptIdentity.plan_id}`],
     );
+    const replayAfterLock = await client.query(
+      'SELECT * FROM membership_checkout_reconciliations WHERE site_id=$1 AND attempt_id=$2 AND operator_key_digest=$3',
+      [siteId, attemptId, keyDigest],
+    );
+    if (replayAfterLock.rows[0]) return { replay: replayAfterLock.rows[0] };
     const attemptResult = await client.query(
       'SELECT * FROM membership_checkout_attempts WHERE site_id=$1 AND id=$2 FOR UPDATE',
       [siteId, attemptId],
@@ -400,6 +405,17 @@ async function handleMembershipCheckoutReconciliationAction(ctx, siteId, attempt
       'SELECT pg_advisory_xact_lock(hashtext($1))',
       [`membership-checkout:${siteId}:${attemptIdentity.user_id}:${attemptIdentity.plan_id}`],
     );
+    const replayAfterLock = await client.query(
+      'SELECT * FROM membership_checkout_reconciliations WHERE site_id=$1 AND attempt_id=$2 AND operator_key_digest=$3',
+      [siteId, attemptId, keyDigest],
+    );
+    if (replayAfterLock.rows[0]) {
+      const record = replayAfterLock.rows[0];
+      const replayConflict = record.action !== action
+        || (record.reason || null) !== reason
+        || (record.evidence_reference || null) !== evidenceReference;
+      return { record, replay: !replayConflict, replayConflict };
+    }
     const attemptResult = await client.query(
       'SELECT * FROM membership_checkout_attempts WHERE site_id=$1 AND id=$2 FOR UPDATE',
       [siteId, attemptId],
