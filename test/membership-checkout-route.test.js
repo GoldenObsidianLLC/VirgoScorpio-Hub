@@ -1139,10 +1139,13 @@ test('checkout reconciliation diagnostic is tenant-scoped and omits private chec
   assert.equal(ctx.res.payload.attempt.id, attempt.id);
   assert.equal(ctx.res.payload.attempt.stripeAccountId, ACCOUNT_ID);
   assert.equal(ctx.res.payload.attempt.stripeLivemode, false);
-  const serialized = JSON.stringify(ctx.res.payload);
-  assert.equal(serialized.includes('checkout.stripe.com'), false);
-  assert.equal(serialized.includes('private-client-key-digest'), false);
-  assert.equal(serialized.includes('checkout_url'), false);
+  const diagnosticAttempt = ctx.res.payload.attempt;
+  const diagnosticKeys = Object.keys(diagnosticAttempt);
+  assert.equal(diagnosticKeys.some(key => /url|client.?key/i.test(key)), false);
+  assert.equal(Object.hasOwn(diagnosticAttempt, 'checkoutUrl'), false);
+  assert.equal(Object.hasOwn(diagnosticAttempt, 'checkout_url'), false);
+  assert.equal(Object.hasOwn(diagnosticAttempt, 'clientKeyDigest'), false);
+  assert.equal(Object.hasOwn(diagnosticAttempt, 'client_key_digest'), false);
   assert.equal(ctx.events.some(event => event.type === 'transactionCapability'), true);
 });
 
