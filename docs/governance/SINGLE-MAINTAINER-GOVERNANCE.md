@@ -2,6 +2,8 @@
 
 **Effective:** 21 November 2026
 
+**Last verified:** 14 December 2026 (ruleset `27803491`)
+
 **Applies to:** the `main` branch of VirgoScorpio Hub
 
 **Tracking:** [Issue #230](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/230)
@@ -39,15 +41,16 @@ The PR requirement blocks routine direct updates to `main`. The ruleset applies 
 
 These exact check contexts are required. The GitHub Actions checks are bound to the GitHub Actions integration (ID `15368`); the separate CodeQL result is bound to GitHub Advanced Security (ID `57789`).
 
-| Required context | Source |
+| Required context | Source / integration |
 |---|---|
-| `Unit, security, and dependency checks (Node 22.23.4)` | GitHub Actions |
-| `Unit, security, and dependency checks (Node 24.22.1)` | GitHub Actions |
-| `PostgreSQL and Memgraph integration` | GitHub Actions |
-| `Browser editor and accessibility smoke tests` | GitHub Actions |
-| `CodeQL security analysis` | GitHub Actions |
-| `CodeQL` | GitHub Advanced Security |
-| `Consolidate candidate CI evidence` | GitHub Actions |
+| `Unit, security, and dependency checks (Node 26.15.0)` | GitHub Actions / `15368` |
+| `PostgreSQL and Memgraph integration` | GitHub Actions / `15368` |
+| `Browser editor and accessibility smoke tests` | GitHub Actions / `15368` |
+| `CodeQL security analysis` | GitHub Actions / `15368` |
+| `Consolidate candidate CI evidence` | GitHub Actions / `15368` |
+| `CodeQL` | GitHub Advanced Security / `57789` |
+
+The Hub application runtime is Node.js `>=26.0.0 <27.0.0`, pinned to `26.15.0`. The former Node.js 22.23.4 and 24.22.1 matrix contexts were removed when the application runtime contract moved to Node.js 26; the Node 26.15.0 context is the sole required application unit/security/dependency matrix context.
 
 A workflow or job rename is a governance change: update and verify the ruleset's required context before relying on the renamed check. Check names and their producing GitHub App identity must both match.
 
