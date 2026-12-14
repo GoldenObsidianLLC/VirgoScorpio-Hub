@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const {
+  attachMembershipCheckoutSession,
   reconcileMembershipCheckoutSuccess,
   reconcileMembershipCheckoutFailure,
   reconcileMembershipSubscription,
@@ -86,6 +87,29 @@ function createClient({ attempt = createAttempt(), memberships = [], legacyRows 
             ? [{ ...row }]
             : [],
         };
+      }
+
+      if (sql.includes('UPDATE membership_checkout_attempts') && sql.includes("SET status='session_created'")) {
+        const [attemptId, siteId, userId, planId, sessionId, customerId, subscriptionId, checkoutUrl, expiresAt] = params;
+        const row = state.attempt;
+        const matches = row && row.id === attemptId && row.site_id === siteId
+          && row.user_id === userId && row.plan_id === planId
+          && ['prepared', 'dispatching', 'outcome_unknown', 'session_created'].includes(row.status)
+          && (!row.stripe_checkout_session_id || row.stripe_checkout_session_id === sessionId)
+          && (!row.stripe_customer_id || !customerId || row.stripe_customer_id === customerId)
+          && (!row.stripe_subscription_id || !subscriptionId || row.stripe_subscription_id === subscriptionId);
+        if (!matches) return { rows: [] };
+        Object.assign(row, {
+          status: 'session_created',
+          stripe_checkout_session_id: sessionId,
+          stripe_customer_id: customerId || row.stripe_customer_id,
+          stripe_subscription_id: subscriptionId || row.stripe_subscription_id,
+          checkout_url: checkoutUrl || row.checkout_url,
+          provider_expires_at: expiresAt,
+          dispatch_lease_token: null,
+          dispatch_lease_until: null,
+        });
+        return { rows: [{ id: row.id, status: row.status }] };
       }
 
       if (sql.includes('UPDATE membership_checkout_attempts') && sql.includes("SET status='completed'")) {
@@ -249,6 +273,34 @@ function createStripeFetch(state) {
     };
   };
 }
+
+test('operator attachment binds an open Checkout Session but keeps membership pending', async () => {
+  const { client, state } = createClient({
+    attempt: createAttempt('outcome_unknown', {
+      dispatch_lease_token: null,
+      dispatch_lease_until: null,
+    }),
+  });
+  const object = {
+    id: SESSION_ID,
+    mode: 'subscription',
+    status: 'open',
+    customer: 'cus_test_membership',
+    subscription: null,
+    url: 'https://checkout.stripe.com/c/pay/test-session',
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    metadata: metadata(),
+  };
+
+  assert.equal(await attachMembershipCheckoutSession(client, { object, fail }), true);
+  assert.equal(state.attempt.status, 'session_created');
+  assert.equal(state.attempt.stripe_checkout_session_id, SESSION_ID);
+  assert.equal(state.attempt.stripe_customer_id, 'cus_test_membership');
+  assert.equal(state.attempt.checkout_url, object.url);
+  assert.equal(state.memberships.length, 1);
+  assert.equal(state.memberships[0].status, 'pending');
+  assert.ok(state.queries.some(query => query.sql.includes("SET status='session_created'")));
+});
 
 test('checkout success binds the exact attempt and creates one active membership', async () => {
   const { client, state } = createClient();

@@ -33,12 +33,20 @@ test(
       DATABASE_URL: process.env.DATABASE_URL,
       REQUIRE_VERIFIED_EMAIL: 'false',
       STRIPE_SECRET_KEY: 'sk_test_membership_attempt_integration_fixture',
+      STRIPE_ACCOUNT_ID: 'acct_membership_attempt_integration',
       STRIPE_CHECKOUT_SUCCESS_URL: 'https://shop.example.test/membership/success',
       STRIPE_CHECKOUT_CANCEL_URL: 'https://shop.example.test/membership/cancel',
     };
     delete env.VIRGOSCORPIO_HUB_API_TOKEN;
 
     global.fetch = async (input, options = {}) => {
+      if (String(input) === 'https://api.stripe.com/v1/account') {
+        return {
+          ok: true,
+          status: 200,
+          async text() { return JSON.stringify({ id: env.STRIPE_ACCOUNT_ID, livemode: false }); },
+        };
+      }
       if (String(input) === 'https://api.stripe.com/v1/checkout/sessions') {
         const form = new URLSearchParams(options.body || '');
         const headers = new Headers(options.headers || {});
@@ -57,6 +65,7 @@ test(
               id: `cs_test_membership_concurrency_${index}`,
               url: `https://checkout.example.test/membership-${index}`,
               mode: form.get('mode'),
+              livemode: false,
               status: 'open',
               payment_status: 'unpaid',
               customer: `cus_testmembership${index}`,

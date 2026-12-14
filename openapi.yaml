@@ -1004,6 +1004,87 @@ paths:
         '422': { description: Invalid membership plan or purchase configuration }
         '502': { description: Provider-confirmed checkout rejection }
         '503': { description: Database or billing service unavailable }
+  /api/v1/sites/{siteId}/memberships/checkout-attempts/{attemptId}/reconciliation:
+    get:
+      operationId: getMembershipCheckoutReconciliationDiagnostic
+      summary: Read a sanitized membership Checkout attempt diagnostic
+      description: >-
+        Requires memberships:manage for the path site. The attempt is always
+        selected by both siteId and attemptId. The response excludes the
+        checkout URL, client idempotency-key digest, secrets, and raw provider
+        payloads.
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - name: attemptId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Sanitized tenant-scoped attempt, purchase snapshot, provider bindings, and linked membership state.
+        '401': { description: Authentication required }
+        '403': { description: memberships:manage capability required }
+        '404': { description: Attempt not found within the requested site }
+        '503': { description: PostgreSQL unavailable }
+    post:
+      operationId: reconcileMembershipCheckoutAttempt
+      summary: Explicitly reconcile an ambiguous membership Checkout attempt
+      description: >-
+        Requires memberships:manage and a bounded Idempotency-Key header.
+        Provider discovery is server-side and verifies the authenticated Stripe
+        account/mode, attempt and tenant metadata, immutable purchase snapshot,
+        and local provider bindings. Provider calls run outside the database
+        transaction. An exact match uses the shared webhook reconciliation
+        invariant; an open or unpaid session remains pending. A no-session
+        transition requires a complete session/event search, an explicit
+        operator reason and evidence reference, no provider bindings, and no
+        active membership. Never provide a provider account or session ID.
+        Reuse the same key and exact action/evidence for an idempotent replay;
+        use a new key for a new operator decision.
+      parameters:
+        - $ref: '#/components/parameters/SiteId'
+        - name: attemptId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 16–128 ASCII characters; binds one exact operator action and evidence payload.
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+            pattern: '^[A-Za-z0-9_-]{16,128}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [action]
+                  properties:
+                    action: { type: string, enum: [attach_matching_session] }
+                    reason: { type: string, minLength: 5, maxLength: 500, pattern: '^[A-Za-z0-9 .,:;()#_/-]+$' }
+                    evidenceReference: { type: string, minLength: 3, maxLength: 160, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{2,159}$' }
+                - type: object
+                  additionalProperties: false
+                  required: [action, reason, evidenceReference]
+                  properties:
+                    action: { type: string, enum: [confirm_no_session] }
+                    reason: { type: string, minLength: 5, maxLength: 500, pattern: '^[A-Za-z0-9 .,:;()#_/-]+$' }
+                    evidenceReference: { type: string, minLength: 3, maxLength: 160, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{2,159}$' }
+      responses:
+        '200': { description: Reconciliation applied or exact idempotent replay returned }
+        '400': { description: Missing or malformed Idempotency-Key or unsupported request fields }
+        '401': { description: Authentication required }
+        '403': { description: memberships:manage capability required }
+        '404': { description: Attempt not found within the requested site }
+        '409': { description: Ambiguous, conflicting, stale, or incomplete operator decision; attempt remains unresolved unless an audited terminal no-session action succeeded }
+        '422': { description: Invalid action, reason, or evidence reference }
+        '503': { description: Provider search incomplete, audit unavailable, or PostgreSQL unavailable }
   /api/v1/sites/{siteId}/mega-menus:
     get:
       summary: List mega-menu definitions

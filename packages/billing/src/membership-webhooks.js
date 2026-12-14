@@ -4,7 +4,7 @@ const { retrieveStripeSubscription } = require('./stripe');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHECKOUT_SESSION_RE = /^cs_[A-Za-z0-9_]+$/;
-const SUBSCRIPTION_RE = /^sub_[A-Za-z0-9]+$/;
+const SUBSCRIPTION_RE = /^sub_[A-Za-z0-9_]+$/;
 
 function reconciliationFailure(fail, code, message, details) {
   throw fail(503, code, message, details);
@@ -42,7 +42,7 @@ function providerObjectId(value, pattern) {
 }
 
 function customerIdFrom(value) {
-  return providerObjectId(value, /^cus_[A-Za-z0-9]+$/);
+  return providerObjectId(value, /^cus_[A-Za-z0-9_]+$/);
 }
 
 function subscriptionIdFrom(value) {
@@ -342,6 +342,152 @@ async function reconcileMembershipCheckoutSuccess(client, { eventType, object, f
       'The legacy membership row no longer matches the signed webhook metadata.',
     );
   }
+  return true;
+}
+
+async function attachMembershipCheckoutSession(client, { object, fail }) {
+  const scope = membershipScope(object?.metadata || {}, fail);
+  if (!scope) return false;
+  if (!scope.attemptId) {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_ATTEMPT_ID',
+      'An operator-attached Checkout Session must identify its durable attempt.',
+    );
+  }
+
+  const sessionId = checkoutSessionIdFrom(object.id);
+  if (!sessionId || !['open', 'complete'].includes(object.status)) {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_SESSION_STATE',
+      'Only an open or completed Checkout Session can be attached to an unresolved attempt.',
+      { attemptId: scope.attemptId },
+    );
+  }
+  const customerId = customerIdFrom(object.customer);
+  const subscriptionId = subscriptionIdFrom(object.subscription);
+
+  await lockMembershipScope(client, scope);
+  const attempt = await loadAttempt(client, scope, fail);
+  const snapshot = assertCheckoutMode(attempt, object.mode, fail);
+  if (snapshot.mode === 'payment' && subscriptionId) {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_MODE',
+      'A one-time membership Checkout Session unexpectedly contains a subscription ID.',
+      { attemptId: attempt.id },
+    );
+  }
+  if (snapshot.mode === 'subscription' && object.status === 'complete' && !subscriptionId) {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_SUBSCRIPTION_ID',
+      'A completed subscription Checkout Session has no subscription ID.',
+      { attemptId: attempt.id },
+    );
+  }
+  if (attempt.status === 'completed') {
+    if (attempt.stripe_checkout_session_id === sessionId) return true;
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_TERMINAL',
+      'A completed membership attempt cannot be rebound to another Checkout Session.',
+      { attemptId: attempt.id },
+    );
+  }
+  if (attempt.status === 'expired' || attempt.status === 'failed') {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_TERMINAL',
+      'A terminal membership attempt cannot be reopened by operator reconciliation.',
+      { attemptId: attempt.id, status: attempt.status },
+    );
+  }
+  if (
+    attempt.status === 'dispatching' &&
+    attempt.dispatch_lease_until &&
+    new Date(attempt.dispatch_lease_until).getTime() > Date.now()
+  ) {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_BUSY',
+      'The membership Checkout dispatch lease is still active.',
+      { attemptId: attempt.id },
+    );
+  }
+
+  assertAttemptProviderBindings(attempt, sessionId, customerId, subscriptionId, fail);
+  if (attempt.stripe_customer_id && attempt.stripe_customer_id !== customerId) {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_CUSTOMER_CONFLICT',
+      'The retrieved Checkout Session customer does not match the existing attempt binding.',
+      { attemptId: attempt.id },
+    );
+  }
+  if (attempt.stripe_subscription_id && attempt.stripe_subscription_id !== subscriptionId) {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_SUBSCRIPTION_CONFLICT',
+      'The retrieved Checkout Session subscription does not match the existing attempt binding.',
+      { attemptId: attempt.id },
+    );
+  }
+
+  const expiresAt = Number.isSafeInteger(object.expires_at) && object.expires_at > 0
+    ? object.expires_at
+    : null;
+  const updated = await client.query(
+    `UPDATE membership_checkout_attempts
+        SET status='session_created',
+            stripe_checkout_session_id=COALESCE(stripe_checkout_session_id,$5),
+            stripe_customer_id=COALESCE(stripe_customer_id,$6),
+            stripe_subscription_id=COALESCE(stripe_subscription_id,$7),
+            checkout_url=COALESCE($8,checkout_url),
+            provider_expires_at=COALESCE(provider_expires_at,to_timestamp(NULLIF($9,0))),
+            dispatch_lease_token=NULL,
+            dispatch_lease_until=NULL,
+            last_error_code=NULL,
+            updated_at=now()
+      WHERE id=$1 AND site_id=$2 AND user_id=$3 AND plan_id=$4
+        AND status IN ('prepared','dispatching','outcome_unknown','session_created')
+        AND (stripe_checkout_session_id IS NULL OR stripe_checkout_session_id=$5)
+        AND (stripe_customer_id IS NULL OR $6 IS NULL OR stripe_customer_id=$6)
+        AND (stripe_subscription_id IS NULL OR $7 IS NULL OR stripe_subscription_id=$7)
+      RETURNING id,status`,
+    [
+      attempt.id,
+      scope.siteId,
+      scope.userId,
+      scope.planId,
+      sessionId,
+      customerId,
+      subscriptionId,
+      typeof object.url === 'string' ? object.url : null,
+      expiresAt,
+    ],
+  );
+  if (!updated.rows[0]) {
+    reconciliationFailure(
+      fail,
+      'ERR_VIRGOSCORPIO_HUB_MEMBERSHIP_RECONCILIATION_BINDING',
+      'The Checkout Session could not be attached to its durable membership attempt.',
+      { attemptId: attempt.id },
+    );
+  }
+
+  // Attaching a provider session is not proof of payment. Preserve pending
+  // access until the normal successful webhook reconciliation path runs.
+  await upsertAttemptMembership(
+    client,
+    scope,
+    customerId,
+    subscriptionId,
+    attempt.id,
+    'pending',
+    fail,
+  );
   return true;
 }
 
@@ -673,6 +819,7 @@ async function reconcileMembershipSubscription(client, {
 }
 
 module.exports = {
+  attachMembershipCheckoutSession,
   reconcileMembershipCheckoutSuccess,
   reconcileMembershipCheckoutFailure,
   reconcileMembershipSubscription,

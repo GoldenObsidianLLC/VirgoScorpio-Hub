@@ -980,24 +980,29 @@
       "title": "Membership plans, subscription checkout and public plan access",
       "routePatterns": [
         "/api/v1/sites/{siteId}/memberships/**",
+        "/api/v1/sites/{siteId}/memberships/checkout-attempts/{attemptId}/reconciliation",
         "/api/v1/public/sites/{siteId}/membership-plans",
         "/api/v1/public/{siteSlug}/membership-plans"
       ],
       "authentication": "Mixed: site plan administration/checkout requires authenticated actor; public plan catalog is anonymous.",
-      "siteContext": "Plan operations use site-scoped predicates and memberships:manage. Provider subscription state must bind signed metadata to site, user and plan.",
+      "siteContext": "Plan administration and checkout/reconciliation use site-scoped predicates and memberships:manage. The operator diagnostic/action always selects the attempt by both siteId and attemptId; provider account/mode is resolved from the server key and bound to the attempt. Provider subscription state must bind signed metadata to site, user and plan.",
       "capabilities": [
         "memberships:manage"
       ],
       "dataAccess": [
         "membership_plans",
+        "membership_checkout_attempts",
+        "membership_checkout_reconciliations",
         "paid_memberships",
+        "audit_events",
         "provider subscription metadata",
         "billing webhook receipts"
       ],
       "sideEffects": [
         "Provider checkout/session creation",
         "Membership/subscription state reconciliation",
-        "Webhook receipt/idempotency updates"
+        "Webhook receipt/idempotency updates",
+        "Operator reconciliation with stable idempotency and atomic audit/state transition"
       ],
       "sourceRefs": [
         {
@@ -1013,16 +1018,56 @@
           "anchors": [
             "url.pathname === '/api/v1/billing/stripe/webhook'"
           ]
+        },
+        {
+          "file": "packages/billing/src/membership-checkout-reconciliation-service.js",
+          "anchors": [
+            "async function handleMembershipCheckoutReconciliationDiagnostic(ctx, siteId, attemptId)",
+            "async function handleMembershipCheckoutReconciliationAction(ctx, siteId, attemptId, body)",
+            "await ctx.identity.audit({"
+          ]
+        },
+        {
+          "file": "packages/billing/src/membership-checkout-reconciliation.js",
+          "anchors": [
+            "async function resolveStripeAccountContext({",
+            "async function discoverRecentCheckoutEvents({",
+            "async function discoverMembershipCheckoutSession({"
+          ]
+        },
+        {
+          "file": "packages/billing/src/membership-webhooks.js",
+          "anchors": [
+            "async function attachMembershipCheckoutSession(",
+            "async function reconcileMembershipCheckoutSuccess("
+          ]
+        },
+        {
+          "file": "database/migrations/0024_membership_checkout_provider_context.sql",
+          "anchors": [
+            "ALTER TABLE membership_checkout_attempts",
+            "CREATE TABLE IF NOT EXISTS membership_checkout_reconciliations"
+          ]
+        },
+        {
+          "file": "openapi.yaml",
+          "anchors": [
+            "/api/v1/sites/{siteId}/memberships/checkout-attempts/{attemptId}/reconciliation:"
+          ]
         }
       ],
       "tests": [
         "test/billing-webhook-tenant.test.js",
         "test/commerce-routes.test.js",
-        "test/billing-webhook-tenant.test.js"
+        "test/membership-checkout-reconciliation.test.js",
+        "test/membership-checkout-route.test.js",
+        "test/membership-checkout-webhooks.test.js",
+        "test/integration/membership-checkout-attempts.integration.test.js",
+        "test/integration/membership-checkout-reconciliation-audit-atomicity.integration.test.js"
       ],
       "coverage": {
-        "level": "targeted",
-        "limits": "Provider metadata binding and selected state reconciliation are tested with doubles. Live provider-generated events and two-site database behavior remain open."
+        "level": "targeted-tenant-scoped-audited-provider-reconciliation-with-postgresql-rollback-and-retry",
+        "limits": "Automated tests cover authenticated account/mode binding, bounded Checkout Session and recent-event pagination, stable Stripe idempotency evidence, exact purchase/tenant matching, ambiguity/conflict fail-closed outcomes, route capability and cross-site non-disclosure, operator idempotency, webhook/operator races, and audit-trigger rollback/retry in PostgreSQL. Stripe provider calls are stubbed; no live Stripe lifecycle, production account rotation, or independent tenant/security assessment is claimed. Historical attempts without persisted account/mode context remain fail-closed. Issue #495 remains open until exact-head CI and maintainer review are complete; independent reviews #14/#25 and production release gates remain separate."
       },
       "methods": [
         "GET",

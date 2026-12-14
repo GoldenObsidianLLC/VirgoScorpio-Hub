@@ -8,9 +8,9 @@ Maintainer-prepared route, capability, data-access, and regression-test navigati
 
 - Status: MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED.
 - Generated from the current working-tree implementation anchors and the catalog at docs/security/tenant-isolation-route-inventory.catalog.json.
-- Implementation-source digest: cbb7d66508e9371e6e2ae00ab958e7693395b804359eef0a4ba834e6d588c6fb across 32 files.
-- Referenced-test digest: d6d44f270c536fa3adae39ec10337ab877075141ad64a72c273be832453c6d70 across 77 files.
-- Inventory size: 28 route/flow families, 80 declared route patterns, 32 source files, and 77 test files.
+- Implementation-source digest: 6731ab80f83e0da4cb11bf6b95f39f6f2c1e7c5ea55779d9a225752e8205c00e across 37 files.
+- Referenced-test digest: 56866c1eecae9bcbfb62e959f8cbdac6e50aadbb50ab6e9b80e9ec9aef33a65f across 82 files.
+- Inventory size: 28 route/flow families, 81 declared route patterns, 37 source files, and 82 test files.
 - Regenerate with npm run security:tenant-inventory; CI checks freshness with node scripts/generate-tenant-isolation-route-inventory.js --check.
 
 Bounded tenant-isolation review — 8 December 2026 UTC: F1.105 is merged in PR #430 at main 0d106fa16f06d6d618060d21d451a0eb0a284c61; it discards queued realtime events when authorization is invalidated and applies synchronous subscription-liveness checks immediately before SSE/WebSocket delivery. F1.106 is merged in PR #433 at main 71c53ec7c196fc94622671564e3c56bde97f1032; it applies a shared 1 MiB output ceiling to container and remote plugin runners, with streamed-byte enforcement before buffering/JSON parsing and reader cancellation on overflow. These changes improve realtime revocation handling and bound remote runner response memory; neither establishes broad tenant-isolation assurance, container isolation, runtime egress restrictions or independent platform assurance. The current catalog is a maintainer-prepared navigation aid and remains MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED, not independent assurance. Tenant review #14 and platform assessment #25 remain OPEN / NOT PERFORMED; dependency/license review #23 remains OPEN / PARTIAL; parent #124 remains OPEN. Package 0.6.2 remains private/unreleased. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO; no SemVer change, tag, publication, deployment or promotion is authorized.
@@ -253,7 +253,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: commerce:read, commerce:manage
 - Data-access boundary: commerce_products; orders/order_items; inventory and stock reservations; checkout idempotency records; Stripe provider session/refund state
 - Side effects: Order create/update; Stock reserve/commit/release; Stripe checkout/refund requests; Webhook/reconciliation state changes
-- Source: apps/api/src/commerce-routes.js (lines 505, 509, 518, 538, 760)
+- Source: apps/api/src/commerce-routes.js (lines 612, 616, 625, 645, 867)
 - Test references: test/commerce-routes.test.js, test/checkout-idempotency.test.js, test/checkout-reconciliation.test.js, test/integration/tenant-commerce-isolation.integration.test.js, test/integration/tenant-checkout-idempotency-isolation.integration.test.js, test/integration/stripe-refund-audit-atomicity.integration.test.js
 - Coverage characterization: **targeted-two-site**. A/B tests cover selected product/order access and idempotency-key reuse/foreign product IDs. Full concurrency, provider ambiguous outcomes, all refund transitions and live Stripe lifecycle are not certified. F1.41 merged through PR #176 at main eb6fe4c8672dadd98892a62062ecf718ce9393b6 from implementation commit c60c0448de676e06f7b22b399107a8e61674b8af. The site-scoped trigger-injection PostgreSQL regression proves provider-response refund binding/status, order transition and commerce.refund_requested audit share one transaction; audit failure rolls back local state and same-key retry reconciles the stable Stripe idempotency key exactly once. Local dedicated PostgreSQL fixture passed 4/4 with zero skips. Exact-head #702 and exact-main #703 passed; exact-main live PostgreSQL/Memgraph passed 115/115 with zero skips. Stripe is stubbed, so live Stripe lifecycle acceptance remains open. Issue #175 remains OPEN for maintainer close-out; PR #176 recorded zero formal reviews and zero inline review threads. Maintainer/automation evidence only, not independent review or production certification.
 
@@ -261,15 +261,15 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 
 - Inventory ID: membership-plans-and-subscriptions
 - Methods (family-level union): GET, POST, PUT, PATCH, DELETE
-- Routes/flows: /api/v1/sites/{siteId}/memberships/**; /api/v1/public/sites/{siteId}/membership-plans; /api/v1/public/{siteSlug}/membership-plans
+- Routes/flows: /api/v1/sites/{siteId}/memberships/**; /api/v1/sites/{siteId}/memberships/checkout-attempts/{attemptId}/reconciliation; /api/v1/public/sites/{siteId}/membership-plans; /api/v1/public/{siteSlug}/membership-plans
 - Authentication: Mixed: site plan administration/checkout requires authenticated actor; public plan catalog is anonymous.
-- Tenant/site context: Plan operations use site-scoped predicates and memberships:manage. Provider subscription state must bind signed metadata to site, user and plan.
+- Tenant/site context: Plan administration and checkout/reconciliation use site-scoped predicates and memberships:manage. The operator diagnostic/action always selects the attempt by both siteId and attemptId; provider account/mode is resolved from the server key and bound to the attempt. Provider subscription state must bind signed metadata to site, user and plan.
 - Capabilities/controls: memberships:manage
-- Data-access boundary: membership_plans; paid_memberships; provider subscription metadata; billing webhook receipts
-- Side effects: Provider checkout/session creation; Membership/subscription state reconciliation; Webhook receipt/idempotency updates
-- Source: apps/api/src/commerce-routes.js (lines 978, 985, 994); apps/api/src/server.js (lines 1171)
-- Test references: test/billing-webhook-tenant.test.js, test/commerce-routes.test.js, test/billing-webhook-tenant.test.js
-- Coverage characterization: **targeted**. Provider metadata binding and selected state reconciliation are tested with doubles. Live provider-generated events and two-site database behavior remain open.
+- Data-access boundary: membership_plans; membership_checkout_attempts; membership_checkout_reconciliations; paid_memberships; audit_events; provider subscription metadata; billing webhook receipts
+- Side effects: Provider checkout/session creation; Membership/subscription state reconciliation; Webhook receipt/idempotency updates; Operator reconciliation with stable idempotency and atomic audit/state transition
+- Source: apps/api/src/commerce-routes.js (lines 1085, 1107, 1116); apps/api/src/server.js (lines 1171); packages/billing/src/membership-checkout-reconciliation-service.js (lines 155, 188, 254); packages/billing/src/membership-checkout-reconciliation.js (lines 75, 281, 372); packages/billing/src/membership-webhooks.js (lines 229, 348); database/migrations/0024_membership_checkout_provider_context.sql (lines 3, 15, 26); openapi.yaml (lines 1007)
+- Test references: test/billing-webhook-tenant.test.js, test/commerce-routes.test.js, test/membership-checkout-reconciliation.test.js, test/membership-checkout-route.test.js, test/membership-checkout-webhooks.test.js, test/integration/membership-checkout-attempts.integration.test.js, test/integration/membership-checkout-reconciliation-audit-atomicity.integration.test.js
+- Coverage characterization: **targeted-tenant-scoped-audited-provider-reconciliation-with-postgresql-rollback-and-retry**. Automated tests cover authenticated account/mode binding, bounded Checkout Session and recent-event pagination, stable Stripe idempotency evidence, exact purchase/tenant matching, ambiguity/conflict fail-closed outcomes, route capability and cross-site non-disclosure, operator idempotency, webhook/operator races, and audit-trigger rollback/retry in PostgreSQL. Stripe provider calls are stubbed; no live Stripe lifecycle, production account rotation, or independent tenant/security assessment is claimed. Historical attempts without persisted account/mode context remain fail-closed. Issue #495 remains open until exact-head CI and maintainer review are complete; independent reviews #14/#25 and production release gates remain separate.
 
 ### 16. Community profiles, groups, feed and friendships
 
