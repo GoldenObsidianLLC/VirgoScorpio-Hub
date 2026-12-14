@@ -474,7 +474,11 @@ async function handleMembershipCheckoutReconciliationAction(ctx, siteId, attempt
       !attempt.stripe_checkout_session_id &&
       !attempt.stripe_customer_id &&
       !attempt.stripe_subscription_id &&
-      memberships.every(row => row.status !== 'active')
+      memberships.every(row => (
+        row.status !== 'active' &&
+        !row.provider_customer_id &&
+        !row.provider_subscription_id
+      ))
     ) {
       const failed = await client.query(
         `UPDATE membership_checkout_attempts
