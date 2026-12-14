@@ -1,11 +1,11 @@
 'use strict';
 
 const STRIPE_API_BASE = 'https://api.stripe.com/v1';
-const STRIPE_SECRET_KEY_RE = /^sk_(test|live)_[A-Za-z0-9]+$/;
-const ACCOUNT_ID_RE = /^acct_[A-Za-z0-9]+$/;
+const STRIPE_SECRET_KEY_RE = /^sk_(test|live)_[A-Za-z0-9_]+$/;
+const ACCOUNT_ID_RE = /^acct_[A-Za-z0-9_]+$/;
 const CHECKOUT_SESSION_ID_RE = /^cs_[A-Za-z0-9_]+$/;
-const CUSTOMER_ID_RE = /^cus_[A-Za-z0-9]+$/;
-const SUBSCRIPTION_ID_RE = /^sub_[A-Za-z0-9]+$/;
+const CUSTOMER_ID_RE = /^cus_[A-Za-z0-9_]+$/;
+const SUBSCRIPTION_ID_RE = /^sub_[A-Za-z0-9_]+$/;
 const DISCOVERY_MARGIN_SECONDS = 60;
 const MAX_AUTOMATIC_RETRY_SECONDS = 23 * 60 * 60;
 const DEFAULT_MAX_PAGES = 10;
