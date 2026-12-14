@@ -1,6 +1,6 @@
 # Membership Checkout Attempt Durability — Design and Implementation Record
 
-> **Status:** Owner-approved contract implemented on branch `feat/membership-checkout-attempts-2026-12-13`; PR [#494](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/494) is ready for maintainer review. Exact local Node.js 26.15.0 verification and the full unit/security suite pass. Exact-head hosted CI run [#49195457995](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49195457995) passed, including live PostgreSQL/Memgraph, browser, CodeQL, and dependency checks. Formal Stripe test-mode lifecycle acceptance remains separate under [issue #18](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/18); no live Stripe calls or production credentials were used.
+> **Status:** Owner-approved contract implemented on branch `feat/membership-checkout-attempts-2026-12-13`; PR [#494](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/494) is ready for maintainer review. Exact local Node.js 26.15.0 verification and the full unit/security suite pass. Exact-head hosted CI run [#49195457995](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49195457995) passed, including live PostgreSQL/Memgraph, browser, CodeQL, and dependency checks. The `stripe-live-lifecycle` gate remains MISSING_EVIDENCE; [issue #18](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/18) is CLOSED as not planned. Reopen/create an approved test-mode scope and dedicated account before execution; no live Stripe calls or production credentials were used.
 >
 > **Baseline:** Mainline after PR #493 merge (`5e9a7b9a217ef211c3ec173afa7bc068c6448d5f`). The implementation now persists a durable attempt before Stripe dispatch, uses caller-key and attempt-derived provider idempotency, and binds Checkout/webhook reconciliation to the attempt and tenant.
 
@@ -93,7 +93,7 @@ The owner approved the following defaults in issue #486:
 4. **One-time plans:** Preserve the current `mode='payment'` flow and existing webhook rule that membership access is activated only after a verified paid/no-payment-required Checkout event. Preserve existing refund/reversal behavior; do not introduce new access-revocation semantics in this change.
 5. **Key retention:** Keep attempt-key records replayable; do not invent a TTL, pruning job, or deletion policy. Retention requires a separate owner decision.
 
-These approved decisions are implemented in the durable attempt schema, route, webhook reconciliation, and regression tests. The 10-second membership Checkout deadline was added only after durable attempt creation, same-key recovery, webhook race, and PostgreSQL concurrency/crash-recovery tests passed. Formal live Stripe test-mode acceptance remains separate under issue #18.
+These approved decisions are implemented in the durable attempt schema, route, webhook reconciliation, and regression tests. The 10-second membership Checkout deadline was added only after durable attempt creation, same-key recovery, webhook race, and PostgreSQL concurrency/crash-recovery tests passed. The Stripe test-mode lifecycle gate remains MISSING_EVIDENCE; issue #18 is CLOSED as not planned and requires explicit reauthorization before execution.
 
 ## 7. Validation record
 
