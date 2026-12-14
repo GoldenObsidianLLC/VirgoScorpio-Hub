@@ -211,7 +211,8 @@
 - [x] Focused browser E2E: 5/5 passed. Four multi-node collaboration tests remain blocked pending local Redis configuration.
 - [x] `git diff --check origin/main...HEAD`: passed.
 - [x] Feature branch pushed and draft PR #494 opened against main; PR body references #486 without closing the separate Stripe lifecycle gate.
-- [ ] Hosted CI on the pinned Node.js 26.15.0 runtime must pass on the exact PR head.
-- [ ] Docker Compose service inspection and service-backed integration gates remain pending local Docker executable permission and service configuration.
+- [x] Exact-head hosted CI run #49195457995 passed on commit `1e45d73fc484ae2cc4fd1b3f0d84e53e2c54d53a`: Node.js 26.15.0 unit/security/dependency checks, CodeQL, browser/accessibility, PostgreSQL/Memgraph integration, and evidence consolidation succeeded. PR-event SAST diagnostics and supply-chain attestation were skipped by policy.
+- [x] Hosted live PostgreSQL/Memgraph integration passed 274/274 with zero failures/skips; 23/23 migrations applied and 23/23 skipped on repeat; Redis outage/recovery, Memgraph outage/replay, graph rebuild, and PostgreSQL-backed multi-node collaboration passed.
 - [ ] Formal Stripe test-mode lifecycle acceptance remains separate under #18. No live Stripe credentials or calls were used.
-- Keep PR #494 in draft until exact-head CI and required environment-backed gates are satisfactory. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+- [ ] Independent tenant/security review, reviewed dependency/license evidence, provider acceptance, load/backup/restore, observability, and operations approval remain release gates (14 evidence gates are still missing).
+- PR #494 is ready for maintainer review. Do not merge until the required review and branch-protection checks pass; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.

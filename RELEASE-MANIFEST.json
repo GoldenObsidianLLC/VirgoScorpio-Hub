@@ -17,7 +17,7 @@
       "trackedInGit": true,
       "cleanNpmCiValidated": true,
       "reviewedByMaintainer": false,
-      "reason": "Fresh npm ci --no-audit --no-fund passed in the isolated 0.6.2 worktree on Node.js 26.12.1. The exact Node.js 26.15.0 runtime was subsequently validated locally: repository verification passed and the full unit/security suite passed 1,349 tests with zero failures and three platform-specific skips. Hosted CI on the pinned runtime remains pending. Human dependency/lockfile review, SBOM reconciliation and license/notice approval remain open."
+      "reason": "Fresh npm ci --no-audit --no-fund passed in the isolated 0.6.2 worktree on Node.js 26.12.1. Exact Node.js 26.15.0 local verification passed; exact-head hosted CI run #49195457995 passed unit/security/dependency checks, CodeQL, browser/accessibility, and PostgreSQL/Memgraph integration. npm audit reported zero vulnerabilities; CycloneDX inventory contains 201 components and 201 dependency records. Human dependency/lockfile review, SBOM/provenance review and license/notice approval remain open."
     }
   },
   "renderer": {
