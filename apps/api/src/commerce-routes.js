@@ -48,7 +48,6 @@ function membershipCheckoutAttemptState(attempt) {
 async function handleMembershipCheckout(ctx, siteId, body) {
   const {
     req, res, actor, sendJson, fail, requestId, localPool, env,
-    assertSiteCapabilityInTransaction,
   } = ctx;
   let clientKey;
   try {
@@ -67,7 +66,6 @@ async function handleMembershipCheckout(ctx, siteId, body) {
   const dispatchLeaseToken = randomUUID();
 
   const decision = await withTransaction(localPool, async client => {
-    await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'memberships:manage');
     // Serialize active-membership and unresolved-attempt checks for this exact
     // tenant/user/plan tuple. Webhook reconciliation uses the same lock order.
     await client.query(
@@ -368,7 +366,6 @@ async function handleMembershipCheckout(ctx, siteId, body) {
 
   if (decision.firstDispatch) {
     const bound = await withTransaction(localPool, async client => {
-      await assertSiteCapabilityInTransaction(client, ctx, siteId, actor.user.id, 'memberships:manage');
       await client.query(
         'SELECT pg_advisory_xact_lock(hashtext($1))',
         [`membership-checkout:${siteId}:${userId}:${planId}`],
