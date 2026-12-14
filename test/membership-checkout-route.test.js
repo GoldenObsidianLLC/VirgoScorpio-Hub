@@ -1274,6 +1274,37 @@ test('operator confirmation of no session requires exhaustive no-match evidence 
   assert.equal(calls.length, 6);
 });
 
+test('operator no-session confirmation refuses pending memberships with provider bindings', async t => {
+  const attempt = makeAttempt({ status: 'outcome_unknown' });
+  const membership = pendingMembership(attempt);
+  membership.provider_customer_id = 'cus_test_existing_binding';
+  const { pool, state } = createPool({
+    attempts: [attempt],
+    memberships: [membership],
+  });
+  mockStripeDiscovery(t, { listed: [] });
+  const ctx = createContext({
+    pool,
+    method: 'POST',
+    pathname: `/api/v1/sites/${SITE_ID}/memberships/checkout-attempts/${attempt.id}/reconciliation`,
+    body: {
+      action: 'confirm_no_session',
+      reason: 'Provider investigation found no Checkout Session',
+      evidenceReference: 'STRIPE-CASE-PENDING-BINDING-01',
+    },
+    key: 'operator-no-session-bound-membership-001',
+    identity: createAuditIdentity(state),
+  });
+
+  await handleCommerceRoute(ctx);
+
+  assert.equal(ctx.res.statusCode, 409);
+  assert.equal(ctx.res.payload.classification, 'conflict');
+  assert.equal(ctx.res.payload.resultStatus, 'rejected');
+  assert.equal(state.attempts[0].status, 'outcome_unknown');
+  assert.equal(state.memberships[0].status, 'pending');
+});
+
 test('operator activates membership only for a verified paid one-time Checkout Session', async t => {
   const attempt = makeAttempt({ status: 'outcome_unknown' });
   attempt.plan_snapshot = {
