@@ -1,3 +1,11 @@
+### Unreleased — audited membership Checkout reconciliation (issue #495)
+
+- Add a tenant-scoped, operator-only diagnostic and audited reconciliation actions for durable ambiguous membership Checkout attempts. New attempts bind trusted Stripe account/mode context; discovery verifies exact attempt/site/user/plan metadata, immutable purchase snapshot, customer/subscription bindings, and stable provider idempotency evidence.
+- Route exact matches through the existing webhook reconciliation invariants. Keep incomplete, ambiguous, conflicting, wrong-account, wrong-mode, and historical unbound attempts unresolved. No-session confirmation requires complete provider discovery, explicit operator reason/evidence, no active membership or provider bindings, and never creates a replacement Checkout Session.
+- Serialize concurrent operator actions with the tenant/attempt advisory lock and re-check idempotency after lock acquisition. Persist the attempt transition, reconciliation record, and audit event atomically; audit failure rolls back the state change.
+- Add migration 0024 for trusted provider account/mode context, operator runbook, OpenAPI contract, commerce documentation, and generated tenant-isolation inventory coverage.
+- PR #498 merged at `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`. Exact-head CI #2494 and post-merge mainline CI #2495 passed; mainline verified 1,386/1,386 Hub tests, 94/94 EnginEx tests, 276/276 live integration tests, 24/24 fresh migrations plus 24/24 idempotent re-entry skips, zero npm audit vulnerabilities, and signed lockfile/SBOM attestations. No live Stripe lifecycle execution, package release, deployment, or production promotion occurred. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+
 ### Unreleased — standardize the application architecture on Node.js 26
 
 - **Breaking runtime requirement:** Node.js 22 and 24 are no longer supported by the Hub application; deployments must use Node.js 26 (`>=26.0.0 <27.0.0`), with Node.js `26.15.0` pinned in `.nvmrc`, the development container and hosted CI.
