@@ -10,7 +10,7 @@
 
 ## Runtime policy — 13 December 2026
 
-The maintainer has selected a Node.js 26-only application architecture. The supported range is `>=26.0.0 <27.0.0`; `.nvmrc`, the Dev Container, and hosted CI pin Node.js `26.15.0`, with npm `11.19.1` and `engine-strict=true`. API, MCP, worker, and plugin-runner entrypoints fail fast outside the supported major. Vendored EnginEx retains its own independent engine declaration. This policy is a feature-branch change and is not yet merged or hosted-CI certified; Node.js `26.12.1` local checks pass, while the pinned `26.15.0` hosted validation remains pending.
+The maintainer has selected a Node.js 26-only application architecture. The supported range is `>=26.0.0 <27.0.0`; `.nvmrc`, the Dev Container, and hosted CI pin Node.js `26.15.0`, with npm `11.19.1` and `engine-strict=true`. API, MCP, worker, and plugin-runner entrypoints fail fast outside the supported major. Vendored EnginEx retains its own independent engine declaration. Feature branch `feat/membership-checkout-attempts-2026-12-13` is pushed and draft PR #494 is open. Exact local Node.js `26.15.0` archive verification, repository verification (246 required paths; 358 JavaScript files), and the full unit/security suite (1,349 passed, 0 failed, 3 platform skips) pass. Hosted CI on the pinned runtime remains pending.
 
 ## 1. Decision summary
 
@@ -151,8 +151,8 @@ The rows below map the 14 ordered `productionGates` entries in `RELEASE-MANIFEST
 
 | Manifest gate | Evidence/capability | Required isolated test environment | Proposed accountable role | GitHub tracking |
 |---|---|---|---|---|
-| 1. Supported runtime, lockfile and repeatable install | Supported Node matrix, pinned npm, clean install, reviewed lockfile | Clean CI runners on Node 22.23.4 and 24.22.1; isolated npm cache; exact candidate SHA | Build and release engineering | #23, #26 |
-| 2. Fresh and upgrade migrations | Migrations 0001–0018, supported upgrade fixture, idempotent second pass | Disposable PostgreSQL 18 database; synthetic fixtures; drop database after verification | Database/platform operations | #24, #26 |
+| 1. Supported runtime, lockfile and repeatable install | Node.js 26-only policy, Node.js 26.15.0 pin, npm 11.19.1, clean install, reviewed lockfile | Clean CI runner on Node.js 26.15.0; isolated npm cache; exact candidate SHA | Build and release engineering | #23, #26 |
+| 2. Fresh and upgrade migrations | Migrations 0001–0023, supported upgrade fixture, idempotent second pass | Disposable PostgreSQL 18 database; synthetic fixtures; drop database after verification | Database/platform operations | #24, #26 |
 | 3. Database, outbox and graph resilience | PostgreSQL concurrency/rollback/outbox replay; Memgraph projection outage/replay and rebuild | Ephemeral PostgreSQL 18, Memgraph 3.13.1 and Redis 7.4 services with isolated tenant fixtures | Data and realtime platform owner | #24 |
 | 4. Tenant isolation and authorization | Independent route/data-access/identity/realtime/worker authorization assessment | Clean assessor-controlled environment with synthetic multi-tenant identities and data; exact reviewed SHA | Security owner plus independently contracted assessor | #14, #25 |
 | 5. Identity federation, email and recovery | Live OIDC/SAML, email delivery, MFA recovery and session lifecycle | Dedicated non-production IdP tenants and email sandbox; synthetic accounts and recovery channels | Identity/SSO service owner | #15 (deferred for preview) |

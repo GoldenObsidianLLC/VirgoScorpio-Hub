@@ -4,7 +4,7 @@
 - Enforce the bounded runtime range in the repository verifier, development preflight, release-readiness checks, and every API/MCP/worker/plugin-runner process entrypoint; configure npm `engine-strict` so unsupported Node majors are rejected during installation.
 - Collapse CI runtime evidence to one Node.js 26 producer, remove Node 22/24 matrix parity assumptions, and validate one source-bound CycloneDX inventory. PostgreSQL/Memgraph, browser, SAST, attestation and aggregate jobs now execute on Node.js 26.
 - Keep the vendored EnginEx package's broader engine declaration independent; it does not widen the Hub application's supported runtime. Historical release evidence remains unchanged.
-- No application API, schema, migration, or dependency-version change. The root lockfile metadata is updated to mirror the engine policy. Node.js 26.15.0 hosted CI validation remains pending; local validation is performed on Node.js 26.12.1.
+- No application API, schema, migration, or dependency-version change. The root lockfile metadata is updated to mirror the engine policy. Exact local Node.js 26.15.0 validation passed (1,349 tests passed, 0 failed, 3 platform-specific skips); hosted CI on the pinned runtime remains pending.
 
 ### Unreleased — require TLS for credentialed AI provider destinations
 
@@ -18,12 +18,12 @@
 - Require a caller-supplied `Idempotency-Key` for membership purchases; persist only its SHA-256 digest, an immutable purchase fingerprint/snapshot, and a stable attempt-derived Stripe idempotency key.
 - Serialize distinct purchases per site/user/plan: an active membership or unresolved attempt blocks a new key, while same-key retries recover the same durable attempt.
 - Correlate Checkout and subscription webhooks through `checkout_attempt_id`; verify tenant, user, plan, mode, session, customer and subscription bindings. Legacy webhook reconciliation is restricted to a uniquely matched pre-migration membership row.
-- Persist failed webhook receipts for operator visibility and reprocess them on Stripe redelivery. No new dependency, package-version, or release-state change; the membership Checkout timeout remains gated on PostgreSQL concurrency and crash-recovery integration tests.
+- Persist failed webhook receipts for operator visibility and reprocess them on Stripe redelivery. No new dependency, package-version, or release-state change. PostgreSQL concurrency and crash-recovery integration tests passed on 13 December 2026; hosted CI remains pending.
 ### Unreleased — bound Stripe checkout/refund requests where idempotency is durable (issue #486)
 
 - Add a shared 100 ms–30 s Stripe request-timeout validator/signal. Commerce-order checkout and recovery use a 10 s deadline; refunds use a 10 s deadline; subscription retrieval reuses the helper with its existing 5 s deadline.
 - The same AbortSignal bounds response-body consumption. Fetch/body timeout and transport interruption retain the existing `ERR_VIRGOSCORPIO_HUB_BILLING_OUTCOME_UNKNOWN` contract so order/refund rows remain pending and retries reuse their persisted idempotency keys.
-- Membership checkout now has durable attempt identity, same-key retry reconciliation, and webhook-before-response race handling; its 10-second deadline remains gated on PostgreSQL concurrency/crash-recovery integration tests in issue #486.
+- Membership checkout now has durable attempt identity, same-key retry reconciliation, and webhook-before-response race handling. Its 10-second deadline is covered by passing PostgreSQL concurrency/crash-recovery integration tests; exact-head hosted CI remains pending under issue #486.
 - Add regression coverage for timeout validation, stalled fetch, stalled response body and the bounded refund signal. No dependency, lockfile, schema, migration, public API, application package-version or release-state change.
 
 ### Unreleased — identify bounded internal SAST expression-limit paths

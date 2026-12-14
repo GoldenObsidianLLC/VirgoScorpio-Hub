@@ -8,7 +8,7 @@
   "runtime": {
     "nodeMinimum": ">=26.0.0 <27.0.0",
     "nodePinned": "26.15.0",
-    "runtimeTested": "26.12.1",
+    "runtimeTested": "26.15.0",
     "runtimeTestSupported": true,
     "packageManager": "npm@11.19.1",
     "npmEngineStrict": true,
@@ -17,7 +17,7 @@
       "trackedInGit": true,
       "cleanNpmCiValidated": true,
       "reviewedByMaintainer": false,
-      "reason": "Fresh npm ci --no-audit --no-fund passed in the isolated 0.6.2 worktree on Node.js 26.12.1. The supported runtime policy is now Node.js >=26.0.0 <27.0.0; Node.js 26.15.0 hosted CI validation is pending. Human dependency/lockfile review, SBOM reconciliation and license/notice approval remain open."
+      "reason": "Fresh npm ci --no-audit --no-fund passed in the isolated 0.6.2 worktree on Node.js 26.12.1. The exact Node.js 26.15.0 runtime was subsequently validated locally: repository verification passed and the full unit/security suite passed 1,349 tests with zero failures and three platform-specific skips. Hosted CI on the pinned runtime remains pending. Human dependency/lockfile review, SBOM reconciliation and license/notice approval remain open."
     }
   },
   "renderer": {

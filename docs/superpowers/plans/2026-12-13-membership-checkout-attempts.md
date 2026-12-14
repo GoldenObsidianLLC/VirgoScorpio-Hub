@@ -192,9 +192,9 @@
 - Timeout, connection interruption, or response-body interruption after dispatch preserves `outcome_unknown`; the same attempt and Stripe idempotency key are used on the next POST retry.
 - A provider-confirmed terminal rejection may mark the attempt failed; an ambiguous outcome must never be marked failed or replaced by a new attempt.
 
-- [ ] **Step 1: Write failing timeout/recovery tests** for a never-resolving fetch, stalled response body, preserved attempt state, same-key retry, and stable Stripe key.
-- [ ] **Step 2: Run the focused timeout tests and verify they fail** before route timeout wiring.
-- [ ] **Step 3: Pass the existing validated 10-second timeout option** into membership Checkout and classify ambiguous provider outcomes without releasing or replacing the attempt.
+- [x] **Step 1: Write failing timeout/recovery tests** for a never-resolving fetch, stalled response body, preserved attempt state, same-key retry, and stable Stripe key.
+- [x] **Step 2: Run the focused timeout tests and verify they fail** before route timeout wiring.
+- [x] **Step 3: Pass the existing validated 10-second timeout option** into membership Checkout and classify ambiguous provider outcomes without releasing or replacing the attempt.
 - [x] **Step 4: Run** the membership route timeout tests, Stripe provider tests, commerce route tests, and billing webhook tenant regression tests.
   Commands: node --test test/membership-checkout-route.test.js test/commerce-routes.test.js test/stripe-checkout.test.js; node --test test/stripe-checkout.test.js test/commerce-routes.test.js test/billing-webhook-tenant.test.js. Expected and observed: timeout, ambiguous-outcome recovery, stable idempotency, and existing Stripe/commerce/webhook regressions PASS.
 - [x] **Step 5: Commit** the reviewed membership checkout timeout implementation, recovery tests, PostgreSQL fixture correction, updated validation evidence, generated tenant-isolation inventory, and this plan.
@@ -204,11 +204,14 @@
 
 ## Final verification and review
 
-- Full serial suite on Node.js 26.12.1: 1,344 passed, 0 failed, 3 skipped.
-
-- Node 22 and Node 24 matrix validation remains outstanding; the connected workstation currently resolves the test command to Node.js 26.12.1.
-- [x] PostgreSQL membership concurrency integration: 1/1 passed; fresh migration validation: 23/23 applied, 23/23 skipped on repeat using the dedicated disposable local PostgreSQL database.
-- [x] node scripts/verify.js: 243 required paths and 356 JavaScript files syntax-checked; regenerated and reviewed the tenant-isolation inventory.
-- Review the complete branch against `origin/main`; verify no unrelated files, package changes, production configuration, or release artifacts changed.
-- Verify the final PR body describes the actual implementation, links `Closes #486`, lists validation and known gaps, and does not claim live Stripe lifecycle acceptance.
-- Keep the PR draft until automated review, required CI, and the release-gate evidence are satisfactory. Do not merge or deploy without a separate explicit instruction.
+- [x] Exact Node.js 26.15.0 Windows x64 archive SHA-256 verified against the official distribution manifest and expected digest.
+- [x] `node scripts/verify.js`: passed — 246 required paths and 358 JavaScript files syntax-checked.
+- [x] Full serial suite on Node.js 26.15.0: 1,352 tests; 1,349 passed, 0 failed, 3 platform-specific skips.
+- [x] PostgreSQL membership concurrency/crash-recovery integration: 1/1 passed; fresh migrations: 23/23 applied and 23/23 skipped on repeat; disposable database dropped.
+- [x] Focused browser E2E: 5/5 passed. Four multi-node collaboration tests remain blocked pending local Redis configuration.
+- [x] `git diff --check origin/main...HEAD`: passed.
+- [x] Feature branch pushed and draft PR #494 opened against main; PR body references #486 without closing the separate Stripe lifecycle gate.
+- [ ] Hosted CI on the pinned Node.js 26.15.0 runtime must pass on the exact PR head.
+- [ ] Docker Compose service inspection and service-backed integration gates remain pending local Docker executable permission and service configuration.
+- [ ] Formal Stripe test-mode lifecycle acceptance remains separate under #18. No live Stripe credentials or calls were used.
+- Keep PR #494 in draft until exact-head CI and required environment-backed gates are satisfactory. Production remains NOT_PRODUCTION_CERTIFIED / NO-GO.

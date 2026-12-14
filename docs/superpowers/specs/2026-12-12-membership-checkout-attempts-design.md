@@ -1,8 +1,8 @@
-# Membership Checkout Attempt Durability — Design Proposal
+# Membership Checkout Attempt Durability — Design and Implementation Record
 
-> **Status:** Owner-approved for implementation under [issue #486](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/486). Approval is recorded in issue comments #7659325866 and #7659360960. The approved decisions are a required caller-supplied `Idempotency-Key` header, rejection of distinct purchases while the same site/user/plan has an active membership or unresolved attempt, and same-attempt/same-Stripe-key retry reconciliation. The approval explicitly does not authorize a polling/status endpoint, an invented retention TTL/cleanup job, live Stripe calls, or production configuration changes.
+> **Status:** Owner-approved contract implemented on branch `feat/membership-checkout-attempts-2026-12-13`; draft PR [#494](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/494) is open. Exact local Node.js 26.15.0 verification and the full unit/security suite pass. Hosted CI remains pending. Formal Stripe test-mode lifecycle acceptance remains separate under [issue #18](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/18); no live Stripe calls or production credentials were used.
 >
-> **Baseline:** Mainline after PR #493 merge (`5e9a7b9a217ef211c3ec173afa7bc068c6448d5f`). The current route still dispatches a Stripe Checkout Session with a fresh random idempotency key and inserts `paid_memberships` only after the provider responds. The existing unique key `(site_id,user_id,plan_id,provider_subscription_id)` does not serialize rows whose subscription ID is NULL.
+> **Baseline:** Mainline after PR #493 merge (`5e9a7b9a217ef211c3ec173afa7bc068c6448d5f`). The implementation now persists a durable attempt before Stripe dispatch, uses caller-key and attempt-derived provider idempotency, and binds Checkout/webhook reconciliation to the attempt and tenant.
 
 ## 1. Problem statement
 
@@ -10,7 +10,7 @@ The membership checkout route has no durable local record that identifies an int
 
 A timeout alone does not solve this. It makes the ambiguous-outcome window more visible and therefore must be introduced only after the attempt identity and reconciliation path are durable.
 
-## 2. Recommended contract (requires product/API owner approval)
+## 2. Approved contract (implemented)
 
 ### Request identity
 
@@ -34,11 +34,11 @@ Use the existing POST route for retries; do not add a read/poll endpoint. Return
 - `completed`: verified payment/subscription webhook reconciled to the attempt.
 - `expired` / `failed`: provider-confirmed terminal outcomes only.
 
-## 3. Persistence model proposal
+## 3. Persistence model (implemented)
 
-Prefer a dedicated `membership_checkout_attempts` table over overloading `paid_memberships` with transient checkout lifecycle state.
+The implementation uses the dedicated PostgreSQL `membership_checkout_attempts` table introduced by migration `0023_membership_checkout_attempts.sql`; transient attempt lifecycle state is not overloaded into `paid_memberships`.
 
-Proposed columns (names illustrative; reconcile with repository migration conventions before coding):
+The implemented migration persists the following tenant-scoped identity, immutable purchase snapshot, provider correlation, lifecycle, and dispatch-lease fields:
 
 - `id uuid primary key`
 - `site_id`, `user_id`, `plan_id` with the same tenant-scoped foreign-key and deletion semantics as the existing commerce model
@@ -55,7 +55,7 @@ Constraints and indexes:
 1. Unique `(site_id, user_id, plan_id, client_key_digest)` for same-key convergence.
 2. Unique non-null Stripe Checkout Session ID.
 3. Unique non-null Stripe subscription ID where the provider semantics permit it.
-4. A separate partial unique index for one unresolved attempt per `(site_id,user_id,plan_id)` only if the product owner approves the recommended active-attempt policy below.
+4. A partial unique index enforces one unresolved attempt per `(site_id,user_id,plan_id)` under the owner-approved active-attempt policy.
 5. Add a nullable unique `checkout_attempt_id` reference to `paid_memberships` (or an equivalent one-to-one relation) so a membership row is linked to exactly one durable checkout attempt. Preserve existing provider-subscription uniqueness and tenant-scoped authorization.
 
 Do not rely on a nullable composite unique key to serialize pending attempts: PostgreSQL permits multiple NULL values in an ordinary unique constraint.
@@ -93,9 +93,9 @@ The owner approved the following defaults in issue #486:
 4. **One-time plans:** Preserve the current `mode='payment'` flow and existing webhook rule that membership access is activated only after a verified paid/no-payment-required Checkout event. Preserve existing refund/reversal behavior; do not introduce new access-revocation semantics in this change.
 5. **Key retention:** Keep attempt-key records replayable; do not invent a TTL, pruning job, or deletion policy. Retention requires a separate owner decision.
 
-These decisions authorize the durable attempt schema, route, webhook, and regression-test implementation only. Add the membership Checkout timeout after durable attempt creation and same-key recovery have passed their tests. Formal live Stripe test-mode acceptance remains separate under the existing Stripe lifecycle evidence gate.
+These approved decisions are implemented in the durable attempt schema, route, webhook reconciliation, and regression tests. The 10-second membership Checkout deadline was added only after durable attempt creation, same-key recovery, webhook race, and PostgreSQL concurrency/crash-recovery tests passed. Formal live Stripe test-mode acceptance remains separate under issue #18.
 
-## 7. Required validation before adding a checkout timeout
+## 7. Validation record
 
 - Same-key concurrent requests produce one attempt and one Stripe idempotency key.
 - Same key with changed plan snapshot returns conflict and does not call Stripe again.
@@ -105,11 +105,11 @@ These decisions authorize the durable attempt schema, route, webhook, and regres
 - A stalled response body is bounded by the same deadline; cancellation/release is verified.
 - Webhook-before-response, duplicate webhook, out-of-order webhook, expired event and async failure cases reconcile to the exact attempt.
 - Foreign site/user/plan metadata, missing attempt ID, duplicate provider IDs and ambiguous legacy pending rows fail closed.
-- Fresh and idempotent migration tests, PostgreSQL concurrency integration tests, Node 22/24 CI and tenant-isolation tests pass.
+- Fresh/idempotent migration tests and PostgreSQL concurrency/crash-recovery integration passed locally (23 applied; 23 skipped on repeat). Exact Node.js 26.15.0 repository verification passed (246 required paths; 358 JavaScript files syntax-checked); the full unit/security suite passed 1,349/1,352 with zero failures and three platform-specific skips. Exact-head hosted CI remains pending.
 - No live Stripe credentials or payment calls; use deterministic mocks and an explicitly approved Stripe test-mode environment only after credentials and scope are supplied.
 
 ## 8. Scope boundary
 
-This feature adds a membership-specific durable attempt schema and changes the membership checkout/webhook API behavior as defined above. Commerce-order checkout/recovery and refunds retain their existing bounded 10-second deadlines from PR #488; subscription retrieval retains its existing 5-second timeout. Membership Checkout remains without a new timeout until the database-backed concurrency, crash-recovery, and webhook reconciliation integration tests pass. The later timeout must use the same attempt-derived Stripe idempotency key and bound both request dispatch and response-body consumption.
+This feature adds a membership-specific durable attempt schema and changes the membership checkout/webhook API behavior as defined above. Commerce-order checkout/recovery and refunds retain their existing bounded 10-second deadlines from PR #488; subscription retrieval retains its existing 5-second timeout. Membership Checkout now uses the existing validated 10-second deadline; request and response-body timeout recovery preserves the same durable attempt and attempt-derived Stripe idempotency key. PostgreSQL concurrency/crash-recovery integration tests passed locally; exact-head hosted CI remains pending.
 
 Production remains `NOT_PRODUCTION_CERTIFIED / NO-GO`; package 0.6.2 remains private/unreleased.
