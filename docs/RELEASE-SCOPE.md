@@ -12,6 +12,18 @@
 
 The maintainer has selected a Node.js 26-only application architecture. The supported range is `>=26.0.0 <27.0.0`; `.nvmrc`, the Dev Container, and hosted CI pin Node.js `26.15.0`, with npm `11.19.1` and `engine-strict=true`. API, MCP, worker, and plugin-runner entrypoints fail fast outside the supported major. Vendored EnginEx retains its own independent engine declaration. PR #494 merged this runtime contract and durable membership Checkout attempts to main as `a754a33b862204557bb6e4885703e21a8f151a6f`. Post-merge exact-main workflow #49249867200 passed 7/7 jobs, including Node.js 26.15.0 unit/security/dependency checks, CodeQL, browser/accessibility, PostgreSQL/Memgraph integration, signed lockfile/SBOM attestation, and evidence consolidation. Local Node.js 26.15.0 archive checksum verification, repository verification (246 required paths; 358 JavaScript files), and the full unit/security suite (1,349 passed, 0 failed, 3 platform skips) passed. Exact-source live integration passed 274/274 with zero failures/skips; 23/23 fresh migrations applied and 23/23 skipped on repeat. The canonical readiness artifact #16733627316 records 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE and `readyForProduction=false`; package 0.6.2 remains private/unreleased and production remains NO-GO.
 
+## Current implementation and evidence update — 14 December 2026
+
+PR [#498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/498) merged at main SHA `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`, completing the audited operator reconciliation workflow for ambiguous membership Checkout attempts. Exact-main workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed **7/7 jobs**: 1,386/1,386 Hub tests, 94/94 EnginEx tests, 276/276 live PostgreSQL/Memgraph tests, 24/24 fresh and idempotent migrations, CodeQL, browser/accessibility, internal SAST, signed lockfile/SBOM attestations, and evidence consolidation. Full and production npm audits reported zero vulnerabilities; CycloneDX contains 200 components / 201 dependency records.
+
+The implementation provides tenant-scoped, capability-checked operator diagnostics/actions, trusted Stripe account/mode binding, bounded Checkout Session/event discovery, immutable purchase-snapshot and provider-binding verification, shared webhook reconciliation, and atomic idempotent audit persistence. It refuses unsafe no-session decisions and does not create replacement sessions, directly activate memberships, expose a public polling endpoint, or call live Stripe in CI.
+
+The exact-main readiness artifact [#16790468641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16790468641) remains `NOT_PRODUCTION_CERTIFIED`; the CI workflow explicitly reports CI evidence PASS and production certification NO. The package remains `0.6.2`, private and unreleased. This implementation merge does not change the developer-preview boundary or authorize a release, publication, deployment, or production use. Independent tenant/site review #14, dependency/license review #23, platform security assessment #25, load/backup/restore qualification #24, and operations/release-owner approval #26 remain open.
+
+### Current source pointer — 14 December 2026
+
+Mainline source SHA: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498). Exact-main CI run #49351781242 passed 7/7. Signed supply-chain attestation artifact: [#16791541496](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16791541496). Live integration artifact: [#16790983363](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16790983363). These are automated evidence records, not production certification.
+
 ## 1. Decision summary
 
 Recommend retaining VirgoScorpio Hub 0.6.2 as an **isolated, self-hosted, non-production developer preview**. The candidate includes more implementation than the sample environment enables. Code, migrations, route handlers, provider adapters, configuration records, unit tests, and CI definitions must not be conflated with an enabled-by-default feature or a validated provider.
@@ -33,7 +45,7 @@ The current exact-main readiness matrix, evidence hashes and artifact inventory 
 
 Current GitHub main at that report snapshot was d2e0ba8fc1574c2da0008b779a4372d7b3d161ef after docs-only PR #362; the latest runtime-bearing baseline was PR #363. That snapshot is retained for its historical evidence lineage.
 
-### Current source pointer — 12 December 2026 America/Chicago
+### Historical source pointer — 12 December 2026 America/Chicago (superseded by current mainline pointer)
 
 The latest verified mainline snapshot is ab79f2480b02b475109a417af0f339304e58d97c after docs-only PR #476; latest runtime-bearing application SHA remains 50c928a896e90d5d7d932a9d526d1f26fe18a39a after PR #475 (KaTeX static-asset filesystem hardening). Exact-main [workflow #48925708729](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48925708729) passed 7/7 jobs, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, lockfile/SBOM attestation and evidence consolidation. The canonical readiness artifact finalized by that run records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN** and `readyForProduction=false`. The formal PostgreSQL/Memgraph gate passed 273/273 with zero failures/skips and 22/22 fresh plus 22/22 idempotent migrations.
 

@@ -1,4 +1,17 @@
-## Current verified mainline checkpoint — 14 December 2026 America/Chicago (PR #494 merged; exact-main CI and signed attestations passed)
+## Current verified mainline checkpoint — 14 December 2026 America/Chicago (PR #498 merged; exact-main CI and signed attestations passed)
+
+- **Mainline:** PR [#498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/498) squash-merged at `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`. It completes audited, tenant-scoped operator reconciliation for ambiguous membership Checkout attempts. PR #497 governance/roadmap synchronization is also merged; issue #496 is closed.
+- **Exact-main CI:** workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed **7/7 jobs** on the exact merge SHA: Node.js 26.15.0 unit/security/dependency, PostgreSQL/Memgraph integration, browser/accessibility, CodeQL, internal SAST diagnostics, signed lockfile/SBOM attestation, and evidence consolidation.
+- **Unit and dependency evidence:** Hub unit/security suite passed **1,386/1,386** with zero skips; vendored EnginEx passed **94/94**. Full and production npm audits reported zero vulnerabilities.
+- **Database evidence:** live PostgreSQL/Memgraph integration passed **276/276**, zero failures/skips. Fresh migrations applied **24/24**; the idempotent second pass skipped **24/24** as already applied; disposable database cleanup passed. Same-key Checkout attempt concurrency and reconciliation audit-failure rollback/concurrent retry both passed with synthetic Stripe responses.
+- **Resilience and browser evidence:** Redis outage authorization fallback, Memgraph outage/outbox recovery, canonical graph rebuild, WebSocket expiry denial, PostgreSQL-backed multi-node collaboration, and browser/accessibility smoke checks passed.
+- **Supply-chain evidence:** CycloneDX SBOM contains **200 components / 201 dependency records**; signed SLSA provenance and CycloneDX SBOM attestations verified. Attestation artifact [#16791541496](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16791541496); consolidated CI evidence [#16792071181](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16792071181); live integration evidence [#16790983363](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16790983363).
+- **Canonical readiness:** artifact [#16790468641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16790468641) reports `NOT_PRODUCTION_CERTIFIED`; the workflow summary states `CI EVIDENCE: PASS` and `PRODUCTION CERTIFICATION: NO`. Green CI and signed provenance are not independent assurance or production acceptance.
+- **Release boundary:** package 0.6.2 remains private/unreleased; no tag, publication, deployment, or promotion occurred. Independent gates #14, #23, #24, #25, and #26 remain open.
+
+---
+
+## Historical checkpoint — PR #494 (superseded by current mainline checkpoint) — 14 December 2026
 
 - **Mainline:** PR [#494](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/494) squash-merged as `a754a33b862204557bb6e4885703e21a8f151a6f`. It adds durable tenant-scoped membership Checkout attempts and the Node.js 26-only runtime contract.
 - **Exact-main CI:** workflow [#49249867200](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49249867200) passed **7/7 jobs** on this exact SHA: Node.js 26.15.0 unit/security/dependency, PostgreSQL/Memgraph integration, browser/accessibility, CodeQL, internal SAST diagnostics, signed lockfile/SBOM attestation, and evidence consolidation.
