@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 37,
-    "sha256": "09425025cf6970bd40f8022a5445bef9ee82df061c1ee6f18a107b486cd0dfd5",
+    "sha256": "b5c8fec6b73863b1132484a75e99169246c47a1dc4b48a0be7beb76d749f6716",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -51,7 +51,7 @@
   },
   "testTree": {
     "fileCount": 82,
-    "sha256": "c90b2b5e453274c25e9b40c9e2d1af2b28cec52800ba9f1a2ec027cb31694844",
+    "sha256": "4cc3c7f643a8c4a11777cf657330cc8a975eb5cef738d1a2d30a6bf84b19024c",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -1603,26 +1603,26 @@
             {
               "anchor": "const products=",
               "lines": [
-                615,
-                619
+                612,
+                616
               ]
             },
             {
               "anchor": "const orders=",
               "lines": [
-                628
+                625
               ]
             },
             {
               "anchor": "const orderCheckout =",
               "lines": [
-                870
+                867
               ]
             },
             {
               "anchor": "const orderRefunds",
               "lines": [
-                648
+                645
               ]
             }
           ]
@@ -1684,19 +1684,19 @@
             {
               "anchor": "const planCollection=",
               "lines": [
-                1088
+                1085
               ]
             },
             {
               "anchor": "const membershipCheckout=",
               "lines": [
-                1110
+                1107
               ]
             },
             {
               "anchor": "const memberships=",
               "lines": [
-                1119
+                1116
               ]
             }
           ]
@@ -1718,19 +1718,19 @@
             {
               "anchor": "async function handleMembershipCheckoutReconciliationDiagnostic(ctx, siteId, attemptId)",
               "lines": [
-                172
+                188
               ]
             },
             {
               "anchor": "async function handleMembershipCheckoutReconciliationAction(ctx, siteId, attemptId, body)",
               "lines": [
-                238
+                254
               ]
             },
             {
               "anchor": "await ctx.identity.audit({",
               "lines": [
-                139
+                155
               ]
             }
           ]
