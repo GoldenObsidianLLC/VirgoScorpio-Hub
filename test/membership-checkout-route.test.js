@@ -142,7 +142,7 @@ function createPool({ plan = PLAN, attempts = [], memberships = [], reconciliati
             ).map(row => ({ ...row })) };
           }
 
-          if (sql.includes('FROM membership_checkout_attempts') && sql.includes('user_id,plan_id')) {
+          if (sql.startsWith('SELECT user_id,plan_id') && sql.includes('FROM membership_checkout_attempts')) {
             const [siteId, attemptId] = values;
             const row = state.attempts.find(item => item.site_id === siteId && item.id === attemptId);
             return { rows: row ? [{ user_id: row.user_id, plan_id: row.plan_id }] : [] };
