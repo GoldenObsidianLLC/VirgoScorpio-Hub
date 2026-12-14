@@ -187,11 +187,23 @@ test(
     assert.equal(await auditCount(), 0);
 
     await removeAuditFailure();
-    const retryContext = context('membership-reconcile-audit-retry');
-    await handleMembershipCheckoutReconciliationAction(retryContext, siteId, attemptId, body);
+    const retryContexts = [
+      context('membership-reconcile-audit-retry-a'),
+      context('membership-reconcile-audit-retry-b'),
+    ];
+    await Promise.all(retryContexts.map(retryContext => (
+      handleMembershipCheckoutReconciliationAction(retryContext, siteId, attemptId, body)
+    )));
 
-    assert.equal(retryContext.res.statusCode, 200);
-    assert.equal(retryContext.res.payload.resultStatus, 'applied');
+    assert.deepEqual(retryContexts.map(retryContext => retryContext.res.statusCode), [200, 200]);
+    assert.deepEqual(
+      retryContexts.map(retryContext => retryContext.res.payload.resultStatus),
+      ['applied', 'applied'],
+    );
+    assert.deepEqual(
+      retryContexts.map(retryContext => retryContext.res.payload.idempotentReplay).sort(),
+      [false, true],
+    );
     assert.equal((await reconciliationSnapshot()).status, 'failed');
     assert.equal(await reconciliationCount(), 1);
     assert.equal(await auditCount(), 1);
