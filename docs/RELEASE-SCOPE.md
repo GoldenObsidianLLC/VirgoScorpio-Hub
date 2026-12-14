@@ -45,7 +45,7 @@ The current exact-main readiness matrix, evidence hashes and artifact inventory 
 
 Current GitHub main at that report snapshot was d2e0ba8fc1574c2da0008b779a4372d7b3d161ef after docs-only PR #362; the latest runtime-bearing baseline was PR #363. That snapshot is retained for its historical evidence lineage.
 
-### Current source pointer — 12 December 2026 America/Chicago
+### Historical source pointer — 12 December 2026 America/Chicago (superseded by current mainline pointer)
 
 The latest verified mainline snapshot is ab79f2480b02b475109a417af0f339304e58d97c after docs-only PR #476; latest runtime-bearing application SHA remains 50c928a896e90d5d7d932a9d526d1f26fe18a39a after PR #475 (KaTeX static-asset filesystem hardening). Exact-main [workflow #48925708729](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/48925708729) passed 7/7 jobs, including Node 22/24, PostgreSQL/Memgraph, browser/accessibility, CodeQL, lockfile/SBOM attestation and evidence consolidation. The canonical readiness artifact finalized by that run records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN** and `readyForProduction=false`. The formal PostgreSQL/Memgraph gate passed 273/273 with zero failures/skips and 22/22 fresh plus 22/22 idempotent migrations.
 
