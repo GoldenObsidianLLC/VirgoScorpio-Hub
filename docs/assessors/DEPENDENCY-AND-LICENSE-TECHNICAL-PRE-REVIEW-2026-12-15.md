@@ -4,7 +4,7 @@
 **Review type:** automation-assisted technical preparation; not an independent review, legal advice, license clearance, or distribution approval.
 **Package:** `virgoscorpio-hub@0.6.2` (private, unreleased).
 **Runtime-bearing source reviewed:** `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498).
-**Latest finalized exact-main evidence checkpoint at preparation:** `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only; no package, lockfile, dependency, submodule, or runtime changes). PR #502 is a documentation-only follow-up; its exact-head CI is pending and it does not change runtime evidence subjects.
+**Latest finalized exact-main evidence checkpoint at preparation:** `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only; no package, lockfile, dependency, submodule, or runtime changes). PR #502 is a documentation-only follow-up; its exact-head CI is the merge gate and it does not change runtime evidence subjects.
 **Exact-source workflow:** [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242), 7/7 jobs passed on the runtime-bearing SHA.
 **Evidence artifacts:** dependency [#16791786302](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16791786302); installed tree [#16790697795](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16790697795); signed attestations [#16791541496](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16791541496); canonical readiness [#16790468641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16790468641).
 
