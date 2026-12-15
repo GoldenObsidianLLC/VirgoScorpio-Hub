@@ -12,7 +12,7 @@ No penetration test or other assessment is authorized by this brief.
 
 ## Candidate and existing evidence
 
-- Latest verified documentation mainline at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only).
+- Latest finalized exact-main evidence checkpoint at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only). PR #502 is a documentation-only follow-up; runtime evidence is unchanged.
 - Runtime-bearing main implementation: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`.
 - Runtime-source exact-main workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7, including CodeQL, internal SAST diagnostics, integration and signed supply-chain attestations. Documentation-only mainline revalidation [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) also passed 7/7.
 - These are maintainer-led automated results only. They do not establish independent platform assurance, production topology security, adversarial trust-boundary validation or external testing.
