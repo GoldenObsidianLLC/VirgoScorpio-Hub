@@ -2,7 +2,7 @@
 
 - Correct the PostgreSQL/Memgraph live integration result to **275/275**, matching the retained exact-source producer artifact; remove the stale 276/276 figure from the synchronized release/roadmap/status Markdown.
 - Synchronize the documentation mainline reference to PR #501 at `c892c187f2440a077ea0f080c3970f8a2d7b8123`, while keeping the runtime-bearing implementation baseline at PR #498 / `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`.
-- Preserve the canonical readiness classification **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+- Preserve the canonical readiness classification **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**; the post-PR #501 exact-main workflow #49627346463 passed 7/7 and finalized readiness artifact #16922565402 confirms the same classification; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
 - Add an automation-assisted, source-bound dependency/license technical pre-review with lockfile/SBOM/provenance hashes and explicit GPL/LGPL/Sharp/libvips human-review questions. It does not close issue #23 or provide legal clearance.
 - No application code, dependency, lockfile, runtime, schema, migration, package version, tag, publication, deployment, or production promotion change.
 ### Unreleased — audited membership Checkout reconciliation (issue #495)
