@@ -1,11 +1,11 @@
 # VirgoScorpio Hub — Project Status
 
-## Current mainline status — 15 December 2026 (PR #500 documentation-only merge)
+## Current mainline status — 15 December 2026 (PR #501 documentation-only merge)
 
-**Mainline SHA:** `bed9a7f8c89103d8158b1fc3feb21b29fd63ea9e` (PR #500 squash merge; documentation-only).  
+**Mainline SHA:** `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501 squash merge; documentation-only).  
 **Latest runtime-bearing SHA:** `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498 squash merge).
 
-Documentation-only PR [#500](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/500) merged at `bed9a7f8c89103d8158b1fc3feb21b29fd63ea9e`, adding the production-assurance handoff index and reviewer/test briefs for gates #14, #23, #24, #25 and #26. It changes no application code, dependency, runtime, schema, migration, release version or evidence status.  
+Documentation-only PR [#501](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/501) merged at `c892c187f2440a077ea0f080c3970f8a2d7b8123`, correcting the live PostgreSQL/Memgraph integration count to 275/275 and synchronizing seven Markdown files. It changes no application code, dependency, lockfile, runtime, schema, migration, release version or release classification. Prior documentation-only PR [#500](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/500) added the production-assurance handoff index and briefs.  
 
 PR [#498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/498) completes audited operator reconciliation for ambiguous membership Checkout attempts tracked by [#495](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/495). The implementation binds trusted Stripe account/mode context, performs bounded server-side discovery, reuses webhook reconciliation invariants, verifies immutable purchase snapshots, refuses unsafe no-session conclusions when provider bindings exist, and atomically persists operator state, idempotency, and audit evidence. It adds no public polling endpoint, replacement Checkout behavior, or direct activation path. [PR #497](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/497) also merged the governance/roadmap synchronization; issue #496 is closed.
 
@@ -21,6 +21,8 @@ Post-merge workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoSco
 - Redis outage authorization fallback, Memgraph outage/outbox recovery, canonical graph rebuild, WebSocket expiry denial, and PostgreSQL-backed multi-node collaboration passed.
 - Full and production npm audits: **zero vulnerabilities**. CycloneDX SBOM: **200 components / 201 dependency records**. Signed SLSA provenance and CycloneDX SBOM attestations verified on exact main.
 - Canonical readiness artifact [#16790468641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16790468641) and consolidated CI evidence [#16792071181](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16792071181) remain **NOT_PRODUCTION_CERTIFIED / NO-GO** despite CI evidence passing.
+
+The post-PR #501 documentation-only mainline workflow [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) is running; the runtime-bearing evidence below remains bound to PR #498 until that exact-main run is finalized.
 
 ## Governance and next engineering gate
 
