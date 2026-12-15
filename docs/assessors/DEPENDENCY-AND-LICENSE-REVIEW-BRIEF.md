@@ -14,7 +14,7 @@ This is not a legal opinion, license clearance, or authorization to distribute p
 
 - Latest verified documentation mainline at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only).
 - Runtime-bearing main implementation: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`.
-- Exact-main workflow: [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242), 7/7 jobs passed.
+- Runtime-source exact-main workflow: [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242), 7/7 jobs passed. Documentation-only mainline revalidation: [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463), 7/7 jobs passed; signed attestation artifact #16921427550 verifies the exact c892 mainline lockfile/SBOM subjects.
 - Full and production npm audits: zero reported vulnerabilities.
 - CycloneDX inventory: 200 components / 201 dependency records.
 - Signed SLSA provenance and CycloneDX SBOM attestations verified in the exact-main workflow.
