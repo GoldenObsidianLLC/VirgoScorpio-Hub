@@ -22,7 +22,7 @@ Post-merge workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoSco
 - Full and production npm audits: **zero vulnerabilities**. CycloneDX SBOM: **200 components / 201 dependency records**. Signed SLSA provenance and CycloneDX SBOM attestations verified on exact main.
 - Canonical readiness artifact [#16790468641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16790468641) and consolidated CI evidence [#16792071181](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242/artifacts/16792071181) remain **NOT_PRODUCTION_CERTIFIED / NO-GO** despite CI evidence passing.
 
-The post-PR #501 documentation-only mainline workflow [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) is running; the runtime-bearing evidence below remains bound to PR #498 until that exact-main run is finalized.
+The post-PR #501 documentation-only mainline workflow [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) completed **7/7 jobs successfully**. Its finalized readiness artifact [#16922565402](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16922565402) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE; the live database artifact [#16920933146](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16920933146) records 275/275 tests and 24/24 fresh/idempotent migrations. The runtime-bearing implementation remains PR #498.
 
 ## Governance and next engineering gate
 
