@@ -1,8 +1,11 @@
 # VirgoScorpio Hub — Project Status
 
-## Current mainline status — 14 December 2026 (PR #498 merged)
+## Current mainline status — 15 December 2026 (PR #500 documentation-only merge)
 
-**Mainline SHA:** `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498 squash merge).
+**Mainline SHA:** `bed9a7f8c89103d8158b1fc3feb21b29fd63ea9e` (PR #500 squash merge; documentation-only).  
+**Latest runtime-bearing SHA:** `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498 squash merge).
+
+Documentation-only PR [#500](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/500) merged at `bed9a7f8c89103d8158b1fc3feb21b29fd63ea9e`, adding the production-assurance handoff index and reviewer/test briefs for gates #14, #23, #24, #25 and #26. It changes no application code, dependency, runtime, schema, migration, release version or evidence status.  
 
 PR [#498](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/498) completes audited operator reconciliation for ambiguous membership Checkout attempts tracked by [#495](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/495). The implementation binds trusted Stripe account/mode context, performs bounded server-side discovery, reuses webhook reconciliation invariants, verifies immutable purchase snapshots, refuses unsafe no-session conclusions when provider bindings exist, and atomically persists operator state, idempotency, and audit evidence. It adds no public polling endpoint, replacement Checkout behavior, or direct activation path. [PR #497](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/497) also merged the governance/roadmap synchronization; issue #496 is closed.
 
@@ -13,7 +16,7 @@ The Hub runtime remains Node.js `>=26.0.0 <27.0.0`, pinned to `26.15.0`; npm is 
 Post-merge workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed **7/7 jobs** on the exact PR #498 merge SHA, including Node.js 26.15.0 unit/security/dependency checks, PostgreSQL/Memgraph integration, browser/accessibility, CodeQL, internal SAST diagnostics, signed lockfile/SBOM attestation, and evidence consolidation.
 
 - Hub unit/security: **1,386/1,386** passed; vendored EnginEx: **94/94** passed.
-- Live PostgreSQL/Memgraph integration: **276/276** passed with zero failures/skips. Fresh migrations: **24/24 applied**; idempotent second pass: **24/24 skipped as already applied**; disposable database dropped.
+- Live PostgreSQL/Memgraph integration: **275/275** passed with zero failures/skips. Fresh migrations: **24/24 applied**; idempotent second pass: **24/24 skipped as already applied**; disposable database dropped.
 - Membership-specific live database checks verified same-key Checkout concurrency and reconciliation audit-failure rollback followed by exactly-once concurrent retry. Stripe provider responses were synthetic; no live Stripe request or lifecycle execution occurred.
 - Redis outage authorization fallback, Memgraph outage/outbox recovery, canonical graph rebuild, WebSocket expiry denial, and PostgreSQL-backed multi-node collaboration passed.
 - Full and production npm audits: **zero vulnerabilities**. CycloneDX SBOM: **200 components / 201 dependency records**. Signed SLSA provenance and CycloneDX SBOM attestations verified on exact main.
@@ -29,7 +32,7 @@ The next priority is independent completion of the production gates: #14 tenant/
 
 Package `0.6.2` remains private and unreleased. Node.js 26-only support and required membership `Idempotency-Key` are breaking contracts; recommend `0.7.0` for the next public release. No tag, publication, deployment, or promotion has occurred. Production remains **NOT_PRODUCTION_CERTIFIED / NO-GO**.
 
-> Updated: 14 December 2026 UTC / 14 December 2026 America/Chicago
+> Updated: 15 December 2026 UTC / 15 December 2026 America/Chicago
 
 ## Historical checkpoint — PR #494 (superseded by PR #498) — 14 December 2026
 
