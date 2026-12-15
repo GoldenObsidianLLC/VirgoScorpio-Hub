@@ -10,7 +10,7 @@ Turn the existing operational documentation into an accountable, deployment-spec
 
 ## Current baseline and limitations
 
-Latest verified documentation mainline at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only). Runtime-bearing implementation SHA: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`. Exact-main CI [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7. It does not establish named ownership, topology approval, rehearsed controls or release approval.
+Latest verified documentation mainline at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only). Runtime-bearing implementation SHA: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`. Runtime-source exact-main CI [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7; documentation-only mainline revalidation [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) also passed 7/7. It does not establish named ownership, topology approval, rehearsed controls or release approval.
 
 Existing operational references include:
 - `docs/OPERATIONS.md`
