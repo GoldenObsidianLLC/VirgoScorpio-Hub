@@ -42,6 +42,19 @@ Do not create `artifacts/evidence/dependency-sbom-codeql.json`, mark the gate PA
 
 The signed verification summary binds `package-lock.json` and `virgoscorpio-hub.sbom.cdx.json` to the source revision above; it reports `sbomPredicateMatchesGeneratedFile=true`. The provenance workflow identity is `.github/workflows/ci.yml` on `refs/heads/main`. This is source-bound automation evidence, not human acceptance.
 
+## 2A. Latest exact-main revalidation
+
+The documentation-only PR #501 merge was revalidated on exact mainline source `c892c187f2440a077ea0f080c3970f8a2d7b8123`. This re-run confirms that the dependency graph and package lock remain unchanged while refreshing the source-bound SBOM/provenance:
+
+- Exact-main workflow [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) completed **7/7 jobs successfully**: Node 26.15.0 unit/security/dependency, PostgreSQL/Memgraph, browser/accessibility, CodeQL, internal SAST, signed supply-chain attestation, and evidence consolidation.
+- Canonical finalized readiness [artifact #16922565402](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16922565402), archive digest `sha256:973ce204174c8e1228420dd0b11fed22829a0b410730788d58d0d3fbde363363`, is bound to `c892c187f2440a077ea0f080c3970f8a2d7b8123` and records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**. It is finalized after exact-source producer validation; production remains NO-GO.
+- Signed supply-chain [artifact #16921427550](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16921427550), archive digest `sha256:ee08c2f7b85f56c07e84b540d6098c8d3c56d2f1253c3ce0a175c61045e3e488`, verifies `package-lock.json` and the generated CycloneDX SBOM subjects for the same exact mainline source. The lockfile SHA-256 remains `306070ef92e70b11d0e2bf43d2ce1b3f6ed60f41fd40fad1f50fe41961e281ca`; the refreshed SBOM SHA-256 is `0ddc53025cf60e03783f9dd57e49c11fb829605c6915dd258e3aa7d7ce0e542a`.
+- Live database producer [artifact #16920933146](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16920933146), archive digest `sha256:caf0bb9a4a7fe8a0f990692474acf9818ed4523a4480e5053a6ae04d5326a873`, records **275/275** live tests with zero failures/skips and **24/24** fresh plus **24/24** idempotent second-pass migrations.
+- Installed-tree/dependency reconciliation [artifact #16920563312](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16920563312), archive digest `sha256:67515ac2dbac28647b8722278032e3efd107375228d5c27e61e82cfdf5028bee`, reports `CLEAN`/`MATCHED`, 210 lockfile paths / 208 identities, 200/200 production SBOM identities, 428/428 dependency edges, 186/186 installed paths matched, 23 optional omissions, zero required omissions/extras/mismatches, and zero full/production audit findings.
+- CodeQL evidence [artifact #16920058671](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16920058671), archive digest `sha256:966036e60334b7483c99f4bfe06f6218e43eafd28744e5042d54c5a871225f18`, contains the exact run/attempt/source-bound producer manifest; the CodeQL job completed successfully.
+
+The preliminary Node readiness snapshot retained inside the same finalized archive remains **7 PASS / 2 PARTIAL / 1 BLOCKED / 14 MISSING_EVIDENCE** because it was captured before the PostgreSQL/Memgraph producer completed. Do not mistake that preliminary snapshot for the canonical finalized report: the finalized `artifacts/release-readiness.json` and `.md` correctly promote the database gate to PASS and report **8 / 2 / 0 / 14 / 0**. This is an intentional evidence lifecycle distinction, not a new production pass.
+
 ## 3. Lockfile, install tree and SBOM reconciliation
 
 ### Lockfile
