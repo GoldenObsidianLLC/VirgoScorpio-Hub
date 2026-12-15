@@ -4,7 +4,7 @@
 
 **Gate:** issue #14 — OPEN / NOT PERFORMED. This document is a maintainer-prepared scope aid, not independent assurance, a pass, or authorization to engage an assessor.
 
-- Latest verified documentation mainline: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only).
+- Latest finalized exact-main evidence checkpoint: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only). PR #502 is a documentation-only follow-up; runtime evidence is unchanged.
 - Latest runtime-bearing application source: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498).
 - Runtime-source exact-main workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7 jobs on the runtime-bearing SHA, including CodeQL and PostgreSQL/Memgraph integration. Documentation-only mainline revalidation [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) also passed 7/7.
 - Live PostgreSQL/Memgraph producer evidence records 275/275 tests, 24/24 fresh migrations and 24/24 idempotent second-pass skips. This is maintainer/CI evidence, not an independent tenant-isolation assessment.
