@@ -1,8 +1,8 @@
 # VirgoScorpio Hub — Project Status
 
-## Current mainline status — 15 December 2026 (PR #501 documentation-only merge)
+## Latest finalized exact-main evidence checkpoint — 15 December 2026 (PR #501; PR #502 is a documentation-only follow-up)
 
-**Mainline SHA:** `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501 squash merge; documentation-only).  
+**Latest finalized evidence SHA:** `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501 squash merge; exact-main workflow #49627346463 passed 7/7). **Latest runtime-bearing SHA:** `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498). PR #502 is a documentation-only follow-up; it changes no runtime/dependency/lockfile/schema/migration evidence.  
 **Latest runtime-bearing SHA:** `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498 squash merge).
 
 Documentation-only PR [#501](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/501) merged at `c892c187f2440a077ea0f080c3970f8a2d7b8123`, correcting the live PostgreSQL/Memgraph integration count to 275/275 and synchronizing seven Markdown files. It changes no application code, dependency, lockfile, runtime, schema, migration, release version or release classification. Prior documentation-only PR [#500](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/500) added the production-assurance handoff index and briefs.  
