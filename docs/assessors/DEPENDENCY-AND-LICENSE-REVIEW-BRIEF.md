@@ -2,7 +2,7 @@
 
 **Tracking:** issue #23 · Gate `dependency-sbom-codeql`  
 **Status:** human review OPEN; automation evidence is not a legal or maintainer sign-off.  
-**Preparation date:** 14 December 2026.
+**Preparation date:** 15 December 2026.
 
 ## Purpose
 
@@ -12,7 +12,7 @@ This is not a legal opinion, license clearance, or authorization to distribute p
 
 ## Candidate and existing machine evidence
 
-- Current documentation-synchronized main at preparation: `4ce7287f22ad526542c96ec483ba9134e999e6ba`.
+- Latest verified documentation mainline at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only).
 - Runtime-bearing main implementation: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`.
 - Exact-main workflow: [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242), 7/7 jobs passed.
 - Full and production npm audits: zero reported vulnerabilities.
@@ -21,7 +21,7 @@ This is not a legal opinion, license clearance, or authorization to distribute p
 - PR #498 introduced no dependency or lockfile change.
 - Prior exact-candidate reconciliation found 14 optional Sharp/libvips platform components with LGPL-3.0-or-later or compound Apache/LGPL/MIT license expressions. This is a review trigger, not a conclusion that the distribution is compliant or non-compliant.
 
-Re-fetch the lockfile, SBOM, provenance, attestation bundle and audit artifacts from the current exact-main workflow. Historical artifact IDs are useful provenance pointers but must not be treated as evidence for a later candidate without verifying their subject SHA/digests.
+The source-bound technical pre-review dated 15 December is in `docs/assessors/DEPENDENCY-AND-LICENSE-TECHNICAL-PRE-REVIEW-2026-12-15.md`. It records the exact lockfile/SBOM hashes, 210 lockfile paths / 208 identities, 200/200 SBOM package identities, 428/428 dependency edges, 186/186 installed-path matches with 23 optional omissions, zero audit findings, and the signed attestation subject binding for runtime SHA `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`. PR #501 changes documentation only; the dependency graph remains the PR #498 runtime baseline. Re-fetch evidence for any later runtime-bearing candidate and verify its subject SHA/digests before reusing it.
 
 ## Reviewer competence and independence
 
