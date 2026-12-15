@@ -1,11 +1,13 @@
-# Production assurance handoff — 14 December 2026
+# Production assurance handoff — refreshed 15 December 2026
 
 **Decision: NOT_PRODUCTION_CERTIFIED / NO-GO.** This packet organizes the remaining independent, human, operational and environment-dependent work. It is preparation material only: it does not certify the product, accept risk, appoint reviewers, approve a deployment topology, authorize testing, create a contract, or authorize expenditure.
 
 ## Candidate revision and evidence boundary
 
+PR #501 reconciles exact-source integration evidence to 275/275 and updates the documentation baseline; it does not change runtime, dependencies, lockfile, schema, migrations, or release classification. The source-bound dependency technical pre-review is recorded in [DEPENDENCY-AND-LICENSE-TECHNICAL-PRE-REVIEW-2026-12-15.md](DEPENDENCY-AND-LICENSE-TECHNICAL-PRE-REVIEW-2026-12-15.md).
+
 - Repository: `GoldenObsidianLLC/VirgoScorpio-Hub`
-- Current documentation-synchronized main at preparation: `4ce7287f22ad526542c96ec483ba9134e999e6ba` (PR #499).
+- Latest verified documentation mainline at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only).
 - Latest runtime-bearing mainline implementation: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498).
 - Exact-main workflow: [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242), 7/7 jobs passed.
 - Latest readiness classification remains **NOT_PRODUCTION_CERTIFIED / NO-GO**; CI evidence is not production certification.
@@ -19,7 +21,7 @@ Before any reviewer begins, fetch the then-current `main`, record its full SHA, 
 |---:|---|---|---|---|
 | #14 | `tenant-isolation-review` | [Tenant-isolation assessment brief](TENANT-ISOLATION-ASSESSMENT-BRIEF.md) | NOT PERFORMED; existing generated route inventory and regression tests are maintainer evidence only | Identify a qualified independent assessor; after funding and written rules of engagement, re-pin SHA and conduct the review |
 | #23 | `dependency-sbom-codeql` | [Dependency and license review brief](DEPENDENCY-AND-LICENSE-REVIEW-BRIEF.md) | Automation and signed supply-chain evidence pass; human license/distribution review remains open | Assign a qualified maintainer/legal reviewer; inspect upstream terms/notices and record exact-SHA disposition |
-| #24 | `load-backup-restore` | [Load, fault-injection and restore brief](LOAD-AND-RESTORE-TEST-BRIEF.md) | Functional integration/recovery tests pass; production-equivalent load, restore and measured RPO/RTO not performed | Approve topology, workload/SLO budgets, isolated restore target and named SRE owner before execution |
+| #24 | `load-backup-restore` | [Load, fault-injection and restore brief](LOAD-FAULT-INJECTION-AND-RESTORE-BRIEF.md) | Functional integration/recovery tests pass; production-equivalent load, restore and measured RPO/RTO not performed | Approve topology, workload/SLO budgets, isolated restore target and named SRE owner before execution |
 | #25 | `independent-security-review` | [Independent platform security assessment brief](INDEPENDENT-PLATFORM-SECURITY-ASSESSMENT-BRIEF.md) | NOT PERFORMED; CodeQL/internal SAST/CI are not independent assurance | Engage a qualified independent assessor only after funded approval and written rules of engagement |
 | #26 | `operations-release-approval` | [Operations and release-owner handoff](OPERATIONS-RELEASE-APPROVAL-HANDOFF.md) | Named owners, approved topology, rehearsals and release-owner approval are absent | Authorized company/product decision-maker must name accountable owners and approve the target environment and rehearsal plan |
 
