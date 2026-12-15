@@ -2,7 +2,7 @@
 
 **Tracking:** issue #24 · Gate `load-backup-restore`  
 **Status:** functional integration/recovery evidence exists; production-equivalent qualification has not been performed.  
-**Preparation date:** 14 December 2026.
+**Preparation date:** 15 December 2026.
 
 ## Purpose
 
@@ -12,10 +12,10 @@ This document is a test plan only. It does not authorize load generation, resour
 
 ## Candidate and existing evidence
 
-- Current documentation-synchronized main at preparation: `4ce7287f22ad526542c96ec483ba9134e999e6ba`.
+- Latest verified documentation mainline at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only).
 - Runtime-bearing main implementation: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`.
 - Exact-main workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7 jobs.
-- Hosted PostgreSQL/Memgraph functional integration passed 276/276 with zero failures/skips; 24/24 migrations applied fresh and 24/24 idempotent re-entry checks passed.
+- Hosted PostgreSQL/Memgraph functional integration passed 275/275 with zero failures/skips; 24/24 migrations applied fresh and 24/24 idempotent re-entry checks passed.
 - Existing integration includes Redis outage authorization fallback, Memgraph outage/outbox recovery, graph rebuild, WebSocket expiry denial, PostgreSQL-backed collaboration, and Checkout reconciliation concurrency/audit rollback.
 - These are functional integration/recovery tests, not a representative production topology load/soak, resource-exhaustion campaign, complete fault-injection matrix, full backup/restore, or measured RPO/RTO drill.
 
