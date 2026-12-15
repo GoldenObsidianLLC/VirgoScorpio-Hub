@@ -1,4 +1,19 @@
-# VirgoScorpio Hub â€” Independent Tenant-Isolation Assessment Brief
+# VirgoScorpio Hub — Independent Tenant-Isolation Assessment Brief
+
+## Current assessment handoff — 15 December 2026
+
+**Gate:** issue #14 — OPEN / NOT PERFORMED. This document is a maintainer-prepared scope aid, not independent assurance, a pass, or authorization to engage an assessor.
+
+- Latest finalized exact-main evidence checkpoint: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only). PR #502 is a documentation-only follow-up; runtime evidence is unchanged.
+- Latest runtime-bearing application source: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498).
+- Runtime-source exact-main workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7 jobs on the runtime-bearing SHA, including CodeQL and PostgreSQL/Memgraph integration. Documentation-only mainline revalidation [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) also passed 7/7.
+- Live PostgreSQL/Memgraph producer evidence records 275/275 tests, 24/24 fresh migrations and 24/24 idempotent second-pass skips. This is maintainer/CI evidence, not an independent tenant-isolation assessment.
+- The route inventory is a maintainer-prepared navigation aid. Re-generate it from the exact reviewed SHA, inspect every route/data/worker/realtime path, and do not infer exhaustive coverage from its family counts.
+- Funding, assessor engagement and execution prerequisites remain governed by issue #32. No assessor appointment, engagement, spending or testing authorization is created by this brief.
+
+The prior source snapshots below are historical context only. At engagement start, re-pin the clean exact SHA and confirm whether the runtime, route inventory, data model, threat model or deployment scope changed.
+
+---
 
 ## Current source pointer — F1.97 / PR #396 merged (2 December 2026 America/Chicago)
 

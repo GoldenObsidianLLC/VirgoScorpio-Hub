@@ -1,3 +1,11 @@
+### Unreleased — release gate and assurance documentation refresh (PR #502)
+
+- Add the consolidated 15 December 2026 0.6.2 release-gate report and source-bound automation-assisted dependency/license technical pre-review.
+- Reconcile PR #501's exact-source PostgreSQL/Memgraph integration result to **275/275** across current release and assessor documentation; preserve canonical readiness **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**.
+- Refresh the SAST source map, hosted diagnostics and security-toolchain documentation to exact-main Node 26.15.0 evidence (scanner 0.6.5 / rules 2026-12-12.1; zero findings, complete coverage).
+- Keep the latest finalized evidence checkpoint at PR #501 / `c892c187f2440a077ea0f080c3970f8a2d7b8123` distinct from the runtime-bearing PR #498 / `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`.
+- Human dependency/license review remains OPEN / PARTIAL; no legal clearance, independent assessor approval, application/runtime/dependency change, release tag, publication, deployment or production promotion.
+
 ### Unreleased — audited membership Checkout reconciliation (issue #495)
 
 - Add a tenant-scoped, operator-only diagnostic and audited reconciliation actions for durable ambiguous membership Checkout attempts. New attempts bind trusted Stripe account/mode context; discovery verifies exact attempt/site/user/plan metadata, immutable purchase snapshot, customer/subscription bindings, and stable provider idempotency evidence.

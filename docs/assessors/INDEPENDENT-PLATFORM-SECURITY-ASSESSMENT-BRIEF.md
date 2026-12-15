@@ -2,7 +2,7 @@
 
 **Tracking:** issue #25 · Gate `independent-security-review`  
 **Status:** NOT PERFORMED. Maintainer CI/static analysis is not independent assurance.  
-**Preparation date:** 14 December 2026.
+**Preparation date:** 15 December 2026.
 
 ## Purpose
 
@@ -12,9 +12,9 @@ No penetration test or other assessment is authorized by this brief.
 
 ## Candidate and existing evidence
 
-- Current documentation-synchronized main at preparation: `4ce7287f22ad526542c96ec483ba9134e999e6ba`.
+- Latest finalized exact-main evidence checkpoint at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only). PR #502 is a documentation-only follow-up; runtime evidence is unchanged.
 - Runtime-bearing main implementation: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`.
-- Exact-main workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7, including CodeQL, internal SAST diagnostics, integration and signed supply-chain attestations.
+- Runtime-source exact-main workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7, including CodeQL, internal SAST diagnostics, integration and signed supply-chain attestations. Documentation-only mainline revalidation [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) also passed 7/7.
 - These are maintainer-led automated results only. They do not establish independent platform assurance, production topology security, adversarial trust-boundary validation or external testing.
 
 Re-pin the exact full SHA at engagement start and re-evaluate scope changes. Do not rely on the older runtime SHA if application code has changed.

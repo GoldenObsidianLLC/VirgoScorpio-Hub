@@ -2,6 +2,15 @@
 
 > **Status:** Non-blocking diagnostics only. This job does not gate merges, releases or production promotion and does not replace CodeQL or independent assurance.
 
+## Current exact-main sample — 15 December 2026
+
+Source revision `c892c187f2440a077ea0f080c3970f8a2d7b8123`; workflow [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463), artifact [#16921406222](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16921406222). Scanner 0.6.5 / rules 2026-12-12.1, Acorn 8.19.0, Babel parser 7.29.17; Node v26.15.0, npm 11.19.1, Ubuntu 24.04 image `ubuntu24/20261129.29.1`.
+
+- One warm-up plus three measured samples; all CLEAN, zero findings, complete coverage and same source revision.
+- 795 files enumerated; 151 JavaScript files parsed; 1,799,935 bytes; 453,190 AST nodes visited; zero parse errors, unsupported files, node/source limits or expression-limit hits.
+- Measured elapsed min/median/max: 317.95 / 318.18 / 341.70 ms; peak RSS: 232,728 KiB.
+- Stable within this run. This single run is descriptive only; it does not establish host-to-host variance, p95, precision/recall, absence of vulnerabilities, or a performance budget. Keep the scanner report-only/non-blocking and CodeQL active.
+
 ## Purpose
 
 The internal JavaScript/TypeScript SAST scanner previously had local Node 22/24 timing samples but no source-bound hosted-runner measurements. The workflow now captures repeatable observations on pull requests and mainline pushes so maintainers can review runtime, memory, coverage and finding behavior on the actual CI runner.
@@ -9,7 +18,7 @@ The internal JavaScript/TypeScript SAST scanner previously had local Node 22/24 
 ## Execution contract
 
 - Workflow job: `Internal SAST diagnostics (non-blocking)`.
-- Runs on pull-request events and pushes to `main`; Ubuntu 24.04, Node 22.23.4 and 24.22.1, and the fixed npm CLI 11.20.0. Each runtime uploads a separate artifact; the artifact records the actual npm and hosted-runner image versions.
+- Runs on pull-request events and pushes to `main`; Ubuntu 24.04, with the current supported application runtime Node 26.15.0 and pinned npm CLI 11.19.1. Earlier Node 22/24 measurements below are historical and are not current supported-runtime claims. Each run uploads a separate artifact recording the actual npm and hosted-runner image versions.
 - Installs the committed dependency graph with lifecycle scripts disabled. No dependency or lockfile changes are made.
 - Runs the repository scanner four times per runtime: one warm-up pass followed by three measured samples. All four use the scanner's existing bounded defaults: 2,000 source files, 1 MiB per file, 100,000 AST nodes per file, and 5,000 findings. The warm-up is excluded from timing summaries.
 - Records each pass's elapsed milliseconds, RSS before/after and process peak RSS in Linux KiB, plus Node/platform/architecture, scanner/rule/parser versions, source revision, checkout SHA, PR head SHA, workflow run/attempt, coverage counters and finding counts by rule/severity. The three measured samples are summarized with min/median/max elapsed time and stability indicators for scan status, finding count, coverage completeness and source revision.
