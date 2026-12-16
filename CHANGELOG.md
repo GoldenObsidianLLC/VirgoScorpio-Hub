@@ -1,3 +1,9 @@
+### Unreleased — harden privileged GitHub API evidence fetch (issue #445)
+
+- Add redirect:error to the authenticated GitHub Actions evidence fetch so the runner-provided GITHUB_API_URL bearer token is never replayed through a redirect.
+- Inject the fetch implementation into the small GitHub JSON helper and add four mocked tests for request options, redirect rejection/no retry, non-success responses and invalid fetch injection.
+- No application API, dependency, runtime, schema, migration or release change. This hardens redirect handling only; runner-environment URL trust and network-layer egress remain separate controls.
+
 ### Unreleased — refresh current-main SAST source-to-sink inventory (issue #445)
 
 - Record exact-main workflow #49774357989 on SHA db2ed100727b667432a37c14e1c0dc7b86330c2b: 7/7 jobs passed; SAST CLEAN/complete/stable with 799 files enumerated, 151 JS/MJS parsed, 1,803,900 bytes and 454,308 AST nodes.
