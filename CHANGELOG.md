@@ -1,3 +1,10 @@
+### Unreleased — add two-site PostgreSQL Stripe membership webhook isolation regression (PR #517)
+
+- Add a signed-webhook integration test that executes the production API route and real PostgreSQL membership predicates. Site B metadata cannot resolve a provider subscription stored only under Site A; the event fails closed with HTTP 503, persists a failed receipt, performs zero Stripe reads, and leaves both sites unchanged.
+- Add a valid Site B positive control that performs one canonical provider-state read through an injected transport and updates only the matching Site B membership.
+- Exact PR head `2bda78ffcc83a42c7fd4d0262e77717d3082ad11`, workflow #49902518545: all applicable jobs passed; live PostgreSQL/Memgraph 276/276 with zero skips across 50 files; the new regression passed 1/1; Hub 1,397/1,397; EnginEx 94/94; 24/24 fresh and 24/24 idempotent migrations.
+- The provider transport is stubbed; this is not live Stripe lifecycle acceptance or independent tenant review. Issue #14 remains OPEN / MISSING_EVIDENCE. Test/docs-only: no product SemVer change, tag, release or publication.
+
 ### Unreleased — tenant-isolation regression expansion (PRs #512 and #513)
 
 - PR #512 adds a live PostgreSQL cross-site membership-checkout denial regression: a Site-B-only actor is denied a valid Site A plan with a generic 403, no Site A attempt persistence, no sensitive response details, and no additional Stripe dispatch. The generated route inventory and maintainer report were refreshed.
