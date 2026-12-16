@@ -168,11 +168,11 @@ test(
     });
 
     const base = `http://127.0.0.1:${server.address().port}`;
-    async function checkout(siteId, planId, idempotencyKey) {
+    async function checkout(siteId, planId, idempotencyKey, token = session.token) {
       const response = await fetch(`${base}/api/v1/sites/${siteId}/memberships/checkout`, {
         method: 'POST',
         headers: {
-          authorization: `Bearer ${session.token}`,
+          authorization: `Bearer ${token}`,
           'content-type': 'application/json',
           'idempotency-key': idempotencyKey,
         },
@@ -234,5 +234,76 @@ test(
     assert.equal(new Set(crossSiteAttempts.rows.map(row => row.site_id)).size, 2);
     assert.equal(new Set(crossSiteAttempts.rows.map(row => row.client_key_digest)).size, 1);
     assert.equal(providerCalls.length, 4);
+
+    // A Site-B-only member may use Site B's plan but must not create an attempt
+    // or dispatch a provider request for Site A, even with a valid Site-A plan ID.
+    const siteBOnlyUserResult = await pool.query(
+      `INSERT INTO users(email,display_name,password_hash,status)
+       VALUES($1,$2,$3,'active') RETURNING id,email`,
+      [
+        `membership-site-b-only-${randomUUID()}@example.test`,
+        'Site B Only Membership Customer',
+        await hashPassword('Membership-Site-B-Only-2026'),
+      ],
+    );
+    const siteBOnlyUser = siteBOnlyUserResult.rows[0];
+    userIds.push(siteBOnlyUser.id);
+    await pool.query(
+      'INSERT INTO site_memberships(site_id,user_id,role_id) VALUES($1,$2,$3)',
+      [siteB, siteBOnlyUser.id, siteOwnerRole.rows[0].id],
+    );
+    const siteBOnlySession = await identity.login({
+      email: siteBOnlyUser.email,
+      password: 'Membership-Site-B-Only-2026',
+      ip: '127.0.0.1',
+      userAgent: 'membership-checkout-site-b-only-isolation-test',
+    });
+    assert.equal(siteBOnlySession.mfaRequired, false);
+
+    const siteBOnlyPositiveControl = await checkout(
+      siteB,
+      planSiteB,
+      `site-b-only-${randomUUID().replace(/-/g, '')}`,
+      siteBOnlySession.token,
+    );
+    assert.ok([200, 201, 202].includes(siteBOnlyPositiveControl.status));
+    const siteBOnlyAttempt = await pool.query(
+      `SELECT id,site_id,user_id,plan_id,status
+         FROM membership_checkout_attempts
+        WHERE user_id=$1`,
+      [siteBOnlyUser.id],
+    );
+    assert.equal(siteBOnlyAttempt.rowCount, 1);
+    assert.equal(siteBOnlyAttempt.rows[0].site_id, siteB);
+    assert.equal(siteBOnlyAttempt.rows[0].plan_id, planSiteB);
+    assert.equal(providerCalls.length, 5, 'the Site B positive control must dispatch exactly once');
+    assert.equal(providerCalls[4].metadata, siteBOnlyAttempt.rows[0].id);
+
+    const deniedCrossSiteCheckout = await checkout(
+      siteA,
+      planSiteA,
+      `site-a-denied-${randomUUID().replace(/-/g, '')}`,
+      siteBOnlySession.token,
+    );
+    assert.equal(deniedCrossSiteCheckout.status, 403);
+    assert.equal(deniedCrossSiteCheckout.body.code, 'ERR_VIRGOSCORPIO_HUB_TENANT_FORBIDDEN');
+    assert.equal(Object.hasOwn(deniedCrossSiteCheckout.body, 'attemptId'), false);
+    assert.equal(Object.hasOwn(deniedCrossSiteCheckout.body, 'checkoutUrl'), false);
+    assert.doesNotMatch(JSON.stringify(deniedCrossSiteCheckout.body), /Site A Membership|checkoutUrl/i);
+
+    const siteAOnlyAttempt = await pool.query(
+      `SELECT id FROM membership_checkout_attempts
+        WHERE site_id=$1 AND user_id=$2 AND plan_id=$3`,
+      [siteA, siteBOnlyUser.id, planSiteA],
+    );
+    assert.equal(siteAOnlyAttempt.rowCount, 0, 'denied cross-site checkout must not persist an attempt');
+    const siteBOnlyAttemptsAfterDenial = await pool.query(
+      `SELECT site_id,plan_id FROM membership_checkout_attempts WHERE user_id=$1`,
+      [siteBOnlyUser.id],
+    );
+    assert.equal(siteBOnlyAttemptsAfterDenial.rowCount, 1);
+    assert.equal(siteBOnlyAttemptsAfterDenial.rows[0].site_id, siteB);
+    assert.equal(siteBOnlyAttemptsAfterDenial.rows[0].plan_id, planSiteB);
+    assert.equal(providerCalls.length, 5, 'denied cross-site checkout must not call Stripe');
   },
 );
