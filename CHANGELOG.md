@@ -1,3 +1,10 @@
+### Unreleased — tenant-isolation regression expansion (PRs #512 and #513)
+
+- PR #512 adds a live PostgreSQL cross-site membership-checkout denial regression: a Site-B-only actor is denied a valid Site A plan with a generic 403, no Site A attempt persistence, no sensitive response details, and no additional Stripe dispatch. The generated route inventory and maintainer report were refreshed.
+- PR #513 strengthens the Stripe subscription-webhook test double to enforce production tenant/provider predicates and adds a signed Site-B metadata / Site-A membership negative control. The route fails closed with HTTP 503, records the event for reconciliation, performs no Stripe subscription read, and makes no membership update.
+- Exact-main commit: `281e3d69c4e3200b32ef93f21396a082a1c0c18c`; workflow #49882285550 passed 7/7 jobs, including 275/275 live PostgreSQL/Memgraph integration tests and 24/24 fresh plus 24/24 idempotent migrations.
+- These are targeted maintainer regressions, not exhaustive tenant isolation, live Stripe lifecycle, or independent assessment. Issue #14 remains OPEN / MISSING_EVIDENCE. No runtime, schema, migration, dependency, API contract, or package-version change; no SemVer bump, tag, or release is appropriate for these test/documentation-only changes.
+
 ### Unreleased — record exact-main dependency/SBOM technical review (issue #23)
 
 - Add a source-pinned technical review of the exact-main lockfile, CycloneDX inventory, npm audit, install hook, local EnginEx dependency and SPDX license metadata.
