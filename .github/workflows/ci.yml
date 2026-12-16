@@ -170,26 +170,6 @@ jobs:
     name: PostgreSQL and Memgraph integration
     runs-on: ubuntu-24.04
     env:
-          POSTGRES_DB: virgoscorpio_hub
-          POSTGRES_USER: virgoscorpio_hub
-          POSTGRES_PASSWORD: virgoscorpio_hub_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U virgoscorpio_hub -d virgoscorpio_hub"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
-      redis:
-        image: redis:7.4-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
-    env:
       NODE_ENV: test
       DATABASE_URL: postgres://virgoscorpio_hub:virgoscorpio_hub_test@127.0.0.1:5432/virgoscorpio_hub
       TEST_DATABASE_URL: postgres://virgoscorpio_hub:virgoscorpio_hub_test@127.0.0.1:5432/virgoscorpio_hub_test
@@ -361,7 +341,15 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 30); do
-            if docker exec "$VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID" redis-cli ping 2>/dev/null | grep -q '^PONG      - name: Pin npm CLI for reproducible dependency execution
+            if docker exec "$VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID" redis-cli ping 2>/dev/null | grep -q '^PONG$'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID" >&2 || true
+          echo 'Disposable browser Redis did not become ready.' >&2
+          exit 1
+      - name: Pin npm CLI for reproducible dependency execution
         run: |
           expected_npm="$(node -p "require('./package.json').packageManager")"
           npm install --global "$expected_npm"
