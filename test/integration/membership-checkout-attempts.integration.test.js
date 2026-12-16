@@ -268,7 +268,7 @@ test(
     );
     assert.ok([200, 201, 202].includes(siteBOnlyPositiveControl.status));
     const siteBOnlyAttempt = await pool.query(
-      `SELECT site_id,user_id,plan_id,status
+      `SELECT id,site_id,user_id,plan_id,status
          FROM membership_checkout_attempts
         WHERE user_id=$1`,
       [siteBOnlyUser.id],
