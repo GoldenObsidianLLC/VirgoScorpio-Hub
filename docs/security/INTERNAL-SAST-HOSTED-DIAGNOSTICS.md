@@ -2,7 +2,20 @@
 
 > **Status:** Non-blocking diagnostics only. This job does not gate merges, releases or production promotion and does not replace CodeQL or independent assurance.
 
-## Current exact-main sample — 15 December 2026
+## Latest exact-main repeated job attempts — 16 December 2026
+
+Source SHA 5b10322ceaace9857c01f86a1a80ceab73833543; workflow [#49764773831](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49764773831). Scanner 0.6.5 / rules 2026-12-12.1; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image ubuntu24/20261129.29.1.
+
+| Workflow attempt | Artifact | Measured min / median / max | Peak RSS |
+|---|---|---:|---:|
+| 3 | [#16982333063](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49764773831/artifacts/16982333063) | 309.68 / 311.99 / 326.19 ms | 228,068 KiB |
+| 4 | [#16983949028](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49764773831/artifacts/16983949028) | 445.46 / 477.09 / 568.52 ms | 242,640 KiB |
+
+Both attempts ran one warm-up plus three measured scans and were stable CLEAN/complete with zero findings. Each enumerated 798 files, parsed 151 JS/MJS files, processed 1,803,900 bytes and visited 454,308 AST nodes; parse errors, unsupported files and expression-limit hits were all zero. No TS/TSX/JSX source files were present in this checkout; Babel parser support is covered by synthetic fixtures.
+
+Attempt medians differ by 52.9%; peak RSS differs by 6.4%. The runner image/toolchain match, but host identity is not retained. Treat these as separate hosted job-attempt observations, not a verified host-to-host benchmark. The variation argues against combining them into a performance budget. They do not establish p95, capacity, precision/recall, vulnerability absence or rollout acceptance. Keep the scanner report-only/non-blocking and CodeQL active. See the [rule-level fixture and precision checkpoint](../reports/2026-12-16-INTERNAL-SAST-PRECISION-CHECKPOINT.md).
+
+## Historical exact-main sample — 15 December 2026 (superseded)
 
 Source revision `c892c187f2440a077ea0f080c3970f8a2d7b8123`; workflow [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463), artifact [#16921406222](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463/artifacts/16921406222). Scanner 0.6.5 / rules 2026-12-12.1, Acorn 8.19.0, Babel parser 7.29.17; Node v26.15.0, npm 11.19.1, Ubuntu 24.04 image `ubuntu24/20261129.29.1`.
 
