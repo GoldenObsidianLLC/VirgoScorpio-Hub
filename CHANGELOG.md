@@ -1,3 +1,10 @@
+### Unreleased — refresh exact-main load/recovery gate evidence (issue #24)
+
+- Refresh the roadmap and load/restore brief to exact main `d71e9daeae7995689ed7001346e1c607170e5ac5` and workflow #49781331212: 7/7 jobs, 1,394 Hub tests, 94 EnginEx tests, 275/275 live PostgreSQL/Memgraph tests and 24/24 fresh/idempotent migrations.
+- Record current internal SAST diagnostics and the explicit coverage limits; distinguish functional CI from live load/soak, destructive fault injection and complete backup/restore.
+- Keep the load runner fail-closed until staging target/topology, isolation, owners, workload/SLO/resource ceilings, monitoring, abort/rollback authority, test window and funding/authorization are evidenced.
+- Documentation/evidence only; no runtime, dependency, schema, migration, release or deployment change.
+
 ### Unreleased — harden privileged GitHub API evidence fetch (issue #445)
 
 - Add redirect:error to the authenticated GitHub Actions evidence fetch so the runner-provided GITHUB_API_URL bearer token is never replayed through a redirect.
