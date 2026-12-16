@@ -9,6 +9,7 @@
 
 - Move PostgreSQL 18 and Redis 7.4 Alpine service containers to Docker Official Images' ECR Public mirrors, preserving upstream versions and updating exact Redis container-identity checks.
 - Move Memgraph startup out of pre-checkout service initialization; pull the unchanged upstream `memgraph/memgraph:3.13.1` with a per-step empty `DOCKER_CONFIG` after checkout, run it as an exact named disposable container, record its image digest, and remove only that verified container in cleanup.
+- Update the Redis outage-target helper to accept only the original Docker Hub image or the exact ECR Public mirror through `VIRGOSCORPIO_HUB_TEST_REDIS_IMAGE`; CI supplies the mirror explicitly, while local reproduction retains the Docker Hub default. Add positive/negative override tests so arbitrary image references remain rejected.
 - Captured failures also affected Memgraph with Docker Hub's too-many-failed-login-attempts response. The isolated anonymous pull avoids inherited stale runner credentials but cannot bypass an IP-level registry block; hosted integration must confirm the approach.
 - ECR Public has its own service limits; monitor the first hosted runs rather than treating the mirror as unlimited. CI-only change: no product runtime, API, dependency, schema, migration, package version, tag or release change.
 
