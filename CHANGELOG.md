@@ -7,8 +7,9 @@
 
 ### Unreleased — harden CI service image pulls against Docker Hub authentication throttling
 
-- Move PostgreSQL 18 and Redis 7.4 Alpine GitHub Actions service containers to the Docker Official Images ECR Public mirrors, preserving upstream versions and updating the exact Redis container-identity checks.
-- Record repeated runner-side Docker Hub authentication throttling that stopped jobs before checkout/tests; keep Memgraph on its upstream image because no verified mirror was identified and it was not the failing pull in the captured attempts.
+- Move PostgreSQL 18 and Redis 7.4 Alpine service containers to Docker Official Images' ECR Public mirrors, preserving upstream versions and updating exact Redis container-identity checks.
+- Move Memgraph startup out of pre-checkout service initialization; pull the unchanged upstream `memgraph/memgraph:3.13.1` with a per-step empty `DOCKER_CONFIG` after checkout, run it as an exact named disposable container, record its image digest, and remove only that verified container in cleanup.
+- Captured failures also affected Memgraph with Docker Hub's too-many-failed-login-attempts response. The isolated anonymous pull avoids inherited stale runner credentials but cannot bypass an IP-level registry block; hosted integration must confirm the approach.
 - ECR Public has its own service limits; monitor the first hosted runs rather than treating the mirror as unlimited. CI-only change: no product runtime, API, dependency, schema, migration, package version, tag or release change.
 
 ### Unreleased — record exact-main dependency/SBOM technical review (issue #23)
