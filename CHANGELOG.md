@@ -4,6 +4,7 @@
 - Add positive/negative regression fixtures, update internal scanner metadata to 0.6.6 / rules 2026-12-16.1, and document the bounded analysis and its limitations.
 - No `shell: true` callsites were identified in `apps/` or `packages/`; this is a scanner false-negative coverage improvement, not an application vulnerability or remediation. The scanner remains report-only/non-blocking and CodeQL remains enabled.
 - Exact PR head `5ba8f0609a446beca0268c393ac03db126b59a6a`, workflow #49900911210 passed all applicable jobs; focused SAST tests 32/32. Full Hub suite 1,397/1,397 and EnginEx 94/94 passed in hosted CI.
+- Post-merge exact-main commit `fc11efd3b2c67eea087117b0a5c4f57bd97213cd`, workflow #49909396888: 7/7 jobs passed, including 276/276 live PostgreSQL/Memgraph tests, 1,397/1,397 Hub tests, 94/94 EnginEx tests, 24/24 fresh/idempotent migrations, CodeQL and signed supply-chain attestations. SAST artifact #17051590195 is CLEAN/complete; readiness artifact #17050622337 remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE and production remains NO-GO.
 - No shipped runtime, API, dependency, lockfile, schema, migration or product-version change. Package 0.6.2 remains private/unreleased; no product SemVer bump, tag or release is warranted.
 ### Unreleased — add two-site PostgreSQL Stripe membership webhook isolation regression (PR #517)
 
