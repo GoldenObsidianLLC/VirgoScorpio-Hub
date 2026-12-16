@@ -1,9 +1,17 @@
-### Unreleased — expand internal SAST immutable shell-option alias coverage (issue #445)
+### Unreleased — expand internal SAST immutable shell-option alias coverage (issue #445, PR #516)
 
 - Extend VSSEC-SAST-002 to recognize a unique `const` options alias initialized with an unshadowed `Object.freeze({ shell: true })`, while retaining negative controls for mutable aliases, reassignable bindings and shadowed `Object`.
 - Add positive/negative regression fixtures, update internal scanner metadata to 0.6.6 / rules 2026-12-16.1, and document the bounded analysis and its limitations.
 - No `shell: true` callsites were identified in `apps/` or `packages/`; this is a scanner false-negative coverage improvement, not an application vulnerability or remediation. The scanner remains report-only/non-blocking and CodeQL remains enabled.
+- Exact PR head `5ba8f0609a446beca0268c393ac03db126b59a6a`, workflow #49900911210 passed all applicable jobs; focused SAST tests 32/32. Full Hub suite 1,397/1,397 and EnginEx 94/94 passed in hosted CI.
 - No shipped runtime, API, dependency, lockfile, schema, migration or product-version change. Package 0.6.2 remains private/unreleased; no product SemVer bump, tag or release is warranted.
+### Unreleased — add two-site PostgreSQL Stripe membership webhook isolation regression (PR #517)
+
+- Add a signed-webhook integration test that executes the production API route and real PostgreSQL membership predicates. Site B metadata cannot resolve a provider subscription stored only under Site A; the event fails closed with HTTP 503, persists a failed receipt, performs zero Stripe reads, and leaves both sites unchanged.
+- Add a valid Site B positive control that performs one canonical provider-state read through an injected transport and updates only the matching Site B membership.
+- Exact PR head `2bda78ffcc83a42c7fd4d0262e77717d3082ad11`, workflow #49902518545: all applicable jobs passed; live PostgreSQL/Memgraph 276/276 with zero skips across 50 files; the new regression passed 1/1; Hub 1,397/1,397; EnginEx 94/94; 24/24 fresh and 24/24 idempotent migrations.
+- Post-merge exact-main commit `ea9c72bd901148e363c97357165651d76a6ba234`, workflow #49904979395: 7/7 jobs passed, including 276/276 live PostgreSQL/Memgraph tests, 1,397/1,397 Hub tests, 94/94 EnginEx tests, 24/24 fresh/idempotent migrations and signed supply-chain attestations. Canonical readiness artifact #17048362815 remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE; production remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+- The provider transport is stubbed; this is not live Stripe lifecycle acceptance or independent tenant review. Issue #14 remains OPEN / MISSING_EVIDENCE. Test/docs-only: no product SemVer change, tag, release or publication.
 
 ### Unreleased — tenant-isolation regression expansion (PRs #512 and #513)
 
