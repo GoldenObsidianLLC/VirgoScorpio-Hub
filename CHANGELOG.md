@@ -1,3 +1,10 @@
+### Unreleased — expand internal SAST immutable shell-option alias coverage (issue #445)
+
+- Extend VSSEC-SAST-002 to recognize a unique `const` options alias initialized with an unshadowed `Object.freeze({ shell: true })`, while retaining negative controls for mutable aliases, reassignable bindings and shadowed `Object`.
+- Add positive/negative regression fixtures, update internal scanner metadata to 0.6.6 / rules 2026-12-16.1, and document the bounded analysis and its limitations.
+- No `shell: true` callsites were identified in `apps/` or `packages/`; this is a scanner false-negative coverage improvement, not an application vulnerability or remediation. The scanner remains report-only/non-blocking and CodeQL remains enabled.
+- No shipped runtime, API, dependency, lockfile, schema, migration or product-version change. Package 0.6.2 remains private/unreleased; no product SemVer bump, tag or release is warranted.
+
 ### Unreleased — tenant-isolation regression expansion (PRs #512 and #513)
 
 - PR #512 adds a live PostgreSQL cross-site membership-checkout denial regression: a Site-B-only actor is denied a valid Site A plan with a generic 403, no Site A attempt persistence, no sensitive response details, and no additional Stripe dispatch. The generated route inventory and maintainer report were refreshed.
