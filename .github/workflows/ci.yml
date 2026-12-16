@@ -349,8 +349,6 @@ jobs:
           docker logs "$VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID" >&2 || true
           echo 'Disposable browser Redis did not become ready.' >&2
           exit 1
-      - name: Start disposable Redis after checkout with isolated Docker authentication
-        run: node scripts/ci/docker-test-services.js start redis
       - name: Pin npm CLI for reproducible dependency execution
         run: |
           expected_npm="$(node -p "require('./package.json').packageManager")"
