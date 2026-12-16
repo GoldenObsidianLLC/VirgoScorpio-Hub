@@ -1,8 +1,9 @@
-### Unreleased — local OIDC provider end-to-end regression slice (issue #15, PR #521)
+### Unreleased — local OIDC provider end-to-end regression slice (issue #15, PR #522)
 
 - Add a local-only HTTP OIDC provider fixture that drives the production start/callback route handlers through discovery, authorization-code exchange, RS256/JWKS validation, S256 PKCE, state/nonce and browser binding.
 - Add negative controls for issuer, audience, nonce, expiry, email verification, signature and unknown signing-key failures; rejected callbacks must not create a session.
 - Focused Node.js 26.15.0 suite: 8/8 passed. Artifact verification passed (246 required paths; 368 JavaScript files syntax-checked).
+- Post-merge exact-main workflow #49916892817 passed 7/7 jobs at merge SHA 84f65e5f13e5a5ca2acca509d6b876cf0e584dcc: Hub 1,407/1,407, EnginEx 94/94, live PostgreSQL/Memgraph 276/276 with zero skips, 24/24 fresh and 24/24 idempotent migrations, CodeQL, browser smoke, internal SAST and signed lockfile/SBOM attestations. Readiness artifact #17053297930 remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE; production remains NO-GO.
 - No real external provider, provider credentials, PostgreSQL identity persistence, SAML, email delivery, MFA recovery, provider role mapping or complete session lifecycle was exercised. Formal identity-provider-e2e gate remains MISSING_EVIDENCE; issue #15 is closed and provider selection remains unapproved under issue #13.
 - Test/report/documentation only. Package 0.6.2 remains private/unreleased; no product SemVer bump, tag, release, publication or deployment is warranted.
 
