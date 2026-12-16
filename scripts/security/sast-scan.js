@@ -16,8 +16,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.5';
-const RULES_VERSION = '2026-12-12.1';
+const SCANNER_VERSION = '0.6.6';
+const RULES_VERSION = '2026-12-16.1';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
@@ -82,7 +82,7 @@ const RULES = Object.freeze([
     severityRationale: 'High impact because shell execution can grant arbitrary command behavior; medium confidence because API identity and shell configuration are resolved but command-building helpers are not followed.',
     confidence: 'medium',
     references: ['https://cwe.mitre.org/data/definitions/78.html'],
-    limitations: ['Does not model command taint through arbitrary helpers, mutable aliases or template factories.', 'Does not analyze executable-path provenance when shell execution is not enabled.', 'Only explicit literal shell:true is treated as shell-enabled for spawn/execFile families.'],
+    limitations: ['Does not model command taint through arbitrary helpers, mutable aliases or template factories.', 'Does not analyze executable-path provenance when shell execution is not enabled.', 'Only inline object literals and unshadowed Object.freeze-wrapped object literals bound to a unique const are resolved as shell options; mutable option-object aliases and other factories and runtime monkey-patching of Object.freeze are not modeled.'],
     firstSupportedVersion: '0.1.0'
   }),
   defineRule({
@@ -561,10 +561,29 @@ function isGlobalObjectMember(callee, scope, member) {
     !resolveBinding(scope, object.name);
 }
 
-function shellOptionEnabled(args) {
-  const optionsIndex = args[1] && args[1].type === 'ObjectExpression' ? 1 : 2;
-  const options = args[optionsIndex];
-  if (!options || options.type !== 'ObjectExpression') return false;
+function shellOptionsObject(options, scope) {
+  let object = options;
+  if (object && object.type === 'Identifier') {
+    const declaration = getUniqueVariableDeclaration(scope, object.name);
+    if (!declaration || declaration.kind !== 'const') return null;
+    object = declaration.init;
+    if (!object || object.type !== 'CallExpression') return null;
+  }
+  if (object && object.type === 'CallExpression') {
+    if (
+      !isMemberProperty(unwrapChain(object.callee), 'Object', 'freeze') ||
+      resolveBinding(scope, 'Object') ||
+      object.arguments.length !== 1
+    ) return null;
+    object = object.arguments[0];
+  }
+  return object && object.type === 'ObjectExpression' ? object : null;
+}
+
+function shellOptionEnabled(args, scope) {
+  const optionsIndex = args.length >= 3 ? 2 : 1;
+  const options = shellOptionsObject(args[optionsIndex], scope);
+  if (!options) return false;
   return options.properties.some(property =>
     property.type === 'Property' &&
     !property.computed &&
@@ -1181,7 +1200,7 @@ function detectNodeFinding(node, scope, context = {}) {
     }
 
     if (SHELL_OPTION_APIS.has(api.name) &&
-      shellOptionEnabled(node.arguments) &&
+      shellOptionEnabled(node.arguments, scope) &&
       hasDynamicShellInput(node.arguments)) {
       return {
         ruleId: 'VSSEC-SAST-002',

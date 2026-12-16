@@ -1,9 +1,9 @@
 # Stripe membership webhook two-site PostgreSQL tenant-isolation regression
 
-**Date:** 16 December 2026  
-**PR:** [#517](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/517)  
-**Source baseline:** `8a29344881b86e1b6750b54eda4f6151b65b753f`  
-**Code-bearing PR head:** `2bda78ffcc83a42c7fd4d0262e77717d3082ad11`  
+**Date:** 16 December 2026
+**PR:** [#517](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/517)
+**Source baseline:** `8a29344881b86e1b6750b54eda4f6151b65b753f`
+**Code-bearing PR head:** `2bda78ffcc83a42c7fd4d0262e77717d3082ad11`
 **Merge commit:** `ea9c72bd901148e363c97357165651d76a6ba234`
 
 ## Security gap

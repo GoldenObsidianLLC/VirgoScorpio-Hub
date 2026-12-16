@@ -145,6 +145,42 @@ test('shell execution requires an explicit shell option and dynamic input for sp
   assert.deepEqual(result.findings.map(item => item.line), [4, 7]);
 });
 
+test('shell-enabled child_process calls resolve immutable frozen options aliases', () => {
+  const source = [
+    "const cp = require('child_process');",
+    'const frozenOptions = Object.freeze({ shell: true });',
+    "cp.spawn('tool', [userInput], frozenOptions);",
+    "cp.spawn('tool', Object.freeze({ shell: true }));",
+    "cp.execFile('tool', [userInput], Object.freeze({ shell: true }));"
+  ].join('\n');
+
+  const result = analyzeSource(source, 'scripts/frozen-process-options.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-002',
+    'VSSEC-SAST-002',
+    'VSSEC-SAST-002',
+  ]);
+  assert.deepEqual(result.findings.map(item => item.line), [3, 4, 5]);
+});
+
+test('shell-enabled child_process rule does not trust mutable or shadowed frozen option aliases', () => {
+  const source = [
+    "const cp = require('child_process');",
+    'const mutableOptions = { shell: true };',
+    "cp.spawn('tool', [userInput], mutableOptions);",
+    'let reassignableOptions = Object.freeze({ shell: true });',
+    "cp.execFile('tool', [userInput], reassignableOptions);",
+    'const Object = { freeze: value => value };',
+    'const fakeFrozenOptions = Object.freeze({ shell: true });',
+    "cp.spawn('tool', [userInput], fakeFrozenOptions);"
+  ].join('\n');
+
+  const result = analyzeSource(source, 'scripts/mutable-process-options.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings, []);
+});
+
 test('same-named functions on unrelated modules are not mistaken for child_process APIs', () => {
   const source = [
     "const metrics = require('./metrics');",

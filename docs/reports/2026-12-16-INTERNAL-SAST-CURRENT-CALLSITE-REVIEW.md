@@ -2,14 +2,13 @@
 
 ## Evidence anchor
 
-- **Current main SHA:** db2ed100727b667432a37c14e1c0dc7b86330c2b
-- **Application-source predecessor:** 5b10322ceaace9857c01f86a1a80ceab73833543 (PR #507 changed documentation only).
-- **Mainline workflow:** [#49774357989](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989), all 7/7 jobs successful.
-- **SAST artifact:** [#16987106424](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989/artifacts/16987106424).
-- **Canonical readiness artifact:** [#16987995947](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989/artifacts/16987995947).
+- **Current main SHA:** 281e3d69c4e3200b32ef93f21396a082a1c0c18c
+- **Application-source predecessor:** 5b10322ceaace9857c01f86a1a80ceab73833543; PRs #510–#513 after that application-source baseline changed evidence/docs/tests only.
+- **Mainline workflow:** [#49882285550](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989), all 7/7 jobs successful.
+- **SAST artifact:** [#17040070018](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989/artifacts/16987106424).
+- **Canonical readiness artifact:** [#17039796182](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989/artifacts/16987995947).
 
-The current-main SAST run used scanner 0.6.5 / rules 2026-12-12.1 on Node 26.15.0, npm 11.19.1, Acorn 8.19.0 and Babel parser 7.29.17. It was CLEAN / complete / stable: 799 files enumerated, 151 JS/MJS files parsed, 1,803,900 bytes, 454,308 AST nodes, zero findings, parse errors, unsupported files or expression-limit hits. No TS/TSX/JSX source files were present. One warm-up plus three measured samples: 365.41 / 388.39 / 425.05 ms min/median/max; peak RSS 245,356 KiB. This is one exact-main sample, not a performance budget or precision/recall result.
-
+The current-main baseline SAST run used scanner 0.6.5 / rules 2026-12-12.1 on Node 26.15.0, npm 11.19.1, Acorn 8.19.0 and Babel parser 7.29.17. It was CLEAN / complete / stable: 804 files enumerated, 151 JS/MJS files parsed, 1,804,256 bytes, 454,352 AST nodes, zero findings, parse errors, unsupported files or expression-limit hits. No TS/TSX/JSX source files were present. One warm-up plus three measured samples: 364.61 / 374.76 / 456.15 ms min/median/max; peak RSS 247,580 KiB. This is one exact-main sample, not a performance budget or precision/recall result.
 The release-readiness artifact remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; production is NOT_PRODUCTION_CERTIFIED / NO-GO.
 
 ## Review method and limits

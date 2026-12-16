@@ -1,3 +1,10 @@
+### Unreleased — expand internal SAST immutable shell-option alias coverage (issue #445, PR #516)
+
+- Extend VSSEC-SAST-002 to recognize a unique `const` options alias initialized with an unshadowed `Object.freeze({ shell: true })`, while retaining negative controls for mutable aliases, reassignable bindings and shadowed `Object`.
+- Add positive/negative regression fixtures, update internal scanner metadata to 0.6.6 / rules 2026-12-16.1, and document the bounded analysis and its limitations.
+- No `shell: true` callsites were identified in `apps/` or `packages/`; this is a scanner false-negative coverage improvement, not an application vulnerability or remediation. The scanner remains report-only/non-blocking and CodeQL remains enabled.
+- Exact PR head `5ba8f0609a446beca0268c393ac03db126b59a6a`, workflow #49900911210 passed all applicable jobs; focused SAST tests 32/32. Full Hub suite 1,397/1,397 and EnginEx 94/94 passed in hosted CI.
+- No shipped runtime, API, dependency, lockfile, schema, migration or product-version change. Package 0.6.2 remains private/unreleased; no product SemVer bump, tag or release is warranted.
 ### Unreleased — add two-site PostgreSQL Stripe membership webhook isolation regression (PR #517)
 
 - Add a signed-webhook integration test that executes the production API route and real PostgreSQL membership predicates. Site B metadata cannot resolve a provider subscription stored only under Site A; the event fails closed with HTTP 503, persists a failed receipt, performs zero Stripe reads, and leaves both sites unchanged.
