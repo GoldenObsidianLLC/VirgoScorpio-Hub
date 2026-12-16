@@ -2,7 +2,16 @@
 
 const { spawnSync } = require('node:child_process');
 
-const APPROVED_REDIS_IMAGE = 'redis:7.4-alpine';
+const DEFAULT_APPROVED_REDIS_IMAGE = 'redis:7.4-alpine';
+const APPROVED_REDIS_IMAGES = Object.freeze([
+  DEFAULT_APPROVED_REDIS_IMAGE,
+  'public.ecr.aws/docker/library/redis:7.4-alpine'
+]);
+const configuredRedisImage = process.env.VIRGOSCORPIO_HUB_TEST_REDIS_IMAGE;
+if (configuredRedisImage && !APPROVED_REDIS_IMAGES.includes(configuredRedisImage)) {
+  throw new Error('The configured Redis test image is not in the approved image allowlist.');
+}
+const APPROVED_REDIS_IMAGE = configuredRedisImage || DEFAULT_APPROVED_REDIS_IMAGE;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
 function validateRedisOutageTarget({ redisUrl, containerId } = {}) {
