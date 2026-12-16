@@ -169,33 +169,6 @@ jobs:
   postgres-memgraph-integration:
     name: PostgreSQL and Memgraph integration
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_DB: virgoscorpio_hub
-          POSTGRES_USER: virgoscorpio_hub
-          POSTGRES_PASSWORD: virgoscorpio_hub_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U virgoscorpio_hub -d virgoscorpio_hub"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
-      memgraph:
-        image: memgraph/memgraph:3.13.1
-        ports:
-          - 7687:7687
-      redis:
-        image: redis:7.4-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     env:
       NODE_ENV: test
       DATABASE_URL: postgres://virgoscorpio_hub:virgoscorpio_hub_test@127.0.0.1:5432/virgoscorpio_hub
@@ -211,6 +184,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26.15.0"
+      - name: Start disposable PostgreSQL, Redis and Memgraph after checkout with isolated Docker authentication
+        run: node scripts/ci/docker-test-services.js start postgres redis memgraph
       - name: Pin npm CLI for reproducible dependency execution
         run: |
           expected_npm="$(node -p "require('./package.json').packageManager")"
@@ -219,6 +194,21 @@ jobs:
           test "$(npm --version)" = "$expected_version"
       - name: Install exact reviewed dependency graph (requires committed package-lock.json)
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Wait for PostgreSQL and Redis test services
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if docker exec "$VIRGOSCORPIO_HUB_TEST_POSTGRES_CONTAINER_ID" pg_isready -U virgoscorpio_hub -d virgoscorpio_hub >/dev/null 2>&1 &&
+               docker exec "$VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID" redis-cli ping 2>/dev/null | grep -q '^PONG$'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs "$VIRGOSCORPIO_HUB_TEST_POSTGRES_CONTAINER_ID" >&2 || true
+          docker logs "$VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID" >&2 || true
+          echo 'Disposable PostgreSQL/Redis services did not become ready.' >&2
+          exit 1
       - name: Create isolated integration database
         env:
           PGPASSWORD: virgoscorpio_hub_test
@@ -231,54 +221,6 @@ jobs:
           done
           echo 'Memgraph did not become ready on Bolt port 7687.' >&2
           exit 1
-      - name: Identify the exact Memgraph test container
-        shell: bash
-        run: |
-          mapfile -t ids < <(
-            docker ps \
-              --filter 'ancestor=memgraph/memgraph:3.13.1' \
-              --format '{{.ID}}'
-          )
-
-          if [ "${#ids[@]}" -ne 1 ]; then
-            echo "Expected exactly one Memgraph service container; found ${#ids[@]}." >&2
-            docker ps --format '{{.ID}} {{.Image}} {{.Names}}'
-            exit 1
-          fi
-
-          image="$(docker inspect --format '{{.Config.Image}}' "${ids[0]}")"
-
-          if [ "$image" != 'memgraph/memgraph:3.13.1' ]; then
-            echo "Unexpected Memgraph test image: $image" >&2
-            exit 1
-          fi
-
-          echo "MEMGRAPH_TEST_CONTAINER_ID=${ids[0]}" >> "$GITHUB_ENV"
-      - name: Identify exact disposable Redis integration container
-        shell: bash
-        run: |
-          mapfile -t ids < <(
-            docker ps --no-trunc \
-              --filter 'ancestor=redis:7.4-alpine' \
-              --format '{{.ID}}'
-          )
-
-          if [ "${#ids[@]}" -ne 1 ]; then
-            echo "Expected exactly one Redis 7.4 test service container; found ${#ids[@]}." >&2
-            docker ps --format '{{.ID}} {{.Image}} {{.Names}}'
-            exit 1
-          fi
-
-          id="${ids[0]}"
-          metadata="$(docker inspect --format '{{.Id}}|{{.Config.Image}}|{{.State.Running}}' "$id")"
-          IFS='|' read -r full_id image running <<< "$metadata"
-
-          if [ "$full_id" != "$id" ] || [ "$image" != 'redis:7.4-alpine' ] || [ "$running" != 'true' ]; then
-            echo 'Redis service identity/image/state did not match the approved disposable test target.' >&2
-            exit 1
-          fi
-
-          echo "VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID=$id" >> "$GITHUB_ENV"
       - name: Apply all migrations to a disposable fresh PostgreSQL database and verify idempotency
         run: npm run test:migrations:fresh
       - name: Test PostgreSQL/Memgraph/community/commerce and real Redis outage/recovery integration workflows (zero skips required)
@@ -346,6 +288,9 @@ jobs:
           set -o pipefail
           mkdir -p artifacts/evidence
           npm run test:graph:rebuild 2>&1 | tee artifacts/evidence/graph-rebuild-live.log
+      - name: Remove exact disposable PostgreSQL, Redis and Memgraph test containers
+        if: always()
+        run: node scripts/ci/docker-test-services.js stop postgres redis memgraph
       - name: Upload live integration test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -380,16 +325,6 @@ jobs:
   browser-and-accessibility:
     name: Browser editor and accessibility smoke tests
     runs-on: ubuntu-24.04
-    services:
-      redis:
-        image: redis:7.4-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     env:
       VIRGOSCORPIO_HUB_TEST_REDIS_URL: redis://127.0.0.1:6379
     steps:
@@ -399,6 +334,21 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26.15.0"
+      - name: Start disposable Redis after checkout with isolated Docker authentication
+        run: node scripts/ci/docker-test-services.js start redis
+      - name: Wait for disposable browser Redis
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if docker exec "$VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID" redis-cli ping 2>/dev/null | grep -q '^PONG$'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$VIRGOSCORPIO_HUB_TEST_REDIS_CONTAINER_ID" >&2 || true
+          echo 'Disposable browser Redis did not become ready.' >&2
+          exit 1
       - name: Pin npm CLI for reproducible dependency execution
         run: |
           expected_npm="$(node -p "require('./package.json').packageManager")"
@@ -419,6 +369,9 @@ jobs:
           set -o pipefail
           mkdir -p artifacts/evidence
           npm run test:e2e 2>&1 | tee artifacts/evidence/browser-smoke.log
+      - name: Remove exact disposable browser Redis test container
+        if: always()
+        run: node scripts/ci/docker-test-services.js stop redis
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

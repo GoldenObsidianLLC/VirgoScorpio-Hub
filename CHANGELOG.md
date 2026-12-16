@@ -5,6 +5,12 @@
 - Exact-main commit: `281e3d69c4e3200b32ef93f21396a082a1c0c18c`; workflow #49882285550 passed 7/7 jobs, including 275/275 live PostgreSQL/Memgraph integration tests and 24/24 fresh plus 24/24 idempotent migrations.
 - These are targeted maintainer regressions, not exhaustive tenant isolation, live Stripe lifecycle, or independent assessment. Issue #14 remains OPEN / MISSING_EVIDENCE. No runtime, schema, migration, dependency, API contract, or package-version change; no SemVer bump, tag, or release is appropriate for these test/documentation-only changes.
 
+### Unreleased — harden CI service image pulls against Docker Hub authentication throttling
+
+- Replace pre-checkout GitHub Actions service containers with the shared `scripts/ci/docker-test-services.js` start/stop workflow. After checkout, pull the exact upstream PostgreSQL 18, Redis 7.4 and Memgraph 3.13.1 images using a temporary empty `DOCKER_CONFIG`, start fixed-name host-network containers, record full IDs and repository digests, wait for readiness, and clean up only containers whose full ID and exact image match the fixed allowlist.
+- Add unit coverage for the service/image allowlist and bounded CLI inputs. Keep the Redis outage helper's exact `redis:7.4-alpine` target unchanged.
+- Revert the ECR Public mirror experiment after its Redis pull returned `toomanyrequests: Rate exceeded`; do not rely on the mirror. Isolated anonymous Docker configuration addresses inherited runner credentials but cannot bypass a Docker Hub IP-level block, so hosted CI must prove all three pulls.
+- CI/test-infrastructure/documentation-only change: no product runtime, API, dependency, schema, migration, package version, tag or release change.
 ### Unreleased — record exact-main dependency/SBOM technical review (issue #23)
 
 - Add a source-pinned technical review of the exact-main lockfile, CycloneDX inventory, npm audit, install hook, local EnginEx dependency and SPDX license metadata.
