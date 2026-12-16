@@ -14,14 +14,18 @@ Use the root package version as the product SemVer source of truth. Keep `packag
 | Documentation, tests, CI, generated inventories, evidence-only or internal tooling changes that do not change shipped behavior | No product version bump. Record under `Unreleased`. |
 | Backward-compatible bug fix to shipped behavior | Patch: `X.Y.(Z+1)`. |
 | Backward-compatible capability or public API addition | Minor: `X.(Y+1).0`. |
-| Breaking public API, required runtime, persisted-data, migration, or operational contract change | Major: `(X+1).0.0`. |
+| Breaking public API, required runtime, persisted-data, migration, or operational contract change | Before `1.0.0`: minor `0.(Y+1).0` (pre-1.0 contracts may change incompatibly). From `1.0.0` onward: major `(X+1).0.0`. |
 | Candidate build before stable release | SemVer prerelease such as `X.Y.Z-alpha.N`, `beta.N`, or `rc.N`; never label a candidate stable. |
 
 Do not bump a product version merely because a PR merged, tests were added, or a report was refreshed. A version describes the product contract, not the number of commits.
 
+## Pre-1.0 compatibility policy
+
+While the product remains at `0.y.z`, the public API and runtime contract are explicitly under initial development. A backward-incompatible change may therefore advance the minor version (`0.(Y+1).0`) rather than the patch version; this is consistent with SemVer's special treatment of `0.y.z`. Reserve `1.0.0` for the first declared stable public contract. After `1.0.0`, backward-incompatible public contract changes require a major increment.
+
 ## Current version decision
 
-The root package remains `0.6.2` and `private: true`. The next intended stable version is `0.7.0`, not `0.6.3`, because the accumulated unreleased contract includes the Node.js 26-only runtime requirement and mandatory membership Checkout `Idempotency-Key` behavior. The recent PRs #512 and #513 are test/documentation-only tenant-isolation regressions and do not themselves advance SemVer.
+The root package remains `0.6.2` and `private: true`. The next intended stable version is `0.7.0`, not `0.6.3`, because the accumulated unreleased contract includes the Node.js 26-only runtime requirement and mandatory membership Checkout `Idempotency-Key` behavior. This is a pre-1.0 minor increment that intentionally carries breaking changes; it is not a SemVer major release. The recent PRs #512 and #513 are test/documentation-only tenant-isolation regressions and do not themselves advance SemVer.
 
 Do not change the manifest to `0.7.0` until a release candidate is intentionally assembled and its complete package/lockfile/release-manifest metadata can be validated together. Do not publish the package while `private: true`; any future change to package visibility must be an explicit release decision after qualified license/distribution review.
 
