@@ -14,6 +14,7 @@ const DEFAULT_MAX_HISTORY_OUTPUT_BYTES = 128 * 1024 * 1024;
 const DEFAULT_GIT_TIMEOUT_MS = 60_000;
 const MAX_FINDINGS = 5000;
 const MAX_RECORDED_SOURCES = 5;
+const MAX_RECORDED_SKIPPED_PATHS = 50;
 
 const RULES = Object.freeze([
   {
@@ -164,6 +165,38 @@ function safePathForOutput(repoPath) {
   return output.slice(0, 512);
 }
 
+function createSkippedPathReport() {
+  return {
+    binary: [],
+    changed: [],
+    nonRegular: [],
+    oversized: [],
+    submodule: [],
+    symlink: [],
+    unreadable: [],
+    truncated: {}
+  };
+}
+
+function recordSkippedPath(report, category, repoPath) {
+  const paths = report[category];
+  if (!Array.isArray(paths)) return;
+  const safePath = safePathForOutput(repoPath);
+  if (paths.length < MAX_RECORDED_SKIPPED_PATHS) {
+    paths.push(safePath);
+  } else {
+    report.truncated[category] = (report.truncated[category] || 0) + 1;
+  }
+}
+
+function finalizeSkippedPathReport(report) {
+  for (const category of Object.keys(report)) {
+    if (category === 'truncated') continue;
+    report[category] = [...new Set(report[category])].sort();
+  }
+  return report;
+}
+
 function fingerprintFor(ruleId, repoPath, lineNumber) {
   // Fingerprints intentionally exclude candidate values to avoid offline guessing of weak secrets.
   return sha256(['virgoscorpio.security-fingerprint.v1', ruleId, repoPath, String(lineNumber)].join('\0'));
@@ -292,15 +325,30 @@ function scanWorkingTree(root, findings, maxFileBytes, configuration = {}) {
       filesEnumerated: 0,
       filesScanned: 0,
       bytesScanned: 0,
-      skipped: { ignored: 0, symlink: 0, nonRegular: 0, binary: 0, oversized: 0, unreadable: 0 }
+      skipped: { ignored: 0, symlink: 0, nonRegular: 0, binary: 0, oversized: 0, unreadable: 0 },
+      skippedPaths: createSkippedPathReport()
     };
   }
 
   const relativePaths = inventory.stdout.toString('utf8').split('\0').filter(Boolean);
-  const skipped = { ignored: 0, symlink: 0, nonRegular: 0, changed: 0, binary: 0, oversized: 0, unreadable: 0 };
+  const skipped = { ignored: 0, symlink: 0, nonRegular: 0, changed: 0, binary: 0, oversized: 0, unreadable: 0, submodule: 0 };
+  const skippedPaths = createSkippedPathReport();
+  const stagedInventory = gitResult(root, ['ls-files', '--stage', '-z'], {
+    encoding: 'buffer',
+    maxBuffer: 16 * 1024 * 1024
+  });
+  const submodulePaths = new Set();
+  if (stagedInventory.ok) {
+    for (const entry of stagedInventory.stdout.toString('utf8').split('\0').filter(Boolean)) {
+      const separator = entry.indexOf('\t');
+      if (separator < 0 || !entry.slice(0, separator).startsWith('160000 ')) continue;
+      const submodulePath = normalizeRepoPath(entry.slice(separator + 1));
+      if (submodulePath) submodulePaths.add(submodulePath);
+    }
+  }
   let filesScanned = 0;
   let bytesScanned = 0;
-  let complete = true;
+  let complete = stagedInventory.ok;
 
   for (const rawPath of relativePaths) {
     const repoPath = normalizeRepoPath(rawPath);
@@ -311,6 +359,12 @@ function scanWorkingTree(root, findings, maxFileBytes, configuration = {}) {
     }
     if (isIgnoredPath(repoPath) || !shouldScanPath(repoPath)) {
       skipped.ignored += 1;
+      continue;
+    }
+    if (submodulePaths.has(repoPath)) {
+      skipped.submodule += 1;
+      recordSkippedPath(skippedPaths, 'submodule', repoPath);
+      complete = false;
       continue;
     }
 
@@ -334,22 +388,26 @@ function scanWorkingTree(root, findings, maxFileBytes, configuration = {}) {
 
       if (pathMetadata.isSymbolicLink()) {
         skipped.symlink += 1;
+        recordSkippedPath(skippedPaths, 'symlink', repoPath);
         complete = false;
         continue;
       }
       if (!openedMetadata.isFile() || !pathMetadata.isFile()) {
         skipped.nonRegular += 1;
+        recordSkippedPath(skippedPaths, 'nonRegular', repoPath);
         complete = false;
         continue;
       }
       if (openedMetadata.dev !== pathMetadata.dev || openedMetadata.ino !== pathMetadata.ino) {
         // A path identity change during open is not safe to classify as scanned.
         skipped.changed += 1;
+        recordSkippedPath(skippedPaths, 'changed', repoPath);
         complete = false;
         continue;
       }
       if (openedMetadata.size > maxFileBytes) {
         skipped.oversized += 1;
+        recordSkippedPath(skippedPaths, 'oversized', repoPath);
         complete = false;
         continue;
       }
@@ -359,10 +417,13 @@ function scanWorkingTree(root, findings, maxFileBytes, configuration = {}) {
     } catch (error) {
       if (error && (error.code === 'ELOOP' || error.code === 'EMLINK')) {
         skipped.symlink += 1;
+        recordSkippedPath(skippedPaths, 'symlink', repoPath);
       } else if (error && error.code === 'EISDIR') {
         skipped.nonRegular += 1;
+        recordSkippedPath(skippedPaths, 'nonRegular', repoPath);
       } else {
         skipped.unreadable += 1;
+        recordSkippedPath(skippedPaths, 'unreadable', repoPath);
       }
       complete = false;
       continue;
@@ -377,6 +438,7 @@ function scanWorkingTree(root, findings, maxFileBytes, configuration = {}) {
     }
     if (bytes.includes(0)) {
       skipped.binary += 1;
+      recordSkippedPath(skippedPaths, 'binary', repoPath);
       continue;
     }
 
@@ -390,6 +452,7 @@ function scanWorkingTree(root, findings, maxFileBytes, configuration = {}) {
   complete = complete &&
     skipped.symlink === 0 &&
     skipped.nonRegular === 0 &&
+    skipped.submodule === 0 &&
     skipped.binary === 0;
 
   return {
@@ -398,7 +461,9 @@ function scanWorkingTree(root, findings, maxFileBytes, configuration = {}) {
     filesEnumerated: relativePaths.length,
     filesScanned,
     bytesScanned,
-    skipped
+    skipped,
+    skippedPaths: finalizeSkippedPathReport(skippedPaths),
+    submoduleInventoryComplete: stagedInventory.ok
   };
 }
 
@@ -461,6 +526,25 @@ function parseHistoryPatch(patch, findings) {
   return commitsSeen;
 }
 
+function getBinaryHistoryPaths(root, commit, timeoutMs) {
+  const result = gitResult(root, [
+    'diff-tree', '--no-commit-id', '--numstat', '-z', '--root', '--no-renames', commit
+  ], {
+    encoding: 'buffer',
+    timeoutMs,
+    maxBuffer: 4 * 1024 * 1024
+  });
+  if (!result.ok) return { ok: false, code: result.code, paths: [] };
+
+  const paths = [];
+  for (const entry of result.stdout.toString('utf8').split('\0').filter(Boolean)) {
+    if (!entry.startsWith('-\t-\t')) continue;
+    const repoPath = normalizeRepoPath(entry.slice(4));
+    if (repoPath && !isIgnoredPath(repoPath)) paths.push(safePathForOutput(repoPath));
+  }
+  return { ok: true, paths };
+}
+
 function scanGitHistory(root, findings, options) {
   const countResult = gitResult(root, ['rev-list', '--count', '--all', '--no-merges'], {
     timeoutMs: options.gitTimeoutMs,
@@ -501,6 +585,7 @@ function scanGitHistory(root, findings, options) {
   let commitsScanned = 0;
   let outputBytes = 0;
   let binaryPatches = 0;
+  const binaryPaths = new Set();
   const batchSize = 25;
   const perBatchBufferBytes = 16 * 1024 * 1024;
 
@@ -542,7 +627,26 @@ function scanGitHistory(root, findings, options) {
     }
 
     const patchText = patchResult.stdout.toString('utf8');
-    binaryPatches += (patchText.match(/^(?:Binary files .+ differ|GIT binary patch)$/gm) || []).length;
+    const batchBinaryPatches = (patchText.match(/^(?:Binary files .+ differ|GIT binary patch)$/gm) || []).length;
+    binaryPatches += batchBinaryPatches;
+    if (batchBinaryPatches > 0) {
+      for (const commit of batch) {
+        const binaryPathResult = getBinaryHistoryPaths(root, commit, options.gitTimeoutMs);
+        if (!binaryPathResult.ok) {
+          return {
+            complete: false,
+            errorCode: 'HISTORY_BINARY_PATH_INVENTORY_FAILED',
+            commitsAvailable,
+            commitsScanned,
+            binaryPatches,
+            binaryPaths: [...binaryPaths].sort().slice(0, MAX_RECORDED_SKIPPED_PATHS),
+            binaryPathsTruncated: Math.max(0, binaryPaths.size - MAX_RECORDED_SKIPPED_PATHS),
+            outputBytes
+          };
+        }
+        for (const binaryPath of binaryPathResult.paths) binaryPaths.add(binaryPath);
+      }
+    }
     commitsScanned += parseHistoryPatch(patchText, findings);
     outputBytes += patchBytes;
   }
@@ -557,6 +661,8 @@ function scanGitHistory(root, findings, options) {
     commitsAvailable,
     commitsScanned,
     binaryPatches,
+    binaryPaths: [...binaryPaths].sort().slice(0, MAX_RECORDED_SKIPPED_PATHS),
+    binaryPathsTruncated: Math.max(0, binaryPaths.size - MAX_RECORDED_SKIPPED_PATHS),
     outputBytes
   };
 }
