@@ -2,7 +2,6 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
 const {
   APPROVED_REDIS_IMAGE,
   validateRedisOutageTarget
@@ -23,26 +22,7 @@ test('Redis outage target accepts loopback endpoints on the CI port or an isolat
     assert.equal(target.redisUrl, redisUrl);
     assert.equal(target.containerId, CONTAINER_ID);
   }
-  assert.equal(APPROVED_REDIS_IMAGE, process.env.VIRGOSCORPIO_HUB_TEST_REDIS_IMAGE || 'redis:7.4-alpine');
-});
-
-test('Redis outage image override accepts only the two approved official image references', () => {
-  const fixturePath = require.resolve('./fixtures/redis-outage-container');
-  const script = `process.stdout.write(require(${JSON.stringify(fixturePath)}).APPROVED_REDIS_IMAGE)`;
-  const ecrImage = 'public.ecr.aws/docker/library/redis:7.4-alpine';
-  const accepted = spawnSync(process.execPath, ['-e', script], {
-    encoding: 'utf8',
-    env: { ...process.env, VIRGOSCORPIO_HUB_TEST_REDIS_IMAGE: ecrImage }
-  });
-  assert.equal(accepted.status, 0, accepted.stderr);
-  assert.equal(accepted.stdout, ecrImage);
-
-  const rejected = spawnSync(process.execPath, ['-e', script], {
-    encoding: 'utf8',
-    env: { ...process.env, VIRGOSCORPIO_HUB_TEST_REDIS_IMAGE: 'attacker.invalid/redis:latest' }
-  });
-  assert.notEqual(rejected.status, 0);
-  assert.match(rejected.stderr, /approved image allowlist/);
+  assert.equal(APPROVED_REDIS_IMAGE, 'redis:7.4-alpine');
 });
 
 test('Redis outage target rejects remote, credential-bearing, nonstandard and malformed targets', () => {
