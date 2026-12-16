@@ -1,3 +1,9 @@
+### Unreleased — remediate semver ReDoS advisory (PR #505)
+
+- Resolve GHSA-rfgr-cjwv-66j6 by updating the sole lockfile resolution from semver@7.8.5 to patched semver@7.8.6 through the existing sharp@0.35.5 optional dependency range. Verify the official npm tarball SHA-512; add no direct dependency or override and change no unrelated package.
+- Exact-main CI passed 7/7 jobs: clean install, 1,390 Hub tests, 94 EnginEx tests, 275 live PostgreSQL/Memgraph tests, CodeQL, browser smoke, internal SAST and signed SLSA/SBOM attestations. Full and production npm audits each report 0 vulnerabilities.
+- This is dependency-only: no application API, runtime policy, schema, migration or package-version bump. Issue #504 is closed; broader human dependency/license/distribution review #23 remains OPEN / PARTIAL. Package 0.6.2 remains private/unreleased; no tag, publication, deployment or production promotion.
+
 ### Unreleased — release gate and assurance documentation refresh (PR #502)
 
 - Add the consolidated 15 December 2026 0.6.2 release-gate report and source-bound automation-assisted dependency/license technical pre-review.
