@@ -5,7 +5,7 @@
 
 ## Observed failure
 
-PR workflow attempts #49894744572 (PR #517), #49895246459 (PR #516), and #49896147570 (this PR) exposed intermittent Docker Hub authentication throttling. The first attempts failed before checkout while pulling `postgres:18-alpine` or `redis:7.4-alpine`. After moving those two services to ECR Public, the browser job initialized successfully and the integration job pulled PostgreSQL successfully, but Memgraph still failed with Docker Hub's `too many failed login attempts for username or IP address` response. The integration test commands therefore did not run in that attempt; F1.103/evidence steps were skipped or failed as downstream consequences, not as test assertion failures.
+PR workflow attempts #49894744572 (PR #517), #49895246459 (PR #516), and #49896147570 (this PR) exposed intermittent Docker Hub authentication throttling. The first attempts failed before checkout while pulling `postgres:18-alpine` or `redis:7.4-alpine`. After moving those two services to ECR Public, the browser job initialized successfully. The integration job also initialized PostgreSQL/Redis from ECR, then successfully pulled Memgraph after checkout using an isolated empty Docker config; the Memgraph readiness/identity checks, fresh/idempotent migrations, and independent F1.103 WebSocket test all passed. The broad integration suite then reached the Redis outage test and failed because its safety helper still expected the old short Docker Hub image reference. That was an exact-image configuration mismatch, not a Redis outage/recovery failure. The helper now has a strict two-image allowlist and the workflow passes the exact ECR image through `VIRGOSCORPIO_HUB_TEST_REDIS_IMAGE`; a hosted rerun must validate the complete suite.
 
 A contemporaneous mainline workflow #49894239763 completed successfully with the original image references, confirming intermittent runner/registry access rather than a deterministic application test regression. The evidence shows ECR Public fixes the two official service-image pulls in the captured run, but does not remove the Memgraph Docker Hub dependency.
 
@@ -20,6 +20,6 @@ The Redis ECR Public Gallery identifies the repository as a Docker Official Imag
 
 ## Validation and release classification
 
-Hosted PR CI must prove ECR PostgreSQL/Redis pulls, the isolated anonymous Memgraph pull, PostgreSQL/Memgraph integration, Memgraph outage/recovery, and browser Redis-outage checks execute. If the anonymous pull remains IP-blocked, do not mark the CI gate complete; retain the failure and pursue a verified authenticated or mirrored source.
+Hosted PR CI must prove ECR PostgreSQL/Redis pulls, the isolated anonymous Memgraph pull, PostgreSQL/Memgraph integration, the Redis outage helper's ECR allowlist path, Memgraph outage/recovery, and browser Redis-outage checks execute with zero skips. The first successful container initialization surfaced the stale helper image expectation; the fix is committed but not yet revalidated by a complete hosted rerun.
 
 CI/workflow/documentation-only change. No product SemVer bump, package publication, release tag, deployment or production promotion is warranted.
