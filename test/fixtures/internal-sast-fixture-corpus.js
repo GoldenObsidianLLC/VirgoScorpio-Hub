@@ -1,0 +1,127 @@
+'use strict';
+
+// Synthetic, labeled fixtures for the five currently enabled internal SAST rules.
+// These cases measure deterministic rule behavior only; they are not a representative
+// production prevalence sample or a claim of field precision/recall.
+module.exports = Object.freeze([
+  {
+    id: 'eval-dynamic-global',
+    filePath: 'src/eval-dynamic.js',
+    source: 'function parse(input) { eval(input); }',
+    expectedRuleIds: ['VSSEC-SAST-001']
+  },
+  {
+    id: 'eval-dynamic-function-constructor',
+    filePath: 'src/function-constructor.js',
+    source: 'new Function(source);',
+    expectedRuleIds: ['VSSEC-SAST-001']
+  },
+  {
+    id: 'eval-unrelated-member-negative',
+    filePath: 'src/member-eval.js',
+    source: 'client.eval(script);',
+    expectedRuleIds: []
+  },
+  {
+    id: 'eval-shadowed-global-negative',
+    filePath: 'src/shadowed-eval.js',
+    source: 'function safe(eval, input) { eval(input); }',
+    expectedRuleIds: []
+  },
+  {
+    id: 'shell-inline-options',
+    filePath: 'src/shell-inline.js',
+    source: "const cp = require('node:child_process'); cp.spawn('git', [input], { shell: true });",
+    expectedRuleIds: ['VSSEC-SAST-002']
+  },
+  {
+    id: 'shell-frozen-const-alias',
+    filePath: 'src/shell-frozen-alias.js',
+    source: "const cp = require('node:child_process'); const options = Object.freeze({ shell: true }); cp.spawn('git', [input], options);",
+    expectedRuleIds: ['VSSEC-SAST-002']
+  },
+  {
+    id: 'shell-false-negative',
+    filePath: 'src/shell-false.js',
+    source: "const cp = require('node:child_process'); cp.spawn('git', [input], { shell: false });",
+    expectedRuleIds: []
+  },
+  {
+    id: 'shell-shadowed-object-negative',
+    filePath: 'src/shell-shadowed-object.js',
+    source: "const Object = { freeze(value) { return value; } }; const cp = require('node:child_process'); const options = Object.freeze({ shell: true }); cp.spawn('git', [input], options);",
+    expectedRuleIds: []
+  },
+  {
+    id: 'dom-innerhtml-dynamic',
+    filePath: 'src/dom-innerhtml.js',
+    source: 'element.innerHTML = userInput;',
+    expectedRuleIds: ['VSSEC-SAST-003']
+  },
+  {
+    id: 'dom-insert-adjacent-html',
+    filePath: 'src/dom-insert-adjacent.js',
+    source: "element.insertAdjacentHTML('beforeend', userInput);",
+    expectedRuleIds: ['VSSEC-SAST-003']
+  },
+  {
+    id: 'dom-text-content-negative',
+    filePath: 'src/dom-text-content.js',
+    source: 'element.textContent = userInput;',
+    expectedRuleIds: []
+  },
+  {
+    id: 'dom-static-markup-negative',
+    filePath: 'src/dom-static.js',
+    source: "element.innerHTML = '<p>constant</p>'; ",
+    expectedRuleIds: []
+  },
+  {
+    id: 'ssrf-request-body-fetch',
+    filePath: 'src/ssrf-fetch.js',
+    source: 'async function handler(req) { await fetch(req.body.callbackUrl); }',
+    expectedRuleIds: ['VSSEC-SAST-004']
+  },
+  {
+    id: 'ssrf-node-http-hostname',
+    filePath: 'src/ssrf-http.mjs',
+    source: "import { request as httpsRequest } from 'node:https'; function handler(req) { httpsRequest({ hostname: req.headers.host, path: '/health' }); }",
+    expectedRuleIds: ['VSSEC-SAST-004']
+  },
+  {
+    id: 'ssrf-static-url-negative',
+    filePath: 'src/ssrf-static.js',
+    source: "async function handler() { await fetch('https://api.example.test/health'); }",
+    expectedRuleIds: []
+  },
+  {
+    id: 'ssrf-shadowed-fetch-negative',
+    filePath: 'src/ssrf-shadowed-fetch.js',
+    source: 'async function handler(fetch, req) { await fetch(req.body.url); }',
+    expectedRuleIds: []
+  },
+  {
+    id: 'filesystem-request-query',
+    filePath: 'src/filesystem-query.js',
+    source: "const fs = require('node:fs'); function handler(req) { fs.readFile(req.query.path); }",
+    expectedRuleIds: ['VSSEC-SAST-005']
+  },
+  {
+    id: 'filesystem-request-path-builder',
+    filePath: 'src/filesystem-path-builder.js',
+    source: "const fs = require('node:fs'); const path = require('node:path'); function handler(req) { const file = path.resolve(storageRoot, req.params.file); fs.readFile(file); }",
+    expectedRuleIds: ['VSSEC-SAST-005']
+  },
+  {
+    id: 'filesystem-static-path-negative',
+    filePath: 'src/filesystem-static.js',
+    source: "const fs = require('node:fs'); fs.readFile('/srv/assets/index.html');",
+    expectedRuleIds: []
+  },
+  {
+    id: 'filesystem-generated-storage-key-negative',
+    filePath: 'src/filesystem-storage-key.js',
+    source: "const fs = require('node:fs'); const path = require('node:path'); const configured = path.resolve(process.cwd(), 'var', 'files'); async function stored(asset) { const file = path.resolve(configured, asset.storage_key); await fs.promises.readFile(file); }",
+    expectedRuleIds: []
+  }
+]);
