@@ -5,6 +5,12 @@
 - Exact-main commit: `281e3d69c4e3200b32ef93f21396a082a1c0c18c`; workflow #49882285550 passed 7/7 jobs, including 275/275 live PostgreSQL/Memgraph integration tests and 24/24 fresh plus 24/24 idempotent migrations.
 - These are targeted maintainer regressions, not exhaustive tenant isolation, live Stripe lifecycle, or independent assessment. Issue #14 remains OPEN / MISSING_EVIDENCE. No runtime, schema, migration, dependency, API contract, or package-version change; no SemVer bump, tag, or release is appropriate for these test/documentation-only changes.
 
+### Unreleased — harden CI service image pulls against Docker Hub authentication throttling
+
+- Move PostgreSQL 18 and Redis 7.4 Alpine GitHub Actions service containers to the Docker Official Images ECR Public mirrors, preserving upstream versions and updating the exact Redis container-identity checks.
+- Record repeated runner-side Docker Hub authentication throttling that stopped jobs before checkout/tests; keep Memgraph on its upstream image because no verified mirror was identified and it was not the failing pull in the captured attempts.
+- ECR Public has its own service limits; monitor the first hosted runs rather than treating the mirror as unlimited. CI-only change: no product runtime, API, dependency, schema, migration, package version, tag or release change.
+
 ### Unreleased — record exact-main dependency/SBOM technical review (issue #23)
 
 - Add a source-pinned technical review of the exact-main lockfile, CycloneDX inventory, npm audit, install hook, local EnginEx dependency and SPDX license metadata.
