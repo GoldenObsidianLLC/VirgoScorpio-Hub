@@ -7,12 +7,10 @@
 
 ### Unreleased — harden CI service image pulls against Docker Hub authentication throttling
 
-- Move PostgreSQL 18 and Redis 7.4 Alpine service containers to Docker Official Images' ECR Public mirrors, preserving upstream versions and updating exact Redis container-identity checks.
-- Move Memgraph startup out of pre-checkout service initialization; pull the unchanged upstream `memgraph/memgraph:3.13.1` with a per-step empty `DOCKER_CONFIG` after checkout, run it as an exact named disposable container, record its image digest, and remove only that verified container in cleanup.
-- Update the Redis outage-target helper to accept only the original Docker Hub image or the exact ECR Public mirror through `VIRGOSCORPIO_HUB_TEST_REDIS_IMAGE`; CI supplies the mirror explicitly, while local reproduction retains the Docker Hub default. Add positive/negative override tests so arbitrary image references remain rejected.
-- Captured failures also affected Memgraph with Docker Hub's too-many-failed-login-attempts response. The isolated anonymous pull avoids inherited stale runner credentials but cannot bypass an IP-level registry block; hosted integration must confirm the approach.
-- ECR Public has its own service limits; monitor the first hosted runs rather than treating the mirror as unlimited. CI-only change: no product runtime, API, dependency, schema, migration, package version, tag or release change.
-
+- Replace pre-checkout GitHub Actions service containers with the shared `scripts/ci/docker-test-services.js` start/stop workflow. After checkout, pull the exact upstream PostgreSQL 18, Redis 7.4 and Memgraph 3.13.1 images using a temporary empty `DOCKER_CONFIG`, start fixed-name host-network containers, record full IDs and repository digests, wait for readiness, and clean up only containers whose full ID and exact image match the fixed allowlist.
+- Add unit coverage for the service/image allowlist and bounded CLI inputs. Keep the Redis outage helper's exact `redis:7.4-alpine` target unchanged.
+- Revert the ECR Public mirror experiment after its Redis pull returned `toomanyrequests: Rate exceeded`; do not rely on the mirror. Isolated anonymous Docker configuration addresses inherited runner credentials but cannot bypass a Docker Hub IP-level block, so hosted CI must prove all three pulls.
+- CI/test-infrastructure/documentation-only change: no product runtime, API, dependency, schema, migration, package version, tag or release change.
 ### Unreleased — record exact-main dependency/SBOM technical review (issue #23)
 
 - Add a source-pinned technical review of the exact-main lockfile, CycloneDX inventory, npm audit, install hook, local EnginEx dependency and SPDX license metadata.
