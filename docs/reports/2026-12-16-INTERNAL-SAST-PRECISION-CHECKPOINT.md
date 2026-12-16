@@ -51,6 +51,10 @@ Shared tests also cover Acorn/Babel parsing, TypeScript parameter properties, TS
 - The internal secret-history scanner remains a separate tool and reports PARTIAL for binary assets and the EnginEx submodule. This SAST report does not upgrade secret-scan coverage.
 - The historical Aikido report remains aggregate-only (12 SAST and one secret-history finding); individual fingerprints/rules/paths/secret identities are unavailable. No legacy finding is mapped, dismissed or marked resolved by this checkpoint.
 
+## Current-main callsite review
+
+The current-main source-to-sink delta review (application-source SHA 5b10322ceaace9857c01f86a1a80ceab73833543; documentation-only main successor db2ed100727b667432a37c14e1c0dc7b86330c2b) is recorded in [the current callsite review](2026-12-16-INTERNAL-SAST-CURRENT-CALLSITE-REVIEW.md). It maps the static-asset descriptor-safe helper, membership checkout/reconciliation, provider transports, CI evidence API and staging load target, while preserving the interprocedural, injected-transport, DNS/IP and authorization limitations.
+
 ## Next engineering actions
 
 1. Review the five rule implementations against curated real callsites and known-safe wrappers, recording exact source anchors and false-positive/false-negative examples. Add fixtures only for demonstrated gaps.
