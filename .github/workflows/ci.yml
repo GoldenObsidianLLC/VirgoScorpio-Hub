@@ -171,7 +171,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_DB: virgoscorpio_hub
           POSTGRES_USER: virgoscorpio_hub
@@ -188,7 +188,7 @@ jobs:
         ports:
           - 7687:7687
       redis:
-        image: redis:7.4-alpine
+        image: public.ecr.aws/docker/library/redis:7.4-alpine
         ports:
           - 6379:6379
         options: >-
@@ -259,7 +259,7 @@ jobs:
         run: |
           mapfile -t ids < <(
             docker ps --no-trunc \
-              --filter 'ancestor=redis:7.4-alpine' \
+              --filter 'ancestor=public.ecr.aws/docker/library/redis:7.4-alpine' \
               --format '{{.ID}}'
           )
 
@@ -273,7 +273,7 @@ jobs:
           metadata="$(docker inspect --format '{{.Id}}|{{.Config.Image}}|{{.State.Running}}' "$id")"
           IFS='|' read -r full_id image running <<< "$metadata"
 
-          if [ "$full_id" != "$id" ] || [ "$image" != 'redis:7.4-alpine' ] || [ "$running" != 'true' ]; then
+          if [ "$full_id" != "$id" ] || [ "$image" != 'public.ecr.aws/docker/library/redis:7.4-alpine' ] || [ "$running" != 'true' ]; then
             echo 'Redis service identity/image/state did not match the approved disposable test target.' >&2
             exit 1
           fi
@@ -320,7 +320,7 @@ jobs:
 
           metadata="$(docker inspect --format '{{.Id}}|{{.Config.Image}}|{{.State.Running}}' "$id")"
           IFS='|' read -r full_id image running <<< "$metadata"
-          if [[ "$full_id" != "$id" || "$image" != 'redis:7.4-alpine' ]]; then
+          if [[ "$full_id" != "$id" || "$image" != 'public.ecr.aws/docker/library/redis:7.4-alpine' ]]; then
             echo 'Redis recovery target identity/image mismatch; refusing to start it.' >&2
             exit 1
           fi
@@ -382,7 +382,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       redis:
-        image: redis:7.4-alpine
+        image: public.ecr.aws/docker/library/redis:7.4-alpine
         ports:
           - 6379:6379
         options: >-
