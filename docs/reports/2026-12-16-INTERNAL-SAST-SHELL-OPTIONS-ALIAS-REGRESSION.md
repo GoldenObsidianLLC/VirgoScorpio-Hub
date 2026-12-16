@@ -34,6 +34,16 @@ A source search found no `shell: true` callsites in `apps/` or `packages/` (28 a
 - Working-tree scan: scanner 0.6.6 / rules 2026-12-16.1, CLEAN and complete; 807 files enumerated, 151 JS/MJS parsed, 1,838,776 bytes, 454,556 AST nodes, zero findings, parse errors, unsupported files or expression-limit hits. The scanner's `sourceRevision` reports Git HEAD `281e3d69c4e3200b32ef93f21396a082a1c0c18c`; because scanner/test files were modified in the working tree, this is not an exact-source artifact or canonical gate evidence. Hosted PR CI must rerun on the committed PR head.
 - `git diff --check`: passed.
 
+## Post-merge exact-main validation
+
+- Merge commit: `fc11efd3b2c67eea087117b0a5c4f57bd97213cd`.
+- Exact-main workflow [#49909396888](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49909396888) passed 7/7 jobs.
+- Exact-source diagnostic artifact #17051590195: scanner 0.6.6 / rules 2026-12-16.1; 811 files enumerated, 152 JS/MJS files parsed, 1,812,242 bytes, 456,536 AST nodes; zero findings, parse errors, unsupported files, expression-limit hits or skipped binary/changed/symlink/submodule inputs; `coverageComplete=true`.
+- Three measured scans CLEAN at 314.77 / 316.54 / 339.15 ms (min/median/max), peak RSS 222,780 KiB.
+- Hub unit/security 1,397/1,397; EnginEx 94/94; live PostgreSQL/Memgraph 276/276 with zero skips; 24/24 fresh and 24/24 idempotent migrations; CodeQL, browser smoke and signed supply-chain attestations passed.
+- Canonical readiness artifact #17050622337 remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, `NOT_PRODUCTION_CERTIFIED` / NO-GO.
+
+
 ## Assurance boundary
 
 The rule remains bounded AST/scope analysis, not general taint tracking. It does not trace arbitrary option factories, mutable aliases, cross-function command taint, executable-path provenance, injected process wrappers or runtime monkey-patching. The scanner remains read-only and report-only/non-blocking. CodeQL and all existing checks remain enabled.

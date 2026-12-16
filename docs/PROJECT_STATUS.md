@@ -1,6 +1,14 @@
 # VirgoScorpio Hub — Project Status
 
-## Latest finalized exact-main evidence checkpoint — 16 December 2026 (PR #513)
+## Latest finalized exact-main evidence checkpoint — 16 December 2026 (PR #516)
+
+**Latest finalized evidence SHA:** `fc11efd3b2c67eea087117b0a5c4f57bd97213cd` (PR #516 squash merge; exact-main workflow #49909396888 passed 7/7). **Latest product-runtime-bearing SHA:** `5b10322ceaace9857c01f86a1a80ceab73833543`; subsequent PRs #510–#519 changed CI/tooling, tests, evidence and documentation only.
+
+Canonical readiness artifact #17050622337 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false` / `NOT_PRODUCTION_CERTIFIED` / NO-GO. Exact-main live PostgreSQL/Memgraph passed 276/276 with zero skips; 24/24 fresh and 24/24 idempotent migrations; Hub unit/security 1,397/1,397; EnginEx 94/94. Browser/accessibility smoke, CodeQL, internal SAST, signed lockfile/SBOM attestations and evidence consolidation passed.
+
+Internal SAST 0.6.6 / rules 2026-12-16.1 is CLEAN/complete on its declared JS/MJS scope: 811 files enumerated, 152 JS/MJS parsed, 456,536 AST nodes, zero findings/errors/unsupported files/expression-limit hits. This does not complete precision/recall, TypeScript/TSX/JSX inventory, historical Aikido reconciliation or independent acceptance; issue #445 remains OPEN.
+
+## Historical exact-main evidence checkpoint — 16 December 2026 (PR #513; superseded by PR #516 checkpoint below)
 
 **Latest finalized evidence SHA:** 281e3d69c4e3200b32ef93f21396a082a1c0c18c (PR #513 squash merge; exact-main workflow #49882285550 passed 7/7). **Latest application-source predecessor:** 5b10322ceaace9857c01f86a1a80ceab73833543; subsequent PRs #510–#513 changed evidence/docs/tests only.
 
