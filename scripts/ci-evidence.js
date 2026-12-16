@@ -939,8 +939,15 @@ function renderMarkdown(report) {
     '',
   ].join('\n');
 }
-async function githubJson(url, token) {
-  const response = await fetch(url, {
+async function githubJson(url, token, fetchImpl = fetch) {
+  if (typeof fetchImpl !== 'function') {
+    throw new TypeError('GitHub API fetch implementation must be a function.');
+  }
+  // GITHUB_API_URL is a privileged runner input. Never replay its bearer token
+  // through any HTTP redirect, even if the destination is same-origin.
+  const response = await fetchImpl(url, {
+    method: 'GET',
+    redirect: 'error',
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: 'Bearer ' + token,
@@ -1546,6 +1553,7 @@ module.exports = {
   compareSbomInventories,
   copyEvidenceFiles,
   evaluateCiEvidence,
+  githubJson,
   finalizeReleaseReadiness,
   renderMarkdown,
   sha256File,
