@@ -1480,16 +1480,22 @@
             "url.pathname === '/api/v1/billing/stripe/webhook'",
             "verifyStripeSignature("
           ]
+        },
+        {
+          "file": "packages/billing/src/membership-webhooks.js",
+          "anchors": [
+            "async function reconcileMembershipSubscription(",
+            "async function findLegacyMembership("
+          ]
         }
       ],
       "tests": [
         "test/billing-webhook-tenant.test.js",
-        "test/billing-webhook-tenant.test.js",
-        "test/billing-webhook-tenant.test.js"
+        "test/integration/stripe-membership-webhook-tenant-isolation.integration.test.js"
       ],
       "coverage": {
-        "level": "targeted-provider-double",
-        "limits": "Signed event and metadata-binding regressions use test doubles. Provider-generated payloads and two-site PostgreSQL callback execution remain external acceptance."
+        "level": "targeted-two-site-postgresql-provider-binding-with-same-site-positive-control",
+        "limits": "Signed subscription-webhook integration now runs the production API route, HMAC signature validation, real PostgreSQL tenant predicates and durable billing_webhook_events receipts. A Site-B-scoped signed event cannot resolve the same provider subscription stored only under Site A: it fails closed with HTTP 503, persists a failed receipt, performs no Stripe provider read, and leaves both sites' membership rows unchanged. A valid Site B event is the positive control: exactly one canonical provider-state GET through an injected test transport updates only the matching Site B row. Existing provider-double cases continue to cover signature, metadata conflicts, idempotency and no-side-effect behavior. The transport is stubbed; this is not live Stripe account/webhook delivery, production lifecycle acceptance, exhaustive route/data-flow coverage, independent tenant review or formal gate acceptance. Issue #14 remains OPEN / MISSING_EVIDENCE."
       },
       "methods": [
         "POST"
