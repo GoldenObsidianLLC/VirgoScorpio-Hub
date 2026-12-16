@@ -43,7 +43,15 @@ function createSubscriptionWebhookHarness(t, {
     current_period_end: 1_802_592_000,
     metadata: membershipMetadata()
   },
-  membershipRows = [{ id: 'membership-row-1', provider_subscription_id: SUBSCRIPTION_ID }],
+  membershipRows = [{
+    id: 'membership-row-1',
+    site_id: SITE_A,
+    user_id: USER_A,
+    plan_id: PLAN_A,
+    provider: 'stripe',
+    checkout_attempt_id: null,
+    provider_subscription_id: SUBSCRIPTION_ID
+  }],
   providerError = null
 } = {}) {
   const state = {
@@ -86,7 +94,14 @@ function createSubscriptionWebhookHarness(t, {
       }
       if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
       if (sql.includes('FROM paid_memberships') && sql.includes('FOR UPDATE')) {
-        return { rows: state.membershipRows.map(row => ({ ...row })) };
+        const [siteId, userId, planId, subscriptionId] = params;
+        const rows = state.membershipRows.filter(row =>
+          row.site_id === siteId && row.user_id === userId && row.plan_id === planId &&
+          row.provider === 'stripe' && row.checkout_attempt_id === null &&
+          (row.provider_subscription_id === subscriptionId ||
+            (row.provider_subscription_id === null && row.status === 'pending'))
+        );
+        return { rows: rows.map(row => ({ ...row })) };
       }
       if (sql.includes('UPDATE paid_memberships')) {
         state.updates.push({ sql, params });
@@ -251,6 +266,34 @@ test('subscription events received before the local membership row are retried, 
   assert.equal(state.rollbacks, 1);
   assert.equal(state.updates.length, 0);
   assert.equal(state.failureRecords.length, 1);
+});
+
+test('membership subscription webhook metadata cannot resolve a provider row in another site', async t => {
+  const { state, base } = await createSubscriptionWebhookHarness(t);
+  const eventId = 'evt_subscription_cross_site_membership_binding';
+  const response = await sendSubscriptionWebhook(base, {
+    id: eventId,
+    type: 'customer.subscription.updated',
+    data: {
+      object: {
+        id: SUBSCRIPTION_ID,
+        metadata: membershipMetadata({ site_id: '22222222-2222-4222-8222-222222222222' })
+      }
+    }
+  });
+
+  assert.equal(response.status, 503);
+  const membershipLookup = state.queries.find(query =>
+    query.sql.includes('FROM paid_memberships') && query.sql.includes('FOR UPDATE')
+  );
+  assert.ok(membershipLookup, 'the webhook must resolve a local membership before reading Stripe');
+  assert.match(membershipLookup.sql, /WHERE site_id=\$1 AND user_id=\$2 AND plan_id=\$3/);
+  assert.deepEqual(membershipLookup.params, [
+    '22222222-2222-4222-8222-222222222222', USER_A, PLAN_A, SUBSCRIPTION_ID
+  ]);
+  assert.equal(state.providerCalls.length, 0, 'a foreign-site membership must not trigger provider reconciliation');
+  assert.equal(state.updates.length, 0, 'a foreign-site membership must not be mutated');
+  assert.equal(state.eventStatuses.get(eventId), 'failed');
 });
 
 test('mismatched current provider metadata cannot be rebound through an older signed event', async t => {
