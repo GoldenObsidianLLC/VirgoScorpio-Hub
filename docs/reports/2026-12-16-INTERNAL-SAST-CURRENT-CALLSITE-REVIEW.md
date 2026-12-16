@@ -1,0 +1,54 @@
+# Internal SAST current-main source-to-sink delta review — 16 December 2026
+
+## Evidence anchor
+
+- **Current main SHA:** db2ed100727b667432a37c14e1c0dc7b86330c2b
+- **Application-source predecessor:** 5b10322ceaace9857c01f86a1a80ceab73833543 (PR #507 changed documentation only).
+- **Mainline workflow:** [#49774357989](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989), all 7/7 jobs successful.
+- **SAST artifact:** [#16987106424](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989/artifacts/16987106424).
+- **Canonical readiness artifact:** [#16987995947](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989/artifacts/16987995947).
+
+The current-main SAST run used scanner 0.6.5 / rules 2026-12-12.1 on Node 26.15.0, npm 11.19.1, Acorn 8.19.0 and Babel parser 7.29.17. It was CLEAN / complete / stable: 799 files enumerated, 151 JS/MJS files parsed, 1,803,900 bytes, 454,308 AST nodes, zero findings, parse errors, unsupported files or expression-limit hits. No TS/TSX/JSX source files were present. One warm-up plus three measured samples: 365.41 / 388.39 / 425.05 ms min/median/max; peak RSS 245,356 KiB. This is one exact-main sample, not a performance budget or precision/recall result.
+
+The release-readiness artifact remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; production is NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+## Review method and limits
+
+Compared application source SHA 542cc00dc03647000dcd3d08df4758cd9f0f33ac with 5b10322ceaace9857c01f86a1a80ceab73833543, enumerated changed application/provider/worker/script files, searched candidate direct sinks, and manually inspected the resulting security-relevant callsites. This is a focused source-to-sink delta review, not a full application security assessment or proof that no other flow exists. The historical 542cc inventory remains a useful baseline but is not a current-source inventory by itself.
+
+## Current callsite findings
+
+| Area | Current source / sink path | Review disposition and scanner boundary |
+|---|---|---|
+| Static asset filesystem reads | apps/api/src/server.js:1032,1046 calls apps/api/src/static-asset-files.js: readRegularFileWithinRoot. Route paths are request-derived, but the KaTeX and flat admin routes apply narrow filename allowlists and fixed roots first. | The helper rejects traversal/absolute paths and symlink segments, opens with O_NOFOLLOW where supported, compares descriptor/path identity, rechecks canonical containment, reads from the same descriptor and enforces an 8 MiB cap. Failures return generic 404. VSSEC-SAST-005 does not perform arbitrary interprocedural argument/alias tracking through this helper; record this as a reviewed source-to-sink boundary, not proof the rule models the helper. Read-only deployed asset trees and OS/container controls remain required because no user-space check eliminates every ancestor-directory race. |
+| Membership checkout and reconciliation | apps/api/src/commerce-routes.js:48–463, 1092–1114; packages/billing/src/membership-checkout-attempts.js; membership-checkout-reconciliation-service.js; membership-checkout-reconciliation.js; membership-webhooks.js. | Checkout requires an authenticated user, resolves the route site through siteIdFor membership-context validation, validates the Idempotency-Key and plan UUID, loads plan/pricing from a site-scoped database row, binds the immutable snapshot and idempotency key to a durable attempt, and scopes database queries by site/user/plan. Stripe metadata binds site/user/plan/attempt; reconciliation verifies the provider account/session and signed webhook metadata. Reconciliation actions require memberships:manage. Stripe success/cancel URLs come from environment configuration, not the request body. SQL uses parameterized values. This is a high-value authorization boundary for #14/#445; the five current SAST rules do not prove tenant authorization or arbitrary cross-function data flow. |
+| Stripe transport | packages/billing/src/stripe.js and membership-checkout-reconciliation.js use injected fetchImpl with fixed https://api.stripe.com/v1 endpoints, redirect:error and bounded timeouts. | Checkout return URLs are environment configuration; the provider request destination is fixed. The injected transport and SDK-like wrapper boundary is not traced by VSSEC-SAST-004. Do not infer arbitrary request-derived SSRF from the presence of fetchImpl. |
+| AI provider transport | packages/ai/src/providers/openai-compatible.js delegates to packages/ai/src/providers/utils.js. The provider base URL is configuration-derived; postJson validates an absolute HTTP(S) URL, rejects embedded credentials, requires HTTPS for non-loopback hosts when credentials are present, uses redirect:error and a timeout. | User prompts are request-body data, not URL destinations. The current SAST rule does not model the injected fetchImpl. Private/link-local/metadata address denial and DNS/IP binding are not implemented by this URL validator; retain the separate outbound-destination policy gate. |
+| S3 media storage | packages/media/src/s3-store.js configures the AWS SDK from S3_ENDPOINT; production requires cloudEndpointAllowed exact-authority allowlisting. Storage keys are site ID plus random UUID and validated extension; SQL reads/writes are parameterized. | SDK transport internals are outside the AST fetch rule. The configured endpoint allowlist is the relevant trust boundary; it does not replace network-layer egress policy. |
+| Mail delivery | packages/notifications/src/mailer.js sends only to fixed Resend or SendGrid HTTPS API origins, with redirect:error and a 10-second timeout. | Recipient and template data are payload fields, not request destinations. HTML template values are escaped. No request-derived outbound URL was identified in this path. |
+| Remote plugin runner | packages/plugins/src/remote-runner.js derives the endpoint from VIRGOSCORPIO_HUB_PLUGIN_RUNNER_URL, requires HTTPS unless an explicit internal-HTTP override is enabled, rejects URL credentials/query/fragment, uses redirect:error, timeout and bounded response-body reading. | Endpoint is operator configuration, not request data. The implementation does not bind DNS results or deny private/metadata addresses; keep that as an explicit egress-policy limitation and require the isolated runner network contract. |
+| CI evidence GitHub API | scripts/ci-evidence.js:942–961 calls fetch with a bearer token and 20-second timeout. GITHUB_API_URL is supplied by the workflow as github.api_url (with api.github.com fallback), not from an application request. | This is a privileged runner-environment destination, not a request-derived SSRF source. The fetch does not currently set redirect:error; review redirect/authority policy as a separate CI hardening item rather than reporting a SAST finding. |
+| Staging load qualification | scripts/load-qualification.js validates a CLI target URL against VIRGOSCORPIO_HUB_LOAD_APPROVED_TARGET_ORIGIN, requires VIRGOSCORPIO_HUB_LOAD_APPROVED=true and environment=staging, permits HTTPS only, origin-only URLs, a fixed path, redirect:error, no request credentials and bounded duration/RPS/concurrency/request/timeout values. | Private staging targets are intentionally possible when explicitly approved. DNS/IP binding is not implemented; the target origin and network path must be approved and isolated under #24. No live load test was run because the target contract and operational approvals remain missing. |
+| Fixed process invocations | scripts/ci-evidence.js, dev-doctor.js, release-readiness.js, verify.js and security/secret-scan.js use fixed child_process commands/argument arrays for Git, Docker, Node/npm or verification tasks. | No request-derived shell command was identified in the changed-file review. RegExp.exec uses in server.js and node-runtime-policy.js are ordinary regex matching, not dynamic code evaluation. |
+| Other changed worker/MCP files | apps/mcp/src/server.mjs, apps/plugin-runner/src/server.js, apps/worker/src/mail-worker.js, outbox-worker.js and scheduler.js were included in the changed-file candidate search. | No additional direct eval/Function/node:vm, shell execution, dynamic DOM HTML, direct fetch/http-client or filesystem sink pattern was identified by that focused search. This is not proof against indirect SDK/helper flows. |
+
+## SAST rule coverage implications
+
+- VSSEC-SAST-001/002: no new dynamic JavaScript evaluation or request-derived shell execution path was identified in the reviewed changed files. Fixed child-process wrappers remain negative controls.
+- VSSEC-SAST-003: no new dynamic DOM HTML sink was identified in the reviewed changed files; the reviewed math-render route and literal studio markup remain the known application cases.
+- VSSEC-SAST-004: the newly reviewed network calls are fixed-provider or operator-configuration destinations, not request-derived URLs. Injected transports, SDK internals, DNS/IP policy and provider egress are explicit limitations, not false-positive suppressions.
+- VSSEC-SAST-005: static-asset reads are request-path-derived but protected by allowlists and a descriptor-safe helper. The helper argument boundary is not fully modeled interprocedurally; preserve this as a documented review lead.
+- No SQL-injection rule is enabled. The inspected membership/commerce statements use parameterized values; do not add a generic rule based on SQL-looking template strings without a concrete bypass path.
+- No authorization/tenant-isolation rule is enabled. The membership checkout route and reconciliation flow are mapped for manual review; this does not close issue #14 or establish tenant isolation.
+
+## Follow-up
+
+1. Keep the source map current as application code changes; attach concrete source locations and regression tests for any demonstrated missed flow.
+2. Consider a focused redirect/authority hardening change for the privileged CI evidence GitHub API client, with mocked redirect tests, if the supported GitHub Enterprise contract permits it.
+3. Keep the AI/plugin/provider private-address and DNS/IP egress requirements in OUTBOUND-DESTINATION-POLICY-DESIGN.md; do not enable a partial runtime policy without owner-approved provider/topology inputs.
+4. Keep #24 live load qualification disabled until the target origin, DNS/IP policy, topology, SLOs, telemetry, stop authority and test window are approved.
+5. Keep #14/#25 and the historical Aikido reconciliation #234 open. A clean syntactic scan does not substitute for tenant-isolation or external security assurance.
+
+## Release boundary
+
+Documentation/evidence only. No application code, SAST rule, dependency, lockfile, runtime, API, schema, migration, package version, CI blocking policy, release, deployment or production promotion changed.

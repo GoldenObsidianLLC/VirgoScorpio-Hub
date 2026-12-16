@@ -2,7 +2,19 @@
 
 > **Status:** Non-blocking diagnostics only. This job does not gate merges, releases or production promotion and does not replace CodeQL or independent assurance.
 
-## Latest exact-main repeated job attempts — 16 December 2026
+## Latest exact-main scan — 16 December 2026
+
+Source SHA db2ed100727b667432a37c14e1c0dc7b86330c2b; workflow [#49774357989](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989). This is a documentation-only successor to application-source SHA 5b10322ceaace9857c01f86a1a80ceab73833543. Scanner 0.6.5 / rules 2026-12-12.1; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image ubuntu24/20261129.29.1.
+
+| Attempt | Artifact | Measured min / median / max | Peak RSS |
+|---|---|---:|---:|
+| 1 | [#16987106424](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989/artifacts/16987106424) | 365.41 / 388.39 / 425.05 ms | 245,356 KiB |
+
+The scan was CLEAN / complete / stable with zero findings. It enumerated 799 files, parsed 151 JS/MJS files, processed 1,803,900 bytes and visited 454,308 AST nodes; parse errors, unsupported files and expression-limit hits were zero. No TS/TSX/JSX source files were present in this checkout; Babel parser support remains synthetic-fixture validated.
+
+This is one exact-main sample, not a performance budget or precision/recall result. The prior two attempts 3 and 4 below measured application-source SHA 5b103 (before documentation-only PR #507); do not pool their medians with this different source revision. The release-readiness artifact [#16987995947](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989/artifacts/16987995947) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN and NOT_PRODUCTION_CERTIFIED.
+
+## Prior same-source repeat attempts — 16 December 2026 (application-source SHA 5b103; before documentation-only PR #507)
 
 Source SHA 5b10322ceaace9857c01f86a1a80ceab73833543; workflow [#49764773831](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49764773831). Scanner 0.6.5 / rules 2026-12-12.1; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image ubuntu24/20261129.29.1.
 

@@ -1,3 +1,9 @@
+### Unreleased — refresh current-main SAST source-to-sink inventory (issue #445)
+
+- Record exact-main workflow #49774357989 on SHA db2ed100727b667432a37c14e1c0dc7b86330c2b: 7/7 jobs passed; SAST CLEAN/complete/stable with 799 files enumerated, 151 JS/MJS parsed, 1,803,900 bytes and 454,308 AST nodes.
+- Add a focused delta review of current static-asset reads, membership checkout/reconciliation authorization, Stripe/AI/S3/mail/plugin provider transports, CI evidence API and staging load-qualification destinations.
+- Document injected-SDK/helper, DNS/IP egress and authorization-model limits; no SAST rule or runtime behavior changed. Keep the scanner report-only/non-blocking and CodeQL active; production readiness remains NO-GO.
+
 ### Unreleased — record exact-main internal SAST precision checkpoint (issue #445)
 
 - Repeat the hosted non-blocking SAST diagnostics on exact main SHA 5b10322ceaace9857c01f86a1a80ceab73833543. Two separate job attempts were CLEAN/complete/stable with 798 files enumerated, 151 JS/MJS parsed, 1,803,900 bytes and 454,308 AST nodes; zero findings, parse errors, unsupported files or expression-limit hits.
