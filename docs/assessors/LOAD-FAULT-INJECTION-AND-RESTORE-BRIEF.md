@@ -12,12 +12,9 @@ This document is a test plan only. It does not authorize load generation, resour
 
 ## Candidate and existing evidence
 
-- Latest finalized exact-main evidence checkpoint at this refresh: `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501; documentation-only). PR #502 is a documentation-only follow-up; runtime evidence is unchanged.
-- Runtime-bearing main implementation: `28d2d198cd1ef4c345e97e0a585d58fb90542bbd`.
-- Runtime-source exact-main workflow [#49351781242](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49351781242) passed 7/7 jobs. Documentation-only mainline revalidation [#49627346463](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49627346463) also passed 7/7; live database artifact #16920933146 confirms 275/275 and 24/24 fresh/idempotent migrations.
-- Hosted PostgreSQL/Memgraph functional integration passed 275/275 with zero failures/skips; 24/24 migrations applied fresh and 24/24 idempotent re-entry checks passed.
-- Existing integration includes Redis outage authorization fallback, Memgraph outage/outbox recovery, graph rebuild, WebSocket expiry denial, PostgreSQL-backed collaboration, and Checkout reconciliation concurrency/audit rollback.
-- These are functional integration/recovery tests, not a representative production topology load/soak, resource-exhaustion campaign, complete fault-injection matrix, full backup/restore, or measured RPO/RTO drill.
+- Latest exact-main candidate: `d71e9daeae7995689ed7001346e1c607170e5ac5` (PR #509). Exact-main workflow [#49781331212](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49781331212) passed 7/7 jobs. Live PostgreSQL/Memgraph functional integration passed 275/275 with zero failures/skips; all 24 migrations applied fresh and skipped on idempotent re-entry. Hub unit/security tests passed 1,394/1,394 and EnginEx tests 94/94. This is functional CI evidence only, not load/soak or full recovery qualification.
+- The runner `scripts/load-qualification.js` requires an explicitly approved staging environment and exact approved origin, HTTPS origin-only target, fixed path, redirect:error, no request credentials and bounded duration/RPS/concurrency/request/timeout values. Its focused safety/measurement test suite passed 15/15 on Node 26.15.0; this validates harness behavior, not a live target. It is not a production load tool.
+- The current candidate's load gate remains **NOT RUN / MISSING EVIDENCE**. No live load, resource exhaustion, destructive fault injection, or backup/restore drill was executed. The exact staging origin/topology, isolated environment, named operational owners, numeric workload/SLO/resource limits, monitoring, stop/rollback authority, test window and funding/authorization prerequisites are not recorded.
 
 ## Preconditions — do not execute until all are satisfied
 
