@@ -1,3 +1,11 @@
+### Unreleased — local OIDC provider end-to-end regression slice (issue #15, PR #521)
+
+- Add a local-only HTTP OIDC provider fixture that drives the production start/callback route handlers through discovery, authorization-code exchange, RS256/JWKS validation, S256 PKCE, state/nonce and browser binding.
+- Add negative controls for issuer, audience, nonce, expiry, email verification, signature and unknown signing-key failures; rejected callbacks must not create a session.
+- Focused Node.js 26.15.0 suite: 8/8 passed. Artifact verification passed (246 required paths; 368 JavaScript files syntax-checked).
+- No real external provider, provider credentials, PostgreSQL identity persistence, SAML, email delivery, MFA recovery, provider role mapping or complete session lifecycle was exercised. Formal identity-provider-e2e gate remains MISSING_EVIDENCE; issue #15 is closed and provider selection remains unapproved under issue #13.
+- Test/report/documentation only. Package 0.6.2 remains private/unreleased; no product SemVer bump, tag, release, publication or deployment is warranted.
+
 ### Unreleased — expand internal SAST immutable shell-option alias coverage (issue #445, PR #516)
 
 - Extend VSSEC-SAST-002 to recognize a unique `const` options alias initialized with an unshadowed `Object.freeze({ shell: true })`, while retaining negative controls for mutable aliases, reassignable bindings and shadowed `Object`.
