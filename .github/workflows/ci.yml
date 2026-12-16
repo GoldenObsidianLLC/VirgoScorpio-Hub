@@ -236,6 +236,8 @@ jobs:
             --network host \
             memgraph/memgraph:3.13.1
 
+          container_id="$(docker inspect --format '{{.Id}}' virgoscorpio-hub-memgraph-test)"
+          echo "MEMGRAPH_TEST_CONTAINER_ID=$container_id" >> "$GITHUB_ENV"
           digest="$(docker image inspect --format '{{index .RepoDigests 0}}' memgraph/memgraph:3.13.1)"
           printf 'Memgraph test image: `%s`\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
       - name: Wait for Memgraph Bolt listener
