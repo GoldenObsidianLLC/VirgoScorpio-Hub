@@ -1,5 +1,16 @@
 # VirgoScorpio Hub — Project Status
 
+## Latest finalized exact-main evidence checkpoint — 16 December 2026 (PR #520)
+
+Latest finalized evidence SHA: 977efb6256d89c0a02474d417870d671611c0a72 (PR #520 squash merge; exact-main workflow #49911756835 passed 7/7). Latest product-runtime-bearing SHA: 5b10322ceaace9857c01f86a1a80ceab73833543; PRs #510–#520 after that point changed CI/tooling, tests, evidence or documentation only.
+
+Canonical readiness artifact #17052861623 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED / NO-GO. Exact-main live PostgreSQL/Memgraph passed 276/276 with zero skips; 24/24 fresh and 24/24 idempotent migrations; Hub unit/security 1,399/1,399; EnginEx 94/94. Browser/accessibility smoke, CodeQL, internal SAST, signed lockfile/SBOM attestations and evidence consolidation passed.
+
+Internal SAST 0.6.6 / rules 2026-12-16.1 (artifact #17052051092) is CLEAN/stable on its declared scope: 811 files enumerated, 152 JS/MJS parsed, 456,536 AST nodes, zero findings, parse errors, unsupported files or analysis-limit hits. This does not establish precision/recall, TypeScript/TSX/JSX inventory, historical Aikido reconciliation or independent acceptance; issue #445 remains OPEN.
+
+The local OIDC provider regression slice in PR #521 is a test-only loopback fixture (8/8 focused tests) and does not complete the formal identity-provider-e2e gate. Canonical readiness still marks that gate MISSING_EVIDENCE. Issue #15 is closed; provider selection remains unapproved under issue #13. No external provider calls or credentials were used.
+
+
 ## Latest finalized exact-main evidence checkpoint — 16 December 2026 (PR #516)
 
 **Latest finalized evidence SHA:** `fc11efd3b2c67eea087117b0a5c4f57bd97213cd` (PR #516 squash merge; exact-main workflow #49909396888 passed 7/7). **Latest product-runtime-bearing SHA:** `5b10322ceaace9857c01f86a1a80ceab73833543`; subsequent PRs #510–#519 changed CI/tooling, tests, evidence and documentation only.
