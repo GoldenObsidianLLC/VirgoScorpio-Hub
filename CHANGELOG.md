@@ -1,3 +1,9 @@
+### Unreleased — record exact-main dependency/SBOM technical review (issue #23)
+
+- Add a source-pinned technical review of the exact-main lockfile, CycloneDX inventory, npm audit, install hook, local EnginEx dependency and SPDX license metadata.
+- Explicitly flag LGPL-containing optional Sharp components for qualified compatibility/distribution review; do not convert metadata inventory into a legal conclusion or formal gate acceptance.
+- Record exact lockfile/SBOM digests and the production-only SBOM scope. The formal dependency/SBOM/CodeQL gate remains OPEN / PARTIAL.
+
 ### Unreleased — refresh exact-main load/recovery gate evidence (issue #24)
 
 - Refresh the roadmap and load/restore brief to exact main `d71e9daeae7995689ed7001346e1c607170e5ac5` and workflow #49781331212: 7/7 jobs, 1,394 Hub tests, 94 EnginEx tests, 275/275 live PostgreSQL/Memgraph tests and 24/24 fresh/idempotent migrations.
