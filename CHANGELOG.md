@@ -1,3 +1,9 @@
+### Unreleased — record exact-main internal SAST precision checkpoint (issue #445)
+
+- Repeat the hosted non-blocking SAST diagnostics on exact main SHA 5b10322ceaace9857c01f86a1a80ceab73833543. Two separate job attempts were CLEAN/complete/stable with 798 files enumerated, 151 JS/MJS parsed, 1,803,900 bytes and 454,308 AST nodes; zero findings, parse errors, unsupported files or expression-limit hits.
+- Record the attempt medians (311.99 ms and 477.09 ms), peak RSS, runner/toolchain and caveat that host identity was not retained; do not infer host-to-host or performance-budget acceptance. Add the five-rule synthetic fixture inventory and explicit false-negative/coverage limitations.
+- Documentation/evidence only: no scanner rule, application behavior, dependency, lockfile, runtime, schema, migration, package-version or CI blocking change. Keep CodeQL active and the internal scanner report-only/non-blocking; #445/#443/#234 remain open.
+
 ### Unreleased — remediate semver ReDoS advisory (PR #505)
 
 - Resolve GHSA-rfgr-cjwv-66j6 by updating the sole lockfile resolution from semver@7.8.5 to patched semver@7.8.6 through the existing sharp@0.35.5 optional dependency range. Verify the official npm tarball SHA-512; add no direct dependency or override and change no unrelated package.
