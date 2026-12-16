@@ -1,6 +1,12 @@
 # VirgoScorpio Hub — Project Status
 
-## Latest finalized exact-main evidence checkpoint — 15 December 2026 (PR #501; PR #502 is a documentation-only follow-up)
+## Latest finalized exact-main evidence checkpoint — 16 December 2026 (PR #513)
+
+**Latest finalized evidence SHA:** 281e3d69c4e3200b32ef93f21396a082a1c0c18c (PR #513 squash merge; exact-main workflow #49882285550 passed 7/7). **Latest application-source predecessor:** 5b10322ceaace9857c01f86a1a80ceab73833543; subsequent PRs #510–#513 changed evidence/docs/tests only.
+
+Canonical readiness artifact #17039796182 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED / NO-GO. Exact-main PostgreSQL/Memgraph, browser/accessibility, CodeQL, internal SAST, signed lockfile/SBOM attestations and evidence consolidation passed in workflow #49882285550.
+
+## Historical exact-main evidence checkpoint — 15 December 2026 (superseded by the 16 December checkpoint above)
 
 **Latest finalized evidence SHA:** `c892c187f2440a077ea0f080c3970f8a2d7b8123` (PR #501 squash merge; exact-main workflow #49627346463 passed 7/7). **Latest runtime-bearing SHA:** `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498). PR #502 is a documentation-only follow-up; it changes no runtime/dependency/lockfile/schema/migration evidence.  
 **Latest runtime-bearing SHA:** `28d2d198cd1ef4c345e97e0a585d58fb90542bbd` (PR #498 squash merge).
@@ -87,9 +93,9 @@ This is the canonical project-status page. It consolidates the verified engineer
 | --- | --- |
 | Application baseline | Mainline docs-only SHA `5e9a7b9a217ef211c3ec173afa7bc068c6448d5f` after PR #493; latest runtime-bearing SHA `1b7f1cb0c6bd347703fe927d479bdb68ab9ecc95` after PR #492. Exact-main workflow #49013327403 passed 9/9, including signed lockfile/SBOM attestation and evidence consolidation. |
 | Active feature branch | PR #494 implements durable membership Checkout attempts, Node.js 26-only runtime enforcement, and a database-clock 23-hour Stripe idempotency replay guard. Exact-head CI #49203028270 passed on `e4877ae`; live PostgreSQL/Memgraph passed 274/274 and full local unit/security tests passed 1,352/1,355 (3 platform skips). Readiness remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE; production remains NO-GO. Human review is outstanding; #495 tracks operator recovery beyond the provider window. |
-| Latest SAST increment | PR #485 is the latest merged SAST precision/coverage increment: scanner 0.6.5, bounded expression-limit path reporting and no-request-source short-circuit. Latest exact-main diagnostics on Node 26.15.0 are CLEAN/complete; scanner remains report-only/non-blocking. |
+| Latest SAST increment | PR #485 remains the latest merged SAST precision/coverage increment (scanner 0.6.5). Candidate branch fix/sast-immutable-shell-options-2026-12-16 adds bounded immutable shell-option alias resolution; focused SAST tests pass 32/32. |
 | Package | virgoscorpio-hub@0.6.2; private and unreleased. |
-| Internal SAST metadata | Scanner metadata 0.6.5; five-rule catalog 2026-12-12.1. These are internal scanner identifiers, not the application package version. |
+| Internal SAST metadata | Mainline scanner 0.6.5 / rules 2026-12-12.1; candidate branch 0.6.6 / rules 2026-12-16.1. Internal identifiers only; application package remains 0.6.2. |
 | Canonical readiness | 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. PostgreSQL/Memgraph formal evidence gate PASS (273/273, zero skips; 22/22 fresh and idempotent migrations). |
 | Production decision | NO-GO. CI success and maintainer evidence do not constitute production certification. |
 
