@@ -301,6 +301,7 @@ jobs:
       - name: Test PostgreSQL/Memgraph/community/commerce and real Redis outage/recovery integration workflows (zero skips required)
         env:
           VIRGOSCORPIO_HUB_RUN_REDIS_OUTAGE_INTEGRATION: "true"
+          VIRGOSCORPIO_HUB_TEST_REDIS_IMAGE: public.ecr.aws/docker/library/redis:7.4-alpine
         run: npm run test:integration:live
       - name: Verify F1.103 WebSocket session-expiry denial independently of the broad integration result
         if: always()
