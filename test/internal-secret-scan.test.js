@@ -184,6 +184,76 @@ test('binary repository files make current-tree coverage partial', t => {
   assert.equal(report.coverage.workingTree.skipped.binary, 1);
 });
 
+test('binary skipped paths are reported in sorted redacted form', t => {
+  const root = createRepository(t);
+  const token = makeGitHubToken();
+  const relativePath = 'assets/' + token + '.bin';
+  const absolutePath = path.join(root, relativePath);
+  fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+  fs.writeFileSync(absolutePath, Buffer.from([0, 1, 2, 255]));
+  git(root, ['add', '--', relativePath]);
+  git(root, ['commit', '--quiet', '-m', 'add redacted binary path']);
+
+  const report = scanRepository(root);
+  const serialized = JSON.stringify(report);
+  assert.equal(report.coverage.workingTree.skipped.binary, 1);
+  assert.deepEqual(report.coverage.workingTree.skippedPaths.binary, ['assets/[REDACTED].bin']);
+  assert.equal(serialized.includes(token), false);
+});
+
+test('skipped path reports are bounded and expose truncation counts', t => {
+  const root = createRepository(t);
+  const paths = Array.from({ length: 55 }, (_, index) => `assets/binary-${String(index).padStart(2, '0')}.bin`);
+  for (const relativePath of paths) {
+    const absolutePath = path.join(root, relativePath);
+    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+    fs.writeFileSync(absolutePath, Buffer.from([0, 1, 2, 255]));
+  }
+  git(root, ['add', '--', 'assets']);
+  git(root, ['commit', '--quiet', '-m', 'add binary path inventory']);
+
+  const report = scanRepository(root);
+  const skipped = report.coverage.workingTree;
+  assert.equal(skipped.skipped.binary, 55);
+  assert.equal(skipped.skippedPaths.binary.length, 50);
+  assert.equal(skipped.skippedPaths.truncated.binary, 5);
+  assert.deepEqual(skipped.skippedPaths.binary, [...skipped.skippedPaths.binary].sort());
+});
+
+test('gitlink entries are identified as submodules and remain unscanned', t => {
+  const root = createRepository(t);
+  const submoduleRoot = createRepository(t);
+  commitFile(submoduleRoot, 'index.js', 'module.exports = true;\\n', 'submodule fixture');
+  const submoduleRevision = git(submoduleRoot, ['rev-parse', 'HEAD']);
+  fs.mkdirSync(path.join(root, 'vendor', 'enginex'), { recursive: true });
+  git(root, ['update-index', '--add', '--cacheinfo', `160000,${submoduleRevision},vendor/enginex`]);
+  git(root, ['commit', '--quiet', '-m', 'add synthetic gitlink']);
+
+  const report = scanRepository(root);
+  assert.equal(report.status, 'PARTIAL');
+  assert.equal(report.coverage.workingTree.skipped.submodule, 1);
+  assert.deepEqual(report.coverage.workingTree.skippedPaths.submodule, ['vendor/enginex']);
+  assert.equal(report.coverage.workingTree.submoduleInventoryComplete, true);
+});
+
+test('binary history paths are captured without parsing quoted diff headers', t => {
+  const root = createRepository(t);
+  const token = makeGitHubToken();
+  const relativePath = `assets/${token}.bin`;
+  const absolutePath = path.join(root, relativePath);
+  fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+  fs.writeFileSync(absolutePath, Buffer.from([0, 1, 2, 255]));
+  git(root, ['add', '--', relativePath]);
+  git(root, ['commit', '--quiet', '-m', 'add synthetic binary history']);
+
+  const report = scanRepository(root, { includeHistory: true, maxHistoryCommits: 20 });
+  const serialized = JSON.stringify(report);
+  assert.equal(report.coverage.history.complete, false);
+  assert.equal(report.coverage.history.binaryPatches, 1);
+  assert.deepEqual(report.coverage.history.binaryPaths, ['assets/[REDACTED].bin']);
+  assert.equal(serialized.includes(token), false);
+});
+
 test('binary history patches are explicitly reported as partial', t => {
   const root = createRepository(t);
   const relativePath = 'assets/history.bin';
