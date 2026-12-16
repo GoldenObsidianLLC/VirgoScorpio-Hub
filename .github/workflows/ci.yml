@@ -183,10 +183,6 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
-      memgraph:
-        image: memgraph/memgraph:3.13.1
-        ports:
-          - 7687:7687
       redis:
         image: public.ecr.aws/docker/library/redis:7.4-alpine
         ports:
@@ -223,6 +219,25 @@ jobs:
         env:
           PGPASSWORD: virgoscorpio_hub_test
         run: psql -h 127.0.0.1 -U virgoscorpio_hub -d virgoscorpio_hub -v ON_ERROR_STOP=1 -c "CREATE DATABASE virgoscorpio_hub_test;"
+      - name: Pull and start Memgraph with isolated anonymous Docker authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker_config="$(mktemp -d)"
+          trap 'rm -rf "$docker_config"' EXIT
+
+          # Service containers start before workflow steps and inherit runner
+          # Docker credentials. Pull Memgraph after checkout with an empty,
+          # per-step Docker config so stale runner credentials cannot poison
+          # an otherwise public image pull.
+          DOCKER_CONFIG="$docker_config" docker pull memgraph/memgraph:3.13.1
+          DOCKER_CONFIG="$docker_config" docker run --detach \
+            --name virgoscorpio-hub-memgraph-test \
+            --network host \
+            memgraph/memgraph:3.13.1
+
+          digest="$(docker image inspect --format '{{index .RepoDigests 0}}' memgraph/memgraph:3.13.1)"
+          printf 'Memgraph test image: `%s`\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
       - name: Wait for Memgraph Bolt listener
         run: |
           for attempt in $(seq 1 60); do
@@ -346,6 +361,29 @@ jobs:
           set -o pipefail
           mkdir -p artifacts/evidence
           npm run test:graph:rebuild 2>&1 | tee artifacts/evidence/graph-rebuild-live.log
+      - name: Remove exact disposable Memgraph integration container
+        if: always()
+        shell: bash
+        run: |
+          id="${MEMGRAPH_TEST_CONTAINER_ID:-}"
+          if [[ ! "$id" =~ ^[a-fA-F0-9]{64}$ ]]; then
+            echo 'No valid exact Memgraph test container ID was recorded; nothing to remove.'
+            exit 0
+          fi
+
+          if ! docker inspect "$id" >/dev/null 2>&1; then
+            echo 'The exact Memgraph test container is already absent.'
+            exit 0
+          fi
+
+          metadata="$(docker inspect --format '{{.Id}}|{{.Config.Image}}' "$id")"
+          IFS='|' read -r full_id image <<< "$metadata"
+          if [[ "$full_id" != "$id" || "$image" != 'memgraph/memgraph:3.13.1' ]]; then
+            echo 'Memgraph cleanup target identity/image mismatch; refusing removal.' >&2
+            exit 1
+          fi
+
+          docker rm --force "$id"
       - name: Upload live integration test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
