@@ -44,10 +44,33 @@ test(
     });
     const siteIds = [];
     const userIds = [];
-    const planIds = [];
     const eventIds = [];
     const providerCalls = [];
     let server = null;
+
+    t.after(async () => {
+      if (server) {
+        if (server.listening) await new Promise(resolve => server.close(resolve));
+        await server.virgoScorpioHub.close().catch(() => {});
+      }
+      if (eventIds.length) {
+        await pool.query(
+          "DELETE FROM billing_webhook_events WHERE provider='stripe' AND provider_event_id=ANY($1::text[])",
+          [eventIds],
+        ).catch(() => {});
+      }
+      if (siteIds.length) {
+        await pool.query('DELETE FROM paid_memberships WHERE site_id=ANY($1::uuid[])', [siteIds]).catch(() => {});
+        await pool.query('DELETE FROM membership_plans WHERE site_id=ANY($1::uuid[])', [siteIds]).catch(() => {});
+      }
+      if (userIds.length) {
+        await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [userIds]).catch(() => {});
+      }
+      if (siteIds.length) {
+        await pool.query('DELETE FROM sites WHERE id=ANY($1::uuid[])', [siteIds]).catch(() => {});
+      }
+      await pool.end();
+    });
 
     const env = {
       ...process.env,
@@ -92,7 +115,6 @@ test(
          RETURNING id`,
         [siteId, `membership-webhook-${suffix}-${randomUUID().slice(0, 8)}`, `Membership Webhook ${suffix}`],
       );
-      planIds.push(result.rows[0].id);
       return result.rows[0].id;
     }
 
@@ -148,29 +170,7 @@ test(
       });
     };
 
-    t.after(async () => {
-      if (server) {
-        if (server.listening) await new Promise(resolve => server.close(resolve));
-        await server.virgoScorpioHub.close().catch(() => {});
-      }
-      if (eventIds.length) {
-        await pool.query(
-          "DELETE FROM billing_webhook_events WHERE provider='stripe' AND provider_event_id=ANY($1::text[])",
-          [eventIds],
-        ).catch(() => {});
-      }
-      if (siteIds.length) {
-        await pool.query('DELETE FROM paid_memberships WHERE site_id=ANY($1::uuid[])', [siteIds]).catch(() => {});
-        await pool.query('DELETE FROM membership_plans WHERE site_id=ANY($1::uuid[])', [siteIds]).catch(() => {});
-      }
-      if (userIds.length) {
-        await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [userIds]).catch(() => {});
-      }
-      if (siteIds.length) {
-        await pool.query('DELETE FROM sites WHERE id=ANY($1::uuid[])', [siteIds]).catch(() => {});
-      }
-      await pool.end();
-    });
+
 
     server = createApiServer({
       env,
