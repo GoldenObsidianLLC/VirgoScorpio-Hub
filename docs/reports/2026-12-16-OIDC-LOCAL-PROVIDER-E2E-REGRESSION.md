@@ -31,3 +31,11 @@ The identity persistence adapter is a test double. This suite does not exercise 
 Issue #15 is a closed engineering tracker, but canonical readiness still reports `identity-provider-e2e` as `MISSING_EVIDENCE`. Provider selection and test tenant approval remain prerequisites for live provider testing. No external provider calls, credentials, spending or production changes were made.
 
 No application runtime, API contract, database schema/migration, dependency, lockfile, product version or release artifact changed. Package `0.6.2` remains private/unreleased; this test-only work does not justify a SemVer bump, tag, release or publication.
+
+## Post-merge exact-main validation
+
+- PR #522 merged at 84f65e5f13e5a5ca2acca509d6b876cf0e584dcc. Exact-main workflow #49916892817 passed 7/7 jobs.
+- Hub unit/security: 1,407/1,407; EnginEx: 94/94; live PostgreSQL/Memgraph: 276/276 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips.
+- CodeQL, browser/accessibility smoke, internal SAST diagnostics, signed dependency lockfile/SBOM attestations and evidence consolidation passed.
+- Exact-source SAST artifact #17054761980: scanner 0.6.6 / rules 2026-12-16.1; 813 files enumerated, 152 JS/MJS parsed, 456,536 AST nodes, zero findings/errors/unsupported files/analysis-limit hits; three stable CLEAN measurements at 481.39 / 491.29 / 550.90 ms.
+- Canonical readiness artifact #17053297930 remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED. identity-provider-e2e remains MISSING_EVIDENCE.
