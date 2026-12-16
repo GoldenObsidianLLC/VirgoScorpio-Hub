@@ -3,7 +3,8 @@
 **Date:** 16 December 2026  
 **PR:** [#517](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/517)  
 **Source baseline:** `8a29344881b86e1b6750b54eda4f6151b65b753f`  
-**Validated PR head:** `2bda78ffcc83a42c7fd4d0262e77717d3082ad11`
+**Code-bearing PR head:** `2bda78ffcc83a42c7fd4d0262e77717d3082ad11`  
+**Merge commit:** `ea9c72bd901148e363c97357165651d76a6ba234`
 
 ## Security gap
 
@@ -38,6 +39,15 @@ The test registers cleanup before fixture creation so partially created fixtures
 - CodeQL, browser/accessibility smoke, internal SAST diagnostics and candidate evidence consolidation passed.
 - Local `node scripts/verify.js`: passed, 246 required paths and 367 JavaScript files syntax-checked.
 - Local live PostgreSQL was not run because `DATABASE_URL` and the live integration flag were not configured on the Windows workstation; hosted exact-head CI supplied the live database execution.
+
+## Exact-main post-merge verification
+
+- Merge commit: `ea9c72bd901148e363c97357165651d76a6ba234`.
+- Exact-main workflow [#49904979395](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49904979395) passed 7/7 jobs.
+- Live PostgreSQL/Memgraph: 276/276 tests across 50 serialized files, zero failures/skips; the webhook regression passed 1/1.
+- Hub unit/security: 1,397/1,397; EnginEx: 94/94; migrations: 24/24 fresh and 24/24 idempotent.
+- Browser/accessibility smoke, CodeQL, internal SAST, signed lockfile/SBOM attestations and final evidence consolidation passed.
+- Canonical readiness artifact #17048362815 remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false` and `NOT_PRODUCTION_CERTIFIED`. Tenant-isolation gate #14 remains MISSING_EVIDENCE.
 
 ## Assurance and release boundary
 
