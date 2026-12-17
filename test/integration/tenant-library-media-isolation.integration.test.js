@@ -531,6 +531,123 @@ test(
       assert.deepEqual(Buffer.from(await download.arrayBuffer()), controlB);
     });
 
+    await t.test('library upload revalidates library:manage after storage and before metadata commit', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      const displayName = 'revocation-library-upload-' + randomUUID();
+      try {
+        await assertCapabilityRevocationBlocksRequest({
+          pool, base, siteId: siteB, userId: actor.id, roleId,
+          headers: { ...headers, 'content-type': 'application/json' },
+          path: '/api/v1/sites/' + siteB + '/library/items',
+          capability: 'library:manage', responseField: 'item', method: 'POST',
+          body: {
+            category: 'document',
+            fileName: displayName + '.txt',
+            displayName,
+            dataBase64: Buffer.from('LIBRARY_UPLOAD_REVOCATION_PAYLOAD').toString('base64'),
+            mimeType: 'text/plain',
+          },
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+        const persisted = await pool.query('SELECT id FROM library_assets WHERE site_id=$1 AND display_name=$2', [siteB, displayName]);
+        assert.deepEqual(persisted.rows, [], 'revoked library:manage must not commit upload metadata');
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
+    await t.test('library metadata publication revalidates library:manage at the write boundary', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      const before = await librarySideEffects(pool, siteB, assetBId);
+      try {
+        await assertCapabilityRevocationBlocksRequest({
+          pool, base, siteId: siteB, userId: actor.id, roleId,
+          headers: { ...headers, 'content-type': 'application/json' },
+          path: '/api/v1/sites/' + siteB + '/library/items/' + assetBId,
+          capability: 'library:manage', responseField: 'item', method: 'PATCH',
+          body: { expectedVersion: 1, patch: { isPublic: false, description: 'must-not-commit-after-revocation' } },
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+        assert.deepEqual(await librarySideEffects(pool, siteB, assetBId), before);
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
+    await t.test('library version replacement revalidates library:manage after storage and before commit', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      const before = await librarySideEffects(pool, siteB, assetBId);
+      try {
+        await assertCapabilityRevocationBlocksRequest({
+          pool, base, siteId: siteB, userId: actor.id, roleId,
+          headers: { ...headers, 'content-type': 'application/json' },
+          path: '/api/v1/sites/' + siteB + '/library/items/' + assetBId,
+          capability: 'library:manage', responseField: 'item', method: 'PUT',
+          body: {
+            expectedVersion: 1,
+            dataBase64: Buffer.from('REPLACEMENT_AFTER_REVOKED_LIBRARY_ACCESS').toString('base64'),
+            mimeType: 'text/plain',
+            fileName: 'replacement.txt',
+          },
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+        assert.deepEqual(await librarySideEffects(pool, siteB, assetBId), before);
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
+    await t.test('library deletion revalidates library:manage in the delete transaction', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      const before = await librarySideEffects(pool, siteB, assetBId);
+      try {
+        await assertCapabilityRevocationBlocksRequest({
+          pool, base, siteId: siteB, userId: actor.id, roleId,
+          headers: { ...headers, 'content-type': 'application/json' },
+          path: '/api/v1/sites/' + siteB + '/library/items/' + assetBId,
+          capability: 'library:manage', responseField: 'deleted', method: 'DELETE',
+          body: { expectedVersion: 1 },
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+        assert.deepEqual(await librarySideEffects(pool, siteB, assetBId), before);
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
+    await t.test('library optimization revalidates library:manage before status and variant writes', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      const before = await librarySideEffects(pool, siteB, assetBId);
+      try {
+        await assertCapabilityRevocationBlocksRequest({
+          pool, base, siteId: siteB, userId: actor.id, roleId,
+          headers: { ...headers, 'content-type': 'application/json' },
+          path: '/api/v1/sites/' + siteB + '/library/items/' + assetBId + '/optimize',
+          capability: 'library:manage', responseField: 'optimization', method: 'POST',
+          body: {},
+          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
+        });
+        assert.deepEqual(await librarySideEffects(pool, siteB, assetBId), before);
+      } finally {
+        authorizeSiteInterceptor = null;
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
     await t.test('site B public asset and variant are non-cacheable and become unavailable immediately after revocation', async () => {
       const assetResponse = await fetch(base + '/library/public/' + assetB.id);
       assert.equal(assetResponse.status, 200);
