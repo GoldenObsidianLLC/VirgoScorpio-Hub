@@ -2529,10 +2529,29 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
             messageClass: errorMessage.includes('function () { [native code] }') ? 'native-function-received' : 'unclassified-type-error'
           })
           : null;
+        const storeContext = error?.libraryStoreContext;
+        const libraryStoreContext = storeContext && typeof storeContext === 'object'
+          ? Object.freeze({
+            method: typeof storeContext.method === 'string' ? storeContext.method.slice(0, 60) : null,
+            poolType: typeof storeContext.poolType === 'string' ? storeContext.poolType : null,
+            poolConstructor: typeof storeContext.poolConstructor === 'string' ? storeContext.poolConstructor.slice(0, 60) : null,
+            poolQueryType: typeof storeContext.poolQueryType === 'string' ? storeContext.poolQueryType : null,
+            poolConnectType: typeof storeContext.poolConnectType === 'string' ? storeContext.poolConnectType : null,
+            queryableType: typeof storeContext.queryableType === 'string' ? storeContext.queryableType : null,
+            queryableConstructor: typeof storeContext.queryableConstructor === 'string' ? storeContext.queryableConstructor.slice(0, 60) : null,
+            queryMethodType: typeof storeContext.queryMethodType === 'string' ? storeContext.queryMethodType : null,
+            optionTypes: storeContext.optionTypes && typeof storeContext.optionTypes === 'object'
+              ? Object.freeze(Object.fromEntries(
+                ['siteId', 'id', 'assetId', 'variantKey', 'category', 'query', 'limit', 'offset', 'mimeType', 'fileName', 'storageKey']
+                  .map(key => [key, typeof storeContext.optionTypes[key] === 'string' ? storeContext.optionTypes[key] : null])
+              ))
+              : null,
+          })
+          : null;
         try {
           onTestInternalError(Object.freeze({
             requestId, method: req.method, route: requestMetrics.normalizeRoute(errorPath),
-            errorType: error.name || 'Error', errorContract, stackFrames: Object.freeze(stackFrames)
+            errorType: error.name || 'Error', errorContract, libraryStoreContext, stackFrames: Object.freeze(stackFrames)
           }));
         } catch { /* Test diagnostics must never change request behavior. */ }
       }

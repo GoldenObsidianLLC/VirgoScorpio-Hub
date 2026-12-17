@@ -201,15 +201,52 @@ test(
     mediaRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'virgoscorpio_hub-tenant-media-'));
     env.MEDIA_ROOT = mediaRoot;
     const baseLibraryStore = createLibraryStore({ pool, root: libraryRoot, requireMalwareScan: false });
+    const annotateLibraryStoreError = (property, args, error) => {
+      if (!error || typeof error !== 'object') return error;
+      const options = args[0] && typeof args[0] === 'object' ? args[0] : {};
+      const queryable = options.queryable || pool;
+      const optionTypes = Object.freeze(Object.fromEntries(
+        ['siteId', 'id', 'assetId', 'variantKey', 'category', 'query', 'limit', 'offset', 'mimeType', 'fileName', 'storageKey']
+          .map(key => [key, typeof options[key]])
+      ));
+      try {
+        Object.defineProperty(error, 'libraryStoreContext', {
+          configurable: true,
+          value: Object.freeze({
+            method: String(property),
+            poolType: typeof pool,
+            poolConstructor: pool?.constructor?.name || null,
+            poolQueryType: typeof pool?.query,
+            poolConnectType: typeof pool?.connect,
+            queryableType: typeof queryable,
+            queryableConstructor: queryable?.constructor?.name || null,
+            queryMethodType: typeof queryable?.query,
+            optionTypes,
+          }),
+        });
+      } catch {}
+      return error;
+    };
     const injectedLibraryStore = new Proxy(baseLibraryStore, {
       get(target, property) {
         const value = Reflect.get(target, property, target);
+        if (typeof value !== 'function') return value;
         if (property === 'markOptimization') return async args => {
           const barrier = optimizationStatusBarrier;
           if (barrier) { optimizationStatusBarrier = null; await barrier(); }
-          return value.call(target, args);
+          try { return await value.call(target, args); }
+          catch (error) { throw annotateLibraryStoreError(property, [args], error); }
         };
-        return typeof value === 'function' ? value.bind(target) : value;
+        return (...args) => {
+          try {
+            const result = value.apply(target, args);
+            return result && typeof result.then === 'function'
+              ? result.catch(error => { throw annotateLibraryStoreError(property, args, error); })
+              : result;
+          } catch (error) {
+            throw annotateLibraryStoreError(property, args, error);
+          }
+        };
       },
     });
 
