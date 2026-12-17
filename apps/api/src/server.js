@@ -209,7 +209,10 @@ async function writeTaxonomyOutboxEvent(client, { term, status, actorId = null, 
     ]
   );
 }
-function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAITaskStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null } = {}) {
+function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAITaskStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null, onTestInternalError = null } = {}) {
+  if (onTestInternalError !== null && (env.NODE_ENV !== 'test' || typeof onTestInternalError !== 'function')) {
+    throw new TypeError('onTestInternalError is available only as a function in test environments.');
+  }
   if (env.NODE_ENV === 'production') {
     const missing = [];
     if (!env.DATABASE_URL && !pool) missing.push('DATABASE_URL');
@@ -2513,6 +2516,17 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         elapsedMs: Date.now() - started,
         errorType: error.name || 'Error'
       });
+      if (status >= 500 && !error.statusCode && onTestInternalError) {
+        const stackFrames = typeof error?.stack === 'string'
+          ? error.stack.split('\n').slice(1, 7).map(frame => frame.trim())
+          : [];
+        try {
+          onTestInternalError(Object.freeze({
+            requestId, method: req.method, route: requestMetrics.normalizeRoute(errorPath),
+            errorType: error.name || 'Error', stackFrames: Object.freeze(stackFrames)
+          }));
+        } catch { /* Test diagnostics must never change request behavior. */ }
+      }
       if (status >= 500 && !error.statusCode) return sendJson(res, status, { error: 'An internal error occurred.', code: error.code || 'ERR_VIRGOSCORPIO_HUB_INTERNAL', requestId });
       if (status === 429 && error.retryAfterSeconds) res.setHeader('retry-after', String(error.retryAfterSeconds));
       return sendJson(res, status, { error: error.message, code: error.code || 'ERR_VIRGOSCORPIO_HUB_REQUEST', details: error.details, requestId });

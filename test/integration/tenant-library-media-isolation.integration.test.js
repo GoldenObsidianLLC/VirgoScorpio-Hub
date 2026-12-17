@@ -167,6 +167,7 @@ test(
     let authorizeSiteInterceptor = null;
     let optimizationStatusBarrier = null;
     let optimizationVariantBarrier = null;
+    const internalErrorDiagnostics = [];
     const apiIdentity = {
       ...identity,
       authorizeSite: async (...args) => {
@@ -177,6 +178,7 @@ test(
     };
 
     t.after(async () => {
+      for (const diagnostic of internalErrorDiagnostics) t.diagnostic(JSON.stringify(diagnostic));
       if (server) {
         if (server.listening) await new Promise(resolve => server.close(resolve));
         await server.virgoScorpioHub.close().catch(() => {});
@@ -328,6 +330,7 @@ test(
         },
       },
       logger: { error() {} },
+      onTestInternalError: diagnostic => internalErrorDiagnostics.push(diagnostic),
     });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
