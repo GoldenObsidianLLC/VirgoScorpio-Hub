@@ -78,49 +78,49 @@ module.exports = Object.freeze([
   },
   {
     id: 'ssrf-request-body-fetch',
-    filePath: 'src/ssrf-fetch.js',
+    filePath: 'apps/api/src/ssrf-fetch.js',
     source: 'async function handler(req) { await fetch(req.body.callbackUrl); }',
     expectedRuleIds: ['VSSEC-SAST-004']
   },
   {
     id: 'ssrf-node-http-hostname',
-    filePath: 'src/ssrf-http.mjs',
+    filePath: 'apps/api/src/ssrf-http.mjs',
     source: "import { request as httpsRequest } from 'node:https'; function handler(req) { httpsRequest({ hostname: req.headers.host, path: '/health' }); }",
     expectedRuleIds: ['VSSEC-SAST-004']
   },
   {
     id: 'ssrf-static-url-negative',
-    filePath: 'src/ssrf-static.js',
+    filePath: 'apps/api/src/ssrf-static.js',
     source: "async function handler() { await fetch('https://api.example.test/health'); }",
     expectedRuleIds: []
   },
   {
     id: 'ssrf-shadowed-fetch-negative',
-    filePath: 'src/ssrf-shadowed-fetch.js',
+    filePath: 'apps/api/src/ssrf-shadowed-fetch.js',
     source: 'async function handler(fetch, req) { await fetch(req.body.url); }',
     expectedRuleIds: []
   },
   {
     id: 'filesystem-request-query',
-    filePath: 'src/filesystem-query.js',
+    filePath: 'apps/api/src/filesystem-query.js',
     source: "const fs = require('node:fs'); function handler(req) { fs.readFile(req.query.path); }",
     expectedRuleIds: ['VSSEC-SAST-005']
   },
   {
     id: 'filesystem-request-path-builder',
-    filePath: 'src/filesystem-path-builder.js',
+    filePath: 'apps/api/src/filesystem-path-builder.js',
     source: "const fs = require('node:fs'); const path = require('node:path'); function handler(req) { const file = path.resolve(storageRoot, req.params.file); fs.readFile(file); }",
     expectedRuleIds: ['VSSEC-SAST-005']
   },
   {
     id: 'filesystem-static-path-negative',
-    filePath: 'src/filesystem-static.js',
+    filePath: 'apps/api/src/filesystem-static.js',
     source: "const fs = require('node:fs'); fs.readFile('/srv/assets/index.html');",
     expectedRuleIds: []
   },
   {
     id: 'filesystem-generated-storage-key-negative',
-    filePath: 'src/filesystem-storage-key.js',
+    filePath: 'apps/api/src/filesystem-storage-key.js',
     source: "const fs = require('node:fs'); const path = require('node:path'); const configured = path.resolve(process.cwd(), 'var', 'files'); async function stored(asset) { const file = path.resolve(configured, asset.storage_key); await fs.promises.readFile(file); }",
     expectedRuleIds: []
   }
