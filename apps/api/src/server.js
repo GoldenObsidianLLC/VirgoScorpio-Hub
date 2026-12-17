@@ -2520,10 +2520,18 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         const stackFrames = typeof error?.stack === 'string'
           ? error.stack.split('\n').slice(1, 7).map(frame => frame.trim())
           : [];
+        // Preserve only the shape of a standard Node argument-type failure; never
+        // emit the received value, SQL, parameters, request data, or raw message.
+        const invalidArgument = error instanceof TypeError
+          ? String(error.message || '').match(/^The "([^"]+)" argument must be of type (.+?)\. Received function(?:\s|\(|$)/)
+          : null;
+        const errorContract = invalidArgument
+          ? Object.freeze({ argument: invalidArgument[1], expected: invalidArgument[2], received: 'function' })
+          : null;
         try {
           onTestInternalError(Object.freeze({
             requestId, method: req.method, route: requestMetrics.normalizeRoute(errorPath),
-            errorType: error.name || 'Error', stackFrames: Object.freeze(stackFrames)
+            errorType: error.name || 'Error', errorContract, stackFrames: Object.freeze(stackFrames)
           }));
         } catch { /* Test diagnostics must never change request behavior. */ }
       }
