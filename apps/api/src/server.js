@@ -2522,11 +2522,12 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
           : [];
         // Preserve only the shape of a standard Node argument-type failure; never
         // emit the received value, SQL, parameters, request data, or raw message.
-        const invalidArgument = error instanceof TypeError
-          ? String(error.message || '').match(/^The "([^"]+)" argument must be of type (.+?)\. Received function(?:\s|\(|$)/)
-          : null;
-        const errorContract = invalidArgument
-          ? Object.freeze({ argument: invalidArgument[1], expected: invalidArgument[2], received: 'function' })
+        const errorMessage = String(error?.message || '');
+        const errorContract = error instanceof TypeError
+          ? Object.freeze({
+            code: typeof error.code === 'string' && error.code.startsWith('ERR_') && error.code.length <= 80 ? error.code : null,
+            messageClass: errorMessage.includes('function () { [native code] }') ? 'native-function-received' : 'unclassified-type-error'
+          })
           : null;
         try {
           onTestInternalError(Object.freeze({
