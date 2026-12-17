@@ -1,5 +1,15 @@
 # VirgoScorpio Hub — Project Status
 
+## In-progress security hardening — SAML local assertion validation (17 December 2026)
+
+The current development branch adds post-signature checks for the verified SAML assertion issuer, bearer SubjectConfirmation recipient and request binding, plus issuer-namespaced PostgreSQL atomic assertion-ID replay prevention. The installed node-saml 5.1.0 AuthnResponse path did not itself enforce the configured IdP issuer or recipient. Its rejectReplayedAssertions option was not implemented. The new wrapper-level checks fail closed if the atomic replay store is unavailable.
+
+The synthetic regression suite uses ephemeral RSA keys and the actual node-saml/XML signature validator; no external IdP, provider credentials, network calls or production data are used. Twelve focused SAML cases plus existing security-boundary tests pass 16/16. The full Hub unit/security suite passes 1,416/1,416 with 3 platform-specific skips. Artifact verification passed 246 required paths and 369 JavaScript files. This is maintainer engineering evidence, not external provider acceptance.
+
+SAML remains disabled by default. The formal identity-provider-e2e gate remains MISSING_EVIDENCE because provider selection and test-tenant approval are not complete, and email/MFA recovery, database-backed federation, tenant/role mapping and full session lifecycle remain untested. Issue #15 remains closed as an engineering tracker; provider selection remains unapproved under issue #13. The exact-main checkpoint below remains the last finalized mainline evidence until this work is merged and exact-main CI completes.
+
+
+
 ## Latest finalized exact-main evidence checkpoint — 16 December 2026 (PR #522)
 
 Latest finalized evidence SHA: 84f65e5f13e5a5ca2acca509d6b876cf0e584dcc (PR #522 squash merge; exact-main workflow #49916892817 passed 7/7). Latest product-runtime-bearing SHA: 5b10322ceaace9857c01f86a1a80ceab73833543; PRs #510–#522 after that point changed CI/tooling, tests, evidence or documentation only.

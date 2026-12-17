@@ -41,6 +41,48 @@ function configFromEnv(env = process.env) {
   }
   return Object.freeze({ entryPoint, idpIssuer, cert, issuer, callbackUrl, emailAttribute: String(env.SAML_EMAIL_ATTRIBUTE || 'email').slice(0, 200), privateKey, publicCert });
 }
+async function validateVerifiedSamlProfile(profile, config, cacheProvider) {
+  const assertion = profile?.getAssertion?.()?.Assertion;
+  const assertionId = assertion?.$?.ID;
+
+  if (profile?.issuer !== config.idpIssuer) {
+    throw samlError(401, 'ERR_VIRGOSCORPIO_HUB_SAML_ISSUER_MISMATCH', 'The SAML assertion issuer does not match the configured identity provider.');
+  }
+
+  const requestId = profile?.inResponseTo;
+  if (typeof requestId !== 'string' || !requestId.trim()) {
+    throw samlError(401, 'ERR_VIRGOSCORPIO_HUB_SAML_REQUEST_BINDING_MISMATCH', 'The validated SAML response must be bound to an outstanding service-provider request.');
+  }
+
+  const confirmations = assertion?.Subject?.[0]?.SubjectConfirmation;
+  const hasExpectedBearerRecipient = Array.isArray(confirmations) && confirmations.some(confirmation => {
+    if (confirmation?.$?.Method !== 'urn:oasis:names:tc:SAML:2.0:cm:bearer') return false;
+    const confirmationData = confirmation.SubjectConfirmationData;
+    return Array.isArray(confirmationData) && confirmationData.some(data =>
+      data?.$?.Recipient === config.callbackUrl &&
+      data?.$?.InResponseTo === requestId
+    );
+  });
+  if (!hasExpectedBearerRecipient) {
+    throw samlError(401, 'ERR_VIRGOSCORPIO_HUB_SAML_RECIPIENT_MISMATCH', 'The SAML bearer subject confirmation must target this assertion consumer URL and request.');
+  }
+
+  if (typeof assertionId !== 'string' || !assertionId.trim() || assertionId.length > 512) {
+    throw samlError(401, 'ERR_VIRGOSCORPIO_HUB_SAML_ASSERTION_ID_INVALID', 'The SAML assertion must contain a bounded unique identifier.');
+  }
+  if (typeof cacheProvider?.saveIfAbsentAsync !== 'function') {
+    throw samlError(503, 'ERR_VIRGOSCORPIO_HUB_SAML_REPLAY_STORE', 'SAML assertion replay protection is unavailable.');
+  }
+
+  // Atomic insert-if-absent prevents the same signed assertion being accepted twice,
+  // including across API nodes. The cache namespace is already bound to the IdP issuer.
+  const saved = await cacheProvider.saveIfAbsentAsync('assertion:' + assertionId, 'accepted');
+  if (!saved) {
+    throw samlError(401, 'ERR_VIRGOSCORPIO_HUB_SAML_ASSERTION_REPLAYED', 'The SAML assertion has already been consumed.');
+  }
+  return true;
+}
+
 function createSamlAuthenticator({ env = process.env, pool } = {}) {
   const config = configFromEnv(env);
   if (!config) return null;
@@ -60,7 +102,6 @@ function createSamlAuthenticator({ env = process.env, pool } = {}) {
     audience: config.issuer,
     validateInResponseTo: 'always',
     requestIdExpirationPeriodMs: 8 * 60 * 60 * 1000,
-    rejectReplayedAssertions: true,
     cacheProvider,
     wantAssertionsSigned: true,
     wantAuthnResponseSigned: true,
@@ -76,6 +117,7 @@ function createSamlAuthenticator({ env = process.env, pool } = {}) {
     async getAuthorizeUrl(relayState) { return saml.getAuthorizeUrlAsync(relayState); },
     async validatePostResponse(fields) {
       const result = await saml.validatePostResponseAsync(fields);
+      if (!result?.loggedOut) await validateVerifiedSamlProfile(result?.profile, config, cacheProvider);
       return { profile: result?.profile || null, loggedOut: Boolean(result?.loggedOut) };
     },
     getMetadata() { return saml.generateServiceProviderMetadata(null, config.publicCert || ''); },
@@ -87,4 +129,4 @@ function createSamlAuthenticator({ env = process.env, pool } = {}) {
     externalIssuer() { return `saml:${config.idpIssuer}`; }
   });
 }
-module.exports = { configFromEnv, createSamlAuthenticator, samlError };
+module.exports = { configFromEnv, createSamlAuthenticator, samlError, validateVerifiedSamlProfile };
