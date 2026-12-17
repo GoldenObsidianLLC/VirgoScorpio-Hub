@@ -8,7 +8,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { createPostgresPool, createPostgresStore } = require('../../packages/db/src/postgres-store');
 const { createIdentityService, hashPassword } = require('../../packages/auth/src/service');
+const { createLibraryStore } = require('../../packages/library/src/file-store');
 const { createApiServer } = require('../../apps/api/src/server');
+const { waitForDatabaseWriteLock } = require('../helpers/postgres-locks');
 const { assertCapabilityRevocationBlocksRequest, assertCapabilityRevocationBlocksRead } = require('../helpers/tenant-read-authorization');
 
 const enabled = Boolean(
@@ -16,8 +18,8 @@ const enabled = Boolean(
   process.env.VIRGOSCORPIO_HUB_RUN_POSTGRES_INTEGRATION === 'true'
 );
 
-async function seedLibraryAsset({ pool, libraryRoot, siteId, id, bytes, displayName, isPublic, createdBy = null }) {
-  const storageKey = `${siteId}/${id}/v1.txt`;
+async function seedLibraryAsset({ pool, libraryRoot, siteId, id, bytes, displayName, isPublic, createdBy = null, assetKind = 'document', mimeType = 'text/plain', extension = 'txt' }) {
+  const storageKey = `${siteId}/${id}/v1.${extension}`;
   const digest = createHash('sha256').update(bytes).digest('hex');
   const filePath = path.join(libraryRoot, ...storageKey.split('/'));
   await fs.mkdir(path.dirname(filePath), { recursive: true });
@@ -28,9 +30,9 @@ async function seedLibraryAsset({ pool, libraryRoot, siteId, id, bytes, displayN
        id,site_id,asset_kind,display_name,original_name,storage_provider,storage_key,
        mime_type,byte_size,sha256,is_public,version,status,optimization_status,
        metadata,created_by,updated_by,malware_scan_status,malware_scan_engine,malware_scanned_at
-     ) VALUES($1,$2,'document',$3,$4,'local',$5,'text/plain',$6,$7,$8,1,'active','pending',
+     ) VALUES($1,$2,$10,$3,$4,'local',$5,$11,$6,$7,$8,1,'active','pending',
        '{}'::jsonb,$9,$9,'clean','integration-fixture',now())`,
-    [id, siteId, displayName, `${displayName}.txt`, storageKey, bytes.length, digest, isPublic, createdBy]
+    [id, siteId, displayName, `${displayName}.${extension}`, storageKey, bytes.length, digest, isPublic, createdBy, assetKind, mimeType]
   );
 
   await pool.query(
@@ -40,7 +42,7 @@ async function seedLibraryAsset({ pool, libraryRoot, siteId, id, bytes, displayN
       id,
       JSON.stringify({
         displayName,
-        originalName: `${displayName}.txt`,
+        originalName: `${displayName}.${extension}`,
         altText: '',
         caption: '',
         description: '',
@@ -54,6 +56,52 @@ async function seedLibraryAsset({ pool, libraryRoot, siteId, id, bytes, displayN
   );
 
   return { id, siteId, storageKey, bytes, digest, displayName };
+}
+
+async function listFilesRecursively(root) {
+  const entries = await fs.readdir(root, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const absolute = path.join(root, entry.name);
+    if (entry.isDirectory()) files.push(...await listFilesRecursively(absolute));
+    else files.push(path.relative(root, absolute).split(path.sep).join('/'));
+  }
+  return files.sort();
+}
+
+async function assertRevocationWinsAfterBarrier({ pool, roleId, capability, barrierReached, releaseBarrier, requestPromise, responseField }) {
+  let barrierTimer;
+  const barrierObserved = await Promise.race([
+    barrierReached.then(() => true),
+    new Promise(resolve => { barrierTimer = setTimeout(() => resolve(false), 5000); }),
+  ]);
+  clearTimeout(barrierTimer);
+  assert.equal(barrierObserved, true, 'the request must reach the protected write barrier');
+  const client = await pool.connect();
+  let transactionOpen = false;
+  let outcome = null;
+  try {
+    await client.query('BEGIN');
+    transactionOpen = true;
+    await client.query('SELECT id FROM roles WHERE id=$1 FOR UPDATE', [roleId]);
+    await client.query('UPDATE roles SET capabilities=capabilities-$2 WHERE id=$1', [roleId, capability]);
+    releaseBarrier();
+    const earlyOutcome = await Promise.race([requestPromise, new Promise(resolve => setTimeout(() => resolve(null), 500))]);
+    const lockObserved = earlyOutcome ? false : await waitForDatabaseWriteLock(client, 'FOR SHARE', 5000, { relationName: 'roles' });
+    await client.query('COMMIT');
+    transactionOpen = false;
+    outcome = earlyOutcome || await requestPromise;
+    assert.equal(earlyOutcome, null, 'the protected write must wait for the concurrent role revocation');
+    assert.equal(lockObserved, true, 'the final write must serialize on the role row');
+    assert.equal(outcome.status, 403);
+    assert.equal(outcome.payload.code, 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN');
+    assert.equal(Object.hasOwn(outcome.payload, responseField), false);
+  } finally {
+    releaseBarrier();
+    if (transactionOpen) await client.query('ROLLBACK').catch(() => {});
+    client.release();
+  }
+  return outcome;
 }
 
 async function seedMediaAsset({ pool, mediaRoot, siteId, id, bytes, createdBy = null }) {
@@ -117,6 +165,8 @@ test(
 
     const identity = createIdentityService({ pool, env });
     let authorizeSiteInterceptor = null;
+    let optimizationStatusBarrier = null;
+    let optimizationVariantBarrier = null;
     const apiIdentity = {
       ...identity,
       authorizeSite: async (...args) => {
@@ -148,6 +198,18 @@ test(
     env.LIBRARY_ROOT = libraryRoot;
     mediaRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'virgoscorpio_hub-tenant-media-'));
     env.MEDIA_ROOT = mediaRoot;
+    const baseLibraryStore = createLibraryStore({ pool, root: libraryRoot, requireMalwareScan: false });
+    const injectedLibraryStore = new Proxy(baseLibraryStore, {
+      get(target, property) {
+        const value = Reflect.get(target, property, target);
+        if (property === 'markOptimization') return async args => {
+          const barrier = optimizationStatusBarrier;
+          if (barrier) { optimizationStatusBarrier = null; await barrier(); }
+          return value.call(target, args);
+        };
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
 
     const siteAResult = await pool.query(
       'INSERT INTO sites(slug,name) VALUES($1,$2) RETURNING id',
@@ -206,6 +268,11 @@ test(
       isPublic: true,
       createdBy: actor.id,
     });
+    const metadataAsset = await seedLibraryAsset({ pool, libraryRoot, siteId: siteB, id: randomUUID(), bytes: Buffer.from('METADATA_REVOCATION_FIXTURE'), displayName: 'Metadata Revocation Fixture', isPublic: false, createdBy: actor.id });
+    const replacementAsset = await seedLibraryAsset({ pool, libraryRoot, siteId: siteB, id: randomUUID(), bytes: Buffer.from('REPLACEMENT_REVOCATION_FIXTURE'), displayName: 'Replacement Revocation Fixture', isPublic: false, createdBy: actor.id });
+    const deleteAsset = await seedLibraryAsset({ pool, libraryRoot, siteId: siteB, id: randomUUID(), bytes: Buffer.from('DELETE_REVOCATION_FIXTURE'), displayName: 'Delete Revocation Fixture', isPublic: false, createdBy: actor.id });
+    const optimizationBytes = Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,0,0x49,0x45,0x4e,0x44,0xae,0x42,0x60,0x82]);
+    const optimizationAsset = await seedLibraryAsset({ pool, libraryRoot, siteId: siteB, id: randomUUID(), bytes: optimizationBytes, displayName: 'Optimization Revocation Fixture', isPublic: false, createdBy: actor.id, assetKind: 'image', mimeType: 'image/png', extension: 'png' });
 
     const variantBytes = Buffer.from('SITE_A_PRIVATE_VARIANT_PAYLOAD');
     const variantKey = `${siteA}/${assetAId}/variants/private-preview.txt`;
@@ -246,6 +313,20 @@ test(
       pool,
       contentStore: store,
       identityService: apiIdentity,
+      libraryStore: injectedLibraryStore,
+      libraryOptimizer: {
+        optimizeImage: async () => {
+          const barrier = optimizationVariantBarrier;
+          if (barrier) { optimizationVariantBarrier = null; await barrier(); }
+          return {
+            optimized: true,
+            reason: 'deterministic-integration-fixture',
+            buffer: Buffer.from([0x52,0x49,0x46,0x46,0x08,0,0,0,0x57,0x45,0x42,0x50,0x56,0x50,0x38,0x20]),
+            mimeType: 'image/webp',
+            bytesSaved: 4,
+          };
+        },
+      },
       logger: { error() {} },
     });
     await new Promise((resolve, reject) => {
@@ -536,6 +617,9 @@ test(
       const originalCapabilities = saved.rows[0].capabilities;
       await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
       const displayName = 'revocation-library-upload-' + randomUUID();
+      const libraryDirectory = path.join(libraryRoot, siteB);
+      const filesBefore = await listFilesRecursively(libraryDirectory);
+      const reservationsBefore = await pool.query('SELECT count(*)::int AS count FROM library_storage_reservations WHERE site_id=$1', [siteB]);
       try {
         await assertCapabilityRevocationBlocksRequest({
           pool, base, siteId: siteB, userId: actor.id, roleId,
@@ -553,6 +637,9 @@ test(
         });
         const persisted = await pool.query('SELECT id FROM library_assets WHERE site_id=$1 AND display_name=$2', [siteB, displayName]);
         assert.deepEqual(persisted.rows, [], 'revoked library:manage must not commit upload metadata');
+        assert.deepEqual(await listFilesRecursively(libraryDirectory), filesBefore, 'denied upload must compensate its storage object');
+        const reservationsAfter = await pool.query('SELECT count(*)::int AS count FROM library_storage_reservations WHERE site_id=$1', [siteB]);
+        assert.equal(reservationsAfter.rows[0].count, reservationsBefore.rows[0].count, 'denied upload must release its reservation');
       } finally {
         authorizeSiteInterceptor = null;
         await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
@@ -563,17 +650,17 @@ test(
       const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       const originalCapabilities = saved.rows[0].capabilities;
       await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
-      const before = await librarySideEffects(pool, siteB, assetBId);
+      const before = await librarySideEffects(pool, siteB, metadataAsset.id);
       try {
         await assertCapabilityRevocationBlocksRequest({
           pool, base, siteId: siteB, userId: actor.id, roleId,
           headers: { ...headers, 'content-type': 'application/json' },
-          path: '/api/v1/sites/' + siteB + '/library/items/' + assetBId,
+          path: '/api/v1/sites/' + siteB + '/library/items/' + metadataAsset.id,
           capability: 'library:manage', responseField: 'item', method: 'PATCH',
-          body: { expectedVersion: 1, patch: { isPublic: false, description: 'must-not-commit-after-revocation' } },
+          body: { expectedVersion: before.asset[0].version, patch: { isPublic: true, description: 'must-not-commit-after-revocation' } },
           setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
         });
-        assert.deepEqual(await librarySideEffects(pool, siteB, assetBId), before);
+        assert.deepEqual(await librarySideEffects(pool, siteB, metadataAsset.id), before);
       } finally {
         authorizeSiteInterceptor = null;
         await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
@@ -584,22 +671,28 @@ test(
       const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       const originalCapabilities = saved.rows[0].capabilities;
       await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
-      const before = await librarySideEffects(pool, siteB, assetBId);
+      const before = await librarySideEffects(pool, siteB, replacementAsset.id);
+      const libraryDirectory = path.join(libraryRoot, siteB);
+      const filesBefore = await listFilesRecursively(libraryDirectory);
+      const reservationsBefore = await pool.query('SELECT count(*)::int AS count FROM library_storage_reservations WHERE site_id=$1', [siteB]);
       try {
         await assertCapabilityRevocationBlocksRequest({
           pool, base, siteId: siteB, userId: actor.id, roleId,
           headers: { ...headers, 'content-type': 'application/json' },
-          path: '/api/v1/sites/' + siteB + '/library/items/' + assetBId,
+          path: '/api/v1/sites/' + siteB + '/library/items/' + replacementAsset.id,
           capability: 'library:manage', responseField: 'item', method: 'PUT',
           body: {
-            expectedVersion: 1,
+            expectedVersion: before.asset[0].version,
             dataBase64: Buffer.from('REPLACEMENT_AFTER_REVOKED_LIBRARY_ACCESS').toString('base64'),
             mimeType: 'text/plain',
             fileName: 'replacement.txt',
           },
           setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
         });
-        assert.deepEqual(await librarySideEffects(pool, siteB, assetBId), before);
+        assert.deepEqual(await librarySideEffects(pool, siteB, replacementAsset.id), before);
+        assert.deepEqual(await listFilesRecursively(libraryDirectory), filesBefore, 'denied replacement must remove its staged storage object');
+        const reservationsAfter = await pool.query('SELECT count(*)::int AS count FROM library_storage_reservations WHERE site_id=$1', [siteB]);
+        assert.equal(reservationsAfter.rows[0].count, reservationsBefore.rows[0].count, 'denied replacement must release its reservation');
       } finally {
         authorizeSiteInterceptor = null;
         await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
@@ -610,45 +703,79 @@ test(
       const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       const originalCapabilities = saved.rows[0].capabilities;
       await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
-      const before = await librarySideEffects(pool, siteB, assetBId);
+      const before = await librarySideEffects(pool, siteB, deleteAsset.id);
       try {
         await assertCapabilityRevocationBlocksRequest({
           pool, base, siteId: siteB, userId: actor.id, roleId,
           headers: { ...headers, 'content-type': 'application/json' },
-          path: '/api/v1/sites/' + siteB + '/library/items/' + assetBId,
+          path: '/api/v1/sites/' + siteB + '/library/items/' + deleteAsset.id,
           capability: 'library:manage', responseField: 'deleted', method: 'DELETE',
-          body: { expectedVersion: 1 },
+          body: { expectedVersion: before.asset[0].version },
           setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
         });
-        assert.deepEqual(await librarySideEffects(pool, siteB, assetBId), before);
+        assert.deepEqual(await librarySideEffects(pool, siteB, deleteAsset.id), before);
       } finally {
         authorizeSiteInterceptor = null;
         await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
       }
     });
 
-    await t.test('library optimization revalidates library:manage before status and variant writes', async () => {
+    await t.test('library optimization status write revalidates library:manage after source read', async () => {
       const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
       const originalCapabilities = saved.rows[0].capabilities;
       await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
-      const before = await librarySideEffects(pool, siteB, assetBId);
+      const before = await librarySideEffects(pool, siteB, optimizationAsset.id);
+      let signalReached;
+      let release;
+      const barrierReached = new Promise(resolve => { signalReached = resolve; });
+      optimizationStatusBarrier = () => new Promise(resolve => { release = resolve; signalReached(); });
+      const requestPromise = fetch(base + '/api/v1/sites/' + siteB + '/library/items/' + optimizationAsset.id + '/optimize', {
+        method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: '{}',
+      }).then(async response => ({ status: response.status, payload: await response.json() }));
       try {
-        await assertCapabilityRevocationBlocksRequest({
-          pool, base, siteId: siteB, userId: actor.id, roleId,
-          headers: { ...headers, 'content-type': 'application/json' },
-          path: '/api/v1/sites/' + siteB + '/library/items/' + assetBId + '/optimize',
-          capability: 'library:manage', responseField: 'optimization', method: 'POST',
-          body: {},
-          setAuthorizeSiteInterceptor: interceptor => { authorizeSiteInterceptor = interceptor; },
-        });
-        assert.deepEqual(await librarySideEffects(pool, siteB, assetBId), before);
+        await assertRevocationWinsAfterBarrier({ pool, roleId, capability: 'library:manage', barrierReached, releaseBarrier: () => release?.(), requestPromise, responseField: 'optimization' });
+        assert.deepEqual(await librarySideEffects(pool, siteB, optimizationAsset.id), before, 'denied optimization status write must leave the asset unchanged');
       } finally {
-        authorizeSiteInterceptor = null;
+        optimizationStatusBarrier = null;
+        release?.();
         await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
       }
     });
 
-    await t.test('site B public asset and variant are non-cacheable and become unavailable immediately after revocation', async () => {
+    await t.test('library optimized variant write revalidates library:manage after optimizer I/O and compensates storage', async () => {
+      const saved = await pool.query('SELECT capabilities FROM roles WHERE id=$1', [roleId]);
+      const originalCapabilities = saved.rows[0].capabilities;
+      await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(['library:manage'])]);
+      const before = await librarySideEffects(pool, siteB, optimizationAsset.id);
+      const libraryDirectory = path.join(libraryRoot, siteB);
+      const filesBefore = await listFilesRecursively(libraryDirectory);
+      const reservationsBefore = await pool.query('SELECT count(*)::int AS count FROM library_storage_reservations WHERE site_id=$1', [siteB]);
+      let signalReached;
+      let release;
+      const barrierReached = new Promise(resolve => { signalReached = resolve; });
+      optimizationVariantBarrier = () => new Promise(resolve => { release = resolve; signalReached(); });
+      const requestPromise = fetch(base + '/api/v1/sites/' + siteB + '/library/items/' + optimizationAsset.id + '/optimize', {
+        method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: '{}',
+      }).then(async response => ({ status: response.status, payload: await response.json() }));
+      try {
+        await assertRevocationWinsAfterBarrier({ pool, roleId, capability: 'library:manage', barrierReached, releaseBarrier: () => release?.(), requestPromise, responseField: 'optimization' });
+        const after = await librarySideEffects(pool, siteB, optimizationAsset.id);
+        assert.deepEqual(after.versions, before.versions, 'revoked optimization must not add asset versions');
+        assert.deepEqual(after.variants, before.variants, 'revoked optimization must not commit a variant');
+        assert.equal(after.asset[0].version, before.asset[0].version);
+        assert.equal(after.asset[0].status, before.asset[0].status);
+        assert.equal(after.asset[0].optimization_status, 'processing', 'the earlier authorized processing transition remains visible');
+        assert.deepEqual(await listFilesRecursively(libraryDirectory), filesBefore, 'denied variant commit must remove its staged object');
+        const reservationsAfter = await pool.query('SELECT count(*)::int AS count FROM library_storage_reservations WHERE site_id=$1', [siteB]);
+        assert.equal(reservationsAfter.rows[0].count, reservationsBefore.rows[0].count, 'denied variant commit must release its reservation');
+      } finally {
+        optimizationVariantBarrier = null;
+        release?.();
+        await pool.query('UPDATE roles SET capabilities=$2::jsonb WHERE id=$1', [roleId, JSON.stringify(originalCapabilities)]);
+      }
+    });
+
+        await t.test('site B public asset and variant are non-cacheable and become unavailable immediately after revocation', async () => {
       const assetResponse = await fetch(base + '/library/public/' + assetB.id);
       assert.equal(assetResponse.status, 200);
       assert.equal(assetResponse.headers.get('cache-control'), 'private, no-store');

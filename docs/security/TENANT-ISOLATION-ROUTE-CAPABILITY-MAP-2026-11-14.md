@@ -8,8 +8,8 @@ Maintainer-prepared route, capability, data-access, and regression-test navigati
 
 - Status: MAINTAINER_PREPARED_NOT_INDEPENDENTLY_REVIEWED.
 - Generated from the current working-tree implementation anchors and the catalog at docs/security/tenant-isolation-route-inventory.catalog.json.
-- Implementation-source digest: 6731ab80f83e0da4cb11bf6b95f39f6f2c1e7c5ea55779d9a225752e8205c00e across 37 files.
-- Referenced-test digest: 79d138468e22375771a1d0e11bb63aa2c04dcc8116910e217ab1093c48314c30 across 83 files.
+- Implementation-source digest: 0028521a21903601b46a3d6331595d1dcc94eabdac33e56af75aec2ff1341168 across 37 files.
+- Referenced-test digest: 26dde95a44e503f4e77da2d21072d6451145bc7edf4d5ed04da130e9f8c78e11 across 83 files.
 - Inventory size: 28 route/flow families, 81 declared route patterns, 37 source files, and 83 test files.
 - Regenerate with npm run security:tenant-inventory; CI checks freshness with node scripts/generate-tenant-isolation-route-inventory.js --check.
 
@@ -211,7 +211,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: library:manage
 - Data-access boundary: library_assets; library_asset_versions; media_variants; local or cloud object storage; malware scan state
 - Side effects: Upload/replace object bytes; Metadata/version writes; Optimization variants; Quarantine/publication flags; Audit
-- Source: apps/api/src/library-routes.js (lines 29, 30); packages/library/src/file-store.js (lines 239, 307)
+- Source: apps/api/src/library-routes.js (lines 45, 46); packages/library/src/file-store.js (lines 242, 312)
 - Test references: test/library-routes.test.js, test/release-hardening.test.js, test/integration/tenant-library-media-isolation.integration.test.js, test/integration/public-library-variant-version-binding.integration.test.js, test/library-variant-route-version.test.js
 - Coverage characterization: **targeted-two-site-and-unit**. A/B tests cover selected metadata/history/download/optimize/delete attempts and local bytes. Provider-specific storage, legacy assets, every variant type and live malware corpus remain open.
 
@@ -239,7 +239,7 @@ Tests: test/content-type-routes.test.js, test/collaboration-api.test.js, test/re
 - Capabilities/controls: Public asset publication flag and active/quarantine state
 - Data-access boundary: media assets and object storage; library_assets; media_variants
 - Side effects: Read-only byte delivery; successful responses use private, no-store and recheck database visibility on each request. Shared-cache/CDN overrides remain deployment-review items.
-- Source: apps/api/src/server.js (lines 1117, 1135, 1144); packages/library/src/file-store.js (lines 204, 293)
+- Source: apps/api/src/server.js (lines 1117, 1135, 1144); packages/library/src/file-store.js (lines 206, 298)
 - Test references: test/release-hardening.test.js, test/integration/tenant-library-media-isolation.integration.test.js, test/security-boundaries.test.js, test/integration/public-library-variant-version-binding.integration.test.js, test/library-variant-route-version.test.js
 - Coverage characterization: **targeted-two-site-revocation-and-no-store**. The live two-site integration suite reads a public library asset and variant, revokes visibility through the authorized metadata route, and confirms the next origin request returns 404; it also verifies public media revocation and private, no-store success headers. S3 tests prove direct public CDN mode fails closed and objects are stored private/no-store. The tests do not validate reverse-proxy/CDN overrides, provider IAM/bucket policy, purging legacy direct-CDN URLs already issued before this change, or every asset/variant type; those remain deployment and independent-review work.
 

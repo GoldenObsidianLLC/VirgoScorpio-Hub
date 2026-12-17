@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 37,
-    "sha256": "6731ab80f83e0da4cb11bf6b95f39f6f2c1e7c5ea55779d9a225752e8205c00e",
+    "sha256": "0028521a21903601b46a3d6331595d1dcc94eabdac33e56af75aec2ff1341168",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -51,7 +51,7 @@
   },
   "testTree": {
     "fileCount": 83,
-    "sha256": "79d138468e22375771a1d0e11bb63aa2c04dcc8116910e217ab1093c48314c30",
+    "sha256": "26dde95a44e503f4e77da2d21072d6451145bc7edf4d5ed04da130e9f8c78e11",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
@@ -1366,13 +1366,13 @@
             {
               "anchor": "const libraryCollection",
               "lines": [
-                29
+                45
               ]
             },
             {
               "anchor": "const libraryItem",
               "lines": [
-                30
+                46
               ]
             }
           ]
@@ -1383,13 +1383,13 @@
             {
               "anchor": "async createVariant(",
               "lines": [
-                307
+                312
               ]
             },
             {
               "anchor": "async replaceVersion(",
               "lines": [
-                239
+                242
               ]
             }
           ]
@@ -1542,13 +1542,13 @@
             {
               "anchor": "async readPublicVariant(",
               "lines": [
-                293
+                298
               ]
             },
             {
               "anchor": "async readPublic(id)",
               "lines": [
-                204
+                206
               ]
             }
           ]
