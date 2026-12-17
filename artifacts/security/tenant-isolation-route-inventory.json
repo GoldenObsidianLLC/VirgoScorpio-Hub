@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 37,
-    "sha256": "ce9840b74f3dcd2c1aedd7b855e14303efe7d41de583f1bdfc2c3a8333682c51",
+    "sha256": "cf7f095559966df5310add000315410c0b7e84d2dc30b04cda742a7bc22005cc",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -2437,7 +2437,7 @@
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2581
+                2582
               ]
             },
             {
