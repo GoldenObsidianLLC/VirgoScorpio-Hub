@@ -227,19 +227,24 @@ test(
       } catch {}
       return error;
     };
-    const injectedLibraryStore = new Proxy(baseLibraryStore, {
+    // The production store is intentionally frozen. Proxy invariants prohibit
+    // replacing its non-configurable method properties with diagnostic wrappers,
+    // so instrument a mutable facade while invoking the original methods with
+    // their original receiver.
+    const instrumentableLibraryStore = Object.fromEntries(Object.entries(baseLibraryStore));
+    const injectedLibraryStore = new Proxy(instrumentableLibraryStore, {
       get(target, property) {
-        const value = Reflect.get(target, property, target);
+        const value = Reflect.get(target, property, baseLibraryStore);
         if (typeof value !== 'function') return value;
         if (property === 'markOptimization') return async args => {
           const barrier = optimizationStatusBarrier;
           if (barrier) { optimizationStatusBarrier = null; await barrier(); }
-          try { return await value.call(target, args); }
+          try { return await value.call(baseLibraryStore, args); }
           catch (error) { throw annotateLibraryStoreError(property, [args], error); }
         };
         return (...args) => {
           try {
-            const result = value.apply(target, args);
+            const result = value.apply(baseLibraryStore, args);
             return result && typeof result.then === 'function'
               ? result.catch(error => { throw annotateLibraryStoreError(property, args, error); })
               : result;
