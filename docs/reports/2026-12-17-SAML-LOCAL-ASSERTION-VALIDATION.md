@@ -49,6 +49,21 @@ The new test/auth-saml-assertion-validation.test.js generates an ephemeral RSA k
 - This does not test PostgreSQL-backed identity persistence, real provider metadata/key rotation, email delivery/bounce, MFA enrollment/recovery, tenant/role mapping, logout lifecycle or provider outage/recovery.
 - The formal identity-provider-e2e gate remains MISSING_EVIDENCE. Issue #15 remains closed as an engineering tracker; provider selection and release-scope approval remain outstanding under issue #13. This report is not external-provider acceptance or production certification.
 
+## Post-merge exact-main verification
+
+PR #524 merged successfully at dc6024a8300ef1acb8d8133e613293260468afe3. Exact-main workflow #49946114270 passed **7/7 jobs**:
+
+- Hub unit/security tests: **1,419/1,419 passed**.
+- EnginEx tests: **94/94 passed**.
+- Live PostgreSQL/Memgraph integration: **276/276 passed, zero skips**.
+- Fresh database migrations: **24/24 applied**; idempotent second pass: **24/24 skipped as already applied**.
+- Browser/accessibility smoke, CodeQL, internal SAST, signed lockfile/SBOM attestations and candidate evidence consolidation: **PASS**.
+- CycloneDX SBOM: **201 unique package identities**; full and production dependency audits: **zero advisories**.
+
+The canonical readiness artifact **#17068260513** remains **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**. readyForProduction=false and NOT_PRODUCTION_CERTIFIED; this engineering change does not close the formal identity-provider-e2e gate.
+
+Exact-main SAST artifact **#17065224671** reports scanner 0.6.6 / rules 2026-12-16.1, 815 files enumerated, 152 JS/MJS parsed, 456,998 AST nodes, zero findings, parse errors, unsupported files or analysis-limit hits, and three stable CLEAN measurements (495.47 / 508.36 / 610.74 ms).
+
 ## Release governance
 
 This is runtime security hardening, not a release boundary. Package 0.6.2 remains private and unreleased. No SemVer increment, tag, GitHub Release, publication, deployment or production promotion is appropriate before an approved release boundary and completion of the applicable gates.
