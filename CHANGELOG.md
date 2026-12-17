@@ -1,3 +1,12 @@
+### Unreleased — harden SAML assertion validation and replay controls (issue #15)
+
+- Validate the issuer from the cryptographically verified assertion and require a bearer SubjectConfirmation addressed to the configured ACS URL and the exact outstanding request ID. The upstream node-saml 5.1.0 authentication-response path did not enforce the configured IdP issuer or SubjectConfirmationData recipient.
+- Replace the ineffective rejectReplayedAssertions option (not implemented by the installed node-saml 5.1.0 validator) with PostgreSQL-backed atomic saveIfAbsentAsync assertion-ID consumption. Replay detection is issuer-namespaced, shared across API nodes, and fails closed if the replay store is unavailable.
+- Add a network-free synthetic SAML fixture using ephemeral in-memory RSA keys and the actual node-saml/XML signature validator. Twelve focused cases cover valid signed response, tampered signature, issuer mismatch, recipient mismatch, request binding, audience mismatch, Conditions expiry, SubjectConfirmationData expiry, replay with a fresh response/request ID, missing request binding, replay-store failure, and concurrent atomic insert-if-absent behavior. Focused SAML plus security-boundary suite: 16/16 passed.
+- Full Hub unit/security suite: 1,416/1,416 passed, with 3 platform-specific skips. Artifact verification passed: 246 required paths and 369 JavaScript files syntax-checked.
+- SAML remains disabled by default. No approved external IdP, provider tenant, email delivery, MFA recovery, PostgreSQL-backed identity federation, role/tenant mapping or complete session lifecycle was exercised. Formal identity-provider-e2e remains MISSING_EVIDENCE; issue #15 remains closed as an engineering tracker and provider selection remains unapproved under issue #13.
+- Runtime security hardening; no schema, migration, public API, production dependency or lockfile change. Package 0.6.2 remains private/unreleased; release governance does not authorize a SemVer increment, tag, release, publication or deployment before an approved release boundary.
+
 ### Unreleased — local OIDC provider end-to-end regression slice (issue #15, PR #522)
 
 - Add a local-only HTTP OIDC provider fixture that drives the production start/callback route handlers through discovery, authorization-code exchange, RS256/JWKS validation, S256 PKCE, state/nonce and browser binding.
