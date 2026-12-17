@@ -51,7 +51,7 @@
   },
   "testTree": {
     "fileCount": 83,
-    "sha256": "844ebb2dbc1214a047ee1853efe3e56b1581e0d0f30c3285b47038d05fd8272a",
+    "sha256": "cafa99815e7d11eb5a6978cc2e1c9a328b639a7beea00918712ba76b9fd27ad0",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
