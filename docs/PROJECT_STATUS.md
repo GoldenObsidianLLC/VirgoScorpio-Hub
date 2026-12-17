@@ -1,5 +1,34 @@
 # VirgoScorpio Hub — Project Status
 
+## Latest finalized exact-main evidence checkpoint — 17 December 2026 (PR #524)
+
+- **Exact-main revision:** dc6024a8300ef1acb8d8133e613293260468afe3; PR #524 merged successfully.
+- **Mainline validation:** workflow #49946114270 passed 7/7 jobs. Hub unit/security 1,419/1,419; EnginEx 94/94; live PostgreSQL/Memgraph integration 276/276 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips.
+- **Security and browser validation:** CodeQL, browser/accessibility smoke, internal SAST, signed lockfile/SBOM attestations and candidate evidence consolidation passed. SAST 0.6.6 / rules 2026-12-16.1 enumerated 815 files, parsed 152 JS/MJS files and 456,998 AST nodes, and reported zero findings/errors/unsupported files/analysis-limit hits across three stable CLEAN measurements.
+- **Supply chain:** CycloneDX SBOM contains 201 unique package identities; full and production dependency audits report zero advisories; lockfile/SBOM attestations passed.
+- **Canonical readiness:** artifact #17068260513 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN. readyForProduction=false; certification remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+- **Identity provider gate:** PR #524 hardens local SAML assertion validation and replay prevention, but SAML remains disabled by default. External IdP selection/test-tenant approval, real federation persistence, email/MFA recovery, tenant/role mapping and full session lifecycle remain untested. Formal identity-provider-e2e remains MISSING_EVIDENCE; issue #13 remains the provider-selection approval path and issue #15 remains closed as an engineering tracker.
+- **Release governance:** package 0.6.2 remains private/unreleased. No SemVer increment, tag, GitHub Release, publication, deployment or production promotion is authorized before an approved release boundary and completion of the remaining gates.
+
+## Previous exact-main evidence checkpoint — 16 December 2026 (PR #522)
+
+Latest finalized evidence SHA: 84f65e5f13e5a5ca2acca509d6b876cf0e584dcc (PR #522 squash merge; exact-main workflow #49916892817 passed 7/7). Latest product-runtime-bearing SHA: 5b10322ceaace9857c01f86a1a80ceab73833543; PRs #510–#522 after that point changed CI/tooling, tests, evidence or documentation only.
+
+Canonical readiness artifact #17053297930 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED / NO-GO. Exact-main live PostgreSQL/Memgraph passed 276/276 with zero skips; 24/24 fresh and 24/24 idempotent migrations; Hub unit/security 1,407/1,407; EnginEx 94/94. Browser/accessibility smoke, CodeQL, internal SAST, signed lockfile/SBOM attestations and evidence consolidation passed.
+
+Internal SAST 0.6.6 / rules 2026-12-16.1 (artifact #17054761980) is CLEAN/stable on its declared scope: 813 files enumerated, 152 JS/MJS parsed, 456,536 AST nodes, zero findings, parse errors, unsupported files or analysis-limit hits. This does not establish precision/recall, TypeScript/TSX/JSX inventory, historical Aikido reconciliation or independent acceptance; issue #445 remains OPEN.
+
+PR #522 adds a local loopback-only OIDC provider fixture (8/8 focused tests), but identity persistence is mocked and no approved external IdP, SAML, email delivery, MFA recovery, provider tenant/role mapping or full session lifecycle was exercised. The formal identity-provider-e2e gate remains MISSING_EVIDENCE; issue #15 is closed and provider selection remains unapproved under issue #13.
+
+## Historical exact-main evidence checkpoint — 16 December 2026 (PR #520; superseded by PR #522 checkpoint below)
+
+Latest finalized evidence SHA: 977efb6256d89c0a02474d417870d671611c0a72 (PR #520 squash merge; exact-main workflow #49911756835 passed 7/7). Latest product-runtime-bearing SHA: 5b10322ceaace9857c01f86a1a80ceab73833543; PRs #510–#520 after that point changed CI/tooling, tests, evidence or documentation only.
+
+Canonical readiness artifact #17052861623 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED / NO-GO. Exact-main live PostgreSQL/Memgraph passed 276/276 with zero skips; 24/24 fresh and 24/24 idempotent migrations; Hub unit/security 1,399/1,399; EnginEx 94/94. Browser/accessibility smoke, CodeQL, internal SAST, signed lockfile/SBOM attestations and evidence consolidation passed.
+
+Internal SAST 0.6.6 / rules 2026-12-16.1 (artifact #17052051092) is CLEAN/stable on its declared scope: 811 files enumerated, 152 JS/MJS parsed, 456,536 AST nodes, zero findings, parse errors, unsupported files or analysis-limit hits. This does not establish precision/recall, TypeScript/TSX/JSX inventory, historical Aikido reconciliation or independent acceptance; issue #445 remains OPEN.
+
+
 ## Latest finalized exact-main evidence checkpoint — 16 December 2026 (PR #516)
 
 **Latest finalized evidence SHA:** `fc11efd3b2c67eea087117b0a5c4f57bd97213cd` (PR #516 squash merge; exact-main workflow #49909396888 passed 7/7). **Latest product-runtime-bearing SHA:** `5b10322ceaace9857c01f86a1a80ceab73833543`; subsequent PRs #510–#519 changed CI/tooling, tests, evidence and documentation only.
