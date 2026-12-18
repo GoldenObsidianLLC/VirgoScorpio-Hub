@@ -124,4 +124,28 @@ module.exports = Object.freeze([
     source: "const fs = require('node:fs'); const path = require('node:path'); const configured = path.resolve(process.cwd(), 'var', 'files'); async function stored(asset) { const file = path.resolve(configured, asset.storage_key); await fs.promises.readFile(file); }",
     expectedRuleIds: []
   }
+  {
+    id: 'library-mutation-missing-authorization',
+    filePath: 'apps/api/src/library-routes.js',
+    source: "async function assertLibraryCapability(ctx, queryable, siteId) { await ctx.assertSiteCapabilityInTransaction(queryable, ctx, siteId, ctx.actor.user.id, 'library:manage'); } function libraryMutationAuthorization(ctx, siteId) { return queryable => assertLibraryCapability(ctx, queryable, siteId); } async function handler(ctx) { const { libraryStore } = ctx; const siteId = 'site'; await libraryStore.upload({ siteId }); }",
+    expectedRuleIds: ['VSSEC-SAST-006']
+  },
+  {
+    id: 'library-mutation-wrong-capability',
+    filePath: 'apps/api/src/library-routes.js',
+    source: "async function assertLibraryCapability(ctx, queryable, siteId) { await ctx.assertSiteCapabilityInTransaction(queryable, ctx, siteId, ctx.actor.user.id, 'content:read'); } function libraryMutationAuthorization(ctx, siteId) { return queryable => assertLibraryCapability(ctx, queryable, siteId); } async function handler(ctx) { const { libraryStore } = ctx; const siteId = 'site'; await libraryStore.delete({ siteId, authorize: libraryMutationAuthorization(ctx, siteId) }); }",
+    expectedRuleIds: ['VSSEC-SAST-006']
+  },
+  {
+    id: 'library-mutation-reviewed-wrapper-negative',
+    filePath: 'apps/api/src/library-routes.js',
+    source: "async function assertLibraryCapability(ctx, queryable, siteId) { await ctx.assertSiteCapabilityInTransaction(queryable, ctx, siteId, ctx.actor.user.id, 'library:manage'); } function libraryMutationAuthorization(ctx, siteId) { return queryable => assertLibraryCapability(ctx, queryable, siteId); } async function handler(ctx) { const { libraryStore } = ctx; const siteId = 'site'; await libraryStore.upload({ siteId, authorize: libraryMutationAuthorization(ctx, siteId) }); }",
+    expectedRuleIds: []
+  },
+  {
+    id: 'library-mutation-read-and-unrelated-store-negative',
+    filePath: 'apps/api/src/library-routes.js',
+    source: "async function handler(ctx) { const { libraryStore } = ctx; const siteId = 'site'; await libraryStore.list({ siteId }); await otherStore.upload({ siteId }); }",
+    expectedRuleIds: []
+  }
 ]);
