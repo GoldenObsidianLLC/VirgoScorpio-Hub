@@ -1,3 +1,10 @@
+### Unreleased — resolve bounded aliases of global-object roots in internal SAST (issue #445)
+
+- Advance the internal scanner to 0.6.9 / rule catalog 2026-12-18.2. Extend VSSEC-SAST-001 to follow unique, single-declaration `const` aliases of unshadowed `globalThis`, `global`, `window` or `self` roots before resolving their `eval` / `Function` members, with an independent four-hop bound.
+- Preserve fail-closed behavior for mutable, reassigned, duplicate, shadowed and over-depth bindings, as well as reflective property access and arbitrary helper flows.
+- Add focused positive/negative regressions and expand the synthetic labeled corpus from 26 to 28 fixtures; these remain syntax-contract checks, not field precision/recall.
+- Keep the scanner report-only/non-blocking; CodeQL remains active. No package version, dependency, lockfile, runtime, schema, migration, release or deployment change.
+
 ### Unreleased — detect bounded aliases of global JavaScript evaluators (issue #445)
 
 - Advance the internal scanner to 0.6.8 / rule catalog 2026-12-18.1. Extend VSSEC-SAST-001 to follow unique, single-declaration `const` aliases directly initialized from unshadowed global `eval` / `Function` identifiers or global-object member forms, with a four-hop bound.

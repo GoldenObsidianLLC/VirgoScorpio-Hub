@@ -1,5 +1,14 @@
 # Internal SAST Source Map and Parser Decision
 
+## Rule 001 bounded global-object-root alias follow-up — 18 December 2026
+
+- Scanner 0.6.9 / rule catalog 2026-12-18.2 extends VSSEC-SAST-001 to follow a unique, single-declaration `const` alias of an unshadowed `globalThis`, `global`, `window` or `self` root before resolving its `eval` or `Function` member. Root alias traversal is independently bounded to four hops.
+- Mutable/reassigned/duplicate root bindings, shadowed global roots, over-depth chains, dynamic reflective properties and arbitrary helper flows remain unmodeled. This does not add taint or interprocedural analysis.
+- Added positive and negative focused tests and expanded the synthetic corpus from 26 to 28 fixtures. The corpus remains syntax-contract evidence only, not field precision/recall.
+- Hosted exact-head validation is pending; the scanner remains report-only/non-blocking and CodeQL remains active.
+
+---
+
 ## Rule 001 bounded global-evaluator alias follow-up — 18 December 2026
 
 - Scanner 0.6.8 / rule catalog 2026-12-18.1 now follows only unique, single-declaration `const` aliases directly initialized from unshadowed `eval` / `Function` globals or their `globalThis`, `global`, `window` or `self` member forms. Alias chains are bounded to four hops.
