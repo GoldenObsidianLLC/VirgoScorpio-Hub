@@ -17,6 +17,18 @@ module.exports = Object.freeze([
     expectedRuleIds: ['VSSEC-SAST-001']
   },
   {
+    id: 'eval-immutable-global-alias',
+    filePath: 'src/eval-global-alias.js',
+    source: 'const evaluate = globalThis.eval; const evaluateAgain = evaluate; evaluateAgain(untrustedSource);',
+    expectedRuleIds: ['VSSEC-SAST-001']
+  },
+  {
+    id: 'eval-shadowed-alias-negative',
+    filePath: 'src/eval-shadowed-alias.js',
+    source: 'function handler(eval, input) { const evaluate = eval; evaluate(input); }',
+    expectedRuleIds: []
+  },
+  {
     id: 'eval-unrelated-member-negative',
     filePath: 'src/member-eval.js',
     source: 'client.eval(script);',
