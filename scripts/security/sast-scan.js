@@ -1221,8 +1221,12 @@ function hasReviewedLibraryMutationAuthorizationFactory(functionDeclarations) {
     isIdentifierNamed(call.arguments[2], 'siteId'));
 }
 
-function detectLibraryMutationAuthorizationFinding(node, context = {}) {
+function detectLibraryMutationAuthorizationFinding(node, scope, context = {}) {
   if (node.type !== 'CallExpression' || normalizeRepoPath(context.repoPath) !== 'apps/api/src/library-routes.js') return null;
+  const libraryStoreBinding = getUniqueVariableDeclaration(scope, 'libraryStore');
+  if (!libraryStoreBinding || libraryStoreBinding.kind !== 'const' ||
+    libraryStoreBinding.destructuredSourceProperty !== 'libraryStore' ||
+    !isIdentifierNamed(libraryStoreBinding.init, 'ctx')) return null;
   const callee = unwrapChain(node.callee);
   if (!callee || callee.type !== 'MemberExpression' ||
     !isIdentifierNamed(callee.object, 'libraryStore') ||
@@ -1248,7 +1252,7 @@ function detectLibraryMutationAuthorizationFinding(node, context = {}) {
 }
 
 function detectNodeFinding(node, scope, context = {}) {
-  const libraryMutationFinding = detectLibraryMutationAuthorizationFinding(node, context);
+  const libraryMutationFinding = detectLibraryMutationAuthorizationFinding(node, scope, context);
   if (libraryMutationFinding) return libraryMutationFinding;
   const filesystemFinding = detectFilesystemFinding(node, scope, context);
   if (filesystemFinding) return filesystemFinding;
