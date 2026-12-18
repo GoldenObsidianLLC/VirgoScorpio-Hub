@@ -54,11 +54,11 @@ The direct route shape is stable and specific enough to support a deterministic,
 
 1. Restrict analysis to the exact `apps/api/src/library-routes.js` module.
 2. Recognize only `libraryStore` calls to the six enumerated write methods.
-3. Require a direct object-literal options argument whose `authorize` property is exactly `libraryMutationAuthorization(ctx, siteId)`.
+3. Require the `libraryStore` binding to be the unique `const` destructured from `ctx`, then require a direct object-literal options argument with exactly one `authorize` property and no object spreads; its value must be exactly `libraryMutationAuthorization(ctx, siteId)`.
 4. Validate the local wrapper chain: `libraryMutationAuthorization` must return `queryable => assertLibraryCapability(ctx, queryable, siteId)`; `assertLibraryCapability` must call `ctx.assertSiteCapabilityInTransaction(queryable, ctx, siteId, ctx.actor.user.id, 'library:manage')`.
 5. Emit a finding when the callsite or either local wrapper deviates from that exact contract. A changed helper shape fails closed and requires a reviewed rule update.
 
-This is implemented as **VSSEC-SAST-006 — Library mutation authorization callback**. Its current synthetic fixtures cover all six accepted mutation methods, missing callbacks, a non-equivalent callback, the wrong capability, unrelated store objects, read-only `libraryStore.list`, and a non-route module. A separate regression reads and analyzes the real `library-routes.js` source to ensure the current implementation has no rule-006 finding. These tests are labeled syntax-shape evidence, not a precision/recall study.
+This is implemented as **VSSEC-SAST-006 — Library mutation authorization callback**. Its current synthetic fixtures cover all six accepted mutation methods, missing callbacks, a non-equivalent callback, the wrong capability, duplicate authorization keys, spread overrides, unrelated store objects, read-only `libraryStore.list`, and a non-route module. A separate regression reads and analyzes the real `library-routes.js` source to ensure the current implementation has no rule-006 finding. These tests are labeled syntax-shape evidence, not a precision/recall study.
 
 ### Why this is not a general authorization rule
 
