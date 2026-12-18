@@ -467,6 +467,11 @@ test('library mutation rule requires the exact transaction-bound capability call
   assert.equal(safe.complete, true);
   assert.deepEqual(safe.findings, []);
 
+  const realRouteSource = fs.readFileSync(path.join(__dirname, '../apps/api/src/library-routes.js'), 'utf8');
+  const realRoute = analyzeSource(realRouteSource, 'apps/api/src/library-routes.js');
+  assert.equal(realRoute.complete, true);
+  assert.deepEqual(realRoute.findings.filter(item => item.ruleId === 'VSSEC-SAST-006'), []);
+
   const missing = analyzeSource(
     helpers('library:manage') + '\n' + route(['  await libraryStore.upload({ siteId });']),
     'apps/api/src/library-routes.js'
