@@ -16,8 +16,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.7';
-const RULES_VERSION = '2026-12-17.1';
+const SCANNER_VERSION = '0.6.8';
+const RULES_VERSION = '2026-12-18.1';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
@@ -66,7 +66,7 @@ const RULES = Object.freeze([
     severityRationale: 'High impact because evaluated code inherits the caller execution context; medium confidence reflects syntax-only callee resolution, not source provenance.',
     confidence: 'medium',
     references: ['https://cwe.mitre.org/data/definitions/95.html'],
-    limitations: ['No interprocedural taint analysis or source provenance.', 'Indirect aliases assigned from global evaluators and reflective access patterns are not modeled.', 'Literal-only inputs are treated as static regardless of whether their contents are semantically safe.'],
+    limitations: ['No interprocedural taint analysis or source provenance.', 'Only unique, single-declaration const aliases directly initialized from an unshadowed global evaluator or its global-object member are followed, to a maximum of four alias hops. Mutable aliases, reassignment, aliases through global-object variables, reflective/dynamic property access and arbitrary helper flows are not modeled.', 'Literal-only inputs are treated as static regardless of whether their contents are semantically safe.'],
     firstSupportedVersion: '0.1.0'
   }),
   defineRule({
@@ -581,6 +581,27 @@ function isGlobalObjectMember(callee, scope, member) {
   return object.type === 'Identifier' &&
     ['globalThis', 'global', 'window', 'self'].includes(object.name) &&
     !resolveBinding(scope, object.name);
+}
+
+function isGlobalEvaluatorIdentifier(identifier, scope, evaluatorName, visited = new Map(), depth = 0) {
+  const target = unwrapChain(identifier);
+  if (!target || target.type !== 'Identifier' || depth > 4) return false;
+  if (target.name === evaluatorName && !resolveBinding(scope, evaluatorName)) return true;
+  const declaration = getUniqueVariableDeclaration(scope, target.name);
+  if (!declaration || declaration.kind !== 'const' || !declaration.init) return false;
+  const key = declaration.bindingScope;
+  let names = visited.get(key);
+  if (!names) {
+    names = new Set();
+    visited.set(key, names);
+  }
+  if (names.has(target.name)) return false;
+  names.add(target.name);
+  const initializer = unwrapChain(declaration.init);
+  if (initializer.type === 'Identifier') {
+    return isGlobalEvaluatorIdentifier(initializer, declaration.bindingScope, evaluatorName, visited, depth + 1);
+  }
+  return isGlobalObjectMember(initializer, declaration.bindingScope, evaluatorName);
 }
 
 function shellOptionsObject(options, scope) {
@@ -1263,20 +1284,18 @@ function detectNodeFinding(node, scope, context = {}) {
   if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return null;
   const callee = unwrapChain(node.callee);
 
-  if (node.type === 'CallExpression' && callee.type === 'Identifier') {
-    if (callee.name === 'eval' && !resolveBinding(scope, 'eval') && hasDynamicArgument(node)) {
-      return {
-        ruleId: 'VSSEC-SAST-001',
-        line: node.loc.start.line,
-        message: 'Potential dynamic JavaScript evaluation with a non-literal input.'
-      };
-    }
+  if (node.type === 'CallExpression' &&
+    isGlobalEvaluatorIdentifier(callee, scope, 'eval') &&
+    hasDynamicArgument(node)) {
+    return {
+      ruleId: 'VSSEC-SAST-001',
+      line: node.loc.start.line,
+      message: 'Potential dynamic JavaScript evaluation with a non-literal input.'
+    };
   }
 
   if ((node.type === 'CallExpression' || node.type === 'NewExpression') &&
-    callee.type === 'Identifier' &&
-    callee.name === 'Function' &&
-    !resolveBinding(scope, 'Function') &&
+    isGlobalEvaluatorIdentifier(callee, scope, 'Function') &&
     hasDynamicArgument(node)) {
     return {
       ruleId: 'VSSEC-SAST-001',

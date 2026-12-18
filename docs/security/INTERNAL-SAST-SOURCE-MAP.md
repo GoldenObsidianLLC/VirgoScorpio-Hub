@@ -1,5 +1,14 @@
 # Internal SAST Source Map and Parser Decision
 
+## Rule 001 bounded global-evaluator alias follow-up — 18 December 2026
+
+- Scanner 0.6.8 / rule catalog 2026-12-18.1 now follows only unique, single-declaration `const` aliases directly initialized from unshadowed `eval` / `Function` globals or their `globalThis`, `global`, `window` or `self` member forms. Alias chains are bounded to four hops.
+- The rule still requires a dynamic argument and retains the existing global/member shadowing checks. Mutable (`let`), duplicate declarations, local shadowing and aliases exceeding the depth bound are not treated as proven global evaluators.
+- This increment does not follow aliases through a separate global-object variable (for example `const root = globalThis; const run = root.eval`), dynamic reflective property names, assignment flow, arbitrary helpers, or source taint/interprocedural returns. These remain explicit false-negative boundaries, not safe patterns.
+- Synthetic positive/negative coverage was expanded from 24 to 26 labeled snippets. Fixture metrics remain syntax-contract checks only, not field precision/recall. Exact-head hosted validation is pending; no CI gate or rollout decision is implied.
+
+---
+
 ## Merged current-main authorization callsite review — 18 December 2026 (PR #529)
 
 - **Reviewed application source:** PR #527 merge SHA `18df85f0b0647928169a03a92a8611f21574a95c` contains the route/store implementation under review. PR #529 merged the scanner rule at main SHA `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`; exact-main workflow #2830 passed 7/7 jobs, including signed attestation and evidence consolidation. Hosted PostgreSQL/Memgraph passed 282/282 with zero skips.
