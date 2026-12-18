@@ -1176,9 +1176,11 @@ function objectPropertyName(property) {
   return literalString(property.key);
 }
 
-function findObjectProperty(objectExpression, name) {
-  if (!objectExpression || objectExpression.type !== 'ObjectExpression') return null;
-  return objectExpression.properties.find(property => objectPropertyName(property) === name) || null;
+function findUniqueObjectProperty(objectExpression, name) {
+  if (!objectExpression || objectExpression.type !== 'ObjectExpression' ||
+    objectExpression.properties.some(property => property.type === 'SpreadElement')) return null;
+  const matches = objectExpression.properties.filter(property => objectPropertyName(property) === name);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function hasReviewedLibraryCapabilityHelper(functionDeclarations) {
@@ -1227,7 +1229,7 @@ function detectLibraryMutationAuthorizationFinding(node, context = {}) {
     !LIBRARY_MUTATION_METHODS.has(propertyName(callee))) return null;
 
   const options = unwrapChain(node.arguments[0]);
-  const authorize = findObjectProperty(options, 'authorize');
+  const authorize = findUniqueObjectProperty(options, 'authorize');
   const authorizationCall = authorize && unwrapChain(authorize.value);
   const validCallback = Boolean(authorizationCall && authorizationCall.type === 'CallExpression' &&
     authorizationCall.arguments.length === 2 &&
