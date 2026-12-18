@@ -1,3 +1,10 @@
+### Unreleased — complete three-run same-revision hosted SAST repeatability campaign (issue #445)
+
+- Complete three independent PR workflow attempts against source revision `82f3967e42b6168007350be94f7c5e420f3f918a` using scanner 0.6.7 / rules 2026-12-17.1 on Node 26.15.0, Linux x64 and runner image `ubuntu24/20261129.29.1`.
+- Preserve all three diagnostic artifacts. Per-run medians: 513.58 / 405.14 / 337.84 ms; largest measured sample 589.93 ms; largest process peak RSS 241,144 KiB. All runs CLEAN/complete with 821 files enumerated, 152 JS/MJS parsed, 460,308 AST nodes, zero findings/errors/limits.
+- Same-revision repeatability evidence is stronger but not a host-instance variance study or approved SLO. Proposed 1,000 ms / 256 MiB budget remains pending maintainer acceptance. Internal SAST remains report-only/non-blocking; CodeQL remains active.
+- Documentation/evidence only; no runtime, dependency, package-version, release or deployment change.
+
 ### Unreleased — record repeated hosted internal SAST performance evidence (issue #445)
 
 - Preserve three completed GitHub-hosted Node 26.15.0 diagnostics artifacts for scanner 0.6.7 / rules 2026-12-17.1 on the same runner-image label. All runs report CLEAN/complete, zero findings and stable three-sample measurements.

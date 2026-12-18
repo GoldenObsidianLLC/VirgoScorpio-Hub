@@ -54,3 +54,18 @@ The three observations above fall within the proposed time and memory ceilings. 
 | 50267767047 | 17212719045 |
 
 No source code, runtime behavior, dependency, lockfile, schema, migration, package version, release state or deployment configuration was changed by this evidence review.
+
+
+## Same-revision repeatability campaign — PR diagnostic reruns
+
+Three independent workflow attempts now completed against the exact same checked-out source revision, `82f3967e42b6168007350be94f7c5e420f3f918a`, with scanner 0.6.7 / rules 2026-12-17.1, Node v26.15.0, Linux x64, npm 11.19.1 and runner-image label `ubuntu24/20261129.29.1`.
+
+| Workflow attempt | Diagnostic artifact | Measured min / median / max | Peak RSS |
+|---|---:|---:|---:|
+| [Attempt 1](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50361420523/attempts/1) | 17256255092 | 498.84 / 513.58 / 589.93 ms | 240,080 KiB |
+| [Attempt 2](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50361420523/attempts/2) | 17260835996 | 402.89 / 405.14 / 444.66 ms | 241,144 KiB |
+| [Attempt 3](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50361420523/attempts/3) | 17260858529 | 327.77 / 337.84 / 347.64 ms | 224,208 KiB |
+
+All three attempts report 821 files enumerated, 152 JS/MJS parsed, 460,308 AST nodes, 1,827,826 source bytes, CLEAN status, zero findings, zero parse errors, zero unsupported files, zero resource-limit hits and complete declared scanner coverage. Each artifact contains one warm-up plus three measured scans. Attempt 3 workflow completed successfully; its PR-event attestation job was skipped as expected. The three-run median range is 337.84–513.58 ms; the largest individual measured sample is 589.93 ms and the largest reported peak RSS is 241,144 KiB (approximately 235.5 MiB).
+
+These three attempts hold the source revision and reported runtime/runner-image label constant and provide stronger repeatability evidence than the earlier cross-revision samples. They still do not isolate host-instance variance, and process peak RSS is not a complete CI-job memory profile. The proposed 1,000 ms / 256 MiB budget remains unapproved and is not an SLO or gate authorization. Internal SAST remains report-only/non-blocking; CodeQL remains active.
