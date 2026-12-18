@@ -5,7 +5,7 @@
 - **SAST diagnostics:** scanner 0.6.6 / rules 2026-12-16.1 CLEAN on declared scope: 817 files enumerated, 152 JS/MJS parsed, 458,318 AST nodes, zero findings/errors/unsupported inputs/analysis-limit hits. This is not precision/recall acceptance or proof of absence; #445 remains OPEN and the scanner remains report-only.
 - **Readiness:** artifact #17181616333 records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO.
 - **Governance:** solo-maintainer process; no independent reviewer or external assessor is a merge prerequisite or will be solicited. Issues #14/#25 remain NOT PERFORMED and are not represented as complete.
-- **Next implementation gate:** issue #445 — curated real-callsite and known-safe-wrapper review; add a static rule only when a deterministic, bounded source-to-sink contract is defensible. Keep CodeQL and existing supply-chain checks active.
+- **Next implementation gate — issue #445:** the library authorization callsite review is documented; candidate VSSEC-SAST-006 checks six direct `libraryStore` mutation methods against the exact transaction-bound `library:manage` wrapper. The rule is fail-closed, module-specific and report-only; its hosted PR validation is pending. Continue the broader real-callsite/known-wrapper review and precision/false-negative work without weakening CodeQL or supply-chain checks.
 - **Release:** package 0.6.2 remains private/unreleased; no SemVer bump, tag, publication, deployment or production promotion.
 
 See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
