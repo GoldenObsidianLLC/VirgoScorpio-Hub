@@ -93,7 +93,7 @@ test('bounded const aliases of global-object roots resolve global evaluators', (
     'const functionRoot = global;',
     'const FunctionFactory = functionRoot.Function;',
     'new FunctionFactory(untrustedBody);'
-  ].join('\\n');
+  ].join('\n');
 
   const result = analyzeSource(source, 'src/evaluator-global-root-aliases.js');
   assert.equal(result.complete, true);
@@ -117,7 +117,7 @@ test('global-object root aliases fail closed for shadowed, mutable and over-dept
     'const root4 = root3;',
     'const root5 = root4;',
     'root5.eval(input);'
-  ].join('\\n');
+  ].join('\n');
 
   const result = analyzeSource(source, 'src/evaluator-global-root-negative.js');
   assert.equal(result.complete, true);
