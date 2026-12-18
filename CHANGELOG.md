@@ -1,3 +1,12 @@
+### Unreleased — include merge-resolution commits in internal secret-history scans (issues #443/#234)
+
+- Extend bounded Git-history scanning to every commit reachable from local refs; merge commits are scanned using explicit first-parent diffs so merge-resolution changes are no longer omitted.
+- Apply the same first-parent diff semantics to binary-path inventory. Preserve the 5,000-commit and 128 MiB aggregate-output bounds, 25-commit batches, redacted findings and explicit `PARTIAL` outcomes for skipped/bounded content.
+- Reuse rule/path/line fingerprints to deduplicate repeated locations across working-tree and history sources while retaining bounded revision references.
+- Add synthetic merge-conflict resolution regressions proving detection of credential material introduced only by the merge resolution, single-finding deduplication, value redaction and commit-limit coverage reporting. Focused internal secret-scanner suite passes 21/21 on Node 22.23.5 with zero skips.
+- Candidate-revision repository scan at `347c1d8800a91f9ed6983785e1a924498bda74d7`: all 1,709 reachable commits scanned, including merges, with 95,452,226 patch-output bytes and zero findings. The report remains `PARTIAL` because 67 binary history patches and 62 binary working-tree files plus the `vendor/enginex` submodule are unsupported; working-tree coverage is 757/820 files. No clean/complete claim is made.
+- Read-only scanner/test/documentation change. No production dependency, lockfile, API, schema, migration, package-version or release-state change. This does not reconcile historical Aikido findings or certify complete secret coverage.
+
 ### Unreleased — review remaining internal SAST rule families (issue #445)
 
 - Add a current source-to-sink and known-wrapper review for VSSEC-SAST-001–005, including nine representative alias/helper-return probes and an updated first-party language inventory.

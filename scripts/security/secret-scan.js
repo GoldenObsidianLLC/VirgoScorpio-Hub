@@ -528,7 +528,16 @@ function parseHistoryPatch(patch, findings) {
 
 function getBinaryHistoryPaths(root, commit, timeoutMs) {
   const result = gitResult(root, [
-    'diff-tree', '--no-commit-id', '--numstat', '-z', '--root', '--no-renames', commit
+    '-c', 'core.quotePath=false',
+    'show',
+    '--numstat',
+    '-z',
+    '--format=',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-renames',
+    '--diff-merges=first-parent',
+    commit
   ], {
     encoding: 'buffer',
     timeoutMs,
@@ -538,15 +547,18 @@ function getBinaryHistoryPaths(root, commit, timeoutMs) {
 
   const paths = [];
   for (const entry of result.stdout.toString('utf8').split('\0').filter(Boolean)) {
-    if (!entry.startsWith('-\t-\t')) continue;
-    const repoPath = normalizeRepoPath(entry.slice(4));
+    const firstTab = entry.indexOf('\t');
+    const secondTab = firstTab < 0 ? -1 : entry.indexOf('\t', firstTab + 1);
+    if (firstTab < 0 || secondTab < 0 ||
+      entry.slice(0, firstTab) !== '-' || entry.slice(firstTab + 1, secondTab) !== '-') continue;
+    const repoPath = normalizeRepoPath(entry.slice(secondTab + 1));
     if (repoPath && !isIgnoredPath(repoPath)) paths.push(safePathForOutput(repoPath));
   }
   return { ok: true, paths };
 }
 
 function scanGitHistory(root, findings, options) {
-  const countResult = gitResult(root, ['rev-list', '--count', '--all', '--no-merges'], {
+  const countResult = gitResult(root, ['rev-list', '--count', '--all'], {
     timeoutMs: options.gitTimeoutMs,
     maxBuffer: 1024 * 1024
   });
@@ -565,7 +577,6 @@ function scanGitHistory(root, findings, options) {
   const listResult = gitResult(root, [
     'rev-list',
     '--all',
-    '--no-merges',
     '--max-count=' + String(historyLimit)
   ], {
     timeoutMs: options.gitTimeoutMs,
@@ -598,6 +609,7 @@ function scanGitHistory(root, findings, options) {
       '--patch',
       '--no-ext-diff',
       '--no-textconv',
+      '--diff-merges=first-parent',
       ...batch
     ], {
       encoding: 'buffer',
