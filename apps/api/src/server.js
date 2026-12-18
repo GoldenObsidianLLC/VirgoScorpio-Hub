@@ -209,7 +209,10 @@ async function writeTaxonomyOutboxEvent(client, { term, status, actorId = null, 
     ]
   );
 }
-function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAITaskStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null } = {}) {
+function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAITaskStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null, onTestInternalError = null } = {}) {
+  if (onTestInternalError !== null && (env.NODE_ENV !== 'test' || typeof onTestInternalError !== 'function')) {
+    throw new TypeError('onTestInternalError is available only as a function in test environments.');
+  }
   if (env.NODE_ENV === 'production') {
     const missing = [];
     if (!env.DATABASE_URL && !pool) missing.push('DATABASE_URL');
@@ -1506,7 +1509,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         });
       }
 
-      const platformHandled = await handlePlatformRoute({ req, res, url, actor, siteIdFor, requireCapability, readJson, sendJson, fail, requestId, localPool, libraryStore, firewall, env, identity, maxBody, maxLibraryBody, maxOptimizerBytes: maxLibraryFileBytes, store });
+      const platformHandled = await handlePlatformRoute({ req, res, url, actor, siteIdFor, requireCapability, readJson, sendJson, fail, requestId, localPool, libraryStore, firewall, env, identity, maxBody, maxLibraryBody, maxOptimizerBytes: maxLibraryFileBytes, libraryOptimizer, store });
       if (platformHandled) return;
 
       if (await authRoutes.handleAuthenticated({ req, res, url, actor, requestId })) return;
@@ -2513,6 +2516,45 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         elapsedMs: Date.now() - started,
         errorType: error.name || 'Error'
       });
+      if (status >= 500 && !error.statusCode && onTestInternalError) {
+        const stackFrames = typeof error?.stack === 'string'
+          ? error.stack.split('\n').slice(1, 7).map(frame => frame.trim())
+          : [];
+        // Preserve only the shape of a standard Node argument-type failure; never
+        // emit the received value, SQL, parameters, request data, or raw message.
+        const errorMessage = String(error?.message || '');
+        const errorContract = error instanceof TypeError
+          ? Object.freeze({
+            code: typeof error.code === 'string' && error.code.startsWith('ERR_') && error.code.length <= 80 ? error.code : null,
+            messageClass: errorMessage.includes('function () { [native code] }') ? 'native-function-received' : 'unclassified-type-error'
+          })
+          : null;
+        const storeContext = error?.libraryStoreContext;
+        const libraryStoreContext = storeContext && typeof storeContext === 'object'
+          ? Object.freeze({
+            method: typeof storeContext.method === 'string' ? storeContext.method.slice(0, 60) : null,
+            poolType: typeof storeContext.poolType === 'string' ? storeContext.poolType : null,
+            poolConstructor: typeof storeContext.poolConstructor === 'string' ? storeContext.poolConstructor.slice(0, 60) : null,
+            poolQueryType: typeof storeContext.poolQueryType === 'string' ? storeContext.poolQueryType : null,
+            poolConnectType: typeof storeContext.poolConnectType === 'string' ? storeContext.poolConnectType : null,
+            queryableType: typeof storeContext.queryableType === 'string' ? storeContext.queryableType : null,
+            queryableConstructor: typeof storeContext.queryableConstructor === 'string' ? storeContext.queryableConstructor.slice(0, 60) : null,
+            queryMethodType: typeof storeContext.queryMethodType === 'string' ? storeContext.queryMethodType : null,
+            optionTypes: storeContext.optionTypes && typeof storeContext.optionTypes === 'object'
+              ? Object.freeze(Object.fromEntries(
+                ['siteId', 'id', 'assetId', 'variantKey', 'category', 'query', 'limit', 'offset', 'mimeType', 'fileName', 'storageKey']
+                  .map(key => [key, typeof storeContext.optionTypes[key] === 'string' ? storeContext.optionTypes[key] : null])
+              ))
+              : null,
+          })
+          : null;
+        try {
+          onTestInternalError(Object.freeze({
+            requestId, method: req.method, route: requestMetrics.normalizeRoute(errorPath),
+            errorType: error.name || 'Error', errorContract, libraryStoreContext, stackFrames: Object.freeze(stackFrames)
+          }));
+        } catch { /* Test diagnostics must never change request behavior. */ }
+      }
       if (status >= 500 && !error.statusCode) return sendJson(res, status, { error: 'An internal error occurred.', code: error.code || 'ERR_VIRGOSCORPIO_HUB_INTERNAL', requestId });
       if (status === 429 && error.retryAfterSeconds) res.setHeader('retry-after', String(error.retryAfterSeconds));
       return sendJson(res, status, { error: error.message, code: error.code || 'ERR_VIRGOSCORPIO_HUB_REQUEST', details: error.details, requestId });

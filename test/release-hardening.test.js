@@ -408,21 +408,38 @@ test('library media variants validate file signatures and parent asset categorie
   assert.equal(await store.readPublicVariant({ assetId: 'asset-one', variantKey: 'webp-optimized' }), null, 'a matching stored hash must not override a MIME signature mismatch');
 });
 
-test('library optimization status updates can be guarded by the source asset version', async () => {
+test('library optimization status updates can be guarded by the source asset version and transaction authorization', async () => {
   const calls = [];
   const pool = {
-    async query(sql, args) { calls.push({ sql, args }); return { rows: [] }; },
+    async connect() {
+      const client = {
+        async query(sql, args) {
+          calls.push({ sql, args });
+          return { rows: [] };
+        },
+        release() { calls.push({ sql: 'RELEASE' }); },
+      };
+      return client;
+    },
   };
   const store = createLibraryStore({ pool, requireMalwareScan: false });
+  const authorizationCalls = [];
   const stale = await store.markOptimization({
     siteId: 'site-one', id: 'asset-one', status: 'failed', details: { reason: 'stale' }, expectedVersion: 7,
+    authorize: async queryable => authorizationCalls.push(queryable),
   });
   assert.equal(stale, null, 'an update for a replaced asset version affects no rows');
-  assert.match(calls[0].sql, /AND \(\$5::integer IS NULL OR version=\$5\)/);
-  assert.equal(calls[0].args[4], 7);
+  const updates = calls.filter(call => /UPDATE library_assets SET optimization_status/.test(call.sql));
+  assert.equal(updates.length, 1);
+  assert.match(updates[0].sql, /AND \(\$5::integer IS NULL OR version=\$5\)/);
+  assert.equal(updates[0].args[4], 7);
+  assert.equal(authorizationCalls.length, 1, 'authorization is checked for each status mutation');
+  assert.ok(calls.findIndex(call => call.sql === 'BEGIN') < calls.indexOf(updates[0]));
+  assert.ok(calls.indexOf(updates[0]) < calls.findIndex(call => call.sql === 'COMMIT'));
 
   await store.markOptimization({ siteId: 'site-one', id: 'asset-one', status: 'pending' });
-  assert.equal(calls[1].args[4], null, 'legacy callers remain compatible when no version is supplied');
+  const allUpdates = calls.filter(call => /UPDATE library_assets SET optimization_status/.test(call.sql));
+  assert.equal(allUpdates[1].args[4], null, 'legacy callers remain compatible when no version is supplied');
 });
 test('metadata-only library versions advance only already-bound derivative source versions transactionally', async () => {
   const calls = [];

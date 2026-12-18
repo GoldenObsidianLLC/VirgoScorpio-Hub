@@ -155,7 +155,7 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
     if (filePath.startsWith(`${libraryRoot}${path.sep}`)) await fs.promises.unlink(filePath).catch(() => {});
   }
   return Object.freeze({
-    async upload({ siteId, actorId, category, dataBase64, mimeType, fileName, displayName, altText = '', caption = '', description = '', isPublic = false, metadata = {}, onAssetUploaded }) {
+    async upload({ siteId, actorId, category, dataBase64, mimeType, fileName, displayName, altText = '', caption = '', description = '', isPublic = false, metadata = {}, onAssetUploaded, authorize = null }) {
       const kind = CATEGORY_TO_KIND[category];
       if (!kind) throw libraryError('category must be image, video, audio, document, file, or font.');
       const data = decodeDataBase64(dataBase64, maxFileBytes); const detected = sniffMime(data);
@@ -171,7 +171,9 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
       try {
         reservation = await reserveSiteStorage({ siteId, storageKey, byteSize: data.length, operation: 'upload' });
         storageWriteAttempted = true; await put(storageKey, data, detected);
-        client = await pool.connect(); await client.query('BEGIN'); await lockSiteQuota(client, siteId);
+        client = await pool.connect(); await client.query('BEGIN');
+        if (typeof authorize === 'function') await authorize(client);
+        await lockSiteQuota(client, siteId);
         const q = await client.query([
           'INSERT INTO library_assets(id,site_id,asset_kind,display_name,original_name,storage_provider,storage_key,mime_type,byte_size,sha256,alt_text,caption,description,is_public,metadata,created_by,updated_by,optimization_status,status,malware_scan_status,malware_scan_engine,malware_scanned_at)',
           "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$16,'pending',$17,$18,$19,CASE WHEN $18='clean' THEN now() ELSE NULL END)",
@@ -207,12 +209,13 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
       if (!data || data.length !== Number(row.byte_size) || createHash('sha256').update(data).digest('hex') !== row.sha256) return null;
       return { ...row, data };
     },
-    async updateMetadata({ siteId, id, actorId, expectedVersion, patch }) {
+    async updateMetadata({ siteId, id, actorId, expectedVersion, patch, authorize = null }) {
       const allowed = ['displayName','altText','caption','description','isPublic','metadata'];
       if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).some(key => !allowed.includes(key))) throw libraryError('Only displayName, altText, caption, description, isPublic, and metadata can be updated.');
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
+        if (typeof authorize === 'function') await authorize(client);
         const old = await client.query('SELECT * FROM library_assets WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE', [siteId,id]);
         if (!old.rows[0]) throw libraryError('Library asset not found.', 'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND', 404);
         const row = old.rows[0]; if (!Number.isInteger(Number(expectedVersion)) || Number(expectedVersion) !== row.version) throw libraryError('Asset version is stale.', 'ERR_VIRGOSCORPIO_HUB_VERSION_CONFLICT', 409);
@@ -236,7 +239,7 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
       if (!owns.rowCount) return null;
       const rows = await queryable.query('SELECT id,asset_id,version,snapshot,sha256,created_by,created_at FROM library_asset_versions WHERE asset_id=$1 ORDER BY version DESC', [id]); return rows.rows;
     },
-    async replaceVersion({ siteId, id, actorId, expectedVersion, dataBase64, mimeType, fileName, onVersionReplaced }) {
+    async replaceVersion({ siteId, id, actorId, expectedVersion, dataBase64, mimeType, fileName, onVersionReplaced, authorize = null }) {
       const data = decodeDataBase64(dataBase64, maxFileBytes); const detected = sniffMime(data);
       if (!detected || detected !== mimeType) throw libraryError('Replacement file signature does not match MIME type.', 'ERR_VIRGOSCORPIO_HUB_LIBRARY_TYPE');
       const requestedVersion = Number(expectedVersion);
@@ -261,7 +264,9 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
           },
         });
         storageWriteAttempted = true; await put(storageKey, data, detected);
-        client = await pool.connect(); await client.query('BEGIN'); await lockSiteQuota(client, siteId);
+        client = await pool.connect(); await client.query('BEGIN');
+        if (typeof authorize === 'function') await authorize(client);
+        await lockSiteQuota(client, siteId);
         const selected = await client.query("SELECT * FROM library_assets WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL AND status='active' FOR UPDATE", [siteId, id]);
         const old = selected.rows[0];
         if (!old) throw libraryError('Library asset not found.', 'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND', 404);
@@ -304,7 +309,7 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
       if (sniffMime(data) !== row.mime_type || !KIND_MIMES[row.asset_kind]?.has(row.mime_type)) return null;
       return { ...row, data };
     },
-    async createVariant({ siteId, id, variantKey, data, mimeType, width = null, height = null, expectedVersion = null }) {
+    async createVariant({ siteId, id, variantKey, data, mimeType, width = null, height = null, expectedVersion = null, authorize = null }) {
       if (!/^[a-z0-9][a-z0-9_-]{0,60}$/.test(String(variantKey)) || !Buffer.isBuffer(data) || data.length < 1 || data.length > maxFileBytes || typeof mimeType !== 'string') throw libraryError('Variant metadata or bytes are invalid.');
       const detected = sniffMime(data); if (!detected || detected !== mimeType) throw libraryError('Variant file signature does not match its MIME type.', 'ERR_VIRGOSCORPIO_HUB_LIBRARY_TYPE');
       const ext = EXTENSIONS[detected]; if (!ext) throw libraryError('Variant MIME type is not allowed.');
@@ -324,7 +329,9 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
           },
         });
         storageWriteAttempted = true; await put(storageKey, data, mimeType);
-        client = await pool.connect(); await client.query('BEGIN'); await lockSiteQuota(client, siteId);
+        client = await pool.connect(); await client.query('BEGIN');
+        if (typeof authorize === 'function') await authorize(client);
+        await lockSiteQuota(client, siteId);
         const locked = await client.query("SELECT id,asset_kind,version FROM library_assets WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL AND status='active' FOR UPDATE", [siteId, id]);
         const asset = locked.rows[0];
         if (!asset) throw libraryError('Library asset not found.', 'ERR_VIRGOSCORPIO_HUB_LIBRARY_NOT_FOUND', 404);
@@ -351,14 +358,37 @@ function createLibraryStore({ pool, root = path.resolve(process.env.LIBRARY_ROOT
         throw error;
       } finally { client?.release(); }
     },
-    async markOptimization({ siteId,id,status,details,expectedVersion = null }) {
+    async markOptimization({ siteId,id,status,details,expectedVersion = null,authorize = null }) {
       if (!['pending','processing','optimized','skipped','failed'].includes(status)) throw libraryError('Invalid optimization status.');
-      const result = await pool.query('UPDATE library_assets SET optimization_status=$3,metadata=metadata || $4::jsonb,updated_at=now() WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL AND ($5::integer IS NULL OR version=$5) RETURNING id,version,optimization_status,metadata', [siteId,id,status,JSON.stringify(details || {}),expectedVersion]); return result.rows[0] || null;
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        if (typeof authorize === 'function') await authorize(client);
+        const result = await client.query('UPDATE library_assets SET optimization_status=$3,metadata=metadata || $4::jsonb,updated_at=now() WHERE site_id=$1 AND id=$2 AND deleted_at IS NULL AND ($5::integer IS NULL OR version=$5) RETURNING id,version,optimization_status,metadata', [siteId,id,status,JSON.stringify(details || {}),expectedVersion]);
+        await client.query('COMMIT');
+        return result.rows[0] || null;
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally {
+        client.release();
+      }
     },
-    async delete({ siteId,id,expectedVersion }) {
-      const result = await pool.query("UPDATE library_assets SET status='deleted',deleted_at=now(),version=version+1,updated_at=now() WHERE site_id=$1 AND id=$2 AND version=$3 AND deleted_at IS NULL RETURNING id,version", [siteId,id,Number(expectedVersion)]);
-      if (!result.rows[0]) throw libraryError('Asset missing or version is stale.', 'ERR_VIRGOSCORPIO_HUB_VERSION_CONFLICT', 409);
-      return result.rows[0];
+    async delete({ siteId,id,expectedVersion,authorize = null }) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        if (typeof authorize === 'function') await authorize(client);
+        const result = await client.query("UPDATE library_assets SET status='deleted',deleted_at=now(),version=version+1,updated_at=now() WHERE site_id=$1 AND id=$2 AND version=$3 AND deleted_at IS NULL RETURNING id,version", [siteId,id,Number(expectedVersion)]);
+        if (!result.rows[0]) throw libraryError('Asset missing or version is stale.', 'ERR_VIRGOSCORPIO_HUB_VERSION_CONFLICT', 409);
+        await client.query('COMMIT');
+        return result.rows[0];
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally {
+        client.release();
+      }
     },
     async getBufferByAsset({ asset }) {
       // Call only after the metadata authorization transaction has committed.
