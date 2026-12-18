@@ -84,6 +84,46 @@ test('bounded immutable aliases of global eval and Function evaluators are detec
   assert.deepEqual(result.findings.map(item => item.line), [4, 5]);
 });
 
+test('bounded const aliases of global-object roots resolve global evaluators', () => {
+  const source = [
+    'const root = globalThis;',
+    'const nestedRoot = root;',
+    'const evaluate = nestedRoot.eval;',
+    'evaluate(untrustedSource);',
+    'const functionRoot = global;',
+    'const FunctionFactory = functionRoot.Function;',
+    'new FunctionFactory(untrustedBody);'
+  ].join('\\n');
+
+  const result = analyzeSource(source, 'src/evaluator-global-root-aliases.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-001',
+    'VSSEC-SAST-001'
+  ]);
+  assert.deepEqual(result.findings.map(item => item.line), [4, 7]);
+});
+
+test('global-object root aliases fail closed for shadowed, mutable and over-depth bindings', () => {
+  const source = [
+    'const root = globalThis;',
+    'function shadowed(globalThis, input) { const localRoot = globalThis; localRoot.eval(input); }',
+    'let mutableRoot = globalThis;',
+    'mutableRoot.eval(input);',
+    'const root0 = globalThis;',
+    'const root1 = root0;',
+    'const root2 = root1;',
+    'const root3 = root2;',
+    'const root4 = root3;',
+    'const root5 = root4;',
+    'root5.eval(input);'
+  ].join('\\n');
+
+  const result = analyzeSource(source, 'src/evaluator-global-root-negative.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings, []);
+});
+
 test('evaluator aliases fail closed for shadowed, mutable, duplicate and over-depth bindings', () => {
   const source = [
     'function shadowed(eval, Function, input) {',
