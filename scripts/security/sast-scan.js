@@ -583,7 +583,7 @@ function isGlobalObjectMember(callee, scope, member) {
     !resolveBinding(scope, object.name);
 }
 
-function isGlobalEvaluatorIdentifier(identifier, scope, evaluatorName, visited = new Set(), depth = 0) {
+function isGlobalEvaluatorIdentifier(identifier, scope, evaluatorName, visited = new Map(), depth = 0) {
   const target = unwrapChain(identifier);
   if (!target || target.type !== 'Identifier' || depth > 4) return false;
   if (target.name === evaluatorName && !resolveBinding(scope, evaluatorName)) return true;
