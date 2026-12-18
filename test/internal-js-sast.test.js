@@ -108,7 +108,7 @@ test('evaluator aliases fail closed for shadowed, mutable, duplicate and over-de
     'const depth4 = depth3;',
     'const depth5 = depth4;',
     'depth5(input);'
-  ].join('\\n');
+  ].join('\n');
 
   const result = analyzeSource(source, 'src/evaluator-alias-negative.js');
   assert.equal(result.complete, true);
@@ -681,7 +681,7 @@ test('ES module child_process imports are resolved, but a locally shadowed requi
     "  const require = name => ({});",
     "  const cp = require('node:child_process');",
     '}'
-  ].join('\\n'), 'src/shadowed-require.js');
+  ].join('\n'), 'src/shadowed-require.js');
 
   assert.deepEqual(imported.findings.map(item => item.ruleId), ['VSSEC-SAST-002']);
   assert.deepEqual(shadowed.findings, []);
