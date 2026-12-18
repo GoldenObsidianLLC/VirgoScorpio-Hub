@@ -1,16 +1,37 @@
 # VirgoScorpio Hub 0.6.2 — release-readiness evidence
 
-> **Latest finalized exact-main evidence — 17 December 2026:** PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) merged at `18df85f0b0647928169a03a92a8611f21574a95c`; exact-main workflow [#2760 / run 50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) passed **7/7 jobs**. Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips; browser smoke 9/9; CodeQL, internal SAST, signed lockfile/SBOM attestation and evidence consolidation passed. Full and production npm audits each report zero vulnerabilities.
+> **Latest finalized exact-main evidence — 18 December 2026:** PR [#529](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/529) merged at `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`. Exact-main workflow [#2830 / run 50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) passed **7/7 jobs**, including CodeQL, browser/accessibility smoke, internal SAST, live PostgreSQL/Memgraph, signed lockfile/SBOM attestation and evidence consolidation. Hub 1,421/1,421; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips.
+>
+> **SAST diagnostics:** artifact [#17184555709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273/artifacts/17184555709) records scanner 0.6.7 / rules 2026-12-17.1 CLEAN/complete: 819 files enumerated, 152 JS/MJS parsed, 460,206 AST nodes, zero findings/errors/unsupported/analysis-limit hits; three stable samples, median 481.72 ms, peak RSS 206,720 KiB. This is a bounded report-only scan, not proof of absence or field precision/recall.
+>
+> **Canonical readiness:** artifact [#17184282633](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273/artifacts/17184282633) records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, and NOT_PRODUCTION_CERTIFIED / NO-GO. The two PARTIAL gates remain qualified human dependency/lockfile review (#23) and service-less integration diagnostics; hosted live integration is separately PASS. The 14 missing-evidence gates remain open.
+>
+> Package 0.6.2 remains private/unreleased. No SemVer bump, tag, publication, deployment or production promotion occurred. The SAST increment does not close any production-certification gate. See the [PR #529 library authorization SAST callsite review](reports/2026-12-18-INTERNAL-SAST-LIBRARY-AUTH-CALLSITE-REVIEW.md) and [PR #527 post-merge release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
+
+> **Historical exact-main evidence after PR #527 — 17 December 2026:** PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) merged at `18df85f0b0647928169a03a92a8611f21574a95c`; exact-main workflow [#2760 / run 50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) passed **7/7 jobs**. Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips; browser smoke 9/9; CodeQL, internal SAST, signed lockfile/SBOM attestation and evidence consolidation passed. Full and production npm audits each report zero vulnerabilities.
 >
 > **Canonical readiness:** artifact [#17181616333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181616333) records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, and NOT_PRODUCTION_CERTIFIED / NO-GO. PARTIAL: human dependency/lockfile review and service-less integration diagnostics (1 pass / 69 skips); hosted live integration is a separate PASS. Issues #14/#25 remain NOT PERFORMED by solo-maintainer policy; no independent reviewer or assessor is a merge prerequisite or will be solicited. Their formal evidence rows remain missing, not completed.
 >
 > Package 0.6.2 remains private/unreleased. No version bump, tag, publication, deployment or production promotion occurred. See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md) for all gate dispositions, exact evidence and next engineering priority.
 
-**As of:** 17 December 2026 (America/Chicago) / 18 December 2026 (UTC)  
-**Exact-main source:** `18df85f0b0647928169a03a92a8611f21574a95c`  
-**Workflow:** [#50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) — 7/7 jobs successful  
-**Canonical artifact:** [release-readiness archive #17181616333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181616333)  
+**As of:** 18 December 2026 (UTC)  
+**Exact-main source:** `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`  
+**Workflow:** [#50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) — 7/7 jobs successful  
+**Canonical artifact:** [release-readiness archive #17184282633](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273/artifacts/17184282633)  
 **Decision:** NOT_PRODUCTION_CERTIFIED / NO-GO
+
+## Latest exact-main evidence after PR #529
+
+- **SAST callback rule:** PR #529 adds VSSEC-SAST-006, scoped to the six direct `libraryStore` mutation methods in `apps/api/src/library-routes.js`. It requires the exact transaction-bound `library:manage` callback chain and fails closed on helper/callsite drift. It is a report-only regression tripwire, not general authorization analysis.
+- **Exact-main CI:** workflow #2830 passed 7/7 jobs. Hub unit/security passed 1,421/1,421; live PostgreSQL/Memgraph passed 282/282 with zero skips; 24/24 migrations applied fresh and 24/24 were skipped on the idempotent second pass. Browser/accessibility smoke, CodeQL, internal SAST, signed supply-chain attestation and evidence consolidation passed.
+- **SAST diagnostics:** 819 files enumerated, 152 JS/MJS parsed, 1,827,491 bytes, 460,206 AST nodes, zero findings/errors/unsupported/limit hits. Three measured scans were stable at 474.38 / 481.72 / 576.02 ms (median 481.72 ms), peak RSS 206,720 KiB.
+- **Synthetic rule fixtures:** 24 labeled snippets across six rules; VSSEC-SAST-006 has 2 TP / 0 FP / 0 FN / 22 TN. These are fixture-only results, not field precision/recall or prevalence estimates.
+- **Canonical gate counts:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. The SAST increment does not change the production decision.
+- **Release:** package 0.6.2 remains private/unreleased. No version bump, tag, publication, deployment or production promotion.
+
+[PR #529 library authorization SAST callsite review](reports/2026-12-18-INTERNAL-SAST-LIBRARY-AUTH-CALLSITE-REVIEW.md).
+
+---
 
 ## Latest exact-main evidence after PR #527
 

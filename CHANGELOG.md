@@ -2,7 +2,7 @@
 
 - Add VSSEC-SAST-006 for the six direct library store mutation methods in `apps/api/src/library-routes.js`. The rule requires the exact local callback chain to transaction-bound `library:manage` revalidation and fails closed when the reviewed helper shape changes.
 - Add positive/negative synthetic fixtures for all six mutation methods, missing and non-equivalent callbacks, wrong capability, duplicate keys/spread overrides, unrelated objects, read-only methods and out-of-module lookalikes; add a regression against the real route source.
-- Scanner metadata: 0.6.7 / rules 2026-12-17.1. The scanner remains read-only/report-only/non-blocking; CodeQL remains active. Hosted PR validation is pending.
+- Scanner metadata: 0.6.7 / rules 2026-12-17.1. PR #529 merged; exact-main workflow #2830 / run 50200659273 passed 7/7 jobs, including signed lockfile/SBOM attestation and evidence consolidation. Hub 1,421/1,421; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh/idempotent migrations. SAST diagnostics CLEAN/complete on 819 files / 152 JS/MJS / 460,206 AST nodes, zero findings, three stable samples (median 481.72 ms, peak RSS 206,720 KiB). The 24-fixture synthetic corpus reports 2 TP / 0 FP / 0 FN / 22 TN per rule; fixture-only, not field precision/recall. The scanner remains read-only/report-only/non-blocking; CodeQL remains active.
 - This is a narrow callback-wiring regression tripwire, not general authorization analysis or proof of tenant isolation. No application runtime, dependency, lockfile, schema, migration, package-version or release-state change.
 
 ### Unreleased — revalidate library capability at mutation boundaries (PR #527 / issue #526)

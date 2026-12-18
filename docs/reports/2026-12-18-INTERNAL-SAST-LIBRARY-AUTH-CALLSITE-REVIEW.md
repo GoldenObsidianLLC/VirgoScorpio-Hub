@@ -2,10 +2,14 @@
 
 ## Evidence anchor
 
-- **Reviewed application source:** `18df85f0b0647928169a03a92a8611f21574a95c` (PR #527 merge). The documentation-only PR #528 subsequently merged at `817c4028cd1efdffe7dd0829c893cb5193dc434a`; this review branch is based on that current mainline.
-- **Exact application-main validation:** workflow [#2760 / run 50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) passed 7/7 jobs: Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh and 24/24 idempotent migrations; browser smoke 9/9; CodeQL; internal SAST; signed lockfile/SBOM attestation; evidence consolidation.
+- **Reviewed application source:** the library route/store implementation is from PR #527 merge SHA `18df85f0b0647928169a03a92a8611f21574a95c` and remains unchanged in the scanner-only PR #529 merge at current main `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`. Documentation-only PR #528 merged at `817c4028cd1efdffe7dd0829c893cb5193dc434a` between them.
+- **Original application-change validation:** workflow [#2760 / run 50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) passed 7/7 jobs after PR #527: Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh and 24/24 idempotent migrations; browser smoke 9/9; CodeQL; internal SAST; signed lockfile/SBOM attestation; evidence consolidation. The final exact-main result after the scanner increment is recorded below.
 - **Reviewed source blobs:** `apps/api/src/platform-routes.js` `b79ea29e6cea0d8a7ff84ff521451bee62f65fb4`; `apps/api/src/library-routes.js` `6638c74ce72fa277a62ea3dbb0fd273281cef128`; `packages/library/src/file-store.js` `96f718578a2c9f61050138fab8c674b15fca1d4b`; `packages/community/src/workflows.js` `767a1440da91bc557c685a49e2913477f5632ff6`.
-- **Scanner candidate:** version 0.6.7 / rules 2026-12-17.1, adding VSSEC-SAST-006. The PR-head CI result is pending; no test pass is claimed in this report before that workflow completes.
+- **Merged implementation:** PR [#529](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/529) merged at `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`. The PR workflow [#2829 / run 50199729417](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50199729417) passed all applicable checks; exact-main workflow [#2830 / run 50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) passed **7/7 jobs**, including signed lockfile/SBOM attestation and evidence consolidation.
+- **Hosted validation:** Hub unit/security **1,421/1,421**; live PostgreSQL/Memgraph **282/282** with zero skips; **24/24** fresh migrations and **24/24** idempotent second-pass skips; CodeQL, browser/accessibility smoke, SAST diagnostics, signed supply-chain attestation and evidence consolidation all passed.
+- **Merged scanner diagnostics:** artifact [#17184555709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273/artifacts/17184555709), scanner 0.6.7 / rules 2026-12-17.1, CLEAN with complete coverage: 819 files enumerated, 152 JS/MJS parsed, 460,206 AST nodes, zero findings, parse errors, unsupported files or analysis-limit hits. Three measurements were stable at 474.38 / 481.72 / 576.02 ms (median 481.72 ms); peak RSS 206,720 KiB.
+- **Synthetic corpus:** 24 labeled snippets across six rules; each rule has 2 TP, 0 FP, 0 FN and 22 TN. These are synthetic fixture metrics only, not production precision/recall or prevalence evidence.
+- The PR-event attestation job was skipped by workflow design; exact-main workflow #2830 independently passed the signed attestation job.
 
 ## Route and trust-boundary map
 
@@ -68,7 +72,7 @@ The existing library route tests cover preflight ordering and authorized read/wr
 
 ## Disposition and remaining #445 work
 
-- Add VSSEC-SAST-006 with the exact module/method/helper contract above; keep it supplemental, read-only and report-only/non-blocking.
+- VSSEC-SAST-006 is merged with the exact module/method/helper contract above; keep it supplemental, read-only and report-only/non-blocking.
 - Preserve CodeQL, dependency audits, SBOM and signed provenance checks unchanged.
 - Keep issue #445 OPEN. This focused route review does not satisfy whole-repository source inventory, broad precision/recall, representative false-negative sampling across the other five rule families, TypeScript/TSX/JSX first-party inventory, historical Aikido per-finding reconciliation, outbound DNS/IP/network policy, repeated hosted performance-budget acceptance, or maintainer rollout acceptance.
 - Do not treat this review as tenant-isolation certification or production readiness evidence. The canonical production decision remains NOT_PRODUCTION_CERTIFIED / NO-GO.
