@@ -53,6 +53,45 @@ function commitFile(root, relativePath, content, message) {
   git(root, ['commit', '--quiet', '-m', message]);
 }
 
+function createMergeResolutionRepository(t) {
+  const root = createRepository(t);
+  const relativePath = 'config/runtime.js';
+  const token = makeGitHubToken();
+  commitFile(root, relativePath, 'const serviceToken = process.env.SERVICE_TOKEN;\n', 'base configuration');
+  const baseRevision = git(root, ['rev-parse', 'HEAD']);
+
+  git(root, ['checkout', '-b', 'feature']);
+  commitFile(root, relativePath, 'const serviceToken = process.env.FEATURE_TOKEN;\n', 'feature configuration');
+
+  git(root, ['checkout', '-b', 'mainline', baseRevision]);
+  commitFile(root, relativePath, 'const serviceToken = process.env.MAINLINE_TOKEN;\n', 'mainline configuration');
+
+  const merge = spawnSync('git', ['merge', '--no-ff', 'feature'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 15_000,
+    maxBuffer: 4 * 1024 * 1024,
+    windowsHide: true,
+    shell: false
+  });
+  assert.equal(merge.status, 1, merge.stderr || merge.stdout);
+  assert.match(String(merge.stdout || '') + String(merge.stderr || ''), /CONFLICT/);
+
+  fs.writeFileSync(
+    path.join(root, relativePath),
+    'const serviceToken = ' + JSON.stringify(token) + ';\n',
+    'utf8'
+  );
+  git(root, ['add', '--', relativePath]);
+  git(root, ['commit', '--quiet', '-m', 'resolve synthetic merge with credential']);
+
+  return {
+    root,
+    token,
+    mergeRevision: git(root, ['rev-parse', 'HEAD'])
+  };
+}
+
 test('high-confidence token patterns are detected without retaining their values', () => {
   const token = makeGitHubToken();
   const ruleIds = detectLine('const accessToken = ' + JSON.stringify(token) + ';');
@@ -115,6 +154,38 @@ test('Git-history mode detects a removed synthetic token without disclosing it',
   assert.equal(report.findings.length, 1);
   assert.equal(report.findings[0].path, 'config/legacy.js');
   assert.ok(report.findings[0].sources.some(source => source.kind === 'git_history'));
+  assert.equal(serialized.includes(token), false);
+});
+
+test('Git-history mode scans merge resolutions with first-parent diffs and deduplicates findings', t => {
+  const { root, token, mergeRevision } = createMergeResolutionRepository(t);
+  const report = scanRepository(root, { includeHistory: true, maxHistoryCommits: 20 });
+  const serialized = JSON.stringify(report);
+  const finding = report.findings.find(item => item.ruleId === 'VSSEC-SECRET-003');
+
+  assert.equal(report.status, 'FINDINGS');
+  assert.equal(report.coverage.complete, true);
+  assert.equal(report.coverage.history.commitsAvailable, 4);
+  assert.equal(report.coverage.history.commitsScanned, 4);
+  assert.equal(report.findings.length, 1);
+  assert.ok(finding.sources.some(source =>
+    source.kind === 'git_history' && source.revision === mergeRevision));
+  assert.equal(serialized.includes(token), false);
+});
+
+test('history commit limits include merge commits and preserve partial-coverage reporting', t => {
+  const { root, token, mergeRevision } = createMergeResolutionRepository(t);
+  const report = scanRepository(root, { includeHistory: true, maxHistoryCommits: 3 });
+  const serialized = JSON.stringify(report);
+  const finding = report.findings.find(item => item.ruleId === 'VSSEC-SECRET-003');
+
+  assert.equal(report.status, 'PARTIAL');
+  assert.equal(report.coverage.complete, false);
+  assert.equal(report.coverage.history.errorCode, 'HISTORY_COMMIT_LIMIT_REACHED');
+  assert.equal(report.coverage.history.commitsAvailable, 4);
+  assert.equal(report.coverage.history.commitsScanned, 3);
+  assert.ok(finding.sources.some(source =>
+    source.kind === 'git_history' && source.revision === mergeRevision));
   assert.equal(serialized.includes(token), false);
 });
 
