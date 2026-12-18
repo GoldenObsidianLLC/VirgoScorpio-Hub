@@ -10,6 +10,8 @@
 
 See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
 
+See also the [library authorization callsite review](reports/2026-12-18-INTERNAL-SAST-LIBRARY-AUTH-CALLSITE-REVIEW.md) for issue #445.
+
 ---
 
 ## Verified implementation status — 17 December 2026 (latest exact-main dc6024a8300ef1acb8d8133e613293260468afe3)
