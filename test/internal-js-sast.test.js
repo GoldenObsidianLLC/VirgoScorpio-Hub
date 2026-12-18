@@ -438,6 +438,84 @@ test('repository scans TypeScript and TSX files without marking language coverag
   assert.equal(report.coverage.parser.filesByExtension.ts, 1);
   assert.equal(report.coverage.parser.filesByExtension.tsx, 1);
 });
+test('library mutation rule requires the exact transaction-bound capability callback', () => {
+  const helpers = capability => [
+    'async function assertLibraryCapability(ctx, queryable, siteId) {',
+    "  await ctx.assertSiteCapabilityInTransaction(queryable, ctx, siteId, ctx.actor.user.id, '" + capability + "');",
+    '}',
+    'function libraryMutationAuthorization(ctx, siteId) {',
+    '  return queryable => assertLibraryCapability(ctx, queryable, siteId);',
+    '}'
+  ].join('\n');
+  const route = calls => [
+    'async function handleLibraryRoute(ctx) {',
+    '  const { libraryStore } = ctx;',
+    "  const siteId = '11111111-1111-4111-8111-111111111111';",
+    ...calls,
+    '}'
+  ].join('\n');
+  const safeCalls = [
+    '  await libraryStore.upload({ authorize: libraryMutationAuthorization(ctx, siteId) });',
+    '  await libraryStore.updateMetadata({ authorize: libraryMutationAuthorization(ctx, siteId) });',
+    '  await libraryStore.replaceVersion({ authorize: libraryMutationAuthorization(ctx, siteId) });',
+    '  await libraryStore.createVariant({ authorize: libraryMutationAuthorization(ctx, siteId) });',
+    '  await libraryStore.markOptimization({ authorize: libraryMutationAuthorization(ctx, siteId) });',
+    '  await libraryStore.delete({ authorize: libraryMutationAuthorization(ctx, siteId) });',
+    '  await libraryStore.list({ siteId });'
+  ];
+  const safe = analyzeSource(helpers('library:manage') + '\n' + route(safeCalls), 'apps/api/src/library-routes.js');
+  assert.equal(safe.complete, true);
+  assert.deepEqual(safe.findings, []);
+
+  const realRouteSource = fs.readFileSync(path.join(__dirname, '../apps/api/src/library-routes.js'), 'utf8');
+  const realRoute = analyzeSource(realRouteSource, 'apps/api/src/library-routes.js');
+  assert.equal(realRoute.complete, true);
+  assert.deepEqual(realRoute.findings.filter(item => item.ruleId === 'VSSEC-SAST-006'), []);
+
+  const missing = analyzeSource(
+    helpers('library:manage') + '\n' + route(['  await libraryStore.upload({ siteId });']),
+    'apps/api/src/library-routes.js'
+  );
+  assert.deepEqual(missing.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
+
+  const wrongCallback = analyzeSource(
+    helpers('library:manage') + '\n' + route(['  await libraryStore.delete({ siteId, authorize: async () => true });']),
+    'apps/api/src/library-routes.js'
+  );
+  assert.deepEqual(wrongCallback.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
+
+  const wrongCapability = analyzeSource(
+    helpers('content:read') + '\n' + route(['  await libraryStore.replaceVersion({ authorize: libraryMutationAuthorization(ctx, siteId) });']),
+    'apps/api/src/library-routes.js'
+  );
+  assert.deepEqual(wrongCapability.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
+
+  const duplicateAuthorization = analyzeSource(
+    helpers('library:manage') + '\n' + route(['  await libraryStore.upload({ siteId, authorize: libraryMutationAuthorization(ctx, siteId), authorize: async () => true });']),
+    'apps/api/src/library-routes.js'
+  );
+  const spreadOverride = analyzeSource(
+    helpers('library:manage') + '\n' + route([
+      '  const options = { authorize: async () => true };',
+      '  await libraryStore.upload({ authorize: libraryMutationAuthorization(ctx, siteId), ...options });'
+    ]),
+    'apps/api/src/library-routes.js'
+  );
+  assert.deepEqual(duplicateAuthorization.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
+  assert.deepEqual(spreadOverride.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
+
+  const unrelated = analyzeSource(
+    helpers('library:manage') + '\n' + route(['  await otherStore.upload({ siteId });']),
+    'apps/api/src/library-routes.js'
+  );
+  const nonRouteModule = analyzeSource(
+    helpers('library:manage') + '\n' + route(['  await libraryStore.upload({ siteId });']),
+    'packages/library/src/file-store.js'
+  );
+  assert.deepEqual(unrelated.findings, []);
+  assert.deepEqual(nonRouteModule.findings, []);
+});
+
 test('every rule has complete declarative threat metadata and exports it to JSON and SARIF', t => {
   const root = createRepository(t);
   commitFile(root, 'src/safe.js', 'const value = 1;');
@@ -459,7 +537,7 @@ test('every rule has complete declarative threat metadata and exports it to JSON
     'firstSupportedVersion'
   ];
 
-  assert.equal(report.rules.length, 5);
+  assert.equal(report.rules.length, 6);
   assert.deepEqual(report.rules, RULES);
   for (const rule of RULES) {
     for (const field of requiredFields) assert.ok(Object.hasOwn(rule, field), `missing ${field} on ${rule.id}`);

@@ -15,6 +15,7 @@
 - [Platform expansion roadmap](PLATFORM-EXPANSION-ROADMAP.md) — proposed sequence for data/runtime stabilization, the React/TypeScript/Vite client decision, Omni-modal experiences, and D3.js/Cesium.js integrations.
 - [Internal Security Assurance Toolchain](security/INTERNAL-SECURITY-TOOLCHAIN.md) — internal security tooling architecture and governance.
 - [Internal SAST Source Map](security/INTERNAL-SAST-SOURCE-MAP.md) — rule coverage, source maps, trust boundaries, and limitations.
+- [Library authorization callsite review](reports/2026-12-18-INTERNAL-SAST-LIBRARY-AUTH-CALLSITE-REVIEW.md) — source-anchored library read/write paths, known-safe wrapper and the narrow VSSEC-SAST-006 rule decision.
 - [Dependency evidence reconciliation](security/INTERNAL-DEPENDENCY-EVIDENCE-RECONCILIATION.md) — lockfile, SBOM, audit, and installed-tree contracts.
 
 The project-status page is the summary entry point; release-readiness and source-bound evidence remain authoritative for their detailed gates.

@@ -6,7 +6,7 @@ const { RULES, analyzeSource } = require('../scripts/security/sast-scan');
 const fixtures = require('./fixtures/internal-sast-fixture-corpus');
 
 test('synthetic SAST corpus reports per-rule fixture precision and recall without claiming field accuracy', t => {
-  assert.equal(fixtures.length, 20, 'the labeled corpus size is intentionally fixed and reviewable');
+  assert.equal(fixtures.length, 24, 'the labeled corpus size is intentionally fixed and reviewable');
   const ruleIds = RULES.map(rule => rule.id).sort();
   const metrics = new Map(ruleIds.map(ruleId => [ruleId, {
     truePositive: 0,
@@ -62,6 +62,6 @@ test('synthetic SAST corpus reports per-rule fixture precision and recall withou
   }
 
   t.diagnostic(
-    'Corpus boundary: 20 hand-labeled synthetic snippets across five rules; these fixture metrics are not production precision/recall, prevalence estimates, or evidence that unmodeled syntax and flows are covered.'
+    'Corpus boundary: 24 hand-labeled synthetic snippets across six rules; these fixture metrics are not production precision/recall, prevalence estimates, or evidence that unmodeled syntax and flows are covered.'
   );
 });
