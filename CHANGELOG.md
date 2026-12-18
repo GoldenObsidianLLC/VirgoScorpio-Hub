@@ -1,3 +1,11 @@
+### Unreleased — record repeated hosted internal SAST performance evidence (issue #445)
+
+- Preserve three completed GitHub-hosted Node 26.15.0 diagnostics artifacts for scanner 0.6.7 / rules 2026-12-17.1 on the same runner-image label. All runs report CLEAN/complete, zero findings and stable three-sample measurements.
+- Across the three runs, per-run medians were 481.72 ms, 550.59 ms and 307.56 ms; the largest measured sample was 607.40 ms and largest reported peak RSS was 230,780 KiB. Source revisions differ, so these are comparable observations, not a controlled same-commit benchmark.
+- Document a proposed 1,000 ms / 256 MiB budget for up to 200 JS/MJS files and 500,000 AST nodes, explicitly pending maintainer acceptance; retain report-only/non-blocking status and CodeQL.
+- Exact-main run #50267767047 for PR #532 passed 7/7 jobs. The raw diagnostic artifacts and limitations are recorded in `docs/reports/2026-12-18-INTERNAL-SAST-HOSTED-PERFORMANCE-EVIDENCE.md`.
+- Documentation/evidence only; no runtime, dependency, lockfile, schema, migration, package-version, release or deployment change.
+
 ### Unreleased — include merge-resolution commits in internal secret-history scans (issues #443/#234)
 
 - Extend bounded Git-history scanning to every commit reachable from local refs; merge commits are scanned using explicit first-parent diffs so merge-resolution changes are no longer omitted.
