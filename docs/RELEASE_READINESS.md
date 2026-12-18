@@ -1,3 +1,29 @@
+> **Latest finalized exact-main evidence — 17 December 2026:** PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) merged at `18df85f0b0647928169a03a92a8611f21574a95c`; exact-main workflow [#2760 / run 50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) passed **7/7 jobs**. Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips; browser smoke 9/9; CodeQL, internal SAST, signed lockfile/SBOM attestation and evidence consolidation passed. Full and production npm audits each report zero vulnerabilities.
+>
+> **Canonical readiness:** artifact [#17181616333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181616333) records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, and NOT_PRODUCTION_CERTIFIED / NO-GO. The PARTIAL gates are human dependency/lockfile review and service-less integration diagnostics (1 pass / 69 skips); hosted live integration is a separate PASS. Issues #14/#25 remain NOT PERFORMED by solo-maintainer project policy; no independent reviewer or assessor is a merge prerequisite or will be solicited. Their formal evidence rows remain missing, not completed.
+>
+> Package 0.6.2 remains private/unreleased. No version bump, tag, publication, deployment or production promotion occurred. See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md) for all gate dispositions, exact evidence and next engineering priority.
+
+**As of:** 17 December 2026 (America/Chicago) / 18 December 2026 (UTC)  
+**Exact-main source:** `18df85f0b0647928169a03a92a8611f21574a95c`  
+**Workflow:** [#50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) — 7/7 jobs successful  
+**Canonical artifact:** [release-readiness archive #17181616333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181616333)  
+**Decision:** NOT_PRODUCTION_CERTIFIED / NO-GO
+
+## Latest exact-main evidence after PR #527
+
+- **Library mutation authorization:** PR #527 revalidates `library:manage` at each protected mutation transaction boundary. Five mutation-revocation barriers, existing read/cross-site isolation, positive controls and storage compensation passed. Issue #526 is CLOSED.
+- **Hosted database evidence:** 282/282 live PostgreSQL/Memgraph tests passed with zero failures/skips. Fresh migrations applied 24/24; the idempotent second pass skipped 24/24 as already applied. Redis outage authorization fallback, Memgraph outage/outbox replay, canonical graph rebuild, WebSocket expiry denial and PostgreSQL-backed multi-node collaboration passed.
+- **Unit/browser/security:** Hub unit/security 1,420/1,420; EnginEx 94/94; browser/editor/accessibility smoke 9/9; CodeQL scanned 371 JavaScript and 2 HTML files. Internal SAST diagnostics are CLEAN on their declared JS/MJS scope: 817 files enumerated, 152 parsed, 1,819,591 bytes, 458,318 AST nodes, zero findings/parse errors/unsupported inputs/analysis-limit hits; scanner remains report-only/non-blocking.
+- **Supply chain:** full and production npm audit each report zero vulnerabilities. CycloneDX 1.5 has 200 non-root component records plus one root metadata record (201 unique package identities / 201 dependency records). Signed lockfile/SBOM attestations and evidence consolidation passed.
+- **Canonical gate counts:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. PARTIAL means human dependency/lockfile review (#23) and service-less integration diagnostics (1 pass / 69 skips); skipped diagnostics are not live integration validation.
+- **Governance:** no independent reviewer or external assessor is required for ordinary merges or will be solicited. Issues #14/#25 remain NOT PERFORMED; their generated evidence rows remain missing and are not represented as complete. This does not change the separate product/provider, dependency, operations or recovery evidence gaps.
+- **Release boundary:** package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion. The next public version recommendation remains 0.7.0 for the breaking Node.js 26 and membership Checkout Idempotency-Key contracts.
+
+[PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
+
+---
+
 # VirgoScorpio Hub 0.6.2 — release-readiness evidence
 
 > **Latest finalized exact-main evidence checkpoint (16 December 2026):** PR [#505](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/505) merged at 34759f72b00eebea9fbb086b1d082c55f7c88baa, narrowly remediating GHSA-rfgr-cjwv-66j6 by updating the sole locked semver package from 7.8.5 to 7.8.6. PR #503 remains the preceding scanner path-coverage hardening merge. Exact-main workflow [#49762024937](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49762024937) passed **7/7 jobs**, including Node.js 26.15.0 unit/security/dependency, live PostgreSQL/Memgraph, browser smoke, CodeQL, internal SAST, signed supply-chain attestations and evidence consolidation. Full and production npm audits both report **0 vulnerabilities**. Hub tests passed **1,390/1,390**, EnginEx **94/94**, live PostgreSQL/Memgraph **275/275** with zero failures/skips, and migrations **24/24 fresh + 24/24 idempotent re-entry**. CycloneDX records 200 components / 201 dependency records; signed SLSA provenance and SBOM attestation subjects verified against the exact main SHA.
@@ -747,67 +773,3 @@ See [Production Certification Execution Plan](PRODUCTION-CERTIFICATION-PLAN.md) 
 These are development/test results only. They do not prove production deployment behavior or replace third-party, manual, or independent assessments.
 
 ## Remaining certification gates
-
-### Build and test integrity
-
-- [x] Fresh database install and migrations 0001Ã¢â‚¬â€œ0014 pass on a disposable PostgreSQL database.
-- [x] Supported v0008 upgrade fixture is exercised through the current migration set by the integration runner.
-- [x] Live PostgreSQL/Memgraph integration passes with zero skipped tests on the current application baseline.
-- [x] Hosted CI passes on the release-tooling correction across the supported Node.js matrix and all configured jobs. See the PR and post-merge workflow runs above.
-
-### Identity, tenancy, and external providers
-
-- [ ] Independent tenant/site isolation and authorization review across applicable routes and capabilities. The regression test expansion in merged PR #10 is targeted coverage, not an independent review.
-- [ ] Real OIDC/SAML, email delivery, MFA recovery, replay/rotation/logout and outage flows for the providers in the approved release scope.
-- [ ] Live ClamAV (or selected scanner) malicious-file corpus, timeout/unavailable behavior, false-positive handling and legacy-asset quarantine/rescan.
-- [ ] Live object-storage provider authentication, least-privilege read/write/delete, credential resolution, encryption, retention and lifecycle tests for every provider enabled or claimed for this release.
-- [ ] Stripe checkout/webhook replay, ambiguous network outcomes, inventory reservation, refund and subscription lifecycle validation.
-
-### Browser, product acceptance, isolation and supply chain
-
-- [ ] Full browser/accessibility acceptance, including manual keyboard, focus, contrast and screen-reader review. The 9-test Playwright suite is smoke/functional evidence, not this entire gate.
-- [ ] Scoped commerce acceptance for tax, shipping, discounts, refunds, fulfilment, entitlements and subscriptions. Do not claim full parity for incomplete features.
-- [ ] Scoped community acceptance for group privacy, forums, abuse controls, search, export and deletion. The release manifest explicitly records some of these features as incomplete.
-- [ ] Plugin build/sign/provenance pipeline and adversarial container isolation in the actual supported runtime.
-- [ ] Maintainer review of the committed lockfile and dependency tree; retained SBOM/provenance/attestation; current CodeQL and dependency-analysis evidence on the release candidate. npm audit, SBOM generation and hosted CodeQL have passed, but the complete reviewed evidence record remains open.
-
-### Operations and approval
-
-- [ ] Representative load/soak, resource-exhaustion and fault-injection tests.
-- [ ] Backup restoration, database/graph recovery and storage crash-recovery drills.
-- [ ] Independent security assessment; critical/high findings resolved or formally accepted with owners.
-- [ ] Deployment and rollback runbooks, secret rotation, monitoring/alerting and incident response reviewed.
-- [ ] Named operations/release owner records explicit approval for a defined release scope.
-
-## Evidence record template
-
-For each remaining gate, record:
-
-| Field | Required value |
-|---|---|
-| Gate | Named requirement. |
-| Commit | Full SHA reviewed. |
-| Environment | OS/runtime, service/provider versions, topology and relevant configuration; no secrets. |
-| Command or procedure | Exact command or linked runbook. |
-| Result | Pass, partial, blocked or not run. |
-| Evidence | Retained workflow, report, artifact or approval record. |
-| Reviewer/date | Named reviewer or accountable role and UTC date. |
-| Caveats | Limitations, skipped tests, failures or approved waivers. |
-
-## Release decision
-
-VirgoScorpio Hub remains **NOT_PRODUCTION_CERTIFIED**. Do not mark it production-ready until every required gate has current evidence for the intended release revision, exceptions are documented and approved, restore/rollback paths are proven, and the release owner signs off. A green CI run, public repository, or a passed unit suite is not production certification.
-
-### Recommended developer-preview scope
-
-The [0.6.2 recommended release-scope matrix](RELEASE-SCOPE.md) reconciles the manifest, sample environment, feature defaults and mainline evidence. It is a technical recommendation pending named authorized release-owner approval under issue #13. Its preview exclusions do not satisfy or waive the separate production evidence gates.
-
-
-## F1.25 — content-type registry concurrency and role gate (merged)
-
-F1.25 merged via PR #130 at main 9f8e612c883a78d322d2086b4b08d3438b0b9231. Exact-head workflows #575/#576 and docs-final #577/#578 each passed 92/92 live PostgreSQL/Memgraph integration tests with zero failures/skips. The Site B editor site:manage denial-before-persistence and concurrent same-slug version progression/tenant-preservation assertions executed. Node 22/24 594/594, CodeQL, browser/accessibility 9/9, collaboration Playwright 3/3 and dependency audits passed. No formal review submission was recorded; maintainer/automation evidence only. No runtime/API/schema/migration/dependency/provider/package-version change.
-
-
-## F1.26 — Redis Pub/Sub re-subscription (candidate)
-
-Test-only Playwright candidate on branch security/redis-pubsub-resubscribe-2026-11-12 under issue #124. It verifies the two API bridges reconnect to a full-ID-verified disposable Redis 7.4 service and a newly committed Site A authorization invalidation reaches the remote subscriber after re-subscription, closing only the revoked Site A socket before the test-only heartbeat while Site B remains usable. Local syntax/focused Redis tests and npm run check pass; exact-head hosted PostgreSQL/Redis/Playwright validation and human review are pending. Pub/Sub is ephemeral; no lost-message replay or durable delivery is claimed, and PostgreSQL command/heartbeat reauthorization fallbacks remain required. No production runtime/API/schema/migration/dependency/provider/package-version change.
