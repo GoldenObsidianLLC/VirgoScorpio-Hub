@@ -1,4 +1,4 @@
-## Latest verified implementation status — 18 December 2026 (PR #529 merged)
+## Latest verified implementation status — 18 December 2026 (PR #530 merged; main `82ad1a6d0dbbd8867de2cecb7370e9be1825116c`)
 
 - **Library write-boundary hardening:** PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) merged at `18df85f0b0647928169a03a92a8611f21574a95c`; issue #526 is CLOSED. The current `library:manage` capability is revalidated in the same PostgreSQL transaction as upload, metadata publication, source-version replacement, deletion and optimization writes. Storage/optimizer I/O remains outside the authorization lock window; storage compensation and read/cross-site isolation are tested.
 - **Exact-main CI:** workflow [#2830 / run 50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) passed 7/7 jobs: Hub 1,421/1,421; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh migrations and 24/24 idempotent skips; browser/accessibility smoke; CodeQL; internal SAST; signed lockfile/SBOM attestation; evidence consolidation.
@@ -6,12 +6,12 @@
 - **Readiness:** artifact [#17184282633](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273/artifacts/17184282633) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO.
 - **Governance:** solo-maintainer process; no independent reviewer or external assessor is a merge prerequisite or will be solicited. Issues #14/#25 remain NOT PERFORMED and are not represented as complete.
 - **SAST increment merged:** PR [#529](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/529) merged at `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`; exact-main workflow [#2830 / run 50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) passed 7/7 jobs, including signed attestation. Scanner 0.6.7 / rules 2026-12-17.1 adds VSSEC-SAST-006, a fail-closed exact-route guard for the six direct library mutation methods. Diagnostics CLEAN/complete on 819 files / 152 JS/MJS / 460,206 AST nodes, zero findings; three stable measurements, median 481.72 ms, peak RSS 206,720 KiB. Hub 1,421/1,421; live PostgreSQL/Memgraph 282/282, zero skips; 24/24 fresh and idempotent migrations.
-- **Next implementation gate — issue #445:** extend source-anchored callsite and known-wrapper review to the remaining rule families; build representative false-negative/negative-control samples; reconcile first-party JS/JSX/TS/TSX inventory and historical Aikido findings; validate outbound DNS/IP/network policy; repeat hosted performance/rollout acceptance. Keep the scanner report-only/non-blocking and CodeQL active.
+- **Issue #445 — source review advanced:** current callsites and known wrappers across VSSEC-SAST-001–005 are mapped; nine alias/helper-return probes document bounded false-negative behavior; the tracked first-party app/package/script inventory contains 150 JS/MJS modules and no TS/TSX/JSX modules. Focused tests pass 34/34 and the local scanner is CLEAN/complete. Remaining work is historical Aikido per-finding reconciliation, approved DNS/IP/network egress inputs, repeated comparable hosted performance evidence and maintainer rollout acceptance. Keep the scanner report-only/non-blocking and CodeQL active.
 - **Release:** package 0.6.2 remains private/unreleased; no SemVer bump, tag, publication, deployment or production promotion.
 
 See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
 
-See also the [library authorization callsite review](reports/2026-12-18-INTERNAL-SAST-LIBRARY-AUTH-CALLSITE-REVIEW.md) for issue #445.
+See also the [library authorization callsite review](reports/2026-12-18-INTERNAL-SAST-LIBRARY-AUTH-CALLSITE-REVIEW.md) and the [remaining rule-family callsite review](reports/2026-12-18-INTERNAL-SAST-REMAINING-RULE-FAMILY-CALLSITE-REVIEW.md) for issue #445.
 
 ---
 

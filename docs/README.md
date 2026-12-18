@@ -16,6 +16,7 @@
 - [Internal Security Assurance Toolchain](security/INTERNAL-SECURITY-TOOLCHAIN.md) — internal security tooling architecture and governance.
 - [Internal SAST Source Map](security/INTERNAL-SAST-SOURCE-MAP.md) — rule coverage, source maps, trust boundaries, and limitations.
 - [Library authorization callsite review](reports/2026-12-18-INTERNAL-SAST-LIBRARY-AUTH-CALLSITE-REVIEW.md) — source-anchored library read/write paths, known-safe wrapper and the narrow VSSEC-SAST-006 rule decision.
+- [Remaining SAST rule-family callsite review](reports/2026-12-18-INTERNAL-SAST-REMAINING-RULE-FAMILY-CALLSITE-REVIEW.md) — current source/sink inventory for VSSEC-SAST-001–005, known-safe wrappers, false-negative probes, first-party language coverage and remaining #445 evidence gates.
 - [Dependency evidence reconciliation](security/INTERNAL-DEPENDENCY-EVIDENCE-RECONCILIATION.md) — lockfile, SBOM, audit, and installed-tree contracts.
 
 The project-status page is the summary entry point; release-readiness and source-bound evidence remain authoritative for their detailed gates.
