@@ -1,6 +1,6 @@
 ### Unreleased — detect bounded aliases of global JavaScript evaluators (issue #445)
 
-- Extend VSSEC-SAST-001 to follow unique, single-declaration `const` aliases directly initialized from unshadowed global `eval` / `Function` identifiers or global-object member forms, with a four-hop bound.
+- Advance the internal scanner to 0.6.8 / rule catalog 2026-12-18.1. Extend VSSEC-SAST-001 to follow unique, single-declaration `const` aliases directly initialized from unshadowed global `eval` / `Function` identifiers or global-object member forms, with a four-hop bound.
 - Preserve dynamic-argument requirements and lexical shadowing. Mutable bindings, duplicate declarations, reflective/dynamic property access, aliases through global-object variables and arbitrary helper/interprocedural flows remain unsupported.
 - Add focused positive/negative regressions and expand the synthetic labeled corpus from 24 to 26 fixtures. These fixtures validate only the implemented syntax contract, not field precision/recall.
 - Keep the scanner read-only and report-only/non-blocking; CodeQL and existing supply-chain controls remain active. No runtime, dependency, lockfile, schema, migration, package-version, release or deployment change.
