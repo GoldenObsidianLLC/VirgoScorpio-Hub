@@ -1,3 +1,10 @@
+### Unreleased — detect missing library mutation authorization callbacks (issue #445)
+
+- Add VSSEC-SAST-006 for the six direct library store mutation methods in `apps/api/src/library-routes.js`. The rule requires the exact local callback chain to transaction-bound `library:manage` revalidation and fails closed when the reviewed helper shape changes.
+- Add positive/negative synthetic fixtures for all six mutation methods, missing and non-equivalent callbacks, wrong capability, unrelated objects, read-only methods and out-of-module lookalikes; add a regression against the real route source.
+- Scanner metadata: 0.6.7 / rules 2026-12-17.1. The scanner remains read-only/report-only/non-blocking; CodeQL remains active. Hosted PR validation is pending.
+- This is a narrow callback-wiring regression tripwire, not general authorization analysis or proof of tenant isolation. No application runtime, dependency, lockfile, schema, migration, package-version or release-state change.
+
 ### Unreleased — revalidate library capability at mutation boundaries (PR #527 / issue #526)
 
 - Revalidate the current `library:manage` capability inside the same PostgreSQL transaction as protected library upload, metadata publication, source-version replacement, deletion and optimization writes.
