@@ -64,6 +64,50 @@ test('dynamic global eval and Function constructors are detected while member ev
   assert.deepEqual(result.findings.map(item => item.line), [1, 2]);
 });
 
+test('bounded immutable aliases of global eval and Function evaluators are detected', () => {
+  const source = [
+    'const evaluate = globalThis.eval;',
+    'const evaluateAgain = evaluate;',
+    'const FunctionFactory = Function;',
+    'evaluateAgain(untrustedSource);',
+    'new FunctionFactory(untrustedBody);',
+    "const { eval: redisEval } = redisClient;",
+    'redisEval(script);'
+  ].join('\\n');
+
+  const result = analyzeSource(source, 'src/evaluator-aliases.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings.map(item => item.ruleId), [
+    'VSSEC-SAST-001',
+    'VSSEC-SAST-001'
+  ]);
+  assert.deepEqual(result.findings.map(item => item.line), [4, 5]);
+});
+
+test('evaluator aliases fail closed for shadowed, mutable, duplicate and over-depth bindings', () => {
+  const source = [
+    'function shadowed(eval, Function, input) {',
+    '  const localEval = eval;',
+    '  const localFunction = Function;',
+    '  localEval(input);',
+    '  new localFunction(input);',
+    '}',
+    'const mutable = globalThis.eval;',
+    'let reassigned = globalThis.eval;',
+    'reassigned = value => value;',
+    'mutable(input);',
+    'reassigned(input);',
+    'const first = globalThis.eval;',
+    'const duplicate = first;',
+    'const duplicate = value => value;',
+    'duplicate(input);'
+  ].join('\\n');
+
+  const result = analyzeSource(source, 'src/evaluator-alias-negative.js');
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.findings, []);
+});
+
 test('shadowed eval and Function identifiers are not treated as global evaluators', () => {
   const source = [
     'function safe(eval, Function, input) {',
