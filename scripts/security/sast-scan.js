@@ -16,8 +16,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.6';
-const RULES_VERSION = '2026-12-16.1';
+const SCANNER_VERSION = '0.6.7';
+const RULES_VERSION = '2026-12-17.1';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
@@ -132,6 +132,22 @@ const RULES = Object.freeze([
     references: ['https://cwe.mitre.org/data/definitions/22.html', 'https://cwe.mitre.org/data/definitions/73.html'],
     limitations: ['No arbitrary helper/return flow, mutable aliases or path values across services. Direct object destructuring is followed only when its initializer is a recognized request object/property; dynamic computed keys, default-value expressions, rest patterns and array destructuring are not modeled.', 'The matching-root exception is a lexical string-prefix guard, not proof of symlink-safe containment.', 'realpath/lstat/symlink semantics, platform-specific filesystem behavior and custom filesystem clients are not modeled.'],
     firstSupportedVersion: '0.5.0'
+  }),
+  defineRule({
+    id: 'VSSEC-SAST-006',
+    name: 'Library mutation authorization callback',
+    description: 'A site-scoped library store mutation must use the reviewed transaction-bound library:manage authorization callback.',
+    owner: 'security-toolchain-maintainers',
+    threat: 'A library write reachable without transaction-bound site capability revalidation may allow stale or unauthorized access to mutate another site’s assets.',
+    sources: ['The authenticated actor and route site identifier in apps/api/src/library-routes.js.'],
+    sinks: ['libraryStore.upload, updateMetadata, replaceVersion, createVariant, markOptimization and delete calls in apps/api/src/library-routes.js.'],
+    safeWrappers: ['The exact libraryMutationAuthorization(ctx, siteId) callback, returning queryable => assertLibraryCapability(ctx, queryable, siteId), where assertLibraryCapability delegates to ctx.assertSiteCapabilityInTransaction with ctx.actor.user.id and library:manage.'],
+    severity: 'high',
+    severityRationale: 'High impact because the route mutates site-scoped assets; medium confidence reflects an intentionally narrow, exact-module syntactic contract rather than general authorization or call-graph analysis.',
+    confidence: 'medium',
+    references: ['https://cwe.mitre.org/data/definitions/862.html'],
+    limitations: ['Only the exact API library route module and six enumerated libraryStore mutation methods are modeled.', 'Requires a direct object-literal options argument and the exact reviewed helper syntax; aliases, spreads, wrappers, alternate adapters and indirect calls are not followed.', 'Does not analyze the implementation of assertSiteCapabilityInTransaction, route membership semantics, other route families, or general tenant authorization.', 'A changed helper shape intentionally fails closed and may require a reviewed rule update; this is not a general authorization proof.'],
+    firstSupportedVersion: '0.6.7'
   })
 ]);
 
@@ -167,6 +183,9 @@ const VM_EVALUATORS = new Set([
 ]);
 const SHELL_COMMAND_APIS = new Set(['exec', 'execSync']);
 const SHELL_OPTION_APIS = new Set(['execFile', 'execFileSync', 'spawn', 'spawnSync']);
+const LIBRARY_MUTATION_METHODS = new Set([
+  'upload', 'updateMetadata', 'replaceVersion', 'createVariant', 'markOptimization', 'delete'
+]);
 
 function isAstNode(value) {
   return Boolean(value && typeof value === 'object' && typeof value.type === 'string');
@@ -1134,7 +1153,98 @@ function detectDomFinding(node, scope, context = {}) {
   return null;
 }
 
+function isIdentifierNamed(node, name) {
+  const target = unwrapChain(node);
+  return Boolean(target && target.type === 'Identifier' && target.name === name);
+}
+
+function memberPathMatches(node, rootName, properties) {
+  let current = unwrapChain(node);
+  for (let index = properties.length - 1; index >= 0; index -= 1) {
+    if (!current || current.type !== 'MemberExpression' || propertyName(current) !== properties[index]) return false;
+    current = unwrapChain(current.object);
+  }
+  return isIdentifierNamed(current, rootName);
+}
+
+function objectPropertyName(property) {
+  if (!property || property.type !== 'Property' || property.kind !== 'init') return null;
+  if (!property.computed && property.key.type === 'Identifier') return property.key.name;
+  return literalString(property.key);
+}
+
+function findObjectProperty(objectExpression, name) {
+  if (!objectExpression || objectExpression.type !== 'ObjectExpression') return null;
+  return objectExpression.properties.find(property => objectPropertyName(property) === name) || null;
+}
+
+function hasReviewedLibraryCapabilityHelper(candidateNodes) {
+  const matches = candidateNodes.filter(node =>
+    node.type === 'FunctionDeclaration' && node.id && node.id.name === 'assertLibraryCapability');
+  if (matches.length !== 1) return false;
+  const fn = matches[0];
+  if (fn.params.length !== 3 || !['ctx', 'queryable', 'siteId'].every((name, index) => isIdentifierNamed(fn.params[index], name))) return false;
+  if (!fn.body || fn.body.body.length !== 1) return false;
+  const statement = fn.body.body[0];
+  if (statement.type !== 'ExpressionStatement' || !statement.expression || statement.expression.type !== 'AwaitExpression') return false;
+  const call = unwrapChain(statement.expression.argument);
+  if (!call || call.type !== 'CallExpression' || call.arguments.length !== 5) return false;
+  const callee = unwrapChain(call.callee);
+  return Boolean(callee && callee.type === 'MemberExpression' &&
+    isIdentifierNamed(callee.object, 'ctx') && propertyName(callee) === 'assertSiteCapabilityInTransaction' &&
+    isIdentifierNamed(call.arguments[0], 'queryable') &&
+    isIdentifierNamed(call.arguments[1], 'ctx') &&
+    isIdentifierNamed(call.arguments[2], 'siteId') &&
+    memberPathMatches(call.arguments[3], 'ctx', ['actor', 'user', 'id']) &&
+    literalString(call.arguments[4]) === 'library:manage');
+}
+
+function hasReviewedLibraryMutationAuthorizationFactory(candidateNodes) {
+  const matches = candidateNodes.filter(node =>
+    node.type === 'FunctionDeclaration' && node.id && node.id.name === 'libraryMutationAuthorization');
+  if (matches.length !== 1) return false;
+  const fn = matches[0];
+  if (fn.params.length !== 2 || !isIdentifierNamed(fn.params[0], 'ctx') || !isIdentifierNamed(fn.params[1], 'siteId')) return false;
+  if (!fn.body || fn.body.body.length !== 1 || fn.body.body[0].type !== 'ReturnStatement') return false;
+  const arrow = unwrapChain(fn.body.body[0].argument);
+  if (!arrow || arrow.type !== 'ArrowFunctionExpression' || arrow.params.length !== 1 || !isIdentifierNamed(arrow.params[0], 'queryable')) return false;
+  const call = unwrapChain(arrow.body);
+  return Boolean(call && call.type === 'CallExpression' && call.arguments.length === 3 &&
+    isIdentifierNamed(call.callee, 'assertLibraryCapability') &&
+    isIdentifierNamed(call.arguments[0], 'ctx') &&
+    isIdentifierNamed(call.arguments[1], 'queryable') &&
+    isIdentifierNamed(call.arguments[2], 'siteId'));
+}
+
+function detectLibraryMutationAuthorizationFinding(node, context = {}) {
+  if (node.type !== 'CallExpression' || normalizeRepoPath(context.repoPath) !== 'apps/api/src/library-routes.js') return null;
+  const callee = unwrapChain(node.callee);
+  if (!callee || callee.type !== 'MemberExpression' ||
+    !isIdentifierNamed(callee.object, 'libraryStore') ||
+    !LIBRARY_MUTATION_METHODS.has(propertyName(callee))) return null;
+
+  const options = unwrapChain(node.arguments[0]);
+  const authorize = findObjectProperty(options, 'authorize');
+  const authorizationCall = authorize && unwrapChain(authorize.value);
+  const validCallback = Boolean(authorizationCall && authorizationCall.type === 'CallExpression' &&
+    authorizationCall.arguments.length === 2 &&
+    isIdentifierNamed(authorizationCall.callee, 'libraryMutationAuthorization') &&
+    isIdentifierNamed(authorizationCall.arguments[0], 'ctx') &&
+    isIdentifierNamed(authorizationCall.arguments[1], 'siteId'));
+  const validHelpers = hasReviewedLibraryCapabilityHelper(context.candidateNodes || []) &&
+    hasReviewedLibraryMutationAuthorizationFactory(context.candidateNodes || []);
+  if (validCallback && validHelpers) return null;
+
+  return {
+    ruleId: 'VSSEC-SAST-006',
+    line: node.loc.start.line,
+    message: 'A library store mutation is missing the reviewed transaction-bound library:manage authorization callback.'
+  };
+}
+
 function detectNodeFinding(node, scope, context = {}) {
+  const libraryMutationFinding = detectLibraryMutationAuthorizationFinding(node, context);
+  if (libraryMutationFinding) return libraryMutationFinding;
   const filesystemFinding = detectFilesystemFinding(node, scope, context);
   if (filesystemFinding) return filesystemFinding;
   const outboundFinding = detectOutboundFinding(node, scope, context);
