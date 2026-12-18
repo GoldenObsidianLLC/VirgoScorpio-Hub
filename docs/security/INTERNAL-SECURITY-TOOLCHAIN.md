@@ -1,5 +1,10 @@
 # Internal Security Assurance Toolchain
 
+## Current Phase 2 SAST increment — library mutation callback rule (candidate)
+
+The focused issue #445 callsite review adds VSSEC-SAST-006 in the PR candidate: a narrow syntactic guard for the six direct `libraryStore` mutation methods in `apps/api/src/library-routes.js`. It requires the exact transaction-bound `library:manage` callback chain and fails closed when the route/helper shape changes. The scanner candidate is 0.6.7 / rules 2026-12-17.1. It does not perform general authorization analysis, inspect the imported helper's SQL/locking implementation, or cover other route families. Synthetic controls and a real-route regression are included; hosted validation is pending. The scanner remains report-only/non-blocking and CodeQL remains enabled. See the [library authorization callsite review](../reports/2026-12-18-INTERNAL-SAST-LIBRARY-AUTH-CALLSITE-REVIEW.md) and [source map](INTERNAL-SAST-SOURCE-MAP.md).
+
+
 > **Latest finalized exact-main evidence checkpoint (16 December 2026):** main SHA 281e3d69c4e3200b32ef93f21396a082a1c0c18c (PR #513); workflow [#49882285550](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49882285550) passed 7/7. Canonical readiness artifact [#17039796182](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49882285550/artifacts/17039796182) remains 8 PASS / 2 PARTIAL / 14 MISSING_EVIDENCE, readyForProduction=false / NO-GO. Baseline SAST 0.6.5 / rules 2026-12-12.1 was CLEAN/complete: 804 files, 151 JS/MJS, 1,804,256 bytes, 454,352 AST nodes, zero findings/parse errors/unsupported/limit hits; measured 364.61/374.76/456.15 ms min/median/max, 247,580 KiB peak RSS. See [source map](INTERNAL-SAST-SOURCE-MAP.md) and [current callsite review](../reports/2026-12-16-INTERNAL-SAST-CURRENT-CALLSITE-REVIEW.md).
 
 > **Diagnostics sampling model:** The hosted harness runs one warm-up scan followed by three measured scans per supported runtime. Each sample records elapsed time, scanner status, finding count, coverage completeness and source revision; the artifact summarizes minimum/median/maximum elapsed time and reports whether status, findings, coverage and source revision remain stable across measured samples. The diagnostics job remains non-blocking. Three within-run samples improve repeatability but do not establish host-to-host variance, scanner precision/recall, or independent assurance.
@@ -19,7 +24,7 @@ Existing controls must be reused rather than cloned:
 | Dependency vulnerabilities | Pinned npm graph; full and production `npm audit` in CI | Existing CI control retained; initial offline audit/lockfile reconciliation preview available, expanded coverage pending |
 | Dependency inventory | `scripts/generate-sbom.js`, CycloneDX, lockfile checks | Existing generator retained; initial package identity/license metadata reconciliation preview available |
 | Provenance and build integrity | Signed provenance/SBOM attestations and evidence consolidation | Existing control retained |
-| Source security analysis | Hosted CodeQL / GitHub Advanced Security | Keep enabled; five internal JavaScript/JSX/TypeScript/TSX AST rules are supplemental and non-blocking |
+| Source security analysis | Hosted CodeQL / GitHub Advanced Security | Keep enabled; six internal JavaScript/JSX/TypeScript/TSX AST rules are supplemental and non-blocking |
 | Secret detection | Internal read-only secret scanner (`scripts/security/secret-scan.js`, `security:secrets`) | Phase 1 merged; bounded patterns and partial-coverage reporting |
 | Git-history secret review | Bounded read-only reachable non-merge Git-history scan | Phase 1 merged; binary/unsupported/history-limit gaps remain `PARTIAL` |
 | Domain/asset-surface checks | Legacy vendor snapshot only; exact asset authorization not evidenced | Internal asset registry and safe checks planned; no active probing yet |
