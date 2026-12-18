@@ -1,3 +1,5 @@
+# VirgoScorpio Hub — Project Status
+
 ## Latest finalized exact-main checkpoint — 17 December 2026 (PR #527)
 
 - **Mainline:** PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) merged at `18df85f0b0647928169a03a92a8611f21574a95c`; issue #526 is CLOSED. The change revalidates `library:manage` in the same PostgreSQL transaction as upload, metadata publication, source-version replacement, deletion and optimization writes. Storage/optimizer I/O remains outside the authorization lock window; compensation and read/cross-site isolation regressions pass.
@@ -11,8 +13,6 @@
 See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
 
 ---
-
-# VirgoScorpio Hub — Project Status
 
 ## Latest finalized exact-main evidence checkpoint — 17 December 2026 (PR #524)
 
