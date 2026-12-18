@@ -1,5 +1,19 @@
 # VirgoScorpio Hub — Project Status
 
+## Latest finalized exact-main checkpoint — 17 December 2026 (PR #527)
+
+- **Mainline:** PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) merged at `18df85f0b0647928169a03a92a8611f21574a95c`; issue #526 is CLOSED. The change revalidates `library:manage` in the same PostgreSQL transaction as upload, metadata publication, source-version replacement, deletion and optimization writes. Storage/optimizer I/O remains outside the authorization lock window; compensation and read/cross-site isolation regressions pass.
+- **Exact-main CI:** workflow [#2760 / run 50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) passed **7/7 jobs**. Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh and 24/24 idempotent migrations; browser smoke 9/9; CodeQL, internal SAST, signed lockfile/SBOM attestation and evidence consolidation passed.
+- **Security/supply chain:** CodeQL scanned 371 JavaScript and 2 HTML files. Internal SAST 0.6.6 / rules 2026-12-16.1 was CLEAN on declared scope: 817 files enumerated, 152 JS/MJS parsed, 1,819,591 bytes, 458,318 AST nodes, zero findings/errors/unsupported inputs/analysis-limit hits; three measurements median 444.87 ms, peak RSS 235,044 KiB. Full and production npm audit report zero vulnerabilities. CycloneDX 1.5 contains 201 unique package identities / 201 dependency records; signed attestations passed.
+- **Canonical readiness:** artifact [#17181616333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181616333) reports **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, `NOT_PRODUCTION_CERTIFIED`. PARTIAL: human dependency/lockfile review (#23) and service-less integration diagnostics (1/70 pass, 69 skipped); hosted live integration is separately PASS.
+- **Governance:** solo-maintainer process. Internal review, tests, hosted CI and maintainer approval govern ordinary merges. No independent reviewer or external assessor is a merge prerequisite or will be solicited. Issues #14/#25 remain NOT PERFORMED, not completed assurance.
+- **Next gate:** continue issue #445 with source-anchored real-callsite and known-safe-wrapper review; add only defensible AST rules and keep the scanner report-only/non-blocking.
+- **Release:** package 0.6.2 remains private/unreleased. No SemVer bump, tag, publication, deployment or production promotion; 0.7.0 remains the recommended next public version for the breaking Node.js 26 and membership Checkout Idempotency-Key contracts.
+
+See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
+
+---
+
 ## Latest finalized exact-main evidence checkpoint — 17 December 2026 (PR #524)
 
 - **Exact-main revision:** dc6024a8300ef1acb8d8133e613293260468afe3; PR #524 merged successfully.

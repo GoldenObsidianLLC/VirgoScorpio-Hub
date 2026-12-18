@@ -1,3 +1,12 @@
+### Unreleased — revalidate library capability at mutation boundaries (PR #527 / issue #526)
+
+- Revalidate the current `library:manage` capability inside the same PostgreSQL transaction as protected library upload, metadata publication, source-version replacement, deletion and optimization writes.
+- Keep storage and optimizer I/O outside the authorization lock window; preserve compensating cleanup for denied staged writes.
+- Add deterministic hosted PostgreSQL revocation barriers for all five mutation paths and retain positive controls, library read/cross-site isolation and storage-compensation assertions.
+- Refresh the source-anchored tenant-isolation inventory and Markdown capability map.
+- PR-head workflow #2759 passed; exact-main workflow #2760 / run 50193511829 passed 7/7 jobs on merge SHA `18df85f0b0647928169a03a92a8611f21574a95c`: Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh/idempotent migrations; browser smoke 9/9; CodeQL; internal SAST; signed lockfile/SBOM attestation and evidence consolidation.
+- No schema, migration, dependency, public API, lockfile or package-version change. Package 0.6.2 remains private/unreleased; no SemVer bump, tag, publication, deployment or production promotion.
+
 ### Unreleased — harden SAML assertion validation and replay controls (issue #15)
 
 - Validate the issuer from the cryptographically verified assertion and require a bearer SubjectConfirmation addressed to the configured ACS URL and the exact outstanding request ID. The upstream node-saml 5.1.0 authentication-response path did not enforce the configured IdP issuer or SubjectConfirmationData recipient.

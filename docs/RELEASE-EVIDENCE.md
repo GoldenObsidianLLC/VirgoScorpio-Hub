@@ -1,3 +1,18 @@
+## Latest finalized exact-main evidence checkpoint — 17 December 2026 (PR #527 merged; main SHA `18df85f0b0647928169a03a92a8611f21574a95c`)
+
+- **Merge:** PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) merged at `18df85f0b0647928169a03a92a8611f21574a95c`, closing issue #526. Five library mutation paths revalidate `library:manage` inside their PostgreSQL transaction; storage/optimizer I/O remains outside the authorization lock window.
+- **Exact-main CI:** [workflow #2760 / run 50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) passed **7/7 jobs**. Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero failures/skips; 24/24 fresh migrations and 24/24 idempotent skips; browser smoke 9/9; CodeQL, SAST diagnostics, signed attestation and evidence consolidation passed.
+- **Database evidence:** live PostgreSQL/Memgraph artifact [#17179534275](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17179534275); producer manifest SHA-256 `79c560c728da36d6170215ef20c549c70dbbef3784a2fd511ec0d219cdc98164`. It records 282/282 tests, 24 fresh/idempotent migrations and disposable database cleanup.
+- **SAST evidence:** artifact [#17181615222](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181615222); scanner 0.6.6 / rules 2026-12-16.1, 817 files enumerated, 152 JS/MJS parsed, 1,819,591 bytes, 458,318 AST nodes, zero findings/errors/unsupported inputs/analysis-limit hits; three CLEAN measurements, median 444.87 ms, peak RSS 235,044 KiB. This is not precision/recall acceptance or proof of absence.
+- **Supply-chain evidence:** signed lockfile/SBOM artifact [#17181201953](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181201953). CycloneDX 1.5 contains 201 unique package identities / 201 dependency records. Full and production npm audits each report zero vulnerabilities.
+- **Readiness:** canonical archive [#17181616333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181616333) reports 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; readyForProduction=false / NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less integration diagnostics are PARTIAL (1 pass / 69 skips), separate from the 282/282 hosted integration PASS.
+- **Governance:** solo-maintainer process applies. No independent reviewer or external assessor is a merge prerequisite or will be solicited; #14/#25 remain NOT PERFORMED, not completed. Their missing evidence does not block ordinary maintainer merges.
+- **Release:** package 0.6.2 remains private/unreleased. No version bump, tag, publication, deployment or production promotion.
+
+See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
+
+---
+
 ## Latest finalized exact-main evidence checkpoint — 16 December 2026 America/Chicago (PR #505 merged; main SHA 34759f72b00eebea9fbb086b1d082c55f7c88baa)
 
 - **Dependency remediation:** PR [#505](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/505) updates the sole locked semver dependency from 7.8.5 to patched 7.8.6 for GHSA-rfgr-cjwv-66j6. The sole incoming lockfile edge is root optional dependency sharp@0.35.5 → semver@^7.8.5; the existing range remains unchanged. The exact npm registry tarball SHA-512 was independently verified. No direct dependency, override, or unrelated lockfile change was introduced.

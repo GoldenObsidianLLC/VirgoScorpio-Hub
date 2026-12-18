@@ -1,5 +1,31 @@
 # VirgoScorpio Hub 0.6.2 — release-readiness evidence
 
+> **Latest finalized exact-main evidence — 17 December 2026:** PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) merged at `18df85f0b0647928169a03a92a8611f21574a95c`; exact-main workflow [#2760 / run 50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) passed **7/7 jobs**. Hub 1,420/1,420; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips; browser smoke 9/9; CodeQL, internal SAST, signed lockfile/SBOM attestation and evidence consolidation passed. Full and production npm audits each report zero vulnerabilities.
+>
+> **Canonical readiness:** artifact [#17181616333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181616333) records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, `readyForProduction=false`, and NOT_PRODUCTION_CERTIFIED / NO-GO. PARTIAL: human dependency/lockfile review and service-less integration diagnostics (1 pass / 69 skips); hosted live integration is a separate PASS. Issues #14/#25 remain NOT PERFORMED by solo-maintainer policy; no independent reviewer or assessor is a merge prerequisite or will be solicited. Their formal evidence rows remain missing, not completed.
+>
+> Package 0.6.2 remains private/unreleased. No version bump, tag, publication, deployment or production promotion occurred. See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md) for all gate dispositions, exact evidence and next engineering priority.
+
+**As of:** 17 December 2026 (America/Chicago) / 18 December 2026 (UTC)  
+**Exact-main source:** `18df85f0b0647928169a03a92a8611f21574a95c`  
+**Workflow:** [#50193511829](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829) — 7/7 jobs successful  
+**Canonical artifact:** [release-readiness archive #17181616333](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50193511829/artifacts/17181616333)  
+**Decision:** NOT_PRODUCTION_CERTIFIED / NO-GO
+
+## Latest exact-main evidence after PR #527
+
+- **Library mutation authorization:** PR #527 revalidates `library:manage` at each protected mutation transaction boundary. Five mutation-revocation barriers, read/cross-site isolation, positive controls and storage compensation passed. Issue #526 is CLOSED.
+- **Hosted database evidence:** 282/282 live PostgreSQL/Memgraph tests passed with zero failures/skips. Fresh migrations applied 24/24; the idempotent second pass skipped 24/24 as already applied. Redis outage authorization fallback, Memgraph outage/outbox replay, canonical graph rebuild, WebSocket expiry denial and PostgreSQL-backed multi-node collaboration passed.
+- **Unit/browser/security:** Hub unit/security 1,420/1,420; EnginEx 94/94; browser/editor/accessibility smoke 9/9; CodeQL scanned 371 JavaScript and 2 HTML files. Internal SAST diagnostics were CLEAN on declared scope: 817 files enumerated, 152 JS/MJS parsed, 1,819,591 bytes, 458,318 AST nodes, zero findings/errors/unsupported inputs/analysis-limit hits; scanner remains report-only.
+- **Supply chain:** full and production npm audit each report zero vulnerabilities. CycloneDX 1.5 has 201 unique package identities / 201 dependency records. Signed lockfile/SBOM attestations and evidence consolidation passed.
+- **Canonical gate counts:** 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`. PARTIAL: human dependency/lockfile review (#23) and service-less integration diagnostics (1 pass / 69 skips); skipped diagnostics are not live integration validation.
+- **Governance:** no independent reviewer or external assessor is required for ordinary merges or will be solicited. Issues #14/#25 remain NOT PERFORMED; their generated evidence rows remain missing and are not represented as complete. This does not change the separate product/provider, dependency, operations or recovery evidence gaps.
+- **Release:** package 0.6.2 remains private/unreleased. No SemVer increment, tag, publication, deployment or production promotion. The next public version recommendation remains 0.7.0 for the breaking Node.js 26 and membership Checkout Idempotency-Key contracts.
+
+[PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md).
+
+---
+
 > **Latest finalized exact-main evidence checkpoint (16 December 2026):** PR [#505](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/505) merged at 34759f72b00eebea9fbb086b1d082c55f7c88baa, narrowly remediating GHSA-rfgr-cjwv-66j6 by updating the sole locked semver package from 7.8.5 to 7.8.6. PR #503 remains the preceding scanner path-coverage hardening merge. Exact-main workflow [#49762024937](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49762024937) passed **7/7 jobs**, including Node.js 26.15.0 unit/security/dependency, live PostgreSQL/Memgraph, browser smoke, CodeQL, internal SAST, signed supply-chain attestations and evidence consolidation. Full and production npm audits both report **0 vulnerabilities**. Hub tests passed **1,390/1,390**, EnginEx **94/94**, live PostgreSQL/Memgraph **275/275** with zero failures/skips, and migrations **24/24 fresh + 24/24 idempotent re-entry**. CycloneDX records 200 components / 201 dependency records; signed SLSA provenance and SBOM attestation subjects verified against the exact main SHA.
 >
 > **Canonical readiness:** artifact [#16981239824](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49762024937/artifacts/16981239824) records **8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN**, readyForProduction=false, and NOT_PRODUCTION_CERTIFIED / NO-GO. The two partial gates remain human dependency/lockfile review and service-less integration diagnostics (1 pass / 68 skips); separate live integration is PASS. Issue #23 remains OPEN / PARTIAL because qualified human dependency/license/distribution review is outstanding. Automated CI and attestations do not satisfy that review. Package 0.6.2 remains private/unreleased; no tag, publication, deployment or production promotion occurred.
