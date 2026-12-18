@@ -490,6 +490,20 @@ test('library mutation rule requires the exact transaction-bound capability call
   );
   assert.deepEqual(wrongCapability.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
 
+  const duplicateAuthorization = analyzeSource(
+    helpers('library:manage') + '\n' + route(['  await libraryStore.upload({ siteId, authorize: libraryMutationAuthorization(ctx, siteId), authorize: async () => true });']),
+    'apps/api/src/library-routes.js'
+  );
+  const spreadOverride = analyzeSource(
+    helpers('library:manage') + '\n' + route([
+      '  const options = { authorize: async () => true };',
+      '  await libraryStore.upload({ authorize: libraryMutationAuthorization(ctx, siteId), ...options });'
+    ]),
+    'apps/api/src/library-routes.js'
+  );
+  assert.deepEqual(duplicateAuthorization.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
+  assert.deepEqual(spreadOverride.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
+
   const unrelated = analyzeSource(
     helpers('library:manage') + '\n' + route(['  await otherStore.upload({ siteId });']),
     'apps/api/src/library-routes.js'
