@@ -7,6 +7,7 @@
 ## Release and engineering references
 
 - [Release readiness](RELEASE_READINESS.md) — authoritative release-gate checklist and production-certification decision.
+- [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md) — exact-main validation, library authorization boundary, canonical readiness and next SAST gate.
 - [Release scope and provider matrix](RELEASE-SCOPE.md) — recommended 0.6.2 developer-preview boundary, provider qualification matrix, exclusions and pending release-owner approval.
 - [Source-bound CI evidence](RELEASE-EVIDENCE.md) — exact-source workflows, test results, artifacts, and provenance.
 - [Strategic roadmap](ROADMAP.md) — product and security-assurance priorities.
