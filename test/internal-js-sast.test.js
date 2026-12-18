@@ -73,7 +73,7 @@ test('bounded immutable aliases of global eval and Function evaluators are detec
     'new FunctionFactory(untrustedBody);',
     "const { eval: redisEval } = redisClient;",
     'redisEval(script);'
-  ].join('\\n');
+  ].join('\n');
 
   const result = analyzeSource(source, 'src/evaluator-aliases.js');
   assert.equal(result.complete, true);
