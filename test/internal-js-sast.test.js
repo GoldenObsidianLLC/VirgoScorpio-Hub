@@ -100,7 +100,14 @@ test('evaluator aliases fail closed for shadowed, mutable, duplicate and over-de
     'const first = globalThis.eval;',
     'const duplicate = first;',
     'const duplicate = value => value;',
-    'duplicate(input);'
+    'duplicate(input);',
+    'const depth0 = globalThis.eval;',
+    'const depth1 = depth0;',
+    'const depth2 = depth1;',
+    'const depth3 = depth2;',
+    'const depth4 = depth3;',
+    'const depth5 = depth4;',
+    'depth5(input);'
   ].join('\\n');
 
   const result = analyzeSource(source, 'src/evaluator-alias-negative.js');
