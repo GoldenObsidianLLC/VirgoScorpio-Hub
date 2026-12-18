@@ -1,6 +1,6 @@
 'use strict';
 
-// Synthetic, labeled fixtures for the five currently enabled internal SAST rules.
+// Synthetic, labeled fixtures for the six currently enabled internal SAST rules.
 // These cases measure deterministic rule behavior only; they are not a representative
 // production prevalence sample or a claim of field precision/recall.
 module.exports = Object.freeze([
@@ -123,7 +123,7 @@ module.exports = Object.freeze([
     filePath: 'apps/api/src/filesystem-storage-key.js',
     source: "const fs = require('node:fs'); const path = require('node:path'); const configured = path.resolve(process.cwd(), 'var', 'files'); async function stored(asset) { const file = path.resolve(configured, asset.storage_key); await fs.promises.readFile(file); }",
     expectedRuleIds: []
-  }
+  },
   {
     id: 'library-mutation-missing-authorization',
     filePath: 'apps/api/src/library-routes.js',
