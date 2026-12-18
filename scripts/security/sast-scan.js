@@ -343,11 +343,13 @@ function requireModuleName(expression, scope) {
 function registerRequireBindings(ast, scopeIndex, bindingScopeIndex, nodeLimit) {
   const stack = [ast];
   const candidateNodes = [];
+  const functionDeclarations = [];
   let visited = 0;
   while (stack.length) {
     const node = stack.pop();
     visited += 1;
-    if (visited > nodeLimit) return { complete: false, visited, candidateNodes };
+    if (visited > nodeLimit) return { complete: false, visited, candidateNodes, functionDeclarations };
+    if (node.type === 'FunctionDeclaration') functionDeclarations.push(node);
     if (node.type === 'CallExpression' || node.type === 'NewExpression' ||
       node.type === 'AssignmentExpression') candidateNodes.push(node);
 
@@ -376,7 +378,7 @@ function registerRequireBindings(ast, scopeIndex, bindingScopeIndex, nodeLimit) 
 
     stack.push(...childNodes(node));
   }
-  return { complete: true, visited, candidateNodes };
+  return { complete: true, visited, candidateNodes, functionDeclarations };
 }
 
 function buildScopeIndex(ast, nodeLimit) {
@@ -497,6 +499,7 @@ function buildScopeIndex(ast, nodeLimit) {
     scopeIndex,
     parentIndex,
     candidateNodes: requireBindings.candidateNodes || [],
+    functionDeclarations: requireBindings.functionDeclarations || [],
     bindingScopeIndex
   };
 }
@@ -1178,8 +1181,8 @@ function findObjectProperty(objectExpression, name) {
   return objectExpression.properties.find(property => objectPropertyName(property) === name) || null;
 }
 
-function hasReviewedLibraryCapabilityHelper(candidateNodes) {
-  const matches = candidateNodes.filter(node =>
+function hasReviewedLibraryCapabilityHelper(functionDeclarations) {
+  const matches = functionDeclarations.filter(node =>
     node.type === 'FunctionDeclaration' && node.id && node.id.name === 'assertLibraryCapability');
   if (matches.length !== 1) return false;
   const fn = matches[0];
@@ -1199,8 +1202,8 @@ function hasReviewedLibraryCapabilityHelper(candidateNodes) {
     literalString(call.arguments[4]) === 'library:manage');
 }
 
-function hasReviewedLibraryMutationAuthorizationFactory(candidateNodes) {
-  const matches = candidateNodes.filter(node =>
+function hasReviewedLibraryMutationAuthorizationFactory(functionDeclarations) {
+  const matches = functionDeclarations.filter(node =>
     node.type === 'FunctionDeclaration' && node.id && node.id.name === 'libraryMutationAuthorization');
   if (matches.length !== 1) return false;
   const fn = matches[0];
@@ -1231,8 +1234,8 @@ function detectLibraryMutationAuthorizationFinding(node, context = {}) {
     isIdentifierNamed(authorizationCall.callee, 'libraryMutationAuthorization') &&
     isIdentifierNamed(authorizationCall.arguments[0], 'ctx') &&
     isIdentifierNamed(authorizationCall.arguments[1], 'siteId'));
-  const validHelpers = hasReviewedLibraryCapabilityHelper(context.candidateNodes || []) &&
-    hasReviewedLibraryMutationAuthorizationFactory(context.candidateNodes || []);
+  const validHelpers = hasReviewedLibraryCapabilityHelper(context.functionDeclarations || []) &&
+    hasReviewedLibraryMutationAuthorizationFactory(context.functionDeclarations || []);
   if (validCallback && validHelpers) return null;
 
   return {
@@ -1470,7 +1473,8 @@ function analyzeSource(source, repoPath, options = {}) {
         repoPath,
         scopeIndex: scope.scopeIndex,
         parentIndex: scope.parentIndex,
-        candidateNodes: scope.candidateNodes
+        candidateNodes: scope.candidateNodes,
+        functionDeclarations: scope.functionDeclarations
       });
     } catch (error) {
       if (!(error instanceof ExpressionAnalysisLimitError)) throw error;
