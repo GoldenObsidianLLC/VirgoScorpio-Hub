@@ -446,14 +446,14 @@ test('library mutation rule requires the exact transaction-bound capability call
     'function libraryMutationAuthorization(ctx, siteId) {',
     '  return queryable => assertLibraryCapability(ctx, queryable, siteId);',
     '}'
-  ].join('\\n');
+  ].join('\n');
   const route = calls => [
     'async function handleLibraryRoute(ctx) {',
     '  const { libraryStore } = ctx;',
     "  const siteId = '11111111-1111-4111-8111-111111111111';",
     ...calls,
     '}'
-  ].join('\\n');
+  ].join('\n');
   const safeCalls = [
     '  await libraryStore.upload({ authorize: libraryMutationAuthorization(ctx, siteId) });',
     '  await libraryStore.updateMetadata({ authorize: libraryMutationAuthorization(ctx, siteId) });',
@@ -463,34 +463,34 @@ test('library mutation rule requires the exact transaction-bound capability call
     '  await libraryStore.delete({ authorize: libraryMutationAuthorization(ctx, siteId) });',
     '  await libraryStore.list({ siteId });'
   ];
-  const safe = analyzeSource(helpers('library:manage') + '\\n' + route(safeCalls), 'apps/api/src/library-routes.js');
+  const safe = analyzeSource(helpers('library:manage') + '\n' + route(safeCalls), 'apps/api/src/library-routes.js');
   assert.equal(safe.complete, true);
   assert.deepEqual(safe.findings, []);
 
   const missing = analyzeSource(
-    helpers('library:manage') + '\\n' + route(['  await libraryStore.upload({ siteId });']),
+    helpers('library:manage') + '\n' + route(['  await libraryStore.upload({ siteId });']),
     'apps/api/src/library-routes.js'
   );
   assert.deepEqual(missing.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
 
   const wrongCallback = analyzeSource(
-    helpers('library:manage') + '\\n' + route(['  await libraryStore.delete({ siteId, authorize: async () => true });']),
+    helpers('library:manage') + '\n' + route(['  await libraryStore.delete({ siteId, authorize: async () => true });']),
     'apps/api/src/library-routes.js'
   );
   assert.deepEqual(wrongCallback.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
 
   const wrongCapability = analyzeSource(
-    helpers('content:read') + '\\n' + route(['  await libraryStore.replaceVersion({ authorize: libraryMutationAuthorization(ctx, siteId) });']),
+    helpers('content:read') + '\n' + route(['  await libraryStore.replaceVersion({ authorize: libraryMutationAuthorization(ctx, siteId) });']),
     'apps/api/src/library-routes.js'
   );
   assert.deepEqual(wrongCapability.findings.map(item => item.ruleId), ['VSSEC-SAST-006']);
 
   const unrelated = analyzeSource(
-    helpers('library:manage') + '\\n' + route(['  await otherStore.upload({ siteId });']),
+    helpers('library:manage') + '\n' + route(['  await otherStore.upload({ siteId });']),
     'apps/api/src/library-routes.js'
   );
   const nonRouteModule = analyzeSource(
-    helpers('library:manage') + '\\n' + route(['  await libraryStore.upload({ siteId });']),
+    helpers('library:manage') + '\n' + route(['  await libraryStore.upload({ siteId });']),
     'packages/library/src/file-store.js'
   );
   assert.deepEqual(unrelated.findings, []);
