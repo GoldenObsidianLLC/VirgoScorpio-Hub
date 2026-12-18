@@ -1,3 +1,10 @@
+### Unreleased — review remaining internal SAST rule families (issue #445)
+
+- Add a current source-to-sink and known-wrapper review for VSSEC-SAST-001–005, including nine representative alias/helper-return probes and an updated first-party language inventory.
+- Record the bounded scanner's observed false-negative cases without turning them into blanket suppressions or speculative heuristics; no additional rule is justified by the reviewed callsites.
+- Focused SAST suite passes 34/34 and the local repository scan is CLEAN/complete. Historical Aikido per-finding reconciliation, approved egress-policy inputs, repeated hosted performance acceptance and maintainer rollout remain open. Scanner stays report-only/non-blocking; CodeQL stays active.
+- Documentation, source-map and regression-evidence synchronization only; no runtime, dependency, lockfile, schema, migration, package-version or release-state change.
+
 ### Unreleased — detect missing library mutation authorization callbacks (issue #445)
 
 - Add VSSEC-SAST-006 for the six direct library store mutation methods in `apps/api/src/library-routes.js`. The rule requires the exact local callback chain to transaction-bound `library:manage` revalidation and fails closed when the reviewed helper shape changes.

@@ -257,3 +257,17 @@ This is a focused current-source delta, not full tenant-isolation, provider-egre
 ### Shell-enabled child_process option aliases — candidate follow-up
 
 VSSEC-SAST-002 now resolves inline shell option object literals and a unique const alias initialized with an unshadowed Object.freeze({ shell: true }) object literal. Mutable object aliases, let bindings, shadowed Object, multiple declarations and arbitrary option factories remain untracked. Positive and negative synthetic fixtures cover the boundary. Candidate scanner metadata is 0.6.6 / rules 2026-12-16.1; this is not yet merged and does not change package 0.6.2. See [the shell-options regression report](../reports/2026-12-16-INTERNAL-SAST-SHELL-OPTIONS-ALIAS-REGRESSION.md).
+
+## Current remaining rule-family callsite review — 18 December 2026
+
+**Baseline:** main `82ad1a6d0dbbd8867de2cecb7370e9be1825116c`; scanner 0.6.7 / rules 2026-12-17.1. The [remaining rule-family callsite review](../reports/2026-12-18-INTERNAL-SAST-REMAINING-RULE-FAMILY-CALLSITE-REVIEW.md) updates the direct callsite and known-wrapper evidence for VSSEC-SAST-001–005. It records 150 first-party JS/MJS modules (149 `.js`, one `.mjs`) and no first-party `.cjs`, `.jsx`, `.ts` or `.tsx` modules in the tracked app/package/script inventory. Scanner input scope is broader and parsed 152 JS/MJS files in the local diagnostic.
+
+- Dynamic evaluation: no global eval/Function/node:vm product sink found; Redis `client.eval` and `RegExp.exec` remain non-sink lookalikes.
+- Shell execution: product `spawn` callsites use argument arrays and `shell: false`; configured executable provenance remains a separate privileged-configuration concern.
+- DOM HTML: only the exact math-render response path and two Studio assignments remain; Studio writes empty or literal markup, and the math exception remains route/renderer-specific.
+- Outbound HTTP: OIDC, fixed-origin mail and configured remote-runner fetches are mapped; injected AI/Stripe transports and SDK internals are outside the direct AST sink model. DNS/IP/private-address binding remains unresolved under the proposal-only egress design.
+- Filesystem: static asset reads use the descriptor-safe reader; library/media storage paths use generated/validated keys; reconciliation skips symlinks and rechecks before unlink. No generalized symlink-race proof is claimed.
+- Nine focused probes confirmed the documented evaluator alias, reflective access, mutable shell-options and helper-return blind spots, while direct local aliases, dynamic shell sinks and dynamic DOM sinks remained detected. The 24-fixture corpus is synthetic and does not establish field precision/recall.
+- Focused SAST tests passed 34/34; local scanner diagnostic was CLEAN/complete with 819 files enumerated, 152 JS/MJS parsed, 460,206 AST nodes and zero findings/analysis limits. This single local pass is not repeated hosted performance acceptance.
+
+No new rule or runtime policy was added. Historical Aikido per-finding evidence, approved egress inputs, repeated comparable hosted diagnostics and maintainer rollout acceptance remain open under #445. Keep the scanner report-only/non-blocking and CodeQL active.
