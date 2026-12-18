@@ -16,8 +16,8 @@ const {
 } = require('./secret-scan');
 
 const SCANNER_NAME = 'virgoscorpio-internal-js-sast';
-const SCANNER_VERSION = '0.6.7';
-const RULES_VERSION = '2026-12-17.1';
+const SCANNER_VERSION = '0.6.8';
+const RULES_VERSION = '2026-12-18.1';
 const DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 const DEFAULT_MAX_NODES_PER_FILE = 100_000;
 const DEFAULT_MAX_SOURCE_FILES = 2_000;
