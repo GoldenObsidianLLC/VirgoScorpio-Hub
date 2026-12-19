@@ -1,5 +1,18 @@
 # VirgoScorpio Hub — Release Gate and Roadmap Report
 
+## Latest post-PR #540 exact-main checkpoint — 19 December 2026
+
+- **Mainline:** documentation-only PR [#540](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/540) merged at `789230cee4cb124d2fd2f36249356c834ad1315c`. It synchronizes the release-gate report, roadmap, project status, implementation roadmap, SemVer policy and SAST documentation; no application runtime, scanner, dependency, lockfile, schema, migration or package-version change.
+- **Exact-main CI:** push workflow [#50417908747](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50417908747), attempt 1, completed successfully with all 7 jobs passing, including unit/security/dependency checks, live PostgreSQL/Memgraph, browser smoke, CodeQL, internal SAST, signed lockfile/SBOM attestation and final evidence consolidation. The exact source SHA was `789230cee4cb124d2fd2f36249356c834ad1315c`; the source tree and pinned EnginEx submodule were clean.
+- **Tests and database evidence:** Hub 1,427/1,427; EnginEx 94/94; hosted PostgreSQL/Memgraph integration 282/282 with zero failures/skips; fresh migrations 24/24 applied and second pass 24/24 idempotently skipped. Full and production npm audits reported zero vulnerabilities. CycloneDX SBOM contains 200 non-root components plus root metadata (201 unique package identities and 201 dependency records); signed provenance and SBOM attestation verification passed.
+- **SAST:** artifact [#17280151936](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50417908747/artifacts/17280151936), scanner 0.6.9 / rules 2026-12-18.2, is CLEAN/complete on 823 enumerated paths / 152 JS/MJS files / 1,829,812 bytes / 460,802 AST nodes, with zero findings, parse errors, unsupported files or analysis-limit hits. Three measurements: 320.27 / 344.86 / 353.96 ms (min/median/max); peak RSS 239,628 KiB. The scanner remains read-only and report-only/non-blocking; this is diagnostic evidence, not field precision/recall, an approved SLO or production certification.
+- **Canonical readiness:** archive [#17280177356](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50417908747/artifacts/17280177356) is bound to the exact merge SHA and finalized after producer and attestation validation. It remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, `NOT_PRODUCTION_CERTIFIED`. The separate CI `production-certification` gate remains BLOCKED. CI green does not close independent, provider, legal, operational or release-owner evidence.
+- **Roadmap decision:** continue evidence-led issue #445 SAST acceptance without speculative rules; preserve the 13 historical Aikido records as UNVERIFIED until authorized finding-level evidence or an explicit governance disposition exists; obtain approved deployment/provider inputs before implementing egress enforcement. Do not run live load/restore testing until target, workload, limits, monitoring, ownership and stop/rollback authority are approved.
+- **Release:** package `0.6.2` remains private/unreleased; `0.7.0` remains the intended next stable version. No version bump, tag, publication, deployment or production promotion.
+
+The detailed report below is the historical PR #539 checkpoint and remains useful for its full gate-by-gate analysis. Its references to PR #539 as the current mainline are superseded by the exact-main PR #540 checkpoint above.
+
+
 **Prepared:** 19 December 2026 (UTC)
 **Repository:** [GoldenObsidianLLC/VirgoScorpio-Hub](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub)
 **Current mainline:** `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776` (PR #539; documentation-only)
