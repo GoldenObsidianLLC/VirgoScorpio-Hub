@@ -2,7 +2,38 @@
 
 > **Status:** Non-blocking diagnostics only. This job does not gate merges, releases or production promotion and does not replace CodeQL or independent assurance.
 
-## Latest exact-main scan — 16 December 2026
+## Latest exact-main hosted scan — 19 December 2026 (PR #539 merge SHA)
+
+Source SHA `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`; exact-main workflow [#50415689730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730), attempt 2, passed 7/7 jobs. Artifact [#17279527631](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17279527631). Scanner 0.6.9 / rules 2026-12-18.2; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image `ubuntu24/20261129.29.1`.
+
+- One warm-up plus three measured scans; CLEAN / complete / stable, zero findings, parse errors, unsupported files, skipped source files or expression-limit hits.
+- 822 repository paths enumerated; 152 JS/MJS files parsed; 1,829,812 bytes; 460,802 AST nodes.
+- Measured min / median / max: 319.79 / 326.10 / 355.41 ms; peak RSS: 229,540 KiB.
+- No TS/TSX/JSX source modules were present; Babel support remains synthetic-fixture validated.
+- Canonical readiness archive [#17278393801](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17278393801) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO.
+
+This is a bounded report-only diagnostic, not proof of absence, field precision/recall, p95, capacity or an approved performance budget. Keep CodeQL active.
+
+---
+
+## Prior same-source hosted measurements — 18 December 2026 (PR #538 code-bearing SHA)
+
+Source SHA `67a29494d2e92b2db124a8a0f75936442548bf86`; exact-main workflow [#50407359369](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50407359369). Scanner 0.6.9 / rules 2026-12-18.2; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image `ubuntu24/20261129.29.1`.
+
+| Attempt | Artifact | Measured min / median / max | Peak RSS |
+|---|---|---:|---:|
+| 1 | [#17275665839](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50407359369/artifacts/17275665839) | 323.51 / 323.91 / 357.77 ms | 234,884 KiB |
+| 2 (same SHA rerun) | [#17279398145](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50407359369/artifacts/17279398145) | 389.57 / 391.50 / 403.68 ms | 220,364 KiB |
+
+Both attempts ran one warm-up plus three measured scans and were stable CLEAN/complete with zero findings. Each enumerated 822 repository paths, parsed 152 JS/MJS files, processed 1,829,812 bytes and visited 460,802 AST nodes; parse errors, unsupported files, skipped source files and expression-limit hits were zero. No TS/TSX/JSX source files were present in this checkout; Babel support remains synthetic-fixture validated.
+
+The same-SHA medians differ by approximately 20.9%; peak RSS differs by approximately 6.2%. Runner image/toolchain match, but host identity is not retained. Treat these as separate hosted job-attempt observations, not a controlled host-to-host benchmark. They do not establish p95, capacity, precision/recall, vulnerability absence or an approved performance budget. The proposed 1,000 ms / 256 MiB values remain unapproved. Keep the scanner report-only/non-blocking and CodeQL active.
+
+The canonical readiness archive [#17276105780](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50407359369/artifacts/17276105780) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE, with `readyForProduction=false`. See the [19 December release-gate report](../reports/2026-12-19-VirgoScorpio-Hub-Release-Gate-and-Roadmap-Report.md).
+
+---
+
+## Historical exact-main scan — 16 December 2026 (superseded by the same-source PR #538 measurements above)
 
 Source SHA db2ed100727b667432a37c14e1c0dc7b86330c2b; workflow [#49774357989](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49774357989). This is a documentation-only successor to application-source SHA 5b10322ceaace9857c01f86a1a80ceab73833543. Scanner 0.6.5 / rules 2026-12-12.1; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image ubuntu24/20261129.29.1.
 

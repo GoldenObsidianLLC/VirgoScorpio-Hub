@@ -1,6 +1,21 @@
 # VirgoScorpio Hub — Project Status
 
-## Latest finalized exact-main checkpoint — 18 December 2026 (PR #530 docs sync; PR #529 SAST increment)
+## Latest mainline checkpoint — 19 December 2026 (PR #539 merged; main `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`)
+
+- **Mainline:** PR #539 merged documentation-only at `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`. Latest code-bearing scanner baseline is PR #538 at `67a29494d2e92b2db124a8a0f75936442548bf86`; no application-runtime, dependency, lockfile, schema or migration change was made by #539.
+- **Exact-main evidence:** PR #539 merge SHA `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`; workflow [#50415689730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730), attempt 2, passed 7/7. Hub 1,427/1,427; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh/idempotent migrations; browser smoke, CodeQL, npm audit, signed lockfile/SBOM attestation and evidence consolidation passed.
+- **SAST:** current exact-main artifact #17279527631 is CLEAN/complete: 822 paths, 152 JS/MJS, 1,829,812 bytes, 460,802 AST nodes, zero findings/errors/unsupported inputs/analysis-limit hits; three samples median 326.10 ms, peak RSS 229,540 KiB. Two prior same-SHA hosted attempts on #538's code-bearing SHA had medians 323.91 / 391.50 ms and peak RSS 234,884 / 220,364 KiB. This is not a performance SLO, field precision/recall or proof of absence.
+- **Readiness:** exact-main archive [#17278393801](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17278393801) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. Service-less integration remains PARTIAL (1/70 passed, 69 skipped); hosted live integration is separately PASS.
+- **PRs:** #534, #537, #538 and #539 merged. PR #539 post-merge workflow #50415689730, attempt 2, passed 7/7 after the initial attempt was cancelled.
+- **Governance:** solo-maintainer process. No independent reviewer or external assessor is a merge prerequisite or will be solicited. Issues #14/#25 remain NOT PERFORMED; their formal evidence rows remain missing.
+- **Open work:** #443/#445/#234 remain OPEN. The 13 historical Aikido records remain UNVERIFIED / INSUFFICIENT EVIDENCE; approved egress inputs, field precision/coverage and rollout acceptance remain outstanding.
+- **Release:** package 0.6.2 remains private/unreleased; 0.7.0 remains the intended next stable version. No version bump, tag, publication, deployment or production promotion.
+
+See [the full 19 December release-gate and roadmap report](reports/2026-12-19-VirgoScorpio-Hub-Release-Gate-and-Roadmap-Report.md).
+
+---
+
+## Historical finalized exact-main checkpoint — 18 December 2026 (PR #530 docs sync; PR #529 SAST increment)
 
 - **Mainline:** PR [#529](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/529) merged at `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`; it adds VSSEC-SAST-006 for the exact library mutation callback contract. PR [#527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) remains the latest application-runtime change at `18df85f0b0647928169a03a92a8611f21574a95c`; issue #526 is CLOSED. The library writes revalidate `library:manage` in the same PostgreSQL transaction as mutation; storage/optimizer I/O stays outside the authorization lock window.
 - **Documentation synchronization:** PR [#530](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/530) merged at `82ad1a6d0dbbd8867de2cecb7370e9be1825116c`; exact-main workflow [#2849 / run 50202884440](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50202884440) passed 7/7 jobs, including signed attestation and evidence consolidation. The current review is based on this mainline SHA.

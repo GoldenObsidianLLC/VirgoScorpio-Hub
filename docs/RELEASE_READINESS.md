@@ -1,6 +1,18 @@
 # VirgoScorpio Hub 0.6.2 — release-readiness evidence
 
-> **Latest finalized exact-main evidence — 18 December 2026:** PR [#529](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/529) merged at `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`. Exact-main workflow [#2830 / run 50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) passed **7/7 jobs**, including CodeQL, browser/accessibility smoke, internal SAST, live PostgreSQL/Memgraph, signed lockfile/SBOM attestation and evidence consolidation. Hub 1,421/1,421; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips.
+> **Latest mainline checkpoint — 19 December 2026:** documentation-only PR [#539](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/539) merged at `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`. Latest exact-main SHA is PR #539 merge `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`; post-merge workflow [#50415689730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730), attempt 2, passed 7/7. Canonical readiness archive [#17278393801](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17278393801) records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN, `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. PR #539 is documentation-only; PR #538 remains the latest scanner/source-bearing increment.
+>
+> **SAST diagnostics:** latest exact-main artifact [#17279527631](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17279527631) is CLEAN/complete: 822 paths / 152 JS/MJS / 460,802 AST nodes, zero findings/errors/unsupported files/analysis-limit hits; three samples median 326.10 ms (319.79–355.41 ms), peak RSS 229,540 KiB. The two prior same-source attempts on #538 SHA had medians 323.91 ms and 391.50 ms; peak RSS 234,884 KiB and 220,364 KiB. Host identity is not retained, so these are diagnostic observations, not an approved performance budget or field precision/recall result. Artifacts [#17275665839](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50407359369/artifacts/17275665839) and [#17279398145](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50407359369/artifacts/17279398145).
+>
+> **PR #539 post-merge CI:** workflow [#50415689730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730) attempt 2 completed 7/7 successfully, including unit/security/dependency, live PostgreSQL/Memgraph, browser smoke, CodeQL, SAST, signed attestation and evidence consolidation. The canonical archive was produced during aggregation and the GitHub workflow subsequently reached a successful conclusion.
+>
+> **Production boundary:** canonical readiness remains NO-GO. The two PARTIAL gates are qualified human dependency/lockfile review (#23) and service-less integration diagnostics (1 pass / 69 skips); hosted live PostgreSQL/Memgraph separately passed 282/282 with zero skips. Fourteen evidence gates remain missing. Package 0.6.2 remains private/unreleased; 0.7.0 remains the intended next stable version. No tag, publication, deployment or production promotion is authorized.
+>
+> See [the full 19 December release-gate and roadmap report](reports/2026-12-19-VirgoScorpio-Hub-Release-Gate-and-Roadmap-Report.md).
+
+
+
+> **Historical finalized exact-main evidence — 18 December 2026 (superseded by the 19 December checkpoint):** PR [#529](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/529) merged at `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`. Exact-main workflow [#2830 / run 50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) passed **7/7 jobs**, including CodeQL, browser/accessibility smoke, internal SAST, live PostgreSQL/Memgraph, signed lockfile/SBOM attestation and evidence consolidation. Hub 1,421/1,421; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh migrations and 24/24 idempotent second-pass skips.
 >
 > **SAST diagnostics:** artifact [#17184555709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273/artifacts/17184555709) records scanner 0.6.7 / rules 2026-12-17.1 CLEAN/complete: 819 files enumerated, 152 JS/MJS parsed, 460,206 AST nodes, zero findings/errors/unsupported/analysis-limit hits; three stable samples, median 481.72 ms, peak RSS 206,720 KiB. This is a bounded report-only scan, not proof of absence or field precision/recall.
 >
@@ -14,7 +26,7 @@
 >
 > Package 0.6.2 remains private/unreleased. No version bump, tag, publication, deployment or production promotion occurred. See the [PR #527 post-merge and release-gate report](reports/2026-12-17-VirgoScorpio-Hub-PR-527-Post-Merge-and-Release-Gate-Report.md) for all gate dispositions, exact evidence and next engineering priority.
 
-**As of:** 18 December 2026 (UTC)  
+**Historical artifact as of:** 18 December 2026 (UTC)
 **Exact-main source:** `2f1aac3144ac756ef9afd0005a1a7e55af1f6df4`  
 **Workflow:** [#50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) — 7/7 jobs successful  
 **Canonical artifact:** [release-readiness archive #17184282633](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273/artifacts/17184282633)  
