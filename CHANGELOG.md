@@ -1,3 +1,11 @@
+### Unreleased — refresh release-gate and same-source SAST evidence (issue #445)
+
+- Record the second hosted diagnostic attempt against the same exact source SHA, Node 26.15.0, scanner 0.6.9 / rules 2026-12-18.2, parser versions and Ubuntu runner image. The two attempt medians are 323.91 ms and 391.50 ms; peak RSS is 234,884 KiB and 220,364 KiB. Both runs are CLEAN/complete with zero findings and full declared JS/MJS coverage.
+- Explicitly retain the 20.9% median variation as diagnostic evidence only; host identity is not retained, and no p95, capacity claim, field precision/recall result or approved performance budget is inferred.
+- Synchronize the full release-gate report, readiness, roadmap, implementation status, project status, SemVer policy, SAST source map and hosted diagnostics. The canonical readiness decision remains NOT_PRODUCTION_CERTIFIED / NO-GO with 14 missing evidence gates.
+- Exact-main PR #539 merge SHA `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776` passed workflow #50415689730 attempt 2, 7/7 jobs. Its SAST artifact #17279527631 is CLEAN/complete with three measured samples median 326.10 ms and peak RSS 229,540 KiB; canonical readiness archive #17278393801 remains NOT_PRODUCTION_CERTIFIED / NO-GO.
+- Documentation/evidence only. No application runtime, dependency, lockfile, schema, migration, package-version, release or deployment change. Internal SAST remains report-only/non-blocking; CodeQL remains active.
+
 ### Unreleased — resolve bounded aliases of global-object roots in internal SAST (issue #445)
 
 - Advance the internal scanner to 0.6.9 / rule catalog 2026-12-18.2. Extend VSSEC-SAST-001 to follow unique, single-declaration `const` aliases of unshadowed `globalThis`, `global`, `window` or `self` roots before resolving their `eval` / `Function` members, with an independent four-hop bound.

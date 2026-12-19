@@ -1,4 +1,19 @@
-## Latest exact-main checkpoint — 18 December 2026 (PR #530 merged; main `82ad1a6d0dbbd8867de2cecb7370e9be1825116c`)
+## Latest mainline and roadmap checkpoint — 19 December 2026 (PR #539 merged; main `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`)
+
+- **Latest exact main:** PR #539 merge SHA `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`; post-merge workflow [#50415689730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730), attempt 2, passed 7/7. PR #539 is documentation-only; PR #538 remains the latest code-bearing scanner change.
+- **Canonical readiness:** archive [#17278393801](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17278393801) on exact main records 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE / 0 NOT_RUN; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO. The CI certification row remains BLOCKED.
+- **Validation:** Hub 1,427/1,427; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh and idempotent migrations; browser smoke, CodeQL, npm audits, signed lockfile/SBOM attestation and evidence consolidation passed.
+- **SAST:** exact-main artifact [#17279527631](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17279527631) is CLEAN/complete on 822 paths / 152 JS/MJS / 460,802 AST nodes; three samples median 326.10 ms, peak RSS 229,540 KiB. Two prior same-SHA hosted attempts on #538's code-bearing SHA had medians 323.91 / 391.50 ms and peak RSS 234,884 / 220,364 KiB. Diagnostic evidence only; no SLO or rollout approval. Keep SAST report-only/non-blocking and CodeQL active.
+- **PRs:** #534, #537, #538 and #539 are merged; no open PRs remained immediately after #539. The #539 post-merge workflow [#50415689730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730), attempt 2, completed 7/7 successfully, including signed attestation and evidence consolidation.
+- **Issue #445 next gate:** continue evidence-led SAST acceptance; obtain finding-level Aikido evidence if available, approved deployment/provider inputs for egress policy, field precision/false-negative observations and additional comparable hosted measurements only where they answer a defined question. No new rule is justified without a concrete source-to-sink path. Preserve the read-only/report-only posture.
+- **Production gates:** #14/#25 remain NOT PERFORMED; #23 remains PARTIAL; #24/#26 remain missing. The 14 production evidence gates are not closed by green CI.
+- **Release:** package 0.6.2 remains private/unreleased; 0.7.0 remains the intended next stable version for the breaking Node.js 26 and membership Checkout Idempotency-Key contracts. No version bump, tag, publication, deployment or promotion.
+
+See [the full 19 December release-gate and roadmap report](reports/2026-12-19-VirgoScorpio-Hub-Release-Gate-and-Roadmap-Report.md).
+
+---
+
+## Historical exact-main checkpoint — 18 December 2026 (PR #530 merged; main `82ad1a6d0dbbd8867de2cecb7370e9be1825116c`)
 
 - **Merged increment:** [PR #527](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/527) closes issue #526. Library upload, metadata publication, source-version replacement, deletion and optimization writes now revalidate `library:manage` in the same PostgreSQL transaction. Storage/optimizer I/O remains outside the authorization lock window; compensating cleanup and read/cross-site isolation are regression-tested.
 - **Exact-main validation:** [workflow #2830 / run 50200659273](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50200659273) passed 7/7 jobs. Hub 1,421/1,421; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh and 24/24 idempotent migrations; browser/accessibility smoke, CodeQL, SAST 0.6.7, signed lockfile/SBOM attestation and evidence consolidation passed.

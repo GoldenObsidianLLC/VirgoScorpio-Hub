@@ -39,7 +39,7 @@ Do not change the manifest to `0.7.0` until a release candidate is intentionally
 
 ## Current release gate
 
-As of exact main `281e3d69c4e3200b32ef93f21396a082a1c0c18c`, canonical readiness artifact #17039796182 records 8 PASS, 2 PARTIAL, 0 BLOCKED, 14 MISSING_EVIDENCE and 0 NOT_RUN. It reports `readyForProduction=false` and `NOT_PRODUCTION_CERTIFIED`. Therefore:
+As of exact main `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`, post-merge workflow #50415689730 attempt 2 passed 7/7 and canonical readiness archive #17278393801 records 8 PASS, 2 PARTIAL, 0 BLOCKED, 14 MISSING_EVIDENCE and 0 NOT_RUN. It reports `readyForProduction=false` and `NOT_PRODUCTION_CERTIFIED`. Therefore:
 
 - No stable tag, GitHub stable release, npm publication, deployment, or production promotion is authorized by the current readiness evidence.
 - The package remains private/unreleased at `0.6.2`.
