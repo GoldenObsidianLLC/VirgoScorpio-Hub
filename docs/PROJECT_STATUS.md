@@ -1,3 +1,5 @@
+# VirgoScorpio Hub — Project Status
+
 ## Latest post-PR #540 exact-main checkpoint — 19 December 2026
 
 - **Mainline:** documentation-only PR [#540](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/540) merged at `789230cee4cb124d2fd2f36249356c834ad1315c`. It synchronizes the release-gate report, roadmap, project status, implementation roadmap, SemVer policy and SAST documentation; no application runtime, scanner, dependency, lockfile, schema, migration or package-version change.
@@ -8,9 +10,7 @@
 - **Roadmap decision:** continue evidence-led issue #445 SAST acceptance without speculative rules; preserve the 13 historical Aikido records as UNVERIFIED until authorized finding-level evidence or an explicit governance disposition exists; obtain approved deployment/provider inputs before implementing egress enforcement. Do not run live load/restore testing until target, workload, limits, monitoring, ownership and stop/rollback authority are approved.
 - **Release:** package `0.6.2` remains private/unreleased; `0.7.0` remains the intended next stable version. No version bump, tag, publication, deployment or production promotion.
 
-# VirgoScorpio Hub — Project Status
-
-## Latest mainline checkpoint — 19 December 2026 (PR #539 merged; main `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`)
+## Historical PR #539 checkpoint — 19 December 2026
 
 - **Mainline:** PR #539 merged documentation-only at `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`. Latest code-bearing scanner baseline is PR #538 at `67a29494d2e92b2db124a8a0f75936442548bf86`; no application-runtime, dependency, lockfile, schema or migration change was made by #539.
 - **Exact-main evidence:** PR #539 merge SHA `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`; workflow [#50415689730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730), attempt 2, passed 7/7. Hub 1,427/1,427; EnginEx 94/94; live PostgreSQL/Memgraph 282/282 with zero skips; 24/24 fresh/idempotent migrations; browser smoke, CodeQL, npm audit, signed lockfile/SBOM attestation and evidence consolidation passed.
