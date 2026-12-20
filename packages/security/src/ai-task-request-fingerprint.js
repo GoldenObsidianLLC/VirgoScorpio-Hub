@@ -34,8 +34,11 @@ function canonicalizeJson(value, path = '$', seen = new Set()) {
     if (Array.isArray(value)) {
       const parts = [];
       for (let index = 0; index < value.length; index += 1) {
-        if (!Object.hasOwn(value, index)) throw invalid(path + ' must not contain sparse arrays.');
-        parts.push(canonicalizeJson(value[index], path + '[' + index + ']', seen));
+        const descriptor = Object.getOwnPropertyDescriptor(value, index);
+        if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, 'value')) {
+          throw invalid(path + ' must contain only dense arrays of enumerable data properties.');
+        }
+        parts.push(canonicalizeJson(descriptor.value, path + '[' + index + ']', seen));
       }
       const allowedKeys = new Set(['length', ...Array.from({ length: value.length }, (_, index) => String(index))]);
       if (Reflect.ownKeys(value).some(key => !allowedKeys.has(key))) {

@@ -56,10 +56,17 @@ test('AI request fingerprint rejects non-JSON values and unsafe object shapes', 
   const withGetter = Object.defineProperty({}, 'prompt', {
     enumerable: true, get() { throw new Error('must not invoke getter'); }
   });
+  const arrayWithGetter = [];
+  Object.defineProperty(arrayWithGetter, 0, {
+    enumerable: true, get() { throw new Error('must not invoke array getter'); }
+  });
+  const arrayWithCustomProperty = [];
+  arrayWithCustomProperty.extra = 'not JSON';
 
   for (const payload of [
     null, [], { value: undefined }, { value: Number.NaN }, circular, withGetter,
-    new Date('2026-01-01T00:00:00.000Z'), new Array(2)
+    { value: arrayWithGetter }, { value: arrayWithCustomProperty }, { value: new Array(2) },
+    new Date('2026-01-01T00:00:00.000Z')
   ]) {
     assert.throws(() => createAITaskRequestFingerprint({
       taskType: 'page_draft', inputChars: 1, payload
