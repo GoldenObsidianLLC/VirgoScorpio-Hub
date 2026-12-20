@@ -316,6 +316,89 @@ test('AI task queue creates metadata and encrypted payload atomically in one tra
   assert.equal(statements.filter(item => item.sql.startsWith('INSERT INTO ai_task_queue')).length, 1);
 });
 
+test('AI task queue joins a caller-owned transaction for metadata and encrypted payload creation', async () => {
+  const cipher = createAITaskPayloadCipher({ encryptionKey });
+  const pool = createPool({
+    clientQuery: async (sql, values) => {
+      if (sql.startsWith('INSERT INTO ai_tasks')) {
+        const [id, site, actor, request, taskType, inputChars] = values;
+        return { rows: [{
+          id, site_id: site, actor_id: actor, request_id: request, task_type: taskType,
+          status: 'queued', provider: null, model: null, input_chars: inputChars,
+          output_chars: 0, latency_ms: 0, error_code: null, task_version: 1,
+          created_at: new Date(), started_at: null, completed_at: null, updated_at: new Date()
+        }] };
+      }
+      if (sql.startsWith('INSERT INTO ai_task_queue')) {
+        const [id, nonce, ciphertext, tag, maxAttempts, availableAt] = values;
+        assert.deepEqual(cipher.open({
+          taskId: id, siteId, purpose: 'input', envelope: { nonce, ciphertext, tag }
+        }), { prompt: 'transaction-bound prompt' });
+        return { rows: [{
+          task_id: id, attempts: 0, max_attempts: maxAttempts,
+          available_at: availableAt || new Date(), created_at: new Date()
+        }] };
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  });
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+  const client = await pool.connect();
+  await client.query('BEGIN');
+
+  const created = await store.createAndEnqueue({
+    siteId, actorId, requestId: 'request-caller-transaction',
+    taskType: 'page_draft', inputChars: 27,
+    payload: { prompt: 'transaction-bound prompt' }, queryable: client
+  });
+
+  assert.equal(created.task.status, 'queued');
+  assert.equal(created.queue.taskId, created.task.id);
+  assert.deepEqual(pool.calls.map(call => call.sql), [
+    'BEGIN',
+    'INSERT INTO ai_tasks(id,site_id,actor_id,request_id,task_type,input_chars) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,site_id,actor_id,request_id,task_type,status,provider,model,input_chars,output_chars,latency_ms,error_code,task_version,created_at,started_at,completed_at,updated_at',
+    'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,max_attempts,available_at) VALUES($1,$2,$3,$4,$5,COALESCE($6::timestamptz,now())) RETURNING task_id,attempts,max_attempts,available_at,created_at'
+  ]);
+  await client.query('COMMIT');
+  assert.equal(pool.calls.at(-1).sql, 'COMMIT');
+
+  await assert.rejects(store.createAndEnqueue({
+    siteId, actorId, requestId: 'request-invalid-queryable',
+    taskType: 'page_draft', inputChars: 1, payload: {}, queryable: pool
+  }), /caller-owned PostgreSQL transaction client/);
+});
+
+test('AI task queue leaves rollback ownership with the caller when a joined enqueue fails', async () => {
+  const pool = createPool({
+    clientQuery: async sql => {
+      if (sql.startsWith('INSERT INTO ai_tasks')) {
+        return { rows: [{
+          id: taskId, site_id: siteId, actor_id: actorId, request_id: 'request-failed-joined',
+          task_type: 'page_draft', status: 'queued'
+        }] };
+      }
+      if (sql.startsWith('INSERT INTO ai_task_queue')) throw new Error('joined queue insert failed');
+      return { rows: [], rowCount: 1 };
+    }
+  });
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+  const client = await pool.connect();
+  await client.query('BEGIN');
+
+  await assert.rejects(store.createAndEnqueue({
+    siteId, actorId, requestId: 'request-failed-joined',
+    taskType: 'page_draft', inputChars: 8, payload: { prompt: 'draft' }, queryable: client
+  }), /joined queue insert failed/);
+
+  assert.deepEqual(pool.calls.map(call => call.sql), [
+    'BEGIN',
+    'INSERT INTO ai_tasks(id,site_id,actor_id,request_id,task_type,input_chars) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,site_id,actor_id,request_id,task_type,status,provider,model,input_chars,output_chars,latency_ms,error_code,task_version,created_at,started_at,completed_at,updated_at',
+    'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,max_attempts,available_at) VALUES($1,$2,$3,$4,$5,COALESCE($6::timestamptz,now())) RETURNING task_id,attempts,max_attempts,available_at,created_at'
+  ]);
+  await client.query('ROLLBACK');
+  assert.equal(pool.calls.at(-1).sql, 'ROLLBACK');
+});
+
 test('AI task queue rolls back metadata creation when encrypted payload enqueue fails', async () => {
   const statements = [];
   const pool = createPool({

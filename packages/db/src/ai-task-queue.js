@@ -67,9 +67,16 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
     },
 
 
+    /**
+     * Create task metadata and its encrypted queue payload atomically.
+     *
+     * When queryable is supplied, it must be the caller's active PostgreSQL
+     * transaction client. This method participates in that transaction and
+     * deliberately does not begin, commit, roll back, or release it.
+     */
     async createAndEnqueue({
       siteId, actorId = null, requestId, taskType, inputChars = 0,
-      payload, maxAttempts = 5, availableAt = null
+      payload, maxAttempts = 5, availableAt = null, queryable = null
     }) {
       const site = requireUuid(siteId, 'siteId');
       const actor = actorId === null ? null : requireUuid(actorId, 'actorId');
@@ -85,9 +92,13 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         throw queueError('availableAt must be a valid timestamp or null.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
       }
 
+      if (queryable !== null && (queryable === pool || typeof queryable?.query !== 'function')) {
+        throw new TypeError('queryable must be a caller-owned PostgreSQL transaction client.');
+      }
+
       const taskId = randomUUID();
       const sealed = cipher.seal({ taskId, siteId: site, purpose: 'input', value: payload });
-      return withTransaction(pool, async client => {
+      const execute = async client => {
         const created = await client.query(
           'INSERT INTO ai_tasks(id,site_id,actor_id,request_id,task_type,input_chars) ' +
           'VALUES($1,$2,$3,$4,$5,$6) ' +
@@ -127,7 +138,8 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
             createdAt: queue.created_at
           }
         };
-      });
+      };
+      return queryable ? execute(queryable) : withTransaction(pool, execute);
     },
 
     async enqueue({ taskId, siteId, payload, maxAttempts = 5, availableAt = null }) {
