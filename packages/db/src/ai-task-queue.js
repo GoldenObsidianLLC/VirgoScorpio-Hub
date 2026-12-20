@@ -76,7 +76,8 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
      */
     async createAndEnqueue({
       siteId, actorId = null, requestId, taskType, inputChars = 0,
-      payload, maxAttempts = 5, availableAt = null, queryable = null
+      payload, maxAttempts = 5, availableAt = null, queryable = null,
+      idempotencyKey = null, requestFingerprint = null
     }) {
       const site = requireUuid(siteId, 'siteId');
       const actor = actorId === null ? null : requireUuid(actorId, 'actorId');
@@ -91,6 +92,20 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
       if (availableAt !== null && (typeof availableAt !== 'string' || !Number.isFinite(Date.parse(availableAt)))) {
         throw queueError('availableAt must be a valid timestamp or null.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
       }
+      if (idempotencyKey !== null &&
+          (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey))) {
+        throw queueError('idempotencyKey must contain 8-128 safe ASCII characters.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
+      if (idempotencyKey !== null && actor === null) {
+        throw queueError('Idempotent AI task admission requires an authenticated actor.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
+      if (idempotencyKey !== null &&
+          (typeof requestFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(requestFingerprint))) {
+        throw queueError('requestFingerprint must be a lowercase SHA-256 digest.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
+      if (idempotencyKey === null && requestFingerprint !== null) {
+        throw queueError('requestFingerprint requires an idempotencyKey.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
 
       if (queryable !== null && (queryable === pool || typeof queryable?.query !== 'function')) {
         throw new TypeError('queryable must be a caller-owned PostgreSQL transaction client.');
@@ -99,13 +114,63 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
       const taskId = randomUUID();
       const sealed = cipher.seal({ taskId, siteId: site, purpose: 'input', value: payload });
       const execute = async client => {
-        const created = await client.query(
-          'INSERT INTO ai_tasks(id,site_id,actor_id,request_id,task_type,input_chars) ' +
-          'VALUES($1,$2,$3,$4,$5,$6) ' +
-          'RETURNING id,site_id,actor_id,request_id,task_type,status,provider,model,input_chars,' +
-          'output_chars,latency_ms,error_code,task_version,created_at,started_at,completed_at,updated_at',
-          [taskId, site, actor, requestId, taskType, inputChars]
-        );
+        const taskColumns = 'id,site_id,actor_id,request_id,task_type,status,provider,model,input_chars,' +
+          'output_chars,latency_ms,error_code,task_version,created_at,started_at,completed_at,updated_at';
+        let created;
+        if (idempotencyKey === null) {
+          created = await client.query(
+            'INSERT INTO ai_tasks(id,site_id,actor_id,request_id,task_type,input_chars) ' +
+            'VALUES($1,$2,$3,$4,$5,$6) RETURNING ' + taskColumns,
+            [taskId, site, actor, requestId, taskType, inputChars]
+          );
+        } else {
+          created = await client.query(
+            'INSERT INTO ai_tasks(id,site_id,actor_id,request_id,task_type,input_chars,idempotency_key,request_fingerprint) ' +
+            'VALUES($1,$2,$3,$4,$5,$6,$7,$8) ' +
+            'ON CONFLICT (site_id,actor_id,idempotency_key) ' +
+            'WHERE actor_id IS NOT NULL AND idempotency_key IS NOT NULL DO NOTHING ' +
+            'RETURNING ' + taskColumns,
+            [taskId, site, actor, requestId, taskType, inputChars, idempotencyKey, requestFingerprint]
+          );
+        }
+
+        if (!created.rows[0] && idempotencyKey !== null) {
+          const existing = await client.query(
+            'SELECT t.' + taskColumns.split(',').join(',t.') +
+            ',t.request_fingerprint,q.task_id AS queue_task_id,q.attempts AS queue_attempts,' +
+            'q.max_attempts AS queue_max_attempts,q.available_at AS queue_available_at,' +
+            'q.created_at AS queue_created_at ' +
+            'FROM ai_tasks t LEFT JOIN ai_task_queue q ON q.task_id=t.id ' +
+            'WHERE t.site_id=$1 AND t.actor_id=$2 AND t.idempotency_key=$3 FOR UPDATE OF t',
+            [site, actor, idempotencyKey]
+          );
+          const prior = existing.rows[0];
+          if (!prior) {
+            throw queueError('The idempotent AI task could not be resolved.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_CREATE_FAILED', 503);
+          }
+          if (prior.request_fingerprint !== requestFingerprint || prior.task_type !== taskType) {
+            throw queueError('The idempotency key was already used for a different AI request.',
+              'ERR_VIRGOSCORPIO_HUB_AI_IDEMPOTENCY_CONFLICT', 409);
+          }
+          return {
+            task: {
+              id: prior.id, siteId: prior.site_id, actorId: prior.actor_id,
+              requestId: prior.request_id, taskType: prior.task_type, status: prior.status,
+              provider: prior.provider, model: prior.model, inputChars: prior.input_chars,
+              outputChars: prior.output_chars, latencyMs: prior.latency_ms,
+              errorCode: prior.error_code, version: prior.task_version,
+              createdAt: prior.created_at, startedAt: prior.started_at,
+              completedAt: prior.completed_at, updatedAt: prior.updated_at
+            },
+            queue: prior.queue_task_id ? {
+              taskId: prior.queue_task_id, attempts: prior.queue_attempts,
+              maxAttempts: prior.queue_max_attempts, availableAt: prior.queue_available_at,
+              createdAt: prior.queue_created_at
+            } : null,
+            idempotentReplay: true
+          };
+        }
+
         if (!created.rows[0]) {
           throw queueError('AI task metadata could not be created.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_CREATE_FAILED', 503);
         }
@@ -136,7 +201,8 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
             taskId: queue.task_id, attempts: queue.attempts,
             maxAttempts: queue.max_attempts, availableAt: queue.available_at,
             createdAt: queue.created_at
-          }
+          },
+          idempotentReplay: false
         };
       };
       return queryable ? execute(queryable) : withTransaction(pool, execute);

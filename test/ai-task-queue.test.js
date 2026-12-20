@@ -399,6 +399,125 @@ test('AI task queue leaves rollback ownership with the caller when a joined enqu
   assert.equal(pool.calls.at(-1).sql, 'ROLLBACK');
 });
 
+test('AI task queue replays an actor/site-scoped idempotency key without inserting a second job', async () => {
+  const fingerprint = 'a'.repeat(64);
+  const createdAt = new Date('2026-12-20T12:00:00.000Z');
+  const queueCreatedAt = new Date('2026-12-20T12:00:01.000Z');
+  let insertCount = 0;
+  let queueInsertCount = 0;
+  const pool = createPool({
+    clientQuery: async (sql, values) => {
+      if (sql.startsWith('INSERT INTO ai_tasks')) {
+        assert.match(sql, /ON CONFLICT \(site_id,actor_id,idempotency_key\)/);
+        assert.match(sql, /WHERE actor_id IS NOT NULL AND idempotency_key IS NOT NULL DO NOTHING/);
+        assert.equal(values[1], siteId);
+        assert.equal(values[2], actorId);
+        assert.equal(values[6], 'client-key-0001');
+        assert.equal(values[7], fingerprint);
+        insertCount += 1;
+        if (insertCount === 1) {
+          return { rows: [{
+            id: taskId, site_id: siteId, actor_id: actorId, request_id: values[3],
+            task_type: 'page_draft', status: 'queued', provider: null, model: null,
+            input_chars: 41, output_chars: 0, latency_ms: 0, error_code: null,
+            task_version: 1, created_at: createdAt, started_at: null,
+            completed_at: null, updated_at: createdAt
+          }] };
+        }
+        return { rows: [] };
+      }
+      if (sql.startsWith('INSERT INTO ai_task_queue')) {
+        queueInsertCount += 1;
+        return { rows: [{
+          task_id: taskId, attempts: 0, max_attempts: 5,
+          available_at: createdAt, created_at: queueCreatedAt
+        }] };
+      }
+      if (sql.startsWith('SELECT t.id,t.site_id')) {
+        assert.match(sql, /LEFT JOIN ai_task_queue/);
+        assert.match(sql, /FOR UPDATE OF t/);
+        assert.deepEqual(values, [siteId, actorId, 'client-key-0001']);
+        return { rows: [{
+          id: taskId, site_id: siteId, actor_id: actorId, request_id: 'request-first',
+          task_type: 'page_draft', status: 'queued', provider: null, model: null,
+          input_chars: 41, output_chars: 0, latency_ms: 0, error_code: null,
+          task_version: 1, created_at: createdAt, started_at: null,
+          completed_at: null, updated_at: createdAt, request_fingerprint: fingerprint,
+          queue_task_id: taskId, queue_attempts: 0, queue_max_attempts: 5,
+          queue_available_at: createdAt, queue_created_at: queueCreatedAt
+        }] };
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  });
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+  const first = await store.createAndEnqueue({
+    siteId, actorId, requestId: 'request-first', taskType: 'page_draft',
+    inputChars: 41, payload: { prompt: 'draft' },
+    idempotencyKey: 'client-key-0001', requestFingerprint: fingerprint
+  });
+  const replay = await store.createAndEnqueue({
+    siteId, actorId, requestId: 'request-retry', taskType: 'page_draft',
+    inputChars: 41, payload: { prompt: 'draft' },
+    idempotencyKey: 'client-key-0001', requestFingerprint: fingerprint
+  });
+
+  assert.equal(first.idempotentReplay, false);
+  assert.equal(replay.idempotentReplay, true);
+  assert.equal(replay.task.id, first.task.id);
+  assert.equal(replay.task.requestId, 'request-first');
+  assert.deepEqual(replay.queue, first.queue);
+  assert.equal(insertCount, 2);
+  assert.equal(queueInsertCount, 1);
+});
+
+test('AI task queue rejects reuse of an idempotency key for a different request fingerprint', async () => {
+  const pool = createPool({
+    clientQuery: async sql => {
+      if (sql.startsWith('INSERT INTO ai_tasks')) return { rows: [] };
+      if (sql.startsWith('SELECT t.id,t.site_id')) {
+        return { rows: [{
+          id: taskId, site_id: siteId, actor_id: actorId, request_id: 'request-first',
+          task_type: 'page_draft', status: 'queued', provider: null, model: null,
+          input_chars: 41, output_chars: 0, latency_ms: 0, error_code: null,
+          task_version: 1, created_at: new Date(), started_at: null,
+          completed_at: null, updated_at: new Date(), request_fingerprint: 'b'.repeat(64),
+          queue_task_id: taskId, queue_attempts: 0, queue_max_attempts: 5,
+          queue_available_at: new Date(), queue_created_at: new Date()
+        }] };
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  });
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+
+  await assert.rejects(store.createAndEnqueue({
+    siteId, actorId, requestId: 'request-retry', taskType: 'page_draft',
+    inputChars: 41, payload: { prompt: 'different draft' },
+    idempotencyKey: 'client-key-0002', requestFingerprint: 'a'.repeat(64)
+  }), error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_IDEMPOTENCY_CONFLICT' && error.statusCode === 409);
+
+  assert.equal(pool.calls.some(call => call.sql.startsWith('INSERT INTO ai_task_queue')), false);
+  assert.equal(pool.calls.at(-1).sql, 'ROLLBACK');
+});
+
+test('AI task queue requires an authenticated actor and request fingerprint for idempotency', async () => {
+  const pool = createPool();
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+
+  await assert.rejects(store.createAndEnqueue({
+    siteId, requestId: 'request-invalid-idempotency', taskType: 'page_draft',
+    inputChars: 1, payload: {}, idempotencyKey: 'client-key-0003',
+    requestFingerprint: 'a'.repeat(64)
+  }), /authenticated actor/);
+  await assert.rejects(store.createAndEnqueue({
+    siteId, actorId, requestId: 'request-invalid-fingerprint', taskType: 'page_draft',
+    inputChars: 1, payload: {}, idempotencyKey: 'client-key-0003',
+    requestFingerprint: 'not-a-sha256-digest'
+  }), /lowercase SHA-256 digest/);
+  assert.equal(pool.calls.length, 0);
+});
+
 test('AI task queue rolls back metadata creation when encrypted payload enqueue fails', async () => {
   const statements = [];
   const pool = createPool({
