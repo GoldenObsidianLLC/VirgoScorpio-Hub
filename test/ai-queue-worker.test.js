@@ -87,6 +87,60 @@ test('AI queue worker starts and completes a leased task with provider metadata'
   assert.equal(store.calls.some(call => call.complete?.result?.proposal === 'Create a draft'), true);
 });
 
+test('AI queue worker records provider attempt start and success without exposing task payloads', async () => {
+  const store = queueStore();
+  const events = [];
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
+    }),
+    handler: async () => ({ result: 'safe' }),
+    onProviderAttempt: event => events.push(event)
+  });
+
+  const result = await worker.processOne(job);
+  assert.equal(result.ok, true);
+  assert.deepEqual(events.map(event => event.state), ['started', 'succeeded']);
+  assert.equal(events[0].provider, 'mock');
+  assert.equal(events[0].model, 'mock-v1');
+  assert.equal(events[0].attempt, 1);
+  assert.equal(Object.hasOwn(events[0], 'payload'), false);
+  assert.equal(Object.hasOwn(events[0], 'prompt'), false);
+});
+
+test('AI queue worker marks adapter-shaped HTTP failures as unknown without changing retry policy', async () => {
+  const store = queueStore();
+  const events = [];
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
+    }),
+    handler: async () => {
+      throw Object.assign(new Error('provider request failed with HTTP 503'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP', status: 503
+      });
+    },
+    onProviderAttempt: event => events.push(event)
+  });
+
+  const result = await worker.processOne(job);
+  assert.equal(result.retried, false);
+  assert.equal(events.at(-1).state, 'unknown');
+  assert.equal(events.at(-1).errorCode, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP');
+  const failure = store.calls.find(call => call.fail);
+  assert.equal(failure.fail.retryable, false);
+});
+
 test('AI queue worker retries retryable provider failures using bounded exponential delay', async () => {
   const store = queueStore();
   const worker = createAITaskQueueWorker({
