@@ -236,3 +236,10 @@ Future AI milestones include tenant-specific provider allowlists, per-site budge
 VirgoScorpio Hub includes site-level AI policy records for provider allowlists, enabling/disabling AI, external-content opt-in, maximum data classification, human-review requirement, and daily request/input-character budgets. Provider calls use both global configuration and site policy where database-backed site context is present. AI generation remains proposal-only: it cannot publish a page, grant a role, activate a plugin, or bypass the page-document schema.
 
 The local tests verify core policy paths, but concurrent quota enforcement, provider billing reconciliation, all data-classification enforcement paths, and prompt-injection resistance still require live integration tests and review. `store: false` on a provider request is not a guarantee of zero provider-side logging or retention.
+
+
+### AI worker queue telemetry
+
+The dedicated AI worker emits a bounded queue snapshot immediately after startup and at the interval configured by `VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS` (default 30 seconds; accepted range 1-300 seconds). The snapshot reports queued tasks with encrypted input available, active tasks, failed tasks updated in the prior 24 hours, and the age of the oldest eligible queued task. It does not include site IDs, actor IDs, task IDs, payloads, prompts, provider credentials, or ciphertext.
+
+Set `VIRGOSCORPIO_HUB_AI_QUEUE_MAX_PENDING` to an operator-approved capacity reference if one has been established. This value is included in telemetry for dashboards and alert rules; it does not impose an admission limit. Capacity and age alert thresholds must be set from measured workload and service objectives rather than assumed defaults. Snapshot query failures emit a sanitized degraded event and do not stop task processing. Telemetry is best-effort and is not a substitute for process supervision, database health checks, or an independently monitored worker heartbeat.

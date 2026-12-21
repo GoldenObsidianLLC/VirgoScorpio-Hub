@@ -16,6 +16,7 @@ const { createAITaskHandler } = require('./ai-task-handler');
 const { initializeTracing } = require('../../../packages/observability/src/tracing');
 const { initializeLogExport } = require('../../../packages/observability/src/otel-logs');
 const { createStructuredLogger } = require('../../../packages/observability/src/structured-logger');
+const { createAITaskQueueMonitor } = require('../../../packages/observability/src/ai-queue-metrics');
 
 const SERVICE_NAME = 'virgoscorpio-hub-ai-worker';
 
@@ -66,6 +67,10 @@ function createAIWorkerRuntime({ pool, env = process.env, logger = console, queu
     service: SERVICE_NAME,
     environment: env.NODE_ENV || 'development'
   });
+  const queueMonitor = createAITaskQueueMonitor({
+    intervalMs: boundedInt(env.VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS, 30_000, 1_000, 300_000,
+      'VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS')
+  });
   const worker = createAITaskQueueWorker({
     queueStore,
     workerId,
@@ -82,7 +87,7 @@ function createAIWorkerRuntime({ pool, env = process.env, logger = console, queu
           event.leaseLost ? 'lease_lost' : event.retried ? 'retry' : 'failed'
       })
   });
-  return Object.freeze({ worker, structuredLogger });
+  return Object.freeze({ worker, structuredLogger, queueMonitor });
 }
 
 async function main() {
@@ -108,6 +113,7 @@ async function main() {
     throw error;
   }
   let pool = null;
+  let metricsTimer = null;
   try {
     pool = createPostgresPool(process.env);
     const queueStore = createAITaskQueueStore({
@@ -123,11 +129,22 @@ async function main() {
     runtime.structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.started', {
       component: 'ai', operation: 'startup', outcome: 'success'
     });
+    await runtime.queueMonitor.sample({ pool, logger: runtime.structuredLogger, env: process.env });
+    const snapshotIntervalMs = boundedInt(
+      process.env.VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS,
+      30_000, 1_000, 300_000, 'VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS'
+    );
+    metricsTimer = setInterval(() => {
+      runtime.queueMonitor.sample({ pool, logger: runtime.structuredLogger, env: process.env })
+        .catch(() => {});
+    }, snapshotIntervalMs);
+    metricsTimer.unref?.();
     await runtime.worker.run({ signal: controller.signal });
     runtime.structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.stopped', {
       component: 'ai', operation: 'shutdown', outcome: 'success'
     });
   } finally {
+    if (metricsTimer) clearInterval(metricsTimer);
     if (pool) await pool.end();
     await Promise.all([
       tracingRuntime.shutdown().catch(() => {}),
