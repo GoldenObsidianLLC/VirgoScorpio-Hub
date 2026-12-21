@@ -2,7 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAITaskPayload, createAITaskHandler } = require('../apps/worker/src/ai-task-handler');
+const { validateAITaskPayload } = require('../packages/ai/src/task-contracts');
+const { createAITaskHandler } = require('../apps/worker/src/ai-task-handler');
 const { isAIQueueWorkerEnabled, createAIWorkerRuntime } = require('../apps/worker/src/ai-task-worker');
 
 const SITE = '11111111-1111-4111-8111-111111111111';
@@ -13,6 +14,18 @@ test('AI task payload validation accepts the four explicit task contracts', () =
   assert.equal(validateAITaskPayload('content_assist', { text: 'Hello' }).text, 'Hello');
   assert.equal(validateAITaskPayload('seo', { title: 'Title', content: 'Body' }).title, 'Title');
   assert.equal(validateAITaskPayload('translate', { text: 'Hello', targetLanguage: 'French' }).targetLanguage, 'French');
+});
+
+test('AI task payload defaults normalize to the same effective request semantics', () => {
+  const omitted = validateAITaskPayload('content_assist', { text: 'Hello' });
+  const explicit = validateAITaskPayload('content_assist', {
+    text: 'Hello', operation: 'make-clearer',
+    tone: 'clear and professional', dataClassification: 'public'
+  });
+  assert.deepEqual(omitted, explicit);
+  assert.deepEqual(validateAITaskPayload('page_draft', { prompt: 'Draft this page' }), {
+    prompt: 'Draft this page', siteContext: '', dataClassification: 'public'
+  });
 });
 
 test('AI task payload validation rejects unknown fields, malformed types and invalid classifications', () => {
