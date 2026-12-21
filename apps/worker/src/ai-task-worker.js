@@ -17,6 +17,8 @@ const { initializeTracing } = require('../../../packages/observability/src/traci
 const { initializeLogExport } = require('../../../packages/observability/src/otel-logs');
 const { createStructuredLogger } = require('../../../packages/observability/src/structured-logger');
 const { createAITaskQueueMonitor } = require('../../../packages/observability/src/ai-queue-metrics');
+const { createAITaskWorkerHeartbeatStore } = require('../../../packages/db/src/ai-task-worker-heartbeat');
+const { createAIWorkerHeartbeatReporter } = require('./ai-task-worker-heartbeat');
 
 const SERVICE_NAME = 'virgoscorpio-hub-ai-worker';
 
@@ -32,6 +34,16 @@ async function assertAIQueueSchemaAvailable(queueStore) {
     });
   }
   return queueStore;
+}
+
+async function assertAIWorkerHeartbeatSchemaAvailable(heartbeatStore) {
+  if (!heartbeatStore || typeof heartbeatStore.isAvailable !== 'function' ||
+      !(await heartbeatStore.isAvailable())) {
+    throw Object.assign(new Error('AI worker heartbeat schema is unavailable; apply migration 0028 before starting the worker.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_WORKER_HEARTBEAT_SCHEMA_NOT_READY'
+    });
+  }
+  return heartbeatStore;
 }
 
 function createAIWorkerRuntime({ pool, env = process.env, logger = console, queueStore: injectedQueueStore = null } = {}) {
@@ -114,6 +126,11 @@ async function main() {
   }
   let pool = null;
   let metricsTimer = null;
+  let heartbeatReporter = null;
+  let finalHeartbeatStatus = 'failed';
+  let shutdownTransition = Promise.resolve();
+  let controller = null;
+  let shutdown = null;
   try {
     pool = createPostgresPool(process.env);
     const queueStore = createAITaskQueueStore({
@@ -121,9 +138,46 @@ async function main() {
       ...getAITaskPayloadCipherOptions(process.env)
     });
     await assertAIQueueSchemaAvailable(queueStore);
+    const heartbeatStore = createAITaskWorkerHeartbeatStore({ pool });
+    await assertAIWorkerHeartbeatSchemaAvailable(heartbeatStore);
     const runtime = createAIWorkerRuntime({ pool, env: process.env, logger: console, queueStore });
-    const controller = new AbortController();
-    const shutdown = () => controller.abort();
+    const heartbeatIntervalMs = boundedInt(
+      process.env.VIRGOSCORPIO_HUB_AI_WORKER_HEARTBEAT_INTERVAL_MS,
+      30_000, 1_000, 300_000, 'VIRGOSCORPIO_HUB_AI_WORKER_HEARTBEAT_INTERVAL_MS'
+    );
+    const heartbeatStaleAfterMs = boundedInt(
+      process.env.VIRGOSCORPIO_HUB_AI_WORKER_HEARTBEAT_STALE_AFTER_MS,
+      heartbeatIntervalMs * 3, 1_000, 3_600_000, 'VIRGOSCORPIO_HUB_AI_WORKER_HEARTBEAT_STALE_AFTER_MS'
+    );
+    const workerId = process.env.VIRGOSCORPIO_HUB_AI_WORKER_ID || 'vsh-ai-' + randomUUID();
+    const instanceId = randomUUID();
+    try {
+      const prunedHeartbeats = await heartbeatStore.pruneStale({ staleAfterMs: heartbeatStaleAfterMs, limit: 100 });
+      if (prunedHeartbeats > 0) {
+        runtime.structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.heartbeat_pruned', {
+          component: 'ai', operation: 'worker_heartbeat_prune', outcome: 'success', count: prunedHeartbeats
+        });
+      }
+    } catch (error) {
+      const rawCode = typeof error?.code === 'string' ? error.code : '';
+      const code = /^ERR_[A-Z0-9_.-]{1,96}$/.test(rawCode) ? rawCode : 'ERR_VIRGOSCORPIO_HUB_AI_WORKER_HEARTBEAT_PRUNE_FAILED';
+      try {
+        runtime.structuredLogger.emit('warn', 'virgoscorpio_hub.ai_worker.heartbeat_prune_failed', {
+          component: 'ai', operation: 'worker_heartbeat_prune', code, outcome: 'degraded'
+        });
+      } catch {}
+    }
+    heartbeatReporter = createAIWorkerHeartbeatReporter({
+      store: heartbeatStore, workerId, instanceId, serviceVersion,
+      intervalMs: heartbeatIntervalMs, logger: runtime.structuredLogger
+    });
+    await heartbeatReporter.start();
+    controller = new AbortController();
+    shutdown = () => {
+      if (controller.signal.aborted) return;
+      shutdownTransition = heartbeatReporter.setStatus('draining');
+      controller.abort();
+    };
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
     runtime.structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.started', {
@@ -140,11 +194,18 @@ async function main() {
     }, snapshotIntervalMs);
     metricsTimer.unref?.();
     await runtime.worker.run({ signal: controller.signal });
+    await shutdownTransition;
+    finalHeartbeatStatus = 'stopped';
     runtime.structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.stopped', {
       component: 'ai', operation: 'shutdown', outcome: 'success'
     });
   } finally {
+    if (controller && shutdown) {
+      process.off('SIGINT', shutdown);
+      process.off('SIGTERM', shutdown);
+    }
     if (metricsTimer) clearInterval(metricsTimer);
+    if (heartbeatReporter) await heartbeatReporter.stop(finalHeartbeatStatus).catch(() => {});
     if (pool) await pool.end();
     await Promise.all([
       tracingRuntime.shutdown().catch(() => {}),
@@ -166,4 +227,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { SERVICE_NAME, isAIQueueWorkerEnabled, assertAIQueueSchemaAvailable, createAIWorkerRuntime, main };
+module.exports = { SERVICE_NAME, isAIQueueWorkerEnabled, assertAIQueueSchemaAvailable, assertAIWorkerHeartbeatSchemaAvailable, createAIWorkerRuntime, main };
