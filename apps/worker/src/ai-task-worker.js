@@ -16,7 +16,7 @@ const { createAITaskHandler } = require('./ai-task-handler');
 const { initializeTracing } = require('../../../packages/observability/src/tracing');
 const { initializeLogExport } = require('../../../packages/observability/src/otel-logs');
 const { createStructuredLogger } = require('../../../packages/observability/src/structured-logger');
-const { createAITaskQueueMonitor } = require('../../../packages/observability/src/ai-queue-metrics');
+const { createAITaskQueueMonitor, getAIQueueAlertConfig } = require('../../../packages/observability/src/ai-queue-metrics');
 const { createAITaskWorkerHeartbeatStore } = require('../../../packages/db/src/ai-task-worker-heartbeat');
 const { createAIWorkerHeartbeatReporter } = require('./ai-task-worker-heartbeat');
 const { createAITaskWorkerControlStore } = require('../../../packages/db/src/ai-task-worker-control');
@@ -97,7 +97,8 @@ function createAIWorkerRuntime({
   });
   const queueMonitor = createAITaskQueueMonitor({
     intervalMs: boundedInt(env.VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS, 30_000, 1_000, 300_000,
-      'VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS')
+      'VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS'),
+    alertConfig: getAIQueueAlertConfig(env)
   });
   const worker = createAITaskQueueWorker({
     queueStore,

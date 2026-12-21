@@ -73,6 +73,19 @@ A host-adaptable systemd unit and deployment checklist are provided in `deploy/s
 
 Use `npm run ai-worker:ready` as an external readiness probe. It requires the configured expected number of fresh `running` heartbeat instances and exits non-zero for missing/stale/failed instances, an unavailable heartbeat schema, or a truncated result. Set `VIRGOSCORPIO_HUB_AI_WORKER_EXPECTED_INSTANCES` to the approved replica count; optionally scope it with `VIRGOSCORPIO_HUB_AI_WORKER_READINESS_ID`. This is not a systemd `Type=notify` integration and must be wired into the target platform probe mechanism with deployment-specific cadence and timeout.
 
+## Queue alert signals and deployment policy
+
+The worker queue monitor emits bounded structured snapshots for pending tasks, processing tasks, failed tasks in the last 24 hours, and oldest pending-task age. Optional threshold alerts are supported for pending count, oldest pending age, and failed-task count:
+
+- `VIRGOSCORPIO_HUB_AI_QUEUE_ALERT_PENDING_THRESHOLD`
+- `VIRGOSCORPIO_HUB_AI_QUEUE_ALERT_OLDEST_PENDING_AGE_SECONDS`
+- `VIRGOSCORPIO_HUB_AI_QUEUE_ALERT_FAILED_LAST_24H_THRESHOLD`
+- `VIRGOSCORPIO_HUB_AI_QUEUE_ALERT_COOLDOWN_MS` (defaults to 300000 ms)
+
+Each threshold is disabled when unset/blank. Configure only numeric thresholds explicitly approved for the target deployment. Values must be positive bounded integers; invalid values fail worker runtime configuration rather than silently applying an assumed policy. The evaluator emits redacted `alert_triggered` and `alert_recovered` structured events, with repeated active alerts limited by the configured cooldown. It does not send notifications or implement provider-specific routing.
+
+Use the platform's approved log/OTel pipeline to route these events. The readiness command's non-zero exit should separately feed the platform's worker availability alert. Define owner-approved severity, sustained duration, routing, escalation, suppression, and delivery fallback before enabling these thresholds. Track policy approval in #552; do not infer alert thresholds from the example configuration.
+
 ## Remaining deployment acceptance
 
-The reference unit and probe do not provide target-specific process supervision approval, alert thresholds/routing, provider fallback, backup/restore qualification, or load/soak evidence. Those remain separate #546 operational acceptance gates and must be configured and tested for the target deployment before production enablement.
+The reference unit, readiness probe, and optional structured queue alert evaluator do not provide target-specific process supervision approval, notification delivery qualification, provider fallback, backup/restore qualification, or load/soak evidence. Those remain separate #546 operational acceptance gates and must be configured and tested for the target deployment before production enablement.
