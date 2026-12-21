@@ -724,3 +724,25 @@ test('AI task key rotation re-encrypts legacy envelopes with separate typed key 
   assert.equal(pool.calls[3].sql, 'COMMIT');
   await assert.rejects(store.rotateEncryptionKeys({ limit: 501 }), /limit must be an integer/);
 });
+
+test('AI task result reads select and decrypt with the persisted rotated key ID', async () => {
+  const oldKey = randomBytes(32).toString('base64url');
+  const newKey = randomBytes(32).toString('base64url');
+  const rotatedCipher = createAITaskPayloadCipher({ encryptionKey: newKey, encryptionKeyId: 'active-2026-12', decryptionKeys: { legacy: oldKey }, legacyKeyId: 'legacy' });
+  const envelope = rotatedCipher.seal({ taskId, siteId, purpose: 'result', value: { output: 'rotated result' } });
+  const pool = createPool({ query: async (sql, values) => {
+    assert.match(sql, /q\.result_key_id/);
+    assert.deepEqual(values, [taskId, siteId, actorId]);
+    return { rows: [{
+      task_id: taskId, site_id: siteId, result_nonce: envelope.nonce,
+      result_ciphertext: envelope.ciphertext, result_tag: envelope.tag,
+      result_key_id: 'active-2026-12', output_chars: 32, completed_at: new Date()
+    }] };
+  } });
+  const store = createAITaskQueueStore({
+    pool, encryptionKey: newKey, encryptionKeyId: 'active-2026-12',
+    decryptionKeys: { legacy: oldKey }, legacyKeyId: 'legacy'
+  });
+  const result = await store.getResult({ taskId, siteId, actorId });
+  assert.deepEqual(result.result, { output: 'rotated result' });
+});
