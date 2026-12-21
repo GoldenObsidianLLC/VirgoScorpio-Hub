@@ -505,11 +505,11 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
       return result.rowCount || 0;
     },
 
-    async getResult({ taskId, siteId, actorId = null }) {
+    async getResult({ taskId, siteId, actorId = null, queryable = pool }) {
       const id = requireUuid(taskId, 'taskId');
       const site = requireUuid(siteId, 'siteId');
       if (actorId !== null) requireUuid(actorId, 'actorId');
-      const result = await pool.query(
+      const result = await queryable.query(
         "SELECT t.id AS task_id,t.site_id,q.result_nonce,q.result_ciphertext,q.result_tag," +
         't.output_chars,t.completed_at FROM ai_tasks t JOIN ai_task_queue q ON q.task_id=t.id ' +
         "WHERE t.id=$1 AND t.site_id=$2 AND t.actor_id IS NOT DISTINCT FROM $3::uuid " +

@@ -88,10 +88,8 @@ test('durable AI admission atomically reserves quota and bypasses quota on exact
     [siteId]
   );
 
-  const queueStore = createAITaskQueueStore({
-    pool,
-    encryptionKey: randomBytes(32).toString('base64url')
-  });
+  const encryptionKey = randomBytes(32).toString('base64url');
+  const queueStore = createAITaskQueueStore({ pool, encryptionKey });
   const admission = createAITaskAdmissionService({
     pool,
     withTransaction,
@@ -151,6 +149,33 @@ test('durable AI admission atomically reserves quota and bypasses quota on exact
   const first = await admission.admit(input);
   assert.equal(first.idempotentReplay, false);
   assert.equal(first.task.status, 'queued');
+
+  await t.test('completed encrypted results are retrievable only by the matching actor and site', async () => {
+    const workerId = 'ai-admission-result-integration';
+    const claimToken = randomUUID();
+    await withTransaction(pool, async queryable => {
+      const claim = await queryable.query(
+        "UPDATE ai_task_queue SET locked_by=$2,claim_token=$3,lease_expires_at=now()+interval '1 minute',attempts=attempts+1 WHERE task_id=$1 RETURNING task_id",
+        [first.task.id, workerId, claimToken]
+      );
+      assert.equal(claim.rows[0].task_id, first.task.id);
+      const started = await queryable.query(
+        "UPDATE ai_tasks SET status='running',started_at=now(),updated_at=now() WHERE id=$1 AND site_id=$2 AND actor_id=$3 AND status='queued' RETURNING id",
+        [first.task.id, siteId, actorId]
+      );
+      assert.equal(started.rows[0].id, first.task.id);
+    });
+    await queueStore.completeClaim({
+      taskId: first.task.id, siteId, workerId, claimToken,
+      result: { suggestion: 'review this generated content' }, latencyMs: 7
+    });
+
+    const result = await queueStore.getResult({ taskId: first.task.id, siteId, actorId });
+    assert.deepEqual(result.result, { suggestion: 'review this generated content' });
+    assert.equal(result.outputChars, JSON.stringify(result.result).length);
+    assert.equal(await queueStore.getResult({ taskId: first.task.id, siteId, actorId: randomUUID() }), null);
+    assert.equal(await queueStore.getResult({ taskId: first.task.id, siteId: randomUUID(), actorId }), null);
+  });
 
   await t.test('exact replay returns the original task without a second quota charge', async () => {
     const replay = await admission.admit({ ...input, requestId: randomUUID() });

@@ -315,7 +315,10 @@ test('AI task queue reads only actor/site-scoped results and authenticates encry
     }
   });
   const store = createAITaskQueueStore({ pool, encryptionKey });
-  const result = await store.getResult({ taskId, siteId, actorId });
+  const queryable = {
+    query: async (sql, values) => pool.query(sql, values)
+  };
+  const result = await store.getResult({ taskId, siteId, actorId, queryable });
   assert.deepEqual(result.result, { proposal: 'private draft result' });
   assert.equal(result.outputChars, 32);
 });

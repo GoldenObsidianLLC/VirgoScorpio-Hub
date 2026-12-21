@@ -15,10 +15,11 @@ function routeFailure(statusCode, code, message, details) {
   return Object.assign(new Error(message), { statusCode, code, details });
 }
 
-function createHarness({ store = null, actorId = ACTOR_A, providerInfo = { provider: 'mock', model: 'test-model' }, readWithSiteCapabilityInTransaction } = {}) {
+function createHarness({ store = null, queueStore = null, actorId = ACTOR_A, providerInfo = { provider: 'mock', model: 'test-model' }, readWithSiteCapabilityInTransaction } = {}) {
   const state = { listCalls: [], getCalls: [], ensureCalls: [] };
   const handler = createAITaskRouteHandlers({
     getTaskStore: async () => store,
+    getQueueStore: async () => queueStore,
     getProviderInfo: () => providerInfo,
     ensureSiteCapability: async (actor, url) => {
       state.ensureCalls.push({ actorId: actor.user?.id || null, siteId: url.searchParams.get('siteId') });
@@ -47,7 +48,7 @@ function createHarness({ store = null, actorId = ACTOR_A, providerInfo = { provi
 test('AI task route module requires explicit dependencies', () => {
   assert.throws(() => createAITaskRouteHandlers(), /getTaskStore/);
   assert.throws(() => createAITaskRouteHandlers({
-    getTaskStore() {}, getProviderInfo() {}, ensureSiteCapability() {}, sendJson() {}
+    getTaskStore() {}, getQueueStore() {}, getProviderInfo() {}, ensureSiteCapability() {}, sendJson() {}
   }), /fail/);
 });
 
@@ -59,13 +60,15 @@ test('unrelated paths and unsupported methods remain available to the API dispat
 });
 
 test('AI status advertises task capabilities only when the corresponding stores are available', async () => {
-  const available = createHarness({ store: { list() {} } });
+  const available = createHarness({ store: { list() {} }, queueStore: { getResult() {} } });
   const response = await available.call('/api/v1/ai/status');
   assert.equal(response.handled, true);
   assert.equal(response.res.statusCode, 200);
   assert.equal(response.res.payload.durableTaskStatus, true);
   assert.ok(response.res.payload.capabilities.includes('task-status'));
   assert.ok(response.res.payload.capabilities.includes('task-list'));
+  assert.ok(response.res.payload.capabilities.includes('task-result'));
+  assert.equal(response.res.payload.durableTaskResults, true);
   assert.equal(response.res.payload.requestId, 'request-1234');
 
   const unavailable = createHarness({ store: null });
@@ -73,6 +76,8 @@ test('AI status advertises task capabilities only when the corresponding stores 
   assert.equal(disabled.res.payload.durableTaskStatus, false);
   assert.ok(!disabled.res.payload.capabilities.includes('task-status'));
   assert.ok(!disabled.res.payload.capabilities.includes('task-list'));
+  assert.ok(!disabled.res.payload.capabilities.includes('task-result'));
+  assert.equal(disabled.res.payload.durableTaskResults, false);
 });
 
 test('task collection reports unavailable storage without leaking implementation details', async () => {
@@ -185,6 +190,47 @@ test('task detail reads are scoped to the selected site and actor', async () => 
   assert.equal(response.res.statusCode, 200);
   assert.deepEqual(response.res.payload, { task, requestId: 'request-1234' });
   assert.deepEqual(state.getCalls, [{ taskId: TASK_A, siteId: SITE_A, actorId: ACTOR_A }]);
+});
+
+test('task result reads are actor/site scoped and use the capability transaction queryable', async () => {
+  const queryable = { name: 'authorized-result-transaction' };
+  const resultValue = { proposal: 'private draft result' };
+  const resultCalls = [];
+  const queueStore = {
+    async getResult(input) {
+      resultCalls.push(input);
+      return { result: resultValue, outputChars: 32, completedAt: '2026-12-20T20:00:00.000Z' };
+    }
+  };
+  const store = { supportsTransactionQueryables: true };
+  const { call } = createHarness({
+    store, queueStore,
+    readWithSiteCapabilityInTransaction: async ({ actor, siteId, capability, read }) => {
+      assert.equal(actor.user.id, ACTOR_A);
+      assert.equal(siteId, SITE_A);
+      assert.equal(capability, 'ai:use');
+      return read(queryable);
+    }
+  });
+  const response = await call('/api/v1/ai/tasks/' + TASK_A + '/result?siteId=' + SITE_A);
+  assert.equal(response.res.statusCode, 200);
+  assert.deepEqual(response.res.payload, {
+    result: resultValue, outputChars: 32, completedAt: '2026-12-20T20:00:00.000Z',
+    humanReviewRequired: true, requestId: 'request-1234'
+  });
+  assert.deepEqual(resultCalls, [{ taskId: TASK_A, siteId: SITE_A, actorId: ACTOR_A, queryable }]);
+});
+
+test('task result reads hide missing results and fail closed when encrypted queue storage is unavailable', async () => {
+  const missing = createHarness({ store: {}, queueStore: { async getResult() { return null; } } });
+  const notFound = await missing.call('/api/v1/ai/tasks/' + TASK_A + '/result?siteId=' + SITE_A);
+  assert.equal(notFound.res.statusCode, 404);
+  assert.equal(notFound.res.payload.code, 'ERR_VIRGOSCORPIO_HUB_AI_TASK_RESULT_NOT_FOUND');
+
+  const unavailable = createHarness({ store: {} });
+  const disabled = await unavailable.call('/api/v1/ai/tasks/' + TASK_A + '/result?siteId=' + SITE_A);
+  assert.equal(disabled.res.statusCode, 503);
+  assert.equal(disabled.res.payload.code, 'ERR_VIRGOSCORPIO_HUB_AI_TASK_RESULT_DISABLED');
 });
 
 test('task detail hides missing tasks and handles unavailable task persistence', async () => {

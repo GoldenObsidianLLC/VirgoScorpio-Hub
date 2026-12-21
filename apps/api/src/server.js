@@ -280,7 +280,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   let localPool = pool || null; let store = contentStore || null;
   if (!store && env.DATABASE_URL) { localPool = localPool || createPostgresPool(env); store = createPostgresStore({ pool: localPool }); }
   const aiTaskStore = injectedAITaskStore || (localPool ? createAITaskStore({ pool: localPool }) : null);
-  const aiTaskQueueStore = injectedAITaskQueueStore || (localPool && isAIQueueAdmissionEnabled(env) && env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
+  const aiTaskQueueStore = injectedAITaskQueueStore || (localPool && env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
     ? createAITaskQueueStore({ pool: localPool, encryptionKey: env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY })
     : null);
   async function getAvailableAITaskStore() {
@@ -298,7 +298,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     }
   }
   async function getAvailableAITaskQueueStore() {
-    if (!isAIQueueAdmissionEnabled(env) || !aiTaskQueueStore) return null;
+    if (!aiTaskQueueStore) return null;
     if (typeof aiTaskQueueStore.isAvailable !== 'function') return aiTaskQueueStore;
     try {
       return await aiTaskQueueStore.isAvailable() ? aiTaskQueueStore : null;
@@ -310,6 +310,10 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       });
       return null;
     }
+  }
+  async function getAvailableAIAdmissionQueueStore() {
+    if (!isAIQueueAdmissionEnabled(env)) return null;
+    return getAvailableAITaskQueueStore();
   }
   const identity = identityService || (localPool ? createIdentityService({
     pool: localPool,
@@ -648,6 +652,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   }
   const aiTaskRoutes = createAITaskRouteHandlers({
     getTaskStore: getAvailableAITaskStore,
+    getQueueStore: getAvailableAITaskQueueStore,
     getProviderInfo: () => ai.providerInfo(),
     ensureSiteCapability: (actor, url, req) => ensureSiteCapabilityForAI(actor, url, {}, 'ai:use', req),
     readWithSiteCapabilityInTransaction: async ({ actor, siteId, capability, read }) => {
@@ -671,7 +676,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   const aiTaskAdmission = localPool && typeof localPool.connect === 'function' ? createAITaskAdmissionService({
     pool: localPool,
     withTransaction,
-    getQueueStore: getAvailableAITaskQueueStore,
+    getQueueStore: getAvailableAIAdmissionQueueStore,
     authorizeCapability: async ({ queryable, actor, siteId, capability }) => {
       await assertSiteCapabilityInTransaction(
         queryable,
