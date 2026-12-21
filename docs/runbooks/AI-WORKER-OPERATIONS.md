@@ -67,6 +67,12 @@ Do not manually delete or edit the singleton row to recover from a pause. Use th
 
 Migration 0029 is additive. If the control feature must be disabled, keep the worker feature flag off and leave the database state paused. Dropping the tables/function is not part of routine rollback because it removes operational audit history and makes worker startup fail closed. Any destructive rollback requires a separately reviewed database change and backup plan.
 
+## Process supervision and readiness reference
+
+A host-adaptable systemd unit and deployment checklist are provided in `deploy/systemd/virgoscorpio-hub-ai-worker.service` and `deploy/systemd/AI-WORKER.md`. They are reference artifacts only: no unit is installed or enabled, no deployment-specific identity or resource limits are approved, and the feature flags remain off by default.
+
+Use `npm run ai-worker:ready` as an external readiness probe. It requires the configured expected number of fresh `running` heartbeat instances and exits non-zero for missing/stale/failed instances, an unavailable heartbeat schema, or a truncated result. Set `VIRGOSCORPIO_HUB_AI_WORKER_EXPECTED_INSTANCES` to the approved replica count; optionally scope it with `VIRGOSCORPIO_HUB_AI_WORKER_READINESS_ID`. This is not a systemd `Type=notify` integration and must be wired into the target platform probe mechanism with deployment-specific cadence and timeout.
+
 ## Remaining deployment acceptance
 
-This control plane does not provide process supervision, expected replica counts, readiness integration, alert thresholds/routing, provider fallback, backup/restore qualification, or load/soak evidence. Those remain separate #546 operational acceptance gates and must be configured and tested for the target deployment before production enablement.
+The reference unit and probe do not provide target-specific process supervision approval, alert thresholds/routing, provider fallback, backup/restore qualification, or load/soak evidence. Those remain separate #546 operational acceptance gates and must be configured and tested for the target deployment before production enablement.
