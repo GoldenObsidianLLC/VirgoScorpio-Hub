@@ -38,11 +38,11 @@ function leaseLost() {
     'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST', 409);
 }
 
-function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
+function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decryptionKeys, legacyKeyId, maxPayloadBytes } = {}) {
   if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
     throw new TypeError('A PostgreSQL pool with query() and connect() is required.');
   }
-  const cipher = createAITaskPayloadCipher({ encryptionKey, maxBytes: maxPayloadBytes });
+  const cipher = createAITaskPayloadCipher({ encryptionKey, encryptionKeyId, decryptionKeys, legacyKeyId, maxBytes: maxPayloadBytes });
 
   function openPayload(row, purpose) {
     const columnPrefix = purpose === 'input' ? 'payload' : 'result';
@@ -50,6 +50,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
       taskId: row.task_id,
       siteId: row.site_id,
       purpose,
+      keyId: row[columnPrefix + '_key_id'] || cipher.legacyKeyId,
       envelope: {
         nonce: row[columnPrefix + '_nonce'],
         ciphertext: row[columnPrefix + '_ciphertext'],
@@ -63,9 +64,11 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
       const result = await pool.query(
         "SELECT to_regclass('ai_task_queue') AS queue_table, to_regclass('ai_tasks') AS task_table," +
         "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() " +
-        "AND table_name='ai_task_queue' AND column_name='execution_started_at') AS execution_fence"
+        "AND table_name='ai_task_queue' AND column_name='execution_started_at') AS execution_fence," +
+        "(SELECT count(*)=2 FROM information_schema.columns WHERE table_schema=current_schema() " +
+        "AND table_name='ai_task_queue' AND column_name IN ('payload_key_id','result_key_id')) AS key_id_schema"
       );
-      return Boolean(result.rows[0]?.queue_table && result.rows[0]?.task_table && result.rows[0]?.execution_fence);
+      return Boolean(result.rows[0]?.queue_table && result.rows[0]?.task_table && result.rows[0]?.execution_fence && result.rows[0]?.key_id_schema);
     },
 
 
@@ -178,10 +181,10 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         }
 
         const queued = await client.query(
-          'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,max_attempts,available_at) ' +
-          'VALUES($1,$2,$3,$4,$5,COALESCE($6::timestamptz,now())) ' +
+          'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,payload_key_id,max_attempts,available_at) ' +
+          'VALUES($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz,now())) ' +
           'RETURNING task_id,attempts,max_attempts,available_at,created_at',
-          [taskId, sealed.nonce, sealed.ciphertext, sealed.tag, attempts, availableAt]
+          [taskId, sealed.nonce, sealed.ciphertext, sealed.tag, sealed.keyId, attempts, availableAt]
         );
         if (!queued.rows[0]) {
           throw queueError('AI task payload could not be queued.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_ENQUEUE_FAILED', 503);
@@ -219,11 +222,11 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
       }
       const sealed = cipher.seal({ taskId: id, siteId: site, purpose: 'input', value: payload });
       const result = await pool.query(
-        'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,max_attempts,available_at) ' +
-        "SELECT t.id,$3,$4,$5,$6,COALESCE($7::timestamptz,now()) FROM ai_tasks t " +
+        'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,payload_key_id,max_attempts,available_at) ' +
+        "SELECT t.id,$3,$4,$5,$6,$7,COALESCE($8::timestamptz,now()) FROM ai_tasks t " +
         "WHERE t.id=$1 AND t.site_id=$2 AND t.status='queued' " +
         'RETURNING task_id,attempts,max_attempts,available_at,created_at',
-        [id, site, sealed.nonce, sealed.ciphertext, sealed.tag, attempts, availableAt]
+        [id, site, sealed.nonce, sealed.ciphertext, sealed.tag, sealed.keyId, attempts, availableAt]
       );
       if (!result.rows[0]) {
         throw queueError('The metadata task does not exist in the selected site or is not queueable.',
@@ -253,7 +256,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         "    lease_expires_at=now()+($3::text || ' milliseconds')::interval,",
         '    attempts=q.attempts+1,execution_started_at=NULL,updated_at=now()',
         '  FROM candidates c WHERE q.task_id=c.task_id',
-        '  RETURNING q.task_id,q.payload_nonce,q.payload_ciphertext,q.payload_tag,',
+        '  RETURNING q.task_id,q.payload_nonce,q.payload_ciphertext,q.payload_tag,q.payload_key_id,',
         '    q.attempts,q.max_attempts,q.claim_token,q.lease_expires_at',
         '), started AS (',
         "  UPDATE ai_tasks t SET status='running',started_at=COALESCE(t.started_at,now()),",
@@ -264,7 +267,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         ')',
         'SELECT s.id AS task_id,s.site_id,s.actor_id,s.request_id,s.task_type,s.status,',
         '  s.provider,s.model,s.input_chars,s.task_version,s.created_at,s.started_at,',
-        '  c.payload_nonce,c.payload_ciphertext,c.payload_tag,c.attempts,c.max_attempts,',
+        '  c.payload_nonce,c.payload_ciphertext,c.payload_tag,c.payload_key_id,c.attempts,c.max_attempts,',
         '  c.claim_token,c.lease_expires_at FROM claimed c JOIN started s ON s.id=c.task_id',
         'ORDER BY c.lease_expires_at,c.task_id'
       ].join('\n');
@@ -390,11 +393,11 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         );
         if (!task.rows[0]) throw leaseLost();
         await client.query(
-          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,' +
-          'result_nonce=$4,result_ciphertext=$5,result_tag=$6,locked_by=NULL,claim_token=NULL,' +
+          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,payload_key_id=NULL,' +
+          'result_nonce=$4,result_ciphertext=$5,result_tag=$6,result_key_id=$7,locked_by=NULL,claim_token=NULL,' +
           'lease_expires_at=NULL,last_error_code=NULL,updated_at=now() ' +
           'WHERE task_id=$1 AND locked_by=$2 AND claim_token=$3',
-          [id, workerId, claimToken, sealed.nonce, sealed.ciphertext, sealed.tag]
+          [id, workerId, claimToken, sealed.nonce, sealed.ciphertext, sealed.tag, sealed.keyId]
         );
         return { taskId: id, status: 'succeeded', outputChars: serialized.length, latencyMs };
       });
@@ -444,7 +447,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         );
         if (!task.rows[0]) throw leaseLost();
         await client.query(
-          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,' +
+          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,payload_key_id=NULL,' +
           'locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,last_error_code=$4,updated_at=now() ' +
           'WHERE task_id=$1 AND locked_by=$2 AND claim_token=$3',
           [id, workerId, claimToken, code]
@@ -481,7 +484,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         );
         if (!task.rows[0]) throw leaseLost();
         await client.query(
-          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,' +
+          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,payload_key_id=NULL,' +
           'locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,last_error_code=$4,updated_at=now() ' +
           'WHERE task_id=$1 AND locked_by=$2 AND claim_token=$3',
           [id, workerId, claimToken, code]
@@ -507,7 +510,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         );
         if (!cancelled.rows[0]) return false;
         await client.query(
-          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,updated_at=now() WHERE task_id=$1',
+          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,payload_key_id=NULL,updated_at=now() WHERE task_id=$1',
           [id]
         );
         return true;
@@ -547,7 +550,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         );
         if (!updated.rows[0]) return null;
         await client.query(
-          "UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL," +
+          "UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,payload_key_id=NULL," +
           'locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,last_error_code=$2,updated_at=now() WHERE task_id=$1',
           [id, 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED']
         );
@@ -572,7 +575,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         ' completed_at=now(),updated_at=now(),task_version=t.task_version+1',
         ' FROM expired e WHERE t.id=e.task_id AND t.status=\'running\' RETURNING t.id',
         ')',
-        'UPDATE ai_task_queue q SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,',
+        'UPDATE ai_task_queue q SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,payload_key_id=NULL,',
         ' locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,',
         " last_error_code='ERR_VIRGOSCORPIO_HUB_AI_QUEUE_ATTEMPTS_EXHAUSTED',updated_at=now()",
         'FROM failed f WHERE q.task_id=f.id RETURNING q.task_id'
@@ -581,6 +584,50 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
       return result.rowCount || 0;
     },
 
+    /**
+     * Re-encrypt stored input/result envelopes with the active key in bounded,
+     * row-locked batches. Old keys remain required until all rows are rotated.
+     * Returns counts only; plaintext never leaves this process.
+     */
+    async rotateEncryptionKeys({ limit = 50 } = {}) {
+      requireInteger(limit, 'limit', 1, 500);
+      return withTransaction(pool, async client => {
+        const selected = await client.query(
+          'SELECT q.task_id,t.site_id,q.payload_nonce,q.payload_ciphertext,q.payload_tag,q.payload_key_id,' +
+          'q.result_nonce,q.result_ciphertext,q.result_tag,q.result_key_id ' +
+          'FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id ' +
+          'WHERE (q.payload_ciphertext IS NOT NULL AND (q.payload_key_id IS NULL OR q.payload_key_id<>$2)) ' +
+          'OR (q.result_ciphertext IS NOT NULL AND (q.result_key_id IS NULL OR q.result_key_id<>$2)) ' +
+          'ORDER BY q.updated_at,q.task_id LIMIT $2 FOR UPDATE OF q SKIP LOCKED',
+          [cipher.encryptionKeyId, limit]
+        );
+        let rotated = 0;
+        for (const row of selected.rows) {
+          const updates = {};
+          if (row.payload_ciphertext) {
+            const value = openPayload(row, 'input');
+            updates.payload = cipher.seal({ taskId: row.task_id, siteId: row.site_id, purpose: 'input', value });
+          }
+          if (row.result_ciphertext) {
+            const value = openPayload(row, 'result');
+            updates.result = cipher.seal({ taskId: row.task_id, siteId: row.site_id, purpose: 'result', value });
+          }
+          await client.query(
+            'UPDATE ai_task_queue SET ' +
+            'payload_nonce=COALESCE($2,payload_nonce),payload_ciphertext=COALESCE($3,payload_ciphertext),' +
+            'payload_tag=COALESCE($4,payload_tag),payload_key_id=CASE WHEN $2 IS NULL THEN payload_key_id ELSE $5 END,' +
+            'result_nonce=COALESCE($6,result_nonce),result_ciphertext=COALESCE($7,result_ciphertext),' +
+            'result_tag=COALESCE($8,result_tag),result_key_id=CASE WHEN $6 IS NULL THEN result_key_id ELSE $9 END,' +
+            'updated_at=now() WHERE task_id=$1',
+            [row.task_id, updates.payload?.nonce || null, updates.payload?.ciphertext || null,
+              updates.payload?.tag || null, updates.payload?.keyId || null, updates.result?.nonce || null,
+              updates.result?.ciphertext || null, updates.result?.tag || null, updates.result?.keyId || null]
+          );
+          rotated += 1;
+        }
+        return { scanned: selected.rows.length, rotated, activeKeyId: cipher.encryptionKeyId };
+      });
+    },
     async getResult({ taskId, siteId, actorId = null, queryable = pool }) {
       const id = requireUuid(taskId, 'taskId');
       const site = requireUuid(siteId, 'siteId');

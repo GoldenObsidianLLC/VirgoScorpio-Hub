@@ -15,6 +15,7 @@ const { withTransaction } = require('../../../packages/db/src/transaction');
 const { parseAIContextContentIds, buildAIPageContext, MAX_AI_CONTEXT_CHARS } = require('../../../packages/ai/src/context-assembler');
 const { createAITaskStore } = require('../../../packages/db/src/ai-task-store');
 const { createAITaskQueueStore } = require('../../../packages/db/src/ai-task-queue');
+const { getAITaskPayloadCipherOptions } = require('../../../packages/security/src/ai-task-keyring');
 const { isAIQueueAdmissionEnabled, createAITaskAdmissionService } = require('./ai-task-admission');
 const { createIdentityService } = require('../../../packages/auth/src/service');
 const { assertSiteCapabilityInTransaction, getContentReadScopeInTransaction, getContentEditScopeInTransaction } = require('../../../packages/community/src/workflows');
@@ -281,7 +282,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   if (!store && env.DATABASE_URL) { localPool = localPool || createPostgresPool(env); store = createPostgresStore({ pool: localPool }); }
   const aiTaskStore = injectedAITaskStore || (localPool ? createAITaskStore({ pool: localPool }) : null);
   const aiTaskQueueStore = injectedAITaskQueueStore || (localPool && env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
-    ? createAITaskQueueStore({ pool: localPool, encryptionKey: env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY })
+    ? createAITaskQueueStore({ pool: localPool, ...getAITaskPayloadCipherOptions(env) })
     : null);
   async function getAvailableAITaskStore() {
     if (!aiTaskStore) return null;

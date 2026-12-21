@@ -34,13 +34,13 @@ function createPool({ query, clientQuery } = {}) {
   };
 }
 
-test('AI task queue remains unavailable until execution-control migration is applied', async () => {
+test('AI task queue remains unavailable until execution-control and key-ID migrations are applied', async () => {
   const readyPool = createPool({ query: async sql => {
     assert.match(sql, /execution_started_at/);
-    return { rows: [{ queue_table: 'ai_task_queue', task_table: 'ai_tasks', execution_fence: true }] };
+    return { rows: [{ queue_table: 'ai_task_queue', task_table: 'ai_tasks', execution_fence: true, key_id_schema: true }] };
   } });
   const missingFencePool = createPool({ query: async () => ({
-    rows: [{ queue_table: 'ai_task_queue', task_table: 'ai_tasks', execution_fence: false }]
+    rows: [{ queue_table: 'ai_task_queue', task_table: 'ai_tasks', execution_fence: false, key_id_schema: false }]
   }) });
   assert.equal(await createAITaskQueueStore({ pool: readyPool, encryptionKey }).isAvailable(), true);
   assert.equal(await createAITaskQueueStore({ pool: missingFencePool, encryptionKey }).isAvailable(), false);
@@ -56,7 +56,8 @@ test('AI task queue enqueue encrypts payload and binds it to one queued task/sit
       assert.equal(values[2].length, 12);
       assert.notEqual(values[3].toString('utf8'), JSON.stringify({ prompt: 'do not store plaintext' }));
       assert.equal(values[4].length, 16);
-      assert.equal(values[5], 4);
+      assert.equal(values[5], 'legacy');
+      assert.equal(values[6], 4);
       return { rows: [{ task_id: taskId, attempts: 0, max_attempts: 4, available_at: new Date(), created_at: new Date() }] };
     }
   });
@@ -420,10 +421,11 @@ test('AI task queue creates metadata and encrypted payload atomically in one tra
         }] };
       }
       if (sql.startsWith('INSERT INTO ai_task_queue')) {
-        const [id, nonce, ciphertext, tag, maxAttempts, availableAt] = values;
+        const [id, nonce, ciphertext, tag, keyId, maxAttempts, availableAt] = values;
+        assert.equal(keyId, 'legacy');
         assert.equal(ciphertext.toString('utf8').includes('secret prompt'), false);
         assert.deepEqual(cipher.open({
-          taskId: id, siteId, purpose: 'input',
+          taskId: id, siteId, purpose: 'input', keyId,
           envelope: { nonce, ciphertext, tag }
         }), { prompt: 'secret prompt' });
         assert.equal(maxAttempts, 3);
@@ -465,9 +467,9 @@ test('AI task queue joins a caller-owned transaction for metadata and encrypted 
         }] };
       }
       if (sql.startsWith('INSERT INTO ai_task_queue')) {
-        const [id, nonce, ciphertext, tag, maxAttempts, availableAt] = values;
+        const [id, nonce, ciphertext, tag, keyId, maxAttempts, availableAt] = values;
         assert.deepEqual(cipher.open({
-          taskId: id, siteId, purpose: 'input', envelope: { nonce, ciphertext, tag }
+          taskId: id, siteId, purpose: 'input', keyId, envelope: { nonce, ciphertext, tag }
         }), { prompt: 'transaction-bound prompt' });
         return { rows: [{
           task_id: id, attempts: 0, max_attempts: maxAttempts,
@@ -492,7 +494,7 @@ test('AI task queue joins a caller-owned transaction for metadata and encrypted 
   assert.deepEqual(pool.calls.map(call => call.sql), [
     'BEGIN',
     'INSERT INTO ai_tasks(id,site_id,actor_id,request_id,task_type,input_chars) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,site_id,actor_id,request_id,task_type,status,provider,model,input_chars,output_chars,latency_ms,error_code,task_version,created_at,started_at,completed_at,updated_at',
-    'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,max_attempts,available_at) VALUES($1,$2,$3,$4,$5,COALESCE($6::timestamptz,now())) RETURNING task_id,attempts,max_attempts,available_at,created_at'
+    'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,payload_key_id,max_attempts,available_at) VALUES($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz,now())) RETURNING task_id,attempts,max_attempts,available_at,created_at'
   ]);
   await client.query('COMMIT');
   assert.equal(pool.calls.at(-1).sql, 'COMMIT');
@@ -528,7 +530,7 @@ test('AI task queue leaves rollback ownership with the caller when a joined enqu
   assert.deepEqual(pool.calls.map(call => call.sql), [
     'BEGIN',
     'INSERT INTO ai_tasks(id,site_id,actor_id,request_id,task_type,input_chars) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,site_id,actor_id,request_id,task_type,status,provider,model,input_chars,output_chars,latency_ms,error_code,task_version,created_at,started_at,completed_at,updated_at',
-    'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,max_attempts,available_at) VALUES($1,$2,$3,$4,$5,COALESCE($6::timestamptz,now())) RETURNING task_id,attempts,max_attempts,available_at,created_at'
+    'INSERT INTO ai_task_queue(task_id,payload_nonce,payload_ciphertext,payload_tag,payload_key_id,max_attempts,available_at) VALUES($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz,now())) RETURNING task_id,attempts,max_attempts,available_at,created_at'
   ]);
   await client.query('ROLLBACK');
   assert.equal(pool.calls.at(-1).sql, 'ROLLBACK');

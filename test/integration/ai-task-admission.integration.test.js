@@ -177,6 +177,38 @@ test('durable AI admission atomically reserves quota and bypasses quota on exact
     assert.equal(await queueStore.getResult({ taskId: first.task.id, siteId: randomUUID(), actorId }), null);
   });
 
+  await t.test('encrypted task results can be re-encrypted with a new active key without losing retrievability', async () => {
+    const nextKey = randomBytes(32).toString('base64url');
+    const rotatedStore = createAITaskQueueStore({
+      pool, encryptionKey: nextKey, encryptionKeyId: 'rotation-2026-12',
+      decryptionKeys: { legacy: encryptionKey }, legacyKeyId: 'legacy'
+    });
+    const queuedForRotation = await queueStore.createAndEnqueue({
+      siteId, requestId: 'rotation-input-' + randomUUID(), taskType: 'page_draft',
+      payload: { prompt: 'rotate this queued input' }
+    });
+    const rotation = await rotatedStore.rotateEncryptionKeys({ limit: 10 });
+    assert.equal(rotation.rotated, 2);
+    assert.equal(rotation.activeKeyId, 'rotation-2026-12');
+    const stored = await pool.query(
+      'SELECT task_id,payload_key_id,result_key_id FROM ai_task_queue WHERE task_id=ANY($1::uuid[]) ORDER BY task_id',
+      [[first.task.id, queuedForRotation.task.id]]
+    );
+    assert.equal(stored.rows.length, 2);
+    const resultEnvelope = stored.rows.find(row => row.task_id === first.task.id);
+    const inputEnvelope = stored.rows.find(row => row.task_id === queuedForRotation.task.id);
+    assert.equal(resultEnvelope.result_key_id, 'rotation-2026-12');
+    assert.equal(inputEnvelope.payload_key_id, 'rotation-2026-12');
+    const claimed = await rotatedStore.claimBatch({ workerId: 'ai-key-rotation-check', batchSize: 1, leaseMs: 30000 });
+    assert.equal(claimed.length, 1);
+    assert.equal(claimed[0].task.id, queuedForRotation.task.id);
+    assert.deepEqual(claimed[0].payload, { prompt: 'rotate this queued input' });
+    const result = await rotatedStore.getResult({ taskId: first.task.id, siteId, actorId });
+    assert.deepEqual(result.result, { suggestion: 'review this generated content' });
+    const secondPass = await rotatedStore.rotateEncryptionKeys({ limit: 10 });
+    assert.equal(secondPass.scanned, 0);
+    assert.equal(secondPass.rotated, 0);
+  });
   await t.test('exact replay returns the original task without a second quota charge', async () => {
     const replay = await admission.admit({ ...input, requestId: randomUUID() });
     assert.equal(replay.idempotentReplay, true);

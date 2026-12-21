@@ -53,3 +53,23 @@ test('AI task payload cipher does not accept non-canonical base64url keys', () =
     code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_KEY_INVALID'
   });
 });
+
+test('AI task payload cipher supports versioned keyrings and legacy ciphertext reads', () => {
+  const oldKey = randomBytes(32).toString('base64url');
+  const newKey = randomBytes(32).toString('base64url');
+  const legacyWriter = createAITaskPayloadCipher({ encryptionKey: oldKey });
+  const legacyEnvelope = legacyWriter.seal({ taskId, siteId, purpose: 'input', value: { prompt: 'legacy' } });
+  const rotated = createAITaskPayloadCipher({ encryptionKey: newKey, encryptionKeyId: '2026-12', decryptionKeys: { legacy: oldKey }, legacyKeyId: 'legacy' });
+  const currentEnvelope = rotated.seal({ taskId, siteId, purpose: 'result', value: { output: 'current' } });
+  assert.equal(currentEnvelope.keyId, '2026-12');
+  assert.deepEqual(rotated.open({ taskId, siteId, purpose: 'input', envelope: legacyEnvelope }), { prompt: 'legacy' });
+  assert.deepEqual(rotated.open({ taskId, siteId, purpose: 'result', envelope: currentEnvelope, keyId: '2026-12' }), { output: 'current' });
+  assert.throws(() => rotated.open({ taskId, siteId, purpose: 'input', envelope: legacyEnvelope, keyId: 'retired' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_KEY_UNAVAILABLE' });
+});
+
+test('AI task payload cipher rejects invalid keyring IDs, duplicate IDs and missing legacy keys', () => {
+  const oldKey = randomBytes(32).toString('base64url');
+  assert.throws(() => createAITaskPayloadCipher({ encryptionKey, encryptionKeyId: '../bad' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_KEY_INVALID' });
+  assert.throws(() => createAITaskPayloadCipher({ encryptionKey, decryptionKeys: { legacy: oldKey } }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_KEY_INVALID' });
+  assert.throws(() => createAITaskPayloadCipher({ encryptionKey, encryptionKeyId: 'active', legacyKeyId: 'legacy' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_KEY_INVALID' });
+});

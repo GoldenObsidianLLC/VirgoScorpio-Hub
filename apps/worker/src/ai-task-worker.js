@@ -9,6 +9,7 @@ const { boundedInt } = require('../../../packages/ai/src/config');
 const { createAIService } = require('../../../packages/ai/src/service');
 const { createAITaskQueueWorker } = require('../../../packages/ai/src/queue-worker');
 const { createAITaskQueueStore } = require('../../../packages/db/src/ai-task-queue');
+const { getAITaskPayloadCipherOptions } = require('../../../packages/security/src/ai-task-keyring');
 const { createPostgresPool } = require('../../../packages/db/src/postgres-store');
 const { createAITaskExecutionAuthorizer } = require('./ai-task-execution-authorization');
 const { createAITaskHandler } = require('./ai-task-handler');
@@ -25,7 +26,7 @@ function isAIQueueWorkerEnabled(env = process.env) {
 async function assertAIQueueSchemaAvailable(queueStore) {
   if (!queueStore || typeof queueStore.isAvailable !== 'function' ||
       !(await queueStore.isAvailable())) {
-    throw Object.assign(new Error('AI task queue schema is unavailable; apply the required queue, idempotency, and execution-control migrations before starting the worker.'), {
+    throw Object.assign(new Error('AI task queue schema is unavailable; apply the required queue, idempotency, execution-control, and encryption key-ID migrations before starting the worker.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_SCHEMA_NOT_READY'
     });
   }
@@ -52,7 +53,7 @@ function createAIWorkerRuntime({ pool, env = process.env, logger = console, queu
   const aiService = createAIService({ env });
   const queueStore = injectedQueueStore || createAITaskQueueStore({
     pool,
-    encryptionKey: env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
+    ...getAITaskPayloadCipherOptions(env)
   });
   const authorizer = createAITaskExecutionAuthorizer({
     pool,
@@ -111,7 +112,7 @@ async function main() {
     pool = createPostgresPool(process.env);
     const queueStore = createAITaskQueueStore({
       pool,
-      encryptionKey: process.env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
+      ...getAITaskPayloadCipherOptions(process.env)
     });
     await assertAIQueueSchemaAvailable(queueStore);
     const runtime = createAIWorkerRuntime({ pool, env: process.env, logger: console, queueStore });
