@@ -1,0 +1,136 @@
+'use strict';
+
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-policy');
+assertSupportedNodeRuntime();
+const { loadEnvFile } = require('../../../scripts/load-env');
+const { boundedInt } = require('../../../packages/ai/src/config');
+const { createAIService } = require('../../../packages/ai/src/service');
+const { createAITaskQueueWorker } = require('../../../packages/ai/src/queue-worker');
+const { createAITaskQueueStore } = require('../../../packages/db/src/ai-task-queue');
+const { createPostgresPool } = require('../../../packages/db/src/postgres-store');
+const { createAITaskExecutionAuthorizer } = require('./ai-task-execution-authorization');
+const { createAITaskHandler } = require('./ai-task-handler');
+const { initializeTracing } = require('../../../packages/observability/src/tracing');
+const { initializeLogExport } = require('../../../packages/observability/src/otel-logs');
+const { createStructuredLogger } = require('../../../packages/observability/src/structured-logger');
+
+const SERVICE_NAME = 'virgoscorpio-hub-ai-worker';
+
+function isAIQueueWorkerEnabled(env = process.env) {
+  return env.VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED === 'true';
+}
+
+function createAIWorkerRuntime({ pool, env = process.env, logger = console } = {}) {
+  if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool is required for the AI queue worker.');
+  }
+  if (!isAIQueueWorkerEnabled(env)) {
+    throw Object.assign(new Error('AI queue consumption is disabled; set VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED=true after deployment approval.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_DISABLED'
+    });
+  }
+  if (env.NODE_ENV === 'production' && env.VIRGOSCORPIO_HUB_WORKER_APPROVED !== 'true') {
+    throw Object.assign(new Error('Production AI queue consumption requires VIRGOSCORPIO_HUB_WORKER_APPROVED=true.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_WORKER_NOT_APPROVED'
+    });
+  }
+
+  const globalAllowedProviders = new Set(String(env.AI_ALLOWED_PROVIDERS || 'mock')
+    .split(',').map(value => value.trim().toLowerCase()).filter(Boolean));
+  const aiService = createAIService({ env });
+  const queueStore = createAITaskQueueStore({
+    pool,
+    encryptionKey: env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
+  });
+  const authorizer = createAITaskExecutionAuthorizer({
+    pool,
+    globalAllowedProviders,
+    allowExternalContent: env.AI_ALLOW_EXTERNAL_CONTENT === 'true'
+  });
+  const workerId = env.VIRGOSCORPIO_HUB_AI_WORKER_ID || 'vsh-ai-' + randomUUID();
+  const structuredLogger = createStructuredLogger({
+    logger,
+    service: SERVICE_NAME,
+    environment: env.NODE_ENV || 'development'
+  });
+  const worker = createAITaskQueueWorker({
+    queueStore,
+    workerId,
+    batchSize: boundedInt(env.VIRGOSCORPIO_HUB_AI_WORKER_BATCH_SIZE, 5, 1, 50, 'VIRGOSCORPIO_HUB_AI_WORKER_BATCH_SIZE'),
+    leaseMs: boundedInt(env.VIRGOSCORPIO_HUB_AI_WORKER_LEASE_MS, 30_000, 1_000, 300_000, 'VIRGOSCORPIO_HUB_AI_WORKER_LEASE_MS'),
+    pollMs: boundedInt(env.VIRGOSCORPIO_HUB_AI_WORKER_POLL_MS, 1000, 100, 60_000, 'VIRGOSCORPIO_HUB_AI_WORKER_POLL_MS'),
+    resolveProvider: async () => aiService.providerInfo(),
+    authorizeTask: authorizer.authorize,
+    handler: createAITaskHandler({ aiService }),
+    onError: event => structuredLogger.emit(event.blocked ? 'warn' : 'error',
+      'virgoscorpio_hub.ai_worker.task_outcome', {
+        component: 'ai', operation: 'task_execution',
+        code: event.errorCode, outcome: event.blocked ? 'blocked' :
+          event.leaseLost ? 'lease_lost' : event.retried ? 'retry' : 'failed'
+      })
+  });
+  return Object.freeze({ worker, structuredLogger });
+}
+
+async function main() {
+  loadEnvFile(path.resolve(process.cwd(), '.env'));
+  if (!isAIQueueWorkerEnabled(process.env)) {
+    throw Object.assign(new Error('AI queue worker is disabled by default. Set VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED=true only after admission, provider and operational gates are approved.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_DISABLED'
+    });
+  }
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for the AI queue worker.');
+  if (process.env.NODE_ENV === 'production' && process.env.VIRGOSCORPIO_HUB_WORKER_APPROVED !== 'true') {
+    throw Object.assign(new Error('Production AI queue consumption requires VIRGOSCORPIO_HUB_WORKER_APPROVED=true.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_WORKER_NOT_APPROVED'
+    });
+  }
+  const serviceVersion = require('../../../package.json').version;
+  const tracingRuntime = initializeTracing({ env: process.env, serviceName: SERVICE_NAME, serviceVersion });
+  let logRuntime;
+  try {
+    logRuntime = initializeLogExport({ env: process.env, serviceName: SERVICE_NAME, serviceVersion });
+  } catch (error) {
+    await tracingRuntime.shutdown().catch(() => {});
+    throw error;
+  }
+  let pool = null;
+  try {
+    pool = createPostgresPool(process.env);
+    const runtime = createAIWorkerRuntime({ pool, env: process.env, logger: console });
+    const controller = new AbortController();
+    const shutdown = () => controller.abort();
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+    runtime.structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.started', {
+      component: 'ai', operation: 'startup', outcome: 'success'
+    });
+    await runtime.worker.run({ signal: controller.signal });
+    runtime.structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.stopped', {
+      component: 'ai', operation: 'shutdown', outcome: 'success'
+    });
+  } finally {
+    if (pool) await pool.end();
+    await Promise.all([
+      tracingRuntime.shutdown().catch(() => {}),
+      logRuntime.shutdown().catch(() => {})
+    ]);
+  }
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    const bootstrapLogger = createStructuredLogger({
+      service: SERVICE_NAME, environment: process.env.NODE_ENV || 'development'
+    });
+    bootstrapLogger.emit('error', 'virgoscorpio_hub.ai_worker.start_failed', {
+      component: 'ai', operation: 'startup', outcome: 'failure',
+      code: error?.code, errorType: error?.name || 'Error'
+    });
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { SERVICE_NAME, isAIQueueWorkerEnabled, createAIWorkerRuntime, main };

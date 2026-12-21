@@ -19,6 +19,7 @@
     "seed:dev": "node scripts/seed-dev.js",
     "start:worker": "node apps/worker/src/outbox-worker.js",
     "start:mail-worker": "node apps/worker/src/mail-worker.js",
+    "start:ai-worker": "node apps/worker/src/ai-task-worker.js",
     "migrate": "node scripts/migrate.js",
     "bootstrap:owner": "node scripts/bootstrap-owner.js",
     "plugin:provenance": "node scripts/plugin-provenance.js",
