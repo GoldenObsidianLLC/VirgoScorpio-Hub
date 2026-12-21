@@ -53,6 +53,7 @@ function createAITaskQueueWorker({
   retryBaseMs = 1000,
   retryMaxMs = 300_000,
   isRetryable = defaultRetryable,
+  shouldPause = async () => false,
   onError = () => {}
 } = {}) {
   if (!queueStore || typeof queueStore.claimBatch !== 'function' ||
@@ -78,8 +79,8 @@ function createAITaskQueueWorker({
   ]) {
     if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new RangeError(name + ' is outside its allowed range.');
   }
-  if (typeof isRetryable !== 'function' || typeof onError !== 'function') {
-    throw new TypeError('isRetryable and onError must be functions.');
+  if (typeof isRetryable !== 'function' || typeof shouldPause !== 'function' || typeof onError !== 'function') {
+    throw new TypeError('isRetryable, shouldPause and onError must be functions.');
   }
 
   async function processOne(job, { signal: workerSignal } = {}) {
@@ -245,6 +246,10 @@ function createAITaskQueueWorker({
 
   return Object.freeze({
     async runOnce({ signal } = {}) {
+      if (signal?.aborted) return { claimed: 0, exhausted: 0, outcomes: [], aborted: true };
+      // This read avoids unnecessary queue work while paused. claimBatch also
+      // locks/checks the control row atomically to close the read/claim race.
+      if (await shouldPause()) return { claimed: 0, exhausted: 0, outcomes: [], paused: true };
       const exhausted = typeof queueStore.reapExhaustedLeases === 'function'
         ? await queueStore.reapExhaustedLeases({ limit: batchSize * 10 })
         : 0;

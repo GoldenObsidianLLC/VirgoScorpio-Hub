@@ -53,7 +53,8 @@
     "security:sast": "node scripts/security/sast-scan.js",
     "security:secrets": "node scripts/security/secret-scan.js",
     "load:qualification": "node scripts/load-qualification.js",
-    "ai-worker:health": "node scripts/inspect-ai-task-worker-health.js"
+    "ai-worker:health": "node scripts/inspect-ai-task-worker-health.js",
+    "ai-worker:control": "node scripts/control-ai-task-worker.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",

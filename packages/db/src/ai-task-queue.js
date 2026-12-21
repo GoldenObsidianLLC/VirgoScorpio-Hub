@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const { createAITaskPayloadCipher } = require('../../security/src/ai-task-payload');
 const { withTransaction } = require('./transaction');
+const { CONTROL_LOCK_KEY_A, CONTROL_LOCK_KEY_B } = require('./ai-task-worker-control');
 
 const { UUID_RE } = require('../../domain/src/identifiers');
 const ERROR_CODE_RE = /^[A-Z0-9_]{1,100}$/;
@@ -244,9 +245,16 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
       requireInteger(batchSize, 'batchSize', 1, 50);
       requireInteger(leaseMs, 'leaseMs', 1, 300_000);
       const sql = [
-        'WITH candidates AS (',
+        // The shared transaction advisory lock serializes claims with operator changes.
+        'WITH control_lock AS MATERIALIZED (',
+        '  SELECT pg_advisory_xact_lock_shared(' + CONTROL_LOCK_KEY_A + ', ' + CONTROL_LOCK_KEY_B + ')',
+        '), control AS MATERIALIZED (',
+        '  SELECT c.paused FROM public.ai_task_worker_control c CROSS JOIN control_lock',
+        '  WHERE c.control_id=1',
+        '), candidates AS (',
         '  SELECT q.task_id FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id',
-        "  WHERE t.status IN ('queued','running') AND q.payload_ciphertext IS NOT NULL",
+        "  WHERE (SELECT paused FROM control) = false",
+        "    AND t.status IN ('queued','running') AND q.payload_ciphertext IS NOT NULL",
         '    AND q.attempts < q.max_attempts AND q.available_at <= now()',
         '    AND (q.claim_token IS NULL OR q.lease_expires_at <= now())',
         '  ORDER BY q.available_at,q.created_at,q.task_id',
@@ -565,9 +573,15 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
     async reapExhaustedLeases({ limit = 50 } = {}) {
       requireInteger(limit, 'limit', 1, 500);
       const sql = [
-        'WITH expired AS (',
+        // Keep exhausted-lease cleanup behind the same pause barrier as claims.
+        'WITH control_lock AS MATERIALIZED (',
+        ' SELECT pg_advisory_xact_lock_shared(' + CONTROL_LOCK_KEY_A + ', ' + CONTROL_LOCK_KEY_B + ')',
+        '), control AS MATERIALIZED (',
+        ' SELECT c.paused FROM public.ai_task_worker_control c CROSS JOIN control_lock WHERE c.control_id=1',
+        '), expired AS (',
         ' SELECT q.task_id FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id',
-        " WHERE t.status='running' AND q.claim_token IS NOT NULL",
+        ' WHERE (SELECT paused FROM control) = false',
+        "   AND t.status='running' AND q.claim_token IS NOT NULL",
         '   AND q.lease_expires_at <= now() AND q.attempts >= q.max_attempts',
         ' ORDER BY q.lease_expires_at,q.task_id LIMIT $1 FOR UPDATE OF q SKIP LOCKED',
         '), failed AS (',

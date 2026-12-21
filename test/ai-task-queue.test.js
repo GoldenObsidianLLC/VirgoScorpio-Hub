@@ -46,6 +46,18 @@ test('AI task queue remains unavailable until execution-control and key-ID migra
   assert.equal(await createAITaskQueueStore({ pool: missingFencePool, encryptionKey }).isAvailable(), false);
 });
 
+test('AI task queue exhausted-lease cleanup is serialized with the operator pause barrier', async () => {
+  const pool = createPool({ query: async (sql, values) => {
+    assert.match(sql, /WITH control_lock AS MATERIALIZED/);
+    assert.match(sql, /pg_advisory_xact_lock_shared\(57493100, 2\)/);
+    assert.match(sql, /WHERE \(SELECT paused FROM control\) = false/);
+    assert.deepEqual(values, [7]);
+    return { rows: [], rowCount: 0 };
+  } });
+  const queue = createAITaskQueueStore({ pool, encryptionKey });
+  assert.equal(await queue.reapExhaustedLeases({ limit: 7 }), 0);
+});
+
 test('AI task queue enqueue encrypts payload and binds it to one queued task/site', async () => {
   const pool = createPool({
     query: async (sql, values) => {

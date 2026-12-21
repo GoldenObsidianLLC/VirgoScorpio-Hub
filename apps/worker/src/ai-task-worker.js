@@ -19,6 +19,7 @@ const { createStructuredLogger } = require('../../../packages/observability/src/
 const { createAITaskQueueMonitor } = require('../../../packages/observability/src/ai-queue-metrics');
 const { createAITaskWorkerHeartbeatStore } = require('../../../packages/db/src/ai-task-worker-heartbeat');
 const { createAIWorkerHeartbeatReporter } = require('./ai-task-worker-heartbeat');
+const { createAITaskWorkerControlStore } = require('../../../packages/db/src/ai-task-worker-control');
 
 const SERVICE_NAME = 'virgoscorpio-hub-ai-worker';
 
@@ -46,7 +47,21 @@ async function assertAIWorkerHeartbeatSchemaAvailable(heartbeatStore) {
   return heartbeatStore;
 }
 
-function createAIWorkerRuntime({ pool, env = process.env, logger = console, queueStore: injectedQueueStore = null } = {}) {
+async function assertAIWorkerControlSchemaAvailable(controlStore) {
+  if (!controlStore || typeof controlStore.isAvailable !== 'function' ||
+      !(await controlStore.isAvailable())) {
+    throw Object.assign(new Error('AI worker control schema is unavailable; apply migration 0029 before starting the worker.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_WORKER_CONTROL_SCHEMA_NOT_READY'
+    });
+  }
+  return controlStore;
+}
+
+function createAIWorkerRuntime({
+  pool, env = process.env, logger = console,
+  queueStore: injectedQueueStore = null,
+  controlStore: injectedControlStore = null
+} = {}) {
   if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
     throw new TypeError('A PostgreSQL pool is required for the AI queue worker.');
   }
@@ -68,6 +83,7 @@ function createAIWorkerRuntime({ pool, env = process.env, logger = console, queu
     pool,
     ...getAITaskPayloadCipherOptions(env)
   });
+  const controlStore = injectedControlStore || createAITaskWorkerControlStore({ pool });
   const authorizer = createAITaskExecutionAuthorizer({
     pool,
     globalAllowedProviders,
@@ -91,6 +107,7 @@ function createAIWorkerRuntime({ pool, env = process.env, logger = console, queu
     pollMs: boundedInt(env.VIRGOSCORPIO_HUB_AI_WORKER_POLL_MS, 1000, 100, 60_000, 'VIRGOSCORPIO_HUB_AI_WORKER_POLL_MS'),
     resolveProvider: async () => aiService.providerInfo(),
     authorizeTask: authorizer.authorize,
+    shouldPause: async () => (await controlStore.get()).paused,
     handler: createAITaskHandler({ aiService }),
     onError: event => structuredLogger.emit(event.blocked ? 'warn' : 'error',
       'virgoscorpio_hub.ai_worker.task_outcome', {
@@ -99,7 +116,7 @@ function createAIWorkerRuntime({ pool, env = process.env, logger = console, queu
           event.leaseLost ? 'lease_lost' : event.retried ? 'retry' : 'failed'
       })
   });
-  return Object.freeze({ worker, structuredLogger, queueMonitor });
+  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore });
 }
 
 async function main() {
@@ -140,7 +157,11 @@ async function main() {
     await assertAIQueueSchemaAvailable(queueStore);
     const heartbeatStore = createAITaskWorkerHeartbeatStore({ pool });
     await assertAIWorkerHeartbeatSchemaAvailable(heartbeatStore);
-    const runtime = createAIWorkerRuntime({ pool, env: process.env, logger: console, queueStore });
+    const controlStore = createAITaskWorkerControlStore({ pool });
+    await assertAIWorkerControlSchemaAvailable(controlStore);
+    const runtime = createAIWorkerRuntime({
+      pool, env: process.env, logger: console, queueStore, controlStore
+    });
     const heartbeatIntervalMs = boundedInt(
       process.env.VIRGOSCORPIO_HUB_AI_WORKER_HEARTBEAT_INTERVAL_MS,
       30_000, 1_000, 300_000, 'VIRGOSCORPIO_HUB_AI_WORKER_HEARTBEAT_INTERVAL_MS'
@@ -227,4 +248,8 @@ if (require.main === module) {
   });
 }
 
-module.exports = { SERVICE_NAME, isAIQueueWorkerEnabled, assertAIQueueSchemaAvailable, assertAIWorkerHeartbeatSchemaAvailable, createAIWorkerRuntime, main };
+module.exports = {
+  SERVICE_NAME, isAIQueueWorkerEnabled, assertAIQueueSchemaAvailable,
+  assertAIWorkerHeartbeatSchemaAvailable, assertAIWorkerControlSchemaAvailable,
+  createAIWorkerRuntime, main
+};
