@@ -679,3 +679,48 @@ test('AI task queue rolls back metadata creation when encrypted payload enqueue 
   assert.equal(statements.at(-1), 'ROLLBACK');
   assert.equal(statements.includes('COMMIT'), false);
 });
+
+test('AI task key rotation re-encrypts legacy envelopes with separate typed key and batch parameters', async () => {
+  const oldKey = randomBytes(32).toString('base64url');
+  const newKey = randomBytes(32).toString('base64url');
+  const legacyCipher = createAITaskPayloadCipher({ encryptionKey: oldKey });
+  const envelope = legacyCipher.seal({ taskId, siteId, purpose: 'input', value: { prompt: 'legacy queued input' } });
+  const pool = createPool({
+    clientQuery: async (sql, values) => {
+      if (sql.startsWith('SELECT q.task_id')) {
+        assert.match(sql, /q\.payload_key_id<>\$1/);
+        assert.match(sql, /LIMIT \$2 FOR UPDATE OF q SKIP LOCKED/);
+        assert.deepEqual(values, ['active-2026-12', 10]);
+        return { rows: [{
+          task_id: taskId, site_id: siteId,
+          payload_nonce: envelope.nonce, payload_ciphertext: envelope.ciphertext,
+          payload_tag: envelope.tag, payload_key_id: 'legacy',
+          result_nonce: null, result_ciphertext: null, result_tag: null, result_key_id: null
+        }] };
+      }
+      if (sql.startsWith('UPDATE ai_task_queue SET')) {
+        assert.equal(values[0], taskId);
+        assert.equal(values[4], 'active-2026-12');
+        assert.ok(Buffer.isBuffer(values[1]));
+        assert.ok(Buffer.isBuffer(values[2]));
+        assert.ok(Buffer.isBuffer(values[3]));
+        assert.equal(values[5], null);
+        assert.equal(values[8], null);
+        return { rows: [], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  });
+  const store = createAITaskQueueStore({
+    pool, encryptionKey: newKey, encryptionKeyId: 'active-2026-12',
+    decryptionKeys: { legacy: oldKey }, legacyKeyId: 'legacy'
+  });
+  const result = await store.rotateEncryptionKeys({ limit: 10 });
+  assert.deepEqual(result, { scanned: 1, rotated: 1, activeKeyId: 'active-2026-12' });
+  assert.equal(pool.calls.length, 4);
+  assert.equal(pool.calls[0].sql, 'BEGIN');
+  assert.match(pool.calls[1].sql, /^SELECT q\.task_id/);
+  assert.match(pool.calls[2].sql, /^UPDATE ai_task_queue SET/);
+  assert.equal(pool.calls[3].sql, 'COMMIT');
+  await assert.rejects(store.rotateEncryptionKeys({ limit: 501 }), /limit must be an integer/);
+});

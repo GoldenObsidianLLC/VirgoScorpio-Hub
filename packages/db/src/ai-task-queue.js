@@ -596,8 +596,8 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
           'SELECT q.task_id,t.site_id,q.payload_nonce,q.payload_ciphertext,q.payload_tag,q.payload_key_id,' +
           'q.result_nonce,q.result_ciphertext,q.result_tag,q.result_key_id ' +
           'FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id ' +
-          'WHERE (q.payload_ciphertext IS NOT NULL AND (q.payload_key_id IS NULL OR q.payload_key_id<>$2)) ' +
-          'OR (q.result_ciphertext IS NOT NULL AND (q.result_key_id IS NULL OR q.result_key_id<>$2)) ' +
+          'WHERE (q.payload_ciphertext IS NOT NULL AND (q.payload_key_id IS NULL OR q.payload_key_id<>$1)) ' +
+          'OR (q.result_ciphertext IS NOT NULL AND (q.result_key_id IS NULL OR q.result_key_id<>$1)) ' +
           'ORDER BY q.updated_at,q.task_id LIMIT $2 FOR UPDATE OF q SKIP LOCKED',
           [cipher.encryptionKeyId, limit]
         );
