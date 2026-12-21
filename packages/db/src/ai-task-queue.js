@@ -61,9 +61,11 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
   return Object.freeze({
     async isAvailable() {
       const result = await pool.query(
-        "SELECT to_regclass('ai_task_queue') AS queue_table, to_regclass('ai_tasks') AS task_table"
+        "SELECT to_regclass('ai_task_queue') AS queue_table, to_regclass('ai_tasks') AS task_table," +
+        "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() " +
+        "AND table_name='ai_task_queue' AND column_name='execution_started_at') AS execution_fence"
       );
-      return Boolean(result.rows[0]?.queue_table && result.rows[0]?.task_table);
+      return Boolean(result.rows[0]?.queue_table && result.rows[0]?.task_table && result.rows[0]?.execution_fence);
     },
 
 
@@ -249,7 +251,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         '), claimed AS (',
         '  UPDATE ai_task_queue q SET locked_by=$2,claim_token=gen_random_uuid(),',
         "    lease_expires_at=now()+($3::text || ' milliseconds')::interval,",
-        '    attempts=q.attempts+1,updated_at=now()',
+        '    attempts=q.attempts+1,execution_started_at=NULL,updated_at=now()',
         '  FROM candidates c WHERE q.task_id=c.task_id',
         '  RETURNING q.task_id,q.payload_nonce,q.payload_ciphertext,q.payload_tag,',
         '    q.attempts,q.max_attempts,q.claim_token,q.lease_expires_at',
@@ -288,8 +290,9 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         throw queueError('workerId must be a safe 1-100 character identifier.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
       }
       const result = await pool.query(
-        "UPDATE ai_task_queue SET lease_expires_at=now()+($4::text || ' milliseconds')::interval,updated_at=now() " +
-        'WHERE task_id=$1 AND locked_by=$2 AND claim_token=$3 AND lease_expires_at > now() RETURNING task_id',
+        "UPDATE ai_task_queue q SET lease_expires_at=now()+($4::text || ' milliseconds')::interval,updated_at=now() " +
+        "FROM ai_tasks t WHERE q.task_id=$1 AND t.id=q.task_id AND t.status='running' " +
+        'AND q.locked_by=$2 AND q.claim_token=$3 AND q.lease_expires_at > now() RETURNING q.task_id',
         [id, workerId, claimToken, leaseMs]
       );
       return Boolean(result.rowCount);
@@ -327,6 +330,34 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         if (!result.rows[0]) throw leaseLost();
         return { taskId: id, status: 'running', provider, model };
       });
+    },
+
+    async markClaimExecuting({ taskId, siteId, workerId, claimToken, queryable = null }) {
+      const id = requireUuid(taskId, 'taskId');
+      const site = requireUuid(siteId, 'siteId');
+      requireUuid(claimToken, 'claimToken');
+      if (typeof workerId !== 'string' || !/^[A-Za-z0-9._:-]{1,100}$/.test(workerId)) {
+        throw queueError('workerId must be a safe 1-100 character identifier.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
+      if (queryable !== null && typeof queryable?.query !== 'function') {
+        throw queueError('queryable must expose query().', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
+      const mark = async client => {
+        const locked = await client.query(
+          'SELECT t.status FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id ' +
+          'WHERE q.task_id=$1 AND t.site_id=$2 AND q.locked_by=$3 AND q.claim_token=$4 ' +
+          'AND q.lease_expires_at > now() FOR UPDATE OF q,t',
+          [id, site, workerId, claimToken]
+        );
+        if (locked.rows[0]?.status !== 'running') return false;
+        const result = await client.query(
+          'UPDATE ai_task_queue SET execution_started_at=COALESCE(execution_started_at,now()),updated_at=now() ' +
+          'WHERE task_id=$1 AND locked_by=$2 AND claim_token=$3 AND lease_expires_at > now() RETURNING task_id',
+          [id, workerId, claimToken]
+        );
+        return Boolean(result.rowCount);
+      };
+      return queryable ? mark(queryable) : withTransaction(pool, mark);
     },
 
     async completeClaim({ taskId, siteId, workerId, claimToken, result: output, latencyMs = 0 }) {
@@ -398,7 +429,7 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
           );
           await client.query(
             "UPDATE ai_task_queue SET available_at=now()+($4::text || ' milliseconds')::interval," +
-            'locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,last_error_code=$5,updated_at=now() ' +
+            'locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,execution_started_at=NULL,last_error_code=$5,updated_at=now() ' +
             'WHERE task_id=$1 AND locked_by=$2 AND claim_token=$3',
             [id, workerId, claimToken, retryDelayMs, code]
           );
@@ -481,6 +512,51 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
         );
         return true;
       });
+    },
+
+    async cancelTask({ taskId, siteId, actorId = null, queryable = null }) {
+      const id = requireUuid(taskId, 'taskId');
+      const site = requireUuid(siteId, 'siteId');
+      if (actorId !== null) requireUuid(actorId, 'actorId');
+      if (queryable !== null && typeof queryable?.query !== 'function') {
+        throw queueError('queryable must expose query().', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
+      const cancel = async client => {
+        const locked = await client.query(
+          'SELECT t.status,q.execution_started_at FROM ai_tasks t JOIN ai_task_queue q ON q.task_id=t.id ' +
+          'WHERE t.id=$1 AND t.site_id=$2 AND t.actor_id IS NOT DISTINCT FROM $3::uuid FOR UPDATE OF t,q',
+          [id, site, actorId]
+        );
+        const current = locked.rows[0];
+        if (!current) return null;
+        const executionStarted = Boolean(current.execution_started_at);
+        if (!['queued', 'running'].includes(current.status)) {
+          return {
+            taskId: id,
+            status: current.status,
+            cancelled: current.status === 'cancelled',
+            executionStarted,
+            abortRequested: false
+          };
+        }
+        const updated = await client.query(
+          "UPDATE ai_tasks SET status='cancelled',error_code='ERR_VIRGOSCORPIO_HUB_AI_CANCELLED'," +
+          'completed_at=now(),updated_at=now(),task_version=task_version+1 ' +
+          "WHERE id=$1 AND site_id=$2 AND actor_id IS NOT DISTINCT FROM $3::uuid AND status IN ('queued','running') RETURNING id",
+          [id, site, actorId]
+        );
+        if (!updated.rows[0]) return null;
+        await client.query(
+          "UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL," +
+          'locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,last_error_code=$2,updated_at=now() WHERE task_id=$1',
+          [id, 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED']
+        );
+        return {
+          taskId: id, status: 'cancelled', cancelled: true,
+          executionStarted, abortRequested: current.status === 'running' && executionStarted
+        };
+      };
+      return queryable ? cancel(queryable) : withTransaction(pool, cancel);
     },
 
     async reapExhaustedLeases({ limit = 50 } = {}) {

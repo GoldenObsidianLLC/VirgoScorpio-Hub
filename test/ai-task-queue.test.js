@@ -34,6 +34,18 @@ function createPool({ query, clientQuery } = {}) {
   };
 }
 
+test('AI task queue remains unavailable until execution-control migration is applied', async () => {
+  const readyPool = createPool({ query: async sql => {
+    assert.match(sql, /execution_started_at/);
+    return { rows: [{ queue_table: 'ai_task_queue', task_table: 'ai_tasks', execution_fence: true }] };
+  } });
+  const missingFencePool = createPool({ query: async () => ({
+    rows: [{ queue_table: 'ai_task_queue', task_table: 'ai_tasks', execution_fence: false }]
+  }) });
+  assert.equal(await createAITaskQueueStore({ pool: readyPool, encryptionKey }).isAvailable(), true);
+  assert.equal(await createAITaskQueueStore({ pool: missingFencePool, encryptionKey }).isAvailable(), false);
+});
+
 test('AI task queue enqueue encrypts payload and binds it to one queued task/site', async () => {
   const pool = createPool({
     query: async (sql, values) => {
@@ -93,7 +105,7 @@ test('AI task queue claim decrypts the payload and returns a unique lease token'
 test('AI task queue renews only the current unexpired lease', async () => {
   const pool = createPool({
     query: async (sql, values) => {
-      assert.match(sql, /locked_by=\$2 AND claim_token=\$3 AND lease_expires_at > now\(\)/);
+      assert.match(sql, /q\.locked_by=\$2 AND q\.claim_token=\$3 AND q\.lease_expires_at > now\(\)/);
       assert.deepEqual(values, [taskId, workerId, claimToken, 5000]);
       return { rowCount: 1, rows: [{ task_id: taskId }] };
     }
@@ -250,6 +262,74 @@ test('AI task queue cancellation is actor/site scoped and removes queued ciphert
   const store = createAITaskQueueStore({ pool, encryptionKey });
   assert.equal(await store.cancelQueued({ taskId, siteId, actorId }), true);
   assert.match(pool.calls[1].sql, /actor_id IS NOT DISTINCT FROM \$3::uuid/);
+});
+
+test('AI task queue marks provider dispatch only while the same running lease is current', async () => {
+  const pool = createPool({ clientQuery: async sql => {
+    if (sql.startsWith('SELECT t.status')) return { rows: [{ status: 'running' }] };
+    if (sql.startsWith('UPDATE ai_task_queue')) {
+      assert.match(sql, /execution_started_at=COALESCE\(execution_started_at,now\(\)\)/);
+      return { rows: [{ task_id: taskId }], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 1 };
+  } });
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+  assert.equal(await store.markClaimExecuting({ taskId, siteId, workerId, claimToken }), true);
+  assert.ok(pool.calls.some(call => call.sql.includes('FOR UPDATE OF q,t')));
+
+  const cancelledPool = createPool({ clientQuery: async sql =>
+    sql.startsWith('SELECT t.status') ? { rows: [{ status: 'cancelled' }] } : { rows: [], rowCount: 1 }
+  });
+  const cancelledStore = createAITaskQueueStore({ pool: cancelledPool, encryptionKey });
+  assert.equal(await cancelledStore.markClaimExecuting({ taskId, siteId, workerId, claimToken }), false);
+  assert.equal(cancelledPool.calls.some(call => call.sql.startsWith('UPDATE ai_task_queue')), false);
+});
+
+test('AI task queue cancellation joins the authorization transaction and aborts a running claim', async () => {
+  const statements = [];
+  const queryable = {
+    async query(sql, values) {
+      statements.push({ sql, values });
+      if (sql.startsWith('SELECT t.status,q.execution_started_at')) {
+        return { rows: [{ status: 'running', execution_started_at: new Date() }] };
+      }
+      if (sql.startsWith('UPDATE ai_tasks')) return { rows: [{ id: taskId }], rowCount: 1 };
+      if (sql.startsWith('UPDATE ai_task_queue')) {
+        assert.match(sql, /payload_ciphertext=NULL/);
+        assert.match(sql, /claim_token=NULL/);
+        return { rows: [], rowCount: 1 };
+      }
+      throw new Error('Unexpected cancellation SQL: ' + sql);
+    }
+  };
+  const pool = createPool();
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+  const outcome = await store.cancelTask({ taskId, siteId, actorId, queryable });
+  assert.deepEqual(outcome, {
+    taskId, status: 'cancelled', cancelled: true, executionStarted: true, abortRequested: true
+  });
+  assert.equal(statements.length, 3);
+  assert.equal(pool.calls.length, 0);
+  assert.match(statements[0].sql, /actor_id IS NOT DISTINCT FROM \$3::uuid/);
+  assert.match(statements[0].sql, /FOR UPDATE OF t,q/);
+});
+
+test('AI task queue cancellation is idempotent for terminal tasks and hides actor/site mismatches', async () => {
+  const pool = createPool({ clientQuery: async sql =>
+    sql.startsWith('SELECT t.status,q.execution_started_at')
+      ? { rows: [{ status: 'succeeded', execution_started_at: new Date() }] }
+      : { rows: [], rowCount: 1 }
+  });
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+  const terminal = await store.cancelTask({ taskId, siteId, actorId });
+  assert.deepEqual(terminal, {
+    taskId, status: 'succeeded', cancelled: false, executionStarted: true, abortRequested: false
+  });
+  assert.equal(pool.calls.some(call => call.sql.startsWith('UPDATE ai_tasks')), false);
+
+  const missingPool = createPool({ clientQuery: async () => ({ rows: [], rowCount: 0 }) });
+  const missingStore = createAITaskQueueStore({ pool: missingPool, encryptionKey });
+  assert.equal(await missingStore.cancelTask({ taskId, siteId, actorId }), null);
 });
 
 test('AI task queue refuses invalid limits before making database calls', async () => {

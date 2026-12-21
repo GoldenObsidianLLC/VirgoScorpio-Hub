@@ -60,7 +60,7 @@ test('unrelated paths and unsupported methods remain available to the API dispat
 });
 
 test('AI status advertises task capabilities only when the corresponding stores are available', async () => {
-  const available = createHarness({ store: { list() {} }, queueStore: { getResult() {} } });
+  const available = createHarness({ store: { list() {} }, queueStore: { getResult() {}, cancelTask() {} } });
   const response = await available.call('/api/v1/ai/status');
   assert.equal(response.handled, true);
   assert.equal(response.res.statusCode, 200);
@@ -69,6 +69,8 @@ test('AI status advertises task capabilities only when the corresponding stores 
   assert.ok(response.res.payload.capabilities.includes('task-list'));
   assert.ok(response.res.payload.capabilities.includes('task-result'));
   assert.equal(response.res.payload.durableTaskResults, true);
+  assert.equal(response.res.payload.durableTaskCancellation, true);
+  assert.ok(response.res.payload.capabilities.includes('task-cancel'));
   assert.equal(response.res.payload.requestId, 'request-1234');
 
   const unavailable = createHarness({ store: null });
@@ -78,6 +80,8 @@ test('AI status advertises task capabilities only when the corresponding stores 
   assert.ok(!disabled.res.payload.capabilities.includes('task-list'));
   assert.ok(!disabled.res.payload.capabilities.includes('task-result'));
   assert.equal(disabled.res.payload.durableTaskResults, false);
+  assert.equal(disabled.res.payload.durableTaskCancellation, false);
+  assert.ok(!disabled.res.payload.capabilities.includes('task-cancel'));
 });
 
 test('task collection reports unavailable storage without leaking implementation details', async () => {
@@ -190,6 +194,46 @@ test('task detail reads are scoped to the selected site and actor', async () => 
   assert.equal(response.res.statusCode, 200);
   assert.deepEqual(response.res.payload, { task, requestId: 'request-1234' });
   assert.deepEqual(state.getCalls, [{ taskId: TASK_A, siteId: SITE_A, actorId: ACTOR_A }]);
+});
+
+test('task cancellation is actor/site scoped and joins the capability authorization transaction', async () => {
+  const queryable = { name: 'authorized-cancellation-transaction' };
+  const cancelCalls = [];
+  const queueStore = {
+    async cancelTask(input) {
+      cancelCalls.push(input);
+      return { taskId: TASK_A, status: 'cancelled', cancelled: true, executionStarted: true, abortRequested: true };
+    }
+  };
+  const store = { supportsTransactionQueryables: true };
+  const { call } = createHarness({
+    store, queueStore,
+    readWithSiteCapabilityInTransaction: async ({ actor, siteId, capability, read }) => {
+      assert.equal(actor.user.id, ACTOR_A);
+      assert.equal(siteId, SITE_A);
+      assert.equal(capability, 'ai:use');
+      return read(queryable);
+    }
+  });
+  const response = await call('/api/v1/ai/tasks/' + TASK_A + '/cancel?siteId=' + SITE_A, { method: 'POST' });
+  assert.equal(response.res.statusCode, 200);
+  assert.deepEqual(response.res.payload, {
+    taskId: TASK_A, status: 'cancelled', cancelled: true,
+    executionStarted: true, abortRequested: true, requestId: 'request-1234'
+  });
+  assert.deepEqual(cancelCalls, [{ taskId: TASK_A, siteId: SITE_A, actorId: ACTOR_A, queryable }]);
+});
+
+test('task cancellation hides missing tasks and fails closed without encrypted queue storage', async () => {
+  const missing = createHarness({ store: {}, queueStore: { async cancelTask() { return null; } } });
+  const notFound = await missing.call('/api/v1/ai/tasks/' + TASK_A + '/cancel?siteId=' + SITE_A, { method: 'POST' });
+  assert.equal(notFound.res.statusCode, 404);
+  assert.equal(notFound.res.payload.code, 'ERR_VIRGOSCORPIO_HUB_AI_TASK_NOT_FOUND');
+
+  const unavailable = createHarness({ store: {} });
+  const disabled = await unavailable.call('/api/v1/ai/tasks/' + TASK_A + '/cancel?siteId=' + SITE_A, { method: 'POST' });
+  assert.equal(disabled.res.statusCode, 503);
+  assert.equal(disabled.res.payload.code, 'ERR_VIRGOSCORPIO_HUB_AI_TASK_CANCEL_DISABLED');
 });
 
 test('task result reads are actor/site scoped and use the capability transaction queryable', async () => {

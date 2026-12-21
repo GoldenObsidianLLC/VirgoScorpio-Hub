@@ -87,15 +87,16 @@ test('AI worker execution authorization revalidates live membership and site pol
   });
   const task = { id: randomUUID(), siteId, actorId };
   const payload = { dataClassification: 'public' };
-  const authorized = await authorizer.authorize({ task, payload, provider: 'mock' });
+  const markClaimExecuting = async () => true;
+  const authorized = await authorizer.authorize({ task, payload, provider: 'mock', markClaimExecuting });
   assert.deepEqual(authorized, {
-    siteId, actorId, provider: 'mock', classification: 'public', requireHumanReview: true
+    siteId, actorId, provider: 'mock', classification: 'public', requireHumanReview: true, executionStarted: true
   });
 
   await t.test('policy changes after admission are observed by the next execution check', async () => {
     await pool.query('UPDATE site_ai_policies SET enabled=false WHERE site_id=$1', [siteId]);
     await assert.rejects(
-      authorizer.authorize({ task, payload, provider: 'mock' }),
+      authorizer.authorize({ task, payload, provider: 'mock', markClaimExecuting }),
       error => error.statusCode === 403 && error.code === 'ERR_VIRGOSCORPIO_HUB_AI_DISABLED'
     );
     await pool.query('UPDATE site_ai_policies SET enabled=true WHERE site_id=$1', [siteId]);

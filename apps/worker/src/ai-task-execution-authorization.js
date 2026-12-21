@@ -21,7 +21,7 @@ function createAITaskExecutionAuthorizer({
     ? new Set(globalAllowedProviders)
     : new Set(Array.isArray(globalAllowedProviders) ? globalAllowedProviders : []);
 
-  async function authorize({ task, payload, provider } = {}) {
+  async function authorize({ task, payload, provider, markClaimExecuting } = {}) {
     if (!task || typeof task !== 'object' ||
         typeof task.siteId !== 'string' || !UUID_RE.test(task.siteId) ||
         typeof task.actorId !== 'string' || !UUID_RE.test(task.actorId)) {
@@ -63,12 +63,18 @@ function createAITaskExecutionAuthorizer({
         fail: executionError
       });
 
+      if (typeof markClaimExecuting !== 'function' || !(await markClaimExecuting(client))) {
+        throw executionError(409, 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST',
+          'The AI task was cancelled or its execution lease was lost before provider dispatch.');
+      }
+
       return Object.freeze({
         siteId: task.siteId.toLowerCase(),
         actorId: task.actorId.toLowerCase(),
         provider: decision.provider,
         classification: decision.classification,
-        requireHumanReview: policy.require_human_review === true
+        requireHumanReview: policy.require_human_review === true,
+        executionStarted: true
       });
     });
   }

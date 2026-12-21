@@ -27,6 +27,7 @@ function queueStore(overrides = {}) {
     async reapExhaustedLeases() { calls.push('reap'); return 0; },
     async claimBatch() { calls.push('claim'); return [job]; },
     async renewLease() { calls.push('renew'); return true; },
+    async markClaimExecuting(input) { calls.push({ executionStarted: input }); return true; },
     async startClaim(input) { calls.push({ start: input }); return { status: 'running' }; },
     async completeClaim(input) { calls.push({ complete: input }); return { status: 'succeeded' }; },
     async failClaim(input) { calls.push({ fail: input }); return { retried: input.retryable }; },
@@ -42,8 +43,9 @@ test('AI queue worker starts and completes a leased task with provider metadata'
     workerId: 'worker-test',
     leaseMs: 300,
     resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
-    authorizeTask: async ({ task: currentTask, provider }) => ({
-      siteId: currentTask.siteId, actorId: currentTask.actorId, provider
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
     }),
     handler: async ({ payload, provider }) => ({ proposal: payload.prompt, provider: provider.provider })
   });
@@ -61,8 +63,9 @@ test('AI queue worker retries retryable provider failures using bounded exponent
     workerId: 'worker-test',
     leaseMs: 300,
     resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
-    authorizeTask: async ({ task: currentTask, provider }) => ({
-      siteId: currentTask.siteId, actorId: currentTask.actorId, provider
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
     }),
     handler: async () => { throw Object.assign(new Error('busy'), { code: 'ERR_PROVIDER_BUSY', statusCode: 503 }); }
   });
@@ -74,7 +77,7 @@ test('AI queue worker retries retryable provider failures using bounded exponent
   assert.equal(failure.fail.errorCode, 'ERR_PROVIDER_BUSY');
 });
 
-test('AI queue worker does not mutate a job after its lease is lost', async () => {
+test('AI queue worker aborts in-flight provider work after cancellation revokes its lease', async () => {
   let renewalResolve;
   const store = queueStore({
     async renewLease() {
@@ -86,8 +89,9 @@ test('AI queue worker does not mutate a job after its lease is lost', async () =
     workerId: 'worker-test',
     leaseMs: 60,
     resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
-    authorizeTask: async ({ task: currentTask, provider }) => ({
-      siteId: currentTask.siteId, actorId: currentTask.actorId, provider
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
     }),
     handler: async ({ signal }) => new Promise((resolve, reject) => {
       const abort = () => reject(signal.reason);
@@ -102,6 +106,34 @@ test('AI queue worker does not mutate a job after its lease is lost', async () =
   assert.equal(result.leaseLost, true);
   assert.equal(store.calls.some(call => call.fail), false);
   assert.equal(store.calls.some(call => call.complete), false);
+});
+
+test('AI queue worker never dispatches a provider when cancellation wins the execution fence', async () => {
+  const store = queueStore({ async markClaimExecuting(input) {
+    this.calls.push({ executionFence: input });
+    return false;
+  } });
+  let handlerCalled = false;
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => {
+      const executionStarted = await markClaimExecuting();
+      if (!executionStarted) {
+        throw Object.assign(new Error('cancelled before provider dispatch'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST', statusCode: 409
+        });
+      }
+      return { siteId: currentTask.siteId, actorId: currentTask.actorId, provider, executionStarted };
+    },
+    handler: async () => { handlerCalled = true; return {}; }
+  });
+  const result = await worker.processOne(job);
+  assert.equal(result.leaseLost, true);
+  assert.equal(handlerCalled, false);
+  assert.equal(store.calls.some(call => call.block || call.fail || call.complete), false);
 });
 
 test('AI queue worker blocks denied execution before provider dispatch without retrying', async () => {
@@ -135,8 +167,9 @@ test('AI queue worker treats provider 4xx as provider failure rather than author
     workerId: 'worker-test',
     leaseMs: 300,
     resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
-    authorizeTask: async ({ task: currentTask, provider }) => ({
-      siteId: currentTask.siteId, actorId: currentTask.actorId, provider
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
     }),
     handler: async () => {
       throw Object.assign(new Error('provider rejected request'), {
@@ -158,8 +191,9 @@ test('AI queue worker records exhausted/non-retryable failure as terminal', asyn
     workerId: 'worker-test',
     leaseMs: 300,
     resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
-    authorizeTask: async ({ task: currentTask, provider }) => ({
-      siteId: currentTask.siteId, actorId: currentTask.actorId, provider
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
     }),
     handler: async () => { throw Object.assign(new Error('provider failed'), { code: 'ERR_PROVIDER_FAILURE' }); }
   });
@@ -189,8 +223,9 @@ test('AI queue worker aborts provider work on worker shutdown without marking th
     workerId: 'worker-test',
     leaseMs: 300,
     resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
-    authorizeTask: async ({ task: currentTask, provider }) => ({
-      siteId: currentTask.siteId, actorId: currentTask.actorId, provider
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
     }),
     handler: async ({ signal }) => new Promise((resolve, reject) => {
       const abort = () => reject(signal.reason);
@@ -215,8 +250,9 @@ test('AI queue worker does not retry unknown programming errors by default', asy
     workerId: 'worker-test',
     leaseMs: 300,
     resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
-    authorizeTask: async ({ task: currentTask, provider }) => ({
-      siteId: currentTask.siteId, actorId: currentTask.actorId, provider
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
     }),
     handler: async () => { throw new TypeError('unexpected shape'); }
   });

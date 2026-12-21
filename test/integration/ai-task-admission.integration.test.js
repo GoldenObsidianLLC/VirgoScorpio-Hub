@@ -177,6 +177,63 @@ test('durable AI admission atomically reserves quota and bypasses quota on exact
     assert.equal(await queueStore.getResult({ taskId: first.task.id, siteId: randomUUID(), actorId }), null);
   });
 
+  await t.test('queued and running cancellation revoke leases and prevent post-cancel completion', async () => {
+    const queuedTask = await queueStore.createAndEnqueue({
+      siteId, actorId,
+      requestId: 'cancel-queued-' + randomUUID(), taskType: 'page_draft', inputChars: 0,
+      payload: { prompt: 'cancel before claim' },
+      idempotencyKey: 'cancel-queued-' + randomUUID(), requestFingerprint: 'a'.repeat(64)
+    });
+    const queuedTaskId = queuedTask.task.id;
+    const queued = await queueStore.cancelTask({ taskId: queuedTaskId, siteId, actorId });
+    assert.deepEqual(queued, {
+      taskId: queuedTaskId, status: 'cancelled', cancelled: true,
+      executionStarted: false, abortRequested: false
+    });
+
+    const runningTask = await queueStore.createAndEnqueue({
+      siteId, actorId,
+      requestId: 'cancel-running-' + randomUUID(), taskType: 'page_draft', inputChars: 0,
+      payload: { prompt: 'cancel after dispatch fence' },
+      idempotencyKey: 'cancel-running-' + randomUUID(), requestFingerprint: 'b'.repeat(64)
+    });
+    const runningTaskId = runningTask.task.id;
+    const workerId = 'ai-cancel-integration';
+    const claimToken = randomUUID();
+    await withTransaction(pool, async queryable => {
+      await queryable.query(
+        "UPDATE ai_task_queue SET locked_by=$2,claim_token=$3,lease_expires_at=now()+interval '1 minute' WHERE task_id=$1",
+        [runningTaskId, workerId, claimToken]
+      );
+      await queryable.query(
+        "UPDATE ai_tasks SET status='running',started_at=now(),updated_at=now() WHERE id=$1 AND status='queued'",
+        [runningTaskId]
+      );
+    });
+    assert.equal(await queueStore.markClaimExecuting({ taskId: runningTaskId, siteId, workerId, claimToken }), true);
+    const running = await queueStore.cancelTask({ taskId: runningTaskId, siteId, actorId });
+    assert.deepEqual(running, {
+      taskId: runningTaskId, status: 'cancelled', cancelled: true,
+      executionStarted: true, abortRequested: true
+    });
+    assert.equal(await queueStore.renewLease({ taskId: runningTaskId, workerId, claimToken }), false);
+    await assert.rejects(queueStore.completeClaim({
+      taskId: runningTaskId, siteId, workerId, claimToken,
+      result: { shouldNotPersist: true }, latencyMs: 1
+    }), error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST');
+
+    const rows = await pool.query(
+      'SELECT t.status,q.payload_ciphertext,q.claim_token FROM ai_tasks t JOIN ai_task_queue q ON q.task_id=t.id WHERE t.id=ANY($1::uuid[]) ORDER BY t.id',
+      [[queuedTaskId, runningTaskId]]
+    );
+    assert.equal(rows.rows.length, 2);
+    for (const row of rows.rows) {
+      assert.equal(row.status, 'cancelled');
+      assert.equal(row.payload_ciphertext, null);
+      assert.equal(row.claim_token, null);
+    }
+  });
+
   await t.test('exact replay returns the original task without a second quota charge', async () => {
     const replay = await admission.admit({ ...input, requestId: randomUUID() });
     assert.equal(replay.idempotentReplay, true);

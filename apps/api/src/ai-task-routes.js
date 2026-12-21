@@ -107,6 +107,9 @@ function createAITaskRouteHandlers(dependencies = {}) {
       const taskListAvailable = Boolean(taskStore && typeof taskStore.list === 'function');
       const queueStore = await getQueueStore();
       const taskResultAvailable = Boolean(queueStore && typeof queueStore.getResult === 'function');
+      const taskCancellationAvailable = Boolean(
+        queueStore && typeof queueStore.cancelTask === 'function'
+      );
       return sendJson(res, 200, {
         ...getProviderInfo(),
         capabilities: [
@@ -114,11 +117,13 @@ function createAITaskRouteHandlers(dependencies = {}) {
           'document-validation', 'preview', 'widget-suggestion',
           ...(taskStatusAvailable ? ['task-status'] : []),
           ...(taskListAvailable ? ['task-list'] : []),
-          ...(taskResultAvailable ? ['task-result'] : [])
+          ...(taskResultAvailable ? ['task-result'] : []),
+          ...(taskCancellationAvailable ? ['task-cancel'] : [])
         ],
         requiresHumanReviewForDraftPersistence: true,
         durableTaskStatus: taskStatusAvailable,
         durableTaskResults: taskResultAvailable,
+        durableTaskCancellation: taskCancellationAvailable,
         requestId
       });
     }
@@ -176,6 +181,59 @@ function createAITaskRouteHandlers(dependencies = {}) {
         ? encodeAITaskCursor({ task: tasks[tasks.length - 1], siteId, actorId, status, taskType }, fail)
         : null;
       return sendJson(res, 200, { tasks, nextCursor, requestId });
+    }
+
+    const cancelMatch = url.pathname.match(/^\/api\/v1\/ai\/tasks\/([0-9a-f-]{36})\/cancel$/i);
+    if (req.method === 'POST' && cancelMatch) {
+      const taskId = cancelMatch[1];
+      const taskStore = await getTaskStore();
+      const queueStore = await getQueueStore();
+      if (!taskStore) {
+        return sendJson(res, 503, {
+          error: 'AI task status requires PostgreSQL and the AI task migration.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASKS_DISABLED',
+          requestId
+        });
+      }
+      if (!queueStore || typeof queueStore.cancelTask !== 'function') {
+        return sendJson(res, 503, {
+          error: 'AI task cancellation requires configured encrypted queue storage.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_CANCEL_DISABLED',
+          requestId
+        });
+      }
+      const siteId = await ensureSiteCapability(actor, url, req);
+      if (!siteId) {
+        throw fail(400, 'ERR_VIRGOSCORPIO_HUB_SITE_REQUIRED',
+          'Select a site using the siteId query parameter.');
+      }
+      const actorId = actor.user?.id || null;
+      const outcome = await readTaskMetadata({
+        taskStore,
+        actor,
+        siteId,
+        read: queryable => queueStore.cancelTask({
+          taskId,
+          siteId,
+          actorId,
+          ...(queryable ? { queryable } : {})
+        })
+      });
+      if (!outcome) {
+        return sendJson(res, 404, {
+          error: 'AI task not found.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_NOT_FOUND',
+          requestId
+        });
+      }
+      return sendJson(res, 200, {
+        taskId: outcome.taskId,
+        status: outcome.status,
+        cancelled: outcome.cancelled,
+        executionStarted: outcome.executionStarted,
+        abortRequested: outcome.abortRequested,
+        requestId
+      });
     }
 
     const resultMatch = url.pathname.match(/^\/api\/v1\/ai\/tasks\/([0-9a-f-]{36})\/result$/i);

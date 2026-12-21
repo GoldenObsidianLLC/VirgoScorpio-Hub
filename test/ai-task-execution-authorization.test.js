@@ -7,6 +7,10 @@ const { createAITaskExecutionAuthorizer } = require('../apps/worker/src/ai-task-
 const SITE_ID = '11111111-1111-4111-8111-111111111111';
 const ACTOR_ID = '22222222-2222-4222-8222-222222222222';
 const TASK = { id: '33333333-3333-4333-8333-333333333333', siteId: SITE_ID, actorId: ACTOR_ID };
+const markExecution = async queryable => {
+  assert.equal(typeof queryable?.query, 'function');
+  return true;
+};
 
 function createPool({ memberships = [{ capabilities: ['ai:use'] }], policies = [{
   site_id: SITE_ID, enabled: true, allow_external_content: false,
@@ -32,11 +36,11 @@ test('execution authorization rechecks active membership, ai:use, and current si
   const pool = createPool();
   const authorizer = createAITaskExecutionAuthorizer({ pool, globalAllowedProviders: new Set(['mock']) });
   const decision = await authorizer.authorize({
-    task: TASK, payload: { dataClassification: 'internal' }, provider: 'mock'
+    task: TASK, markClaimExecuting: markExecution, payload: { dataClassification: 'internal' }, provider: 'mock'
   });
   assert.deepEqual(decision, {
     siteId: SITE_ID, actorId: ACTOR_ID, provider: 'mock',
-    classification: 'internal', requireHumanReview: true
+    classification: 'internal', requireHumanReview: true, executionStarted: true
   });
   assert.ok(pool.statements.some(sql => sql.includes('FOR SHARE OF u, m, r')));
   assert.ok(pool.statements.some(sql => sql.includes('site_ai_policies') && sql.endsWith('FOR SHARE')));
@@ -47,7 +51,7 @@ test('revoked membership or ai:use capability blocks before reading AI policy', 
   const pool = createPool({ memberships: [{ capabilities: ['content:read'] }] });
   const authorizer = createAITaskExecutionAuthorizer({ pool, globalAllowedProviders: new Set(['mock']) });
   await assert.rejects(
-    authorizer.authorize({ task: TASK, payload: {}, provider: 'mock' }),
+    authorizer.authorize({ task: TASK, markClaimExecuting: markExecution, payload: {}, provider: 'mock' }),
     error => error.code === 'ERR_VIRGOSCORPIO_HUB_FORBIDDEN' && error.statusCode === 403
   );
   assert.equal(pool.statements.some(sql => sql.includes('FROM site_ai_policies')), false);
@@ -58,7 +62,7 @@ test('missing site AI policy fails closed without creating a default policy', as
   const pool = createPool({ policies: [] });
   const authorizer = createAITaskExecutionAuthorizer({ pool, globalAllowedProviders: new Set(['mock']) });
   await assert.rejects(
-    authorizer.authorize({ task: TASK, payload: {}, provider: 'mock' }),
+    authorizer.authorize({ task: TASK, markClaimExecuting: markExecution, payload: {}, provider: 'mock' }),
     error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_DISABLED'
   );
   assert.equal(pool.statements.some(sql => sql.startsWith('INSERT INTO site_ai_policies')), false);
@@ -74,7 +78,7 @@ test('external provider execution requires both global and site approval and con
   });
   await assert.rejects(
     authorizer.authorize({
-      task: TASK, payload: { dataClassification: 'public' }, provider: 'openai-responses'
+    task: TASK, markClaimExecuting: markExecution, payload: { dataClassification: 'public' }, provider: 'openai-responses'
     }),
     error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_CLASSIFICATION_BLOCKED'
   );
@@ -87,7 +91,7 @@ test('malformed or missing policy classification ceiling fails closed', async ()
   }] });
   const authorizer = createAITaskExecutionAuthorizer({ pool, globalAllowedProviders: new Set(['mock']) });
   await assert.rejects(
-    authorizer.authorize({ task: TASK, payload: {}, provider: 'mock' }),
+    authorizer.authorize({ task: TASK, markClaimExecuting: markExecution, payload: {}, provider: 'mock' }),
     error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_CLASSIFICATION_BLOCKED'
   );
 });

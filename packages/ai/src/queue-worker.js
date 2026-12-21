@@ -60,7 +60,8 @@ function createAITaskQueueWorker({
       typeof queueStore.renewLease !== 'function' ||
       typeof queueStore.completeClaim !== 'function' ||
       typeof queueStore.failClaim !== 'function' ||
-      typeof queueStore.blockClaim !== 'function') {
+      typeof queueStore.blockClaim !== 'function' ||
+      typeof queueStore.markClaimExecuting !== 'function') {
     throw new TypeError('queueStore must implement the durable AI task queue contract.');
   }
   if (typeof resolveProvider !== 'function' || typeof authorizeTask !== 'function' ||
@@ -158,17 +159,32 @@ function createAITaskQueueWorker({
         claimToken: job.claimToken, provider: provider.provider, model: provider.model
       });
       let authorization;
+      let executionStarted = false;
+      const markClaimExecuting = async queryable => {
+        if (executionStarted) return true;
+        executionStarted = await queueStore.markClaimExecuting({
+          taskId: task.id, siteId: task.siteId, workerId, claimToken: job.claimToken,
+          ...(queryable ? { queryable } : {})
+        }) === true;
+        return executionStarted;
+      };
       try {
-        authorization = await authorizeTask({ task, payload: job.payload, provider: provider.provider });
+        authorization = await authorizeTask({
+          task, payload: job.payload, provider: provider.provider, markClaimExecuting
+        });
         if (!authorization || typeof authorization !== 'object' ||
             authorization.provider !== provider.provider ||
             authorization.siteId !== task.siteId.toLowerCase() ||
-            authorization.actorId !== task.actorId?.toLowerCase()) {
+            authorization.actorId !== task.actorId?.toLowerCase() ||
+            authorization.executionStarted !== true || !executionStarted) {
           throw Object.assign(new Error('AI task execution authorization is invalid.'), {
             code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_AUTHORITY_INVALID', statusCode: 403
           });
         }
       } catch (authorizationError) {
+        if (authorizationError?.code === 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST') {
+          return { taskId: task.id, ok: false, leaseLost: true };
+        }
         if (Number.isInteger(authorizationError?.statusCode) &&
             authorizationError.statusCode >= 400 && authorizationError.statusCode < 500) {
           return await blockDeniedClaim(authorizationError);
