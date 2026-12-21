@@ -10,6 +10,7 @@ const { assertSiteCapabilityInTransaction } = require('../../packages/community/
 const { assertAIRequestAllowed } = require('../../packages/ai/src/governance');
 const { validateAITaskPayload, getAITaskInputChars } = require('../../packages/ai/src/task-contracts');
 const { createAITaskQueueStore } = require('../../packages/db/src/ai-task-queue');
+const { createAITaskWorkerControlStore } = require('../../packages/db/src/ai-task-worker-control');
 const { createAITaskAdmissionService } = require('../../apps/api/src/ai-task-admission');
 
 const enabled = Boolean(
@@ -199,7 +200,14 @@ test('durable AI admission atomically reserves quota and bypasses quota on exact
     const inputEnvelope = stored.rows.find(row => row.task_id === queuedForRotation.task.id);
     assert.equal(resultEnvelope.result_key_id, 'rotation-2026-12');
     assert.equal(inputEnvelope.payload_key_id, 'rotation-2026-12');
-    const claimed = await rotatedStore.claimBatch({ workerId: 'ai-key-rotation-check', batchSize: 1, leaseMs: 30000 });
+    const workerControl = createAITaskWorkerControlStore({ pool });
+    await workerControl.setPaused({ paused: false, reason: 'integration key rotation claim check' });
+    let claimed;
+    try {
+      claimed = await rotatedStore.claimBatch({ workerId: 'ai-key-rotation-check', batchSize: 1, leaseMs: 30000 });
+    } finally {
+      await workerControl.setPaused({ paused: true, reason: 'integration key rotation claim check complete' });
+    }
     assert.equal(claimed.length, 1);
     assert.equal(claimed[0].task.id, queuedForRotation.task.id);
     assert.deepEqual(claimed[0].payload, { prompt: 'rotate this queued input' });

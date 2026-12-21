@@ -36,6 +36,37 @@ function queueStore(overrides = {}) {
   };
 }
 
+test('AI queue worker does not reap or claim tasks while the operator control is paused', async () => {
+  const store = queueStore();
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    shouldPause: async () => true,
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async () => ({}),
+    handler: async () => ({})
+  });
+  const batch = await worker.runOnce();
+  assert.equal(batch.paused, true);
+  assert.equal(batch.claimed, 0);
+  assert.equal(batch.exhausted, 0);
+  assert.deepEqual(store.calls, []);
+});
+
+test('AI queue worker fails closed when pause state cannot be read', async () => {
+  const store = queueStore();
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    shouldPause: async () => { throw new Error('control database unavailable'); },
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async () => ({}),
+    handler: async () => ({})
+  });
+  await assert.rejects(worker.runOnce(), /control database unavailable/);
+  assert.deepEqual(store.calls, []);
+});
+
 test('AI queue worker starts and completes a leased task with provider metadata', async () => {
   const store = queueStore();
   const worker = createAITaskQueueWorker({

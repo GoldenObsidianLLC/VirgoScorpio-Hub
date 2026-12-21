@@ -1,0 +1,72 @@
+# AI Worker Operations: Pause and Resume
+
+## Purpose and safety boundary
+
+Migration `0029_ai_task_worker_control.sql` adds a database-backed singleton control state and an append-only operator action history; status reads are bounded. New installations start **paused**. The dedicated AI worker checks this state before doing queue work, and the queue claim statement independently enforces it under a shared transaction advisory lock.
+
+A successful pause waits for any claim statement already holding the shared lock, commits the paused state, and prevents later claims. Tasks already claimed before the pause may finish under their existing lease and authorization rules. Pause is not cancellation, process termination, provider interruption, or queue admission shutdown. To stop the process itself, use the deployment supervisor and the documented SIGTERM/graceful-shutdown path.
+
+Queue admission and worker execution remain independently disabled by default. A resume operation does not enable either feature flag and does not approve production execution.
+
+## Database role separation
+
+Use a trusted migration/database-owner role to apply migrations. Do not run the worker as a table owner or PostgreSQL superuser.
+
+The worker/application DB principal needs the existing queue permissions plus read access to the control row. Migration 0029 grants `SELECT` on `ai_task_worker_control` to `PUBLIC`, but revokes all public writes and does not grant access to the action history or control function.
+
+Provision a dedicated, non-superuser operator role (example name only):
+
+```sql
+GRANT USAGE ON SCHEMA public TO ai_worker_operator;
+GRANT SELECT ON public.ai_task_worker_control TO ai_worker_operator;
+GRANT SELECT ON public.ai_task_worker_control_events TO ai_worker_operator;
+GRANT EXECUTE ON FUNCTION public.set_ai_task_worker_paused(boolean, text)
+  TO ai_worker_operator;
+```
+
+Do not grant direct `UPDATE`, `INSERT`, or `DELETE` on either table to the operator or worker role. The SECURITY DEFINER function is the sole supported write path. It validates the reason, takes the exclusive transaction advisory lock, updates the singleton row, and appends an event atomically. It records `session_user` as the operator identity; the CLI does not accept a caller-supplied actor field. Keep the function owned by the trusted migration/database-owner role and do not grant its EXECUTE privilege to PUBLIC.
+
+The worker's normal `DATABASE_URL` must not use the operator role, a table-owner role, or a PostgreSQL superuser. It needs its existing queue permissions plus SELECT on the control row, but must not inherit direct INSERT/UPDATE/DELETE/TRUNCATE privileges on that row. Verify the effective worker principal before deployment:
+
+```sql
+SELECT current_user,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'SELECT') AS can_read_control,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'INSERT') AS can_insert_control,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'UPDATE') AS can_update_control,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'DELETE') AS can_delete_control,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'TRUNCATE') AS can_truncate_control;
+```
+
+Expected: `can_read_control=true`; every write privilege is false. Supply a separate `VIRGOSCORPIO_HUB_AI_WORKER_CONTROL_DATABASE_URL` only to the operator command environment through a secret manager. Do not put the operator URL in the worker service environment or committed files.
+
+## Commands
+
+After migration 0029 and the grants above:
+
+```sh
+npm run ai-worker:control -- status
+npm run ai-worker:control -- pause --reason "planned database maintenance"
+npm run ai-worker:control -- resume --reason "maintenance complete and queue reviewed"
+```
+
+The status command reports the current state and up to ten recent actions. Reasons are required for pause/resume and are limited to 500 printable characters. The event history is read-only through the CLI. Keep reasons operational and non-sensitive: never include credentials, personal data, prompts, or customer content. Events are append-only and are not automatically pruned; any retention change requires a separately approved audit policy. The command does not print database URLs, credentials, prompts, task IDs, or provider data.
+
+## Runtime behavior
+
+- Missing control schema or initial state prevents worker startup.
+- A control-state read failure during runtime fails the worker loop closed; the process exits and should be handled by the deployment supervisor.
+- While paused, the worker continues its heartbeat and health reporting but does not reap exhausted leases or claim new work.
+- Each claim statement obtains a shared transaction advisory lock and reads the singleton control row in the same statement. The operator function obtains the matching exclusive transaction lock. This closes the check-then-claim race across worker replicas.
+- The pause acknowledgement waits for an in-flight claim statement to finish. It does not wait for already claimed provider work to finish.
+- Resume is explicit and audited. It does not bypass the worker's independent feature flags, production approval gate, execution-time authorization, or provider policy.
+- Control action history records pause state, bounded reason, database session identity, revision, and timestamp. It contains no tenant or task identifiers.
+
+## Rollback and recovery
+
+Do not manually delete or edit the singleton row to recover from a pause. Use the operator CLI with a reviewed reason. If the operator connection is unavailable, restore the dedicated operator DB credential/role through the approved secret-management and database-access process; do not fall back to the worker credential or expose an HTTP control endpoint.
+
+Migration 0029 is additive. If the control feature must be disabled, keep the worker feature flag off and leave the database state paused. Dropping the tables/function is not part of routine rollback because it removes operational audit history and makes worker startup fail closed. Any destructive rollback requires a separately reviewed database change and backup plan.
+
+## Remaining deployment acceptance
+
+This control plane does not provide process supervision, expected replica counts, readiness integration, alert thresholds/routing, provider fallback, backup/restore qualification, or load/soak evidence. Those remain separate #546 operational acceptance gates and must be configured and tested for the target deployment before production enablement.
