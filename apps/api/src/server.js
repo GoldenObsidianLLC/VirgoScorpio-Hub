@@ -9,16 +9,21 @@ const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-po
 assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { createAIService } = require('../../../packages/ai/src/service');
+const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
 const { createPostgresPool, createPostgresStore, extractPageText } = require('../../../packages/db/src/postgres-store');
 const { withTransaction } = require('../../../packages/db/src/transaction');
 const { parseAIContextContentIds, buildAIPageContext, MAX_AI_CONTEXT_CHARS } = require('../../../packages/ai/src/context-assembler');
 const { createAITaskStore } = require('../../../packages/db/src/ai-task-store');
+const { createAITaskQueueStore } = require('../../../packages/db/src/ai-task-queue');
+const { getAITaskPayloadCipherOptions } = require('../../../packages/security/src/ai-task-keyring');
+const { isAIQueueAdmissionEnabled, createAITaskAdmissionService } = require('./ai-task-admission');
 const { createIdentityService } = require('../../../packages/auth/src/service');
 const { assertSiteCapabilityInTransaction, getContentReadScopeInTransaction, getContentEditScopeInTransaction } = require('../../../packages/community/src/workflows');
 const { createAuthRouteHandlers } = require('./auth-routes');
 const { handleSiteMembershipRoute } = require('./site-membership-routes');
 const { createContentTypeRouteHandler } = require('./content-type-routes');
 const { createAITaskRouteHandlers } = require('./ai-task-routes');
+const { createAITaskSubmissionRouteHandlers, MAX_REQUEST_BYTES: MAX_AI_TASK_BODY_BYTES } = require('./ai-task-submission-routes');
 const { parseCookies, safeCsrfCookie } = require('./auth-cookies');
 const { createSamlAuthenticator } = require('../../../packages/auth/src/saml');
 const { verifyPluginArtifactSignature, trustedKeysFromEnv, digestForArtifact } = require('../../../packages/plugins/src/provenance');
@@ -209,7 +214,7 @@ async function writeTaxonomyOutboxEvent(client, { term, status, actorId = null, 
     ]
   );
 }
-function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAITaskStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null, onTestInternalError = null } = {}) {
+function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAITaskStore, aiTaskQueueStore: injectedAITaskQueueStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null, onTestInternalError = null } = {}) {
   if (onTestInternalError !== null && (env.NODE_ENV !== 'test' || typeof onTestInternalError !== 'function')) {
     throw new TypeError('onTestInternalError is available only as a function in test environments.');
   }
@@ -276,6 +281,9 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   let localPool = pool || null; let store = contentStore || null;
   if (!store && env.DATABASE_URL) { localPool = localPool || createPostgresPool(env); store = createPostgresStore({ pool: localPool }); }
   const aiTaskStore = injectedAITaskStore || (localPool ? createAITaskStore({ pool: localPool }) : null);
+  const aiTaskQueueStore = injectedAITaskQueueStore || (localPool && env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
+    ? createAITaskQueueStore({ pool: localPool, ...getAITaskPayloadCipherOptions(env) })
+    : null);
   async function getAvailableAITaskStore() {
     if (!aiTaskStore) return null;
     if (typeof aiTaskStore.isAvailable !== 'function') return aiTaskStore;
@@ -289,6 +297,24 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       });
       return null;
     }
+  }
+  async function getAvailableAITaskQueueStore() {
+    if (!aiTaskQueueStore) return null;
+    if (typeof aiTaskQueueStore.isAvailable !== 'function') return aiTaskQueueStore;
+    try {
+      return await aiTaskQueueStore.isAvailable() ? aiTaskQueueStore : null;
+    } catch (error) {
+      structuredLogger.emit('warn', 'virgoscorpio_hub.ai.queue_store_unavailable', {
+        component: 'ai',
+        operation: 'queue_store_availability',
+        code: error?.code || 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_UNAVAILABLE'
+      });
+      return null;
+    }
+  }
+  async function getAvailableAIAdmissionQueueStore() {
+    if (!isAIQueueAdmissionEnabled(env)) return null;
+    return getAvailableAITaskQueueStore();
   }
   const identity = identityService || (localPool ? createIdentityService({
     pool: localPool,
@@ -627,6 +653,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   }
   const aiTaskRoutes = createAITaskRouteHandlers({
     getTaskStore: getAvailableAITaskStore,
+    getQueueStore: getAvailableAITaskQueueStore,
     getProviderInfo: () => ai.providerInfo(),
     ensureSiteCapability: (actor, url, req) => ensureSiteCapabilityForAI(actor, url, {}, 'ai:use', req),
     readWithSiteCapabilityInTransaction: async ({ actor, siteId, capability, read }) => {
@@ -643,6 +670,39 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         );
         return read(client);
       });
+    },
+    sendJson,
+    fail
+  });
+  const aiTaskAdmission = localPool && typeof localPool.connect === 'function' ? createAITaskAdmissionService({
+    pool: localPool,
+    withTransaction,
+    getQueueStore: getAvailableAIAdmissionQueueStore,
+    authorizeCapability: async ({ queryable, actor, siteId, capability }) => {
+      await assertSiteCapabilityInTransaction(
+        queryable,
+        { actor, fail },
+        siteId,
+        actor.user?.id || null,
+        capability
+      );
+    },
+    authorizeRequest: ({ queryable, siteId, payload }) =>
+      getAIRequestGovernance({ siteId, body: payload, queryable }),
+    reserveUsage: ({ queryable, actor, siteId, body, action, inputChars, governance }) =>
+      reserveAIUsage({ actor, siteId, body, action, inputChars, queryable, governance })
+  }) : null;
+  const aiTaskSubmissionRoutes = createAITaskSubmissionRouteHandlers({
+    readJson,
+    maxBodyBytes: Math.min(maxBody, MAX_AI_TASK_BODY_BYTES),
+    ensureSiteCapability: (actor, url, body, req) =>
+      ensureSiteCapabilityForAI(actor, url, body, 'ai:use', req),
+    admit: options => {
+      if (!aiTaskAdmission) {
+        throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_UNAVAILABLE',
+          'Durable AI task admission requires PostgreSQL and encrypted queue configuration.');
+      }
+      return aiTaskAdmission.admit(options);
     },
     sendJson,
     fail
@@ -736,34 +796,36 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       inputChars: String(body.prompt || '').length + siteContext.length
     };
   }
-  const AI_PROVIDERS = new Set(['mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini']);
-  const DATA_CLASSIFICATION_RANK = Object.freeze({ public: 0, internal: 1, confidential: 2 });
   async function getSiteAIPolicy(siteId, queryable = localPool) {
     if (!queryable) return null;
     await queryable.query('INSERT INTO site_ai_policies(site_id) VALUES($1) ON CONFLICT(site_id) DO NOTHING', [siteId]);
-    const result = await queryable.query('SELECT site_id,enabled,allow_external_content,allowed_providers,max_data_classification,daily_request_limit,daily_input_chars_limit,require_human_review,updated_by,updated_at FROM site_ai_policies WHERE site_id=$1', [siteId]);
+    const result = await queryable.query('SELECT site_id,enabled,allow_external_content,allowed_providers,max_data_classification,daily_request_limit,daily_input_chars_limit,require_human_review,updated_by,updated_at FROM site_ai_policies WHERE site_id=$1 FOR SHARE', [siteId]);
     return result.rows[0] || null;
   }
-  async function reserveAIUsage({ actor, siteId, body, action, inputChars, queryable = localPool }) {
+  async function getAIRequestGovernance({ siteId, body, queryable = localPool }) {
+    if (!siteId || !queryable) {
+      if (env.NODE_ENV === 'production') throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_GOVERNANCE_UNAVAILABLE', 'AI governance requires a site-scoped PostgreSQL policy.');
+      return { siteId: null, policy: null, provider: ai.providerInfo().provider, model: ai.providerInfo().model, classification: null };
+    }
+    const policy = await getSiteAIPolicy(siteId, queryable);
+    const providerInfo = ai.providerInfo();
+    const { classification } = assertAIRequestAllowed({
+      policy,
+      provider: providerInfo.provider,
+      globalAllowedProviders: new Set(String(env.AI_ALLOWED_PROVIDERS || 'mock').split(',').map(item => item.trim()).filter(Boolean)),
+      allowExternalContent: env.AI_ALLOW_EXTERNAL_CONTENT === 'true',
+      body,
+      fail
+    });
+    return { siteId, policy, provider: providerInfo.provider, model: providerInfo.model, classification };
+  }
+  async function reserveAIUsage({ actor, siteId, body, action, inputChars, queryable = localPool, governance = null }) {
     if (!siteId || !queryable) {
       if (env.NODE_ENV === 'production') throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_GOVERNANCE_UNAVAILABLE', 'AI governance requires a site-scoped PostgreSQL policy.');
       return { siteId: null, policy: null };
     }
-    const policy = await getSiteAIPolicy(siteId, queryable);
-    if (!policy || !policy.enabled) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_AI_DISABLED', 'AI assistance is disabled for this site.');
-    const provider = ai.providerInfo().provider;
-    const globalAllow = new Set(String(env.AI_ALLOWED_PROVIDERS || 'mock').split(',').map(item => item.trim()).filter(Boolean));
-    const siteAllow = Array.isArray(policy.allowed_providers) ? policy.allowed_providers : [];
-    if (!AI_PROVIDERS.has(provider) || !globalAllow.has(provider) || !siteAllow.includes(provider)) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_NOT_ALLOWED', 'The configured AI provider is not allowed by both the global and site-level policies.');
-    if (provider !== 'mock' && (env.AI_ALLOW_EXTERNAL_CONTENT !== 'true' || !policy.allow_external_content)) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED', 'External AI content processing requires explicit global and site-level approval.');
-    const declaredClassification = body.dataClassification || 'public';
-    if (!Object.hasOwn(DATA_CLASSIFICATION_RANK, declaredClassification)) throw fail(400, 'ERR_VIRGOSCORPIO_HUB_AI_CLASSIFICATION_INVALID', 'dataClassification must be public, internal, or confidential.');
-    // The sensitivity of caller-supplied free-form input cannot be verified server-side, so a
-    // caller-declared label must never lower the classification used for the policy decision.
-    // Whenever input would leave the deployment for an external provider, treat it as
-    // confidential (the same server-enforced level used for saved-page context).
-    const classification = provider !== 'mock' ? 'confidential' : declaredClassification;
-    if (DATA_CLASSIFICATION_RANK[classification] > DATA_CLASSIFICATION_RANK[policy.max_data_classification]) throw fail(403, 'ERR_VIRGOSCORPIO_HUB_AI_CLASSIFICATION_BLOCKED', `The site policy does not permit sending ${classification} data to the configured AI provider.`);
+    const decision = governance || await getAIRequestGovernance({ siteId, body, queryable });
+    const { policy, provider, model, classification } = decision;
     const chars = Math.max(0, Math.min(100_000_000, Number(inputChars) || 0));
     const reserved = await queryable.query(
       `INSERT INTO ai_usage_daily(site_id,usage_date,requests,input_chars) VALUES($1,current_date,1,$2)
@@ -773,7 +835,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
       [siteId, chars, policy.daily_request_limit, Number(policy.daily_input_chars_limit)]
     );
     if (!reserved.rows[0]) throw fail(429, 'ERR_VIRGOSCORPIO_HUB_AI_DAILY_BUDGET_EXCEEDED', 'The site has reached its daily AI request or input-character budget.');
-    return { siteId, policy, provider, model: ai.providerInfo().model, chars, action, classification, userId: actor.user?.id || null };
+    return { siteId, policy, provider, model, chars, action, classification, userId: actor.user?.id || null };
   }
   async function recordAIUsage(context, { status, error, outputChars = 0, elapsedMs = 0, requestId }) {
     if (!localPool || !context?.siteId) return;
@@ -1514,6 +1576,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
 
       if (await authRoutes.handleAuthenticated({ req, res, url, actor, requestId })) return;
 
+      if (await aiTaskSubmissionRoutes.handle({ req, res, url, actor, requestId })) return;
       if (await aiTaskRoutes.handle({ req, res, url, actor, requestId })) return;
       if (req.method === 'GET' && url.pathname === '/api/v1/widgets') return sendJson(res, 200, { apiVersion: 1, widgets: registry.list(), requestId });
 

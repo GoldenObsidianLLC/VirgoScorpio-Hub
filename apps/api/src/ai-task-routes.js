@@ -60,6 +60,7 @@ function decodeAITaskCursor(value, expected, fail) {
 function createAITaskRouteHandlers(dependencies = {}) {
   const {
     getTaskStore,
+    getQueueStore,
     getProviderInfo,
     ensureSiteCapability,
     readWithSiteCapabilityInTransaction,
@@ -69,6 +70,7 @@ function createAITaskRouteHandlers(dependencies = {}) {
 
   for (const [name, value] of Object.entries({
     getTaskStore,
+    getQueueStore,
     getProviderInfo,
     ensureSiteCapability,
     sendJson,
@@ -103,16 +105,25 @@ function createAITaskRouteHandlers(dependencies = {}) {
       const taskStore = await getTaskStore();
       const taskStatusAvailable = Boolean(taskStore);
       const taskListAvailable = Boolean(taskStore && typeof taskStore.list === 'function');
+      const queueStore = await getQueueStore();
+      const taskResultAvailable = Boolean(queueStore && typeof queueStore.getResult === 'function');
+      const taskCancellationAvailable = Boolean(
+        queueStore && typeof queueStore.cancelTask === 'function'
+      );
       return sendJson(res, 200, {
         ...getProviderInfo(),
         capabilities: [
           'page-draft', 'content-assist', 'seo-suggestion', 'translation',
           'document-validation', 'preview', 'widget-suggestion',
           ...(taskStatusAvailable ? ['task-status'] : []),
-          ...(taskListAvailable ? ['task-list'] : [])
+          ...(taskListAvailable ? ['task-list'] : []),
+          ...(taskResultAvailable ? ['task-result'] : []),
+          ...(taskCancellationAvailable ? ['task-cancel'] : [])
         ],
         requiresHumanReviewForDraftPersistence: true,
         durableTaskStatus: taskStatusAvailable,
+        durableTaskResults: taskResultAvailable,
+        durableTaskCancellation: taskCancellationAvailable,
         requestId
       });
     }
@@ -170,6 +181,111 @@ function createAITaskRouteHandlers(dependencies = {}) {
         ? encodeAITaskCursor({ task: tasks[tasks.length - 1], siteId, actorId, status, taskType }, fail)
         : null;
       return sendJson(res, 200, { tasks, nextCursor, requestId });
+    }
+
+    const cancelMatch = url.pathname.match(/^\/api\/v1\/ai\/tasks\/([0-9a-f-]{36})\/cancel$/i);
+    if (req.method === 'POST' && cancelMatch) {
+      const taskId = cancelMatch[1];
+      const taskStore = await getTaskStore();
+      const queueStore = await getQueueStore();
+      if (!taskStore) {
+        return sendJson(res, 503, {
+          error: 'AI task status requires PostgreSQL and the AI task migration.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASKS_DISABLED',
+          requestId
+        });
+      }
+      if (!queueStore || typeof queueStore.cancelTask !== 'function') {
+        return sendJson(res, 503, {
+          error: 'AI task cancellation requires configured encrypted queue storage.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_CANCEL_DISABLED',
+          requestId
+        });
+      }
+      const siteId = await ensureSiteCapability(actor, url, req);
+      if (!siteId) {
+        throw fail(400, 'ERR_VIRGOSCORPIO_HUB_SITE_REQUIRED',
+          'Select a site using the siteId query parameter.');
+      }
+      const actorId = actor.user?.id || null;
+      const outcome = await readTaskMetadata({
+        taskStore,
+        actor,
+        siteId,
+        read: queryable => queueStore.cancelTask({
+          taskId,
+          siteId,
+          actorId,
+          ...(queryable ? { queryable } : {})
+        })
+      });
+      if (!outcome) {
+        return sendJson(res, 404, {
+          error: 'AI task not found.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_NOT_FOUND',
+          requestId
+        });
+      }
+      return sendJson(res, 200, {
+        taskId: outcome.taskId,
+        status: outcome.status,
+        cancelled: outcome.cancelled,
+        executionStarted: outcome.executionStarted,
+        abortRequested: outcome.abortRequested,
+        requestId
+      });
+    }
+
+    const resultMatch = url.pathname.match(/^\/api\/v1\/ai\/tasks\/([0-9a-f-]{36})\/result$/i);
+    if (req.method === 'GET' && resultMatch) {
+      const taskId = resultMatch[1];
+      const taskStore = await getTaskStore();
+      const queueStore = await getQueueStore();
+      if (!taskStore) {
+        return sendJson(res, 503, {
+          error: 'AI task status requires PostgreSQL and the AI task migration.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASKS_DISABLED',
+          requestId
+        });
+      }
+      if (!queueStore || typeof queueStore.getResult !== 'function') {
+        return sendJson(res, 503, {
+          error: 'AI task results require configured encrypted queue storage.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_RESULT_DISABLED',
+          requestId
+        });
+      }
+      const siteId = await ensureSiteCapability(actor, url, req);
+      if (!siteId) {
+        throw fail(400, 'ERR_VIRGOSCORPIO_HUB_SITE_REQUIRED',
+          'Select a site using the siteId query parameter.');
+      }
+      const actorId = actor.user?.id || null;
+      const result = await readTaskMetadata({
+        taskStore,
+        actor,
+        siteId,
+        read: queryable => queueStore.getResult({
+          taskId,
+          siteId,
+          actorId,
+          ...(queryable ? { queryable } : {})
+        })
+      });
+      if (!result) {
+        return sendJson(res, 404, {
+          error: 'AI task result not found.',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_RESULT_NOT_FOUND',
+          requestId
+        });
+      }
+      return sendJson(res, 200, {
+        result: result.result,
+        outputChars: result.outputChars,
+        completedAt: result.completedAt,
+        humanReviewRequired: true,
+        requestId
+      });
     }
 
     const taskId = url.pathname.startsWith(TASK_ITEM_PREFIX)
