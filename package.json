@@ -54,6 +54,7 @@
     "security:secrets": "node scripts/security/secret-scan.js",
     "load:qualification": "node scripts/load-qualification.js",
     "ai-worker:health": "node scripts/inspect-ai-task-worker-health.js",
+    "ai-worker:ready": "node scripts/check-ai-task-worker-readiness.js",
     "ai-worker:control": "node scripts/control-ai-task-worker.js"
   },
   "dependencies": {
