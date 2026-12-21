@@ -422,6 +422,46 @@ function createAITaskQueueStore({ pool, encryptionKey, maxPayloadBytes } = {}) {
       });
     },
 
+    async blockClaim({ taskId, siteId, workerId, claimToken, errorCode, latencyMs = 0 }) {
+      const id = requireUuid(taskId, 'taskId');
+      const site = requireUuid(siteId, 'siteId');
+      requireUuid(claimToken, 'claimToken');
+      requireInteger(latencyMs, 'latencyMs', 0, MAX_POSTGRES_INTEGER);
+      if (typeof workerId !== 'string' || !/^[A-Za-z0-9._:-]{1,100}$/.test(workerId)) {
+        throw queueError('workerId must be a safe 1-100 character identifier.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
+      const code = safeErrorCode(errorCode);
+
+      return withTransaction(pool, async client => {
+        const locked = await client.query(
+          "SELECT q.attempts,q.max_attempts FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id " +
+          "WHERE q.task_id=$1 AND t.site_id=$2 AND t.status='running' " +
+          'AND q.locked_by=$3 AND q.claim_token=$4 AND q.lease_expires_at > now() FOR UPDATE OF q',
+          [id, site, workerId, claimToken]
+        );
+        const row = locked.rows[0];
+        if (!row) throw leaseLost();
+
+        const task = await client.query(
+          "UPDATE ai_tasks SET status='blocked',latency_ms=$3,error_code=$4," +
+          'completed_at=now(),updated_at=now(),task_version=task_version+1 ' +
+          "WHERE id=$1 AND site_id=$2 AND status='running' RETURNING id",
+          [id, site, latencyMs, code]
+        );
+        if (!task.rows[0]) throw leaseLost();
+        await client.query(
+          'UPDATE ai_task_queue SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,' +
+          'locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,last_error_code=$4,updated_at=now() ' +
+          'WHERE task_id=$1 AND locked_by=$2 AND claim_token=$3',
+          [id, workerId, claimToken, code]
+        );
+        return {
+          taskId: id, blocked: true, attempts: row.attempts,
+          maxAttempts: row.max_attempts, errorCode: code
+        };
+      });
+    },
+
     async cancelQueued({ taskId, siteId, actorId = null }) {
       const id = requireUuid(taskId, 'taskId');
       const site = requireUuid(siteId, 'siteId');

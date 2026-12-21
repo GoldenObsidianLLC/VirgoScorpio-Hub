@@ -44,6 +44,7 @@ function delay(ms, signal) {
 function createAITaskQueueWorker({
   queueStore,
   resolveProvider,
+  authorizeTask,
   handler,
   workerId = 'vsh-ai-' + randomUUID(),
   batchSize = 5,
@@ -58,11 +59,13 @@ function createAITaskQueueWorker({
       typeof queueStore.startClaim !== 'function' ||
       typeof queueStore.renewLease !== 'function' ||
       typeof queueStore.completeClaim !== 'function' ||
-      typeof queueStore.failClaim !== 'function') {
+      typeof queueStore.failClaim !== 'function' ||
+      typeof queueStore.blockClaim !== 'function') {
     throw new TypeError('queueStore must implement the durable AI task queue contract.');
   }
-  if (typeof resolveProvider !== 'function' || typeof handler !== 'function') {
-    throw new TypeError('resolveProvider and handler are required.');
+  if (typeof resolveProvider !== 'function' || typeof authorizeTask !== 'function' ||
+      typeof handler !== 'function') {
+    throw new TypeError('resolveProvider, authorizeTask and handler are required.');
   }
   if (typeof workerId !== 'string' || !/^[A-Za-z0-9._:-]{1,100}$/.test(workerId)) {
     throw new TypeError('workerId must be a safe 1-100 character identifier.');
@@ -122,6 +125,27 @@ function createAITaskQueueWorker({
     };
 
     timer = setTimeout(heartbeat, heartbeatMs);
+    const blockDeniedClaim = async error => {
+      const errorCode = safeErrorCode(error);
+      try {
+        const outcome = await queueStore.blockClaim({
+          taskId: task.id, siteId: task.siteId, workerId,
+          claimToken: job.claimToken, errorCode,
+          latencyMs: Date.now() - startedAt
+        });
+        try { onError({ taskId: task.id, errorCode, blocked: true, attempts: outcome.attempts }); } catch {}
+        return { taskId: task.id, ok: false, blocked: true, ...outcome };
+      } catch (persistenceError) {
+        try {
+          onError({
+            taskId: task.id,
+            errorCode: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_STATE_FAILED',
+            leaseLost: persistenceError?.code === 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST'
+          });
+        } catch {}
+        return { taskId: task.id, ok: false, leaseLost: persistenceError?.code === 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST' };
+      }
+    };
     try {
       const provider = await resolveProvider({ task, payload: job.payload });
       if (!provider || typeof provider.provider !== 'string' || typeof provider.model !== 'string') {
@@ -133,8 +157,27 @@ function createAITaskQueueWorker({
         taskId: task.id, siteId: task.siteId, workerId,
         claimToken: job.claimToken, provider: provider.provider, model: provider.model
       });
+      let authorization;
+      try {
+        authorization = await authorizeTask({ task, payload: job.payload, provider: provider.provider });
+        if (!authorization || typeof authorization !== 'object' ||
+            authorization.provider !== provider.provider ||
+            authorization.siteId !== task.siteId.toLowerCase() ||
+            authorization.actorId !== task.actorId?.toLowerCase()) {
+          throw Object.assign(new Error('AI task execution authorization is invalid.'), {
+            code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_AUTHORITY_INVALID', statusCode: 403
+          });
+        }
+      } catch (authorizationError) {
+        if (Number.isInteger(authorizationError?.statusCode) &&
+            authorizationError.statusCode >= 400 && authorizationError.statusCode < 500) {
+          return await blockDeniedClaim(authorizationError);
+        }
+        throw authorizationError;
+      }
+      if (controller.signal.aborted || leaseLost) return { taskId: task.id, ok: false, leaseLost: true };
       const output = await handler({
-        task, payload: job.payload, provider, attempt: job.attempt,
+        task, payload: job.payload, provider, authorization, attempt: job.attempt,
         signal: controller.signal
       });
       if (workerSignal?.aborted) return { taskId: task.id, ok: false, aborted: true };

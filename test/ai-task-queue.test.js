@@ -184,6 +184,58 @@ test('AI task queue never retries exhausted failures and clears encrypted input'
   assert.equal(result.attempts, 4);
 });
 
+test('AI task queue blocks denied execution under the active lease and clears encrypted input', async () => {
+  const calls = [];
+  const pool = createPool({
+    clientQuery: async (sql, values) => {
+      calls.push({ sql, values });
+      if (sql.startsWith('SELECT q.attempts')) {
+        assert.match(sql, /FOR UPDATE OF q/);
+        assert.match(sql, /lease_expires_at > now/);
+        return { rows: [{ attempts: 2, max_attempts: 4 }] };
+      }
+      if (sql.startsWith('UPDATE ai_tasks')) {
+        assert.match(sql, /status='blocked'/);
+        assert.equal(values[3], 'ERR_VIRGOSCORPIO_HUB_AI_TASK_FORBIDDEN');
+        return { rows: [{ id: taskId }], rowCount: 1 };
+      }
+      if (sql.startsWith('UPDATE ai_task_queue')) {
+        assert.match(sql, /payload_ciphertext=NULL/);
+        assert.match(sql, /claim_token=/);
+        return { rows: [], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    }
+  });
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+  const result = await store.blockClaim({
+    taskId, siteId, workerId, claimToken,
+    errorCode: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_FORBIDDEN', latencyMs: 17
+  });
+
+  assert.deepEqual(result, {
+    taskId, blocked: true, attempts: 2, maxAttempts: 4,
+    errorCode: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_FORBIDDEN'
+  });
+  assert.equal(calls[0].sql, 'BEGIN');
+  assert.equal(calls.at(-1).sql, 'COMMIT');
+});
+
+test('AI task queue refuses a stale lease when blocking execution', async () => {
+  const pool = createPool({
+    clientQuery: async sql => {
+      if (sql.startsWith('SELECT q.attempts')) return { rows: [] };
+      return { rows: [], rowCount: 1 };
+    }
+  });
+  const store = createAITaskQueueStore({ pool, encryptionKey });
+  await assert.rejects(store.blockClaim({
+    taskId, siteId, workerId, claimToken,
+    errorCode: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_FORBIDDEN'
+  }), error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST');
+  assert.equal(pool.calls.some(call => call.sql.startsWith('UPDATE ai_tasks')), false);
+});
+
 test('AI task queue cancellation is actor/site scoped and removes queued ciphertext', async () => {
   const pool = createPool({
     clientQuery: async sql => {
