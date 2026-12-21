@@ -22,7 +22,17 @@ function isAIQueueWorkerEnabled(env = process.env) {
   return env.VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED === 'true';
 }
 
-function createAIWorkerRuntime({ pool, env = process.env, logger = console } = {}) {
+async function assertAIQueueSchemaAvailable(queueStore) {
+  if (!queueStore || typeof queueStore.isAvailable !== 'function' ||
+      !(await queueStore.isAvailable())) {
+    throw Object.assign(new Error('AI task queue schema is unavailable; apply the required queue, idempotency, and execution-control migrations before starting the worker.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_SCHEMA_NOT_READY'
+    });
+  }
+  return queueStore;
+}
+
+function createAIWorkerRuntime({ pool, env = process.env, logger = console, queueStore: injectedQueueStore = null } = {}) {
   if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
     throw new TypeError('A PostgreSQL pool is required for the AI queue worker.');
   }
@@ -40,7 +50,7 @@ function createAIWorkerRuntime({ pool, env = process.env, logger = console } = {
   const globalAllowedProviders = new Set(String(env.AI_ALLOWED_PROVIDERS || 'mock')
     .split(',').map(value => value.trim().toLowerCase()).filter(Boolean));
   const aiService = createAIService({ env });
-  const queueStore = createAITaskQueueStore({
+  const queueStore = injectedQueueStore || createAITaskQueueStore({
     pool,
     encryptionKey: env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
   });
@@ -99,7 +109,12 @@ async function main() {
   let pool = null;
   try {
     pool = createPostgresPool(process.env);
-    const runtime = createAIWorkerRuntime({ pool, env: process.env, logger: console });
+    const queueStore = createAITaskQueueStore({
+      pool,
+      encryptionKey: process.env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
+    });
+    await assertAIQueueSchemaAvailable(queueStore);
+    const runtime = createAIWorkerRuntime({ pool, env: process.env, logger: console, queueStore });
     const controller = new AbortController();
     const shutdown = () => controller.abort();
     process.on('SIGINT', shutdown);
@@ -133,4 +148,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { SERVICE_NAME, isAIQueueWorkerEnabled, createAIWorkerRuntime, main };
+module.exports = { SERVICE_NAME, isAIQueueWorkerEnabled, assertAIQueueSchemaAvailable, createAIWorkerRuntime, main };

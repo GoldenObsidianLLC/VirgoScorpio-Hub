@@ -177,6 +177,51 @@ test('durable AI admission atomically reserves quota and bypasses quota on exact
     assert.equal(await queueStore.getResult({ taskId: first.task.id, siteId: randomUUID(), actorId }), null);
   });
 
+  await t.test('exact replay returns the original task without a second quota charge', async () => {
+    const replay = await admission.admit({ ...input, requestId: randomUUID() });
+    assert.equal(replay.idempotentReplay, true);
+    assert.equal(replay.task.id, first.task.id);
+    const usage = await pool.query(
+      'SELECT requests,input_chars FROM ai_usage_daily WHERE site_id=$1 AND usage_date=current_date',
+      [siteId]
+    );
+    assert.equal(Number(usage.rows[0].requests), 1);
+    assert.equal(Number(usage.rows[0].input_chars), input.inputChars);
+  });
+
+  await t.test('reusing the key for different normalized input is rejected without a quota charge', async () => {
+    const differentPayload = validateAITaskPayload('content_assist', { text: 'Different content.' });
+    await assert.rejects(
+      admission.admit({
+        ...input, payload: differentPayload,
+        inputChars: getAITaskInputChars('content_assist', differentPayload)
+      }),
+      error => error.statusCode === 409 && error.code === 'ERR_VIRGOSCORPIO_HUB_AI_IDEMPOTENCY_CONFLICT'
+    );
+  });
+
+  await t.test('quota exhaustion rolls back the newly inserted task and encrypted queue row', async () => {
+    const anotherPayload = validateAITaskPayload('content_assist', { text: 'Another request.' });
+    await assert.rejects(
+      admission.admit({
+        ...input,
+        payload: anotherPayload,
+        inputChars: getAITaskInputChars('content_assist', anotherPayload),
+        idempotencyKey: 'integration-key-' + randomUUID().slice(0, 12),
+        requestId: randomUUID()
+      }),
+      error => error.statusCode === 429 && error.code === 'ERR_VIRGOSCORPIO_HUB_AI_DAILY_BUDGET_EXCEEDED'
+    );
+    const counts = await pool.query(
+      `SELECT
+         (SELECT count(*)::integer FROM ai_tasks WHERE site_id=$1 AND actor_id=$2) AS tasks,
+         (SELECT count(*)::integer FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id WHERE t.site_id=$1 AND t.actor_id=$2) AS queued`,
+      [siteId, actorId]
+    );
+    assert.equal(counts.rows[0].tasks, 1);
+    assert.equal(counts.rows[0].queued, 1);
+  });
+
   await t.test('queued and running cancellation revoke leases and prevent post-cancel completion', async () => {
     const queuedTask = await queueStore.createAndEnqueue({
       siteId, actorId,
@@ -232,50 +277,5 @@ test('durable AI admission atomically reserves quota and bypasses quota on exact
       assert.equal(row.payload_ciphertext, null);
       assert.equal(row.claim_token, null);
     }
-  });
-
-  await t.test('exact replay returns the original task without a second quota charge', async () => {
-    const replay = await admission.admit({ ...input, requestId: randomUUID() });
-    assert.equal(replay.idempotentReplay, true);
-    assert.equal(replay.task.id, first.task.id);
-    const usage = await pool.query(
-      'SELECT requests,input_chars FROM ai_usage_daily WHERE site_id=$1 AND usage_date=current_date',
-      [siteId]
-    );
-    assert.equal(Number(usage.rows[0].requests), 1);
-    assert.equal(Number(usage.rows[0].input_chars), input.inputChars);
-  });
-
-  await t.test('reusing the key for different normalized input is rejected without a quota charge', async () => {
-    const differentPayload = validateAITaskPayload('content_assist', { text: 'Different content.' });
-    await assert.rejects(
-      admission.admit({
-        ...input, payload: differentPayload,
-        inputChars: getAITaskInputChars('content_assist', differentPayload)
-      }),
-      error => error.statusCode === 409 && error.code === 'ERR_VIRGOSCORPIO_HUB_AI_IDEMPOTENCY_CONFLICT'
-    );
-  });
-
-  await t.test('quota exhaustion rolls back the newly inserted task and encrypted queue row', async () => {
-    const anotherPayload = validateAITaskPayload('content_assist', { text: 'Another request.' });
-    await assert.rejects(
-      admission.admit({
-        ...input,
-        payload: anotherPayload,
-        inputChars: getAITaskInputChars('content_assist', anotherPayload),
-        idempotencyKey: 'integration-key-' + randomUUID().slice(0, 12),
-        requestId: randomUUID()
-      }),
-      error => error.statusCode === 429 && error.code === 'ERR_VIRGOSCORPIO_HUB_AI_DAILY_BUDGET_EXCEEDED'
-    );
-    const counts = await pool.query(
-      `SELECT
-         (SELECT count(*)::integer FROM ai_tasks WHERE site_id=$1 AND actor_id=$2) AS tasks,
-         (SELECT count(*)::integer FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id WHERE t.site_id=$1 AND t.actor_id=$2) AS queued`,
-      [siteId, actorId]
-    );
-    assert.equal(counts.rows[0].tasks, 1);
-    assert.equal(counts.rows[0].queued, 1);
   });
 });
