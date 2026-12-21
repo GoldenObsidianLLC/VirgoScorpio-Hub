@@ -52,7 +52,8 @@
     "security:dependencies": "node scripts/security/dependency-reconcile.js",
     "security:sast": "node scripts/security/sast-scan.js",
     "security:secrets": "node scripts/security/secret-scan.js",
-    "load:qualification": "node scripts/load-qualification.js"
+    "load:qualification": "node scripts/load-qualification.js",
+    "ai-worker:health": "node scripts/inspect-ai-task-worker-health.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",
