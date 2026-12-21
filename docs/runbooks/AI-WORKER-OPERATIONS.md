@@ -26,7 +26,18 @@ GRANT EXECUTE ON FUNCTION public.set_ai_task_worker_paused(boolean, text)
 
 Do not grant direct `UPDATE`, `INSERT`, or `DELETE` on either table to the operator or worker role. The SECURITY DEFINER function is the sole supported write path. It validates the reason, takes the exclusive transaction advisory lock, updates the singleton row, and appends an event atomically. It records `session_user` as the operator identity; the CLI does not accept a caller-supplied actor field. Keep the function owned by the trusted migration/database-owner role and do not grant its EXECUTE privilege to PUBLIC.
 
-The worker's normal `DATABASE_URL` must not use the operator role. Supply a separate `VIRGOSCORPIO_HUB_AI_WORKER_CONTROL_DATABASE_URL` only to the operator command environment through a secret manager. Do not put the operator URL in the worker service environment or committed files.
+The worker's normal `DATABASE_URL` must not use the operator role, a table-owner role, or a PostgreSQL superuser. It needs its existing queue permissions plus SELECT on the control row, but must not inherit direct INSERT/UPDATE/DELETE/TRUNCATE privileges on that row. Verify the effective worker principal before deployment:
+
+```sql
+SELECT current_user,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'SELECT') AS can_read_control,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'INSERT') AS can_insert_control,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'UPDATE') AS can_update_control,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'DELETE') AS can_delete_control,
+  has_table_privilege(current_user, 'public.ai_task_worker_control', 'TRUNCATE') AS can_truncate_control;
+```
+
+Expected: `can_read_control=true`; every write privilege is false. Supply a separate `VIRGOSCORPIO_HUB_AI_WORKER_CONTROL_DATABASE_URL` only to the operator command environment through a secret manager. Do not put the operator URL in the worker service environment or committed files.
 
 ## Commands
 
