@@ -252,3 +252,43 @@ test('credentialed remote HTTP provider profiles fail during startup even when t
     message: /must use HTTPS when provider credentials are configured/
   });
 });
+
+test('profile usage metadata is opt-in, normalized, and limited to supported adapter protocols', () => {
+  const parsed = config([
+    { id: 'chat', adapter: 'openai-compatible', model: 'pinned', baseUrl: 'http://127.0.0.1:8000/v1', capabilities: { usage: true } },
+    { id: 'anthropic', adapter: 'anthropic', model: 'pinned', credentialEnv: 'ANTHROPIC_KEY' },
+    mockProfile
+  ], { page_draft: ['chat', 'anthropic', 'mock-local'] });
+  assert.deepEqual(parsed.getCandidates('page_draft').map(profile => profile.capabilities), [
+    { usage: true }, { usage: false }, { usage: false }
+  ]);
+  assert.throws(() => config([
+    { ...mockProfile, capabilities: { usage: true } }
+  ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => config([
+    { ...mockProfile, capabilities: { streaming: true } }
+  ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => config([
+    { ...mockProfile, capabilities: { usage: 'yes' } }
+  ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+});
+
+test('profile factory enables reported usage only after explicit deployment declaration', () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const profile = {
+    id: 'local-inference',
+    adapter: 'openai-compatible',
+    model: 'pinned-model',
+    baseUrl: 'http://127.0.0.1:8000/v1',
+    capabilities: { usage: true }
+  };
+  const provider = createAIProviderFromProfile(profile, {});
+  assert.equal(provider.capabilities.usage, true);
+  assert.equal(provider.metadataCapabilities.usage, true);
+  assert.equal(typeof provider.generateWithMetadata, 'function');
+  const disabled = createAIProviderFromProfile({ ...profile, capabilities: { usage: false } }, {});
+  assert.equal(disabled.capabilities.usage, false);
+  assert.throws(() => createAIProviderFromProfile({
+    id: 'mock-local', adapter: 'mock', model: 'mock-v1', capabilities: { usage: true }
+  }, {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+});

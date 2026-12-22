@@ -4,6 +4,7 @@ const TASK_TYPES = Object.freeze(['page_draft', 'content_assist', 'seo', 'transl
 const ADAPTER_IDS = new Set([
   'mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini'
 ]);
+const USAGE_METADATA_ADAPTERS = new Set(['openai-responses', 'openai-compatible', 'anthropic']);
 const PROFILE_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const ENV_REFERENCE = /^[A-Z][A-Z0-9_]{0,127}$/;
 const MAX_CONFIG_CHARS = 64_000;
@@ -59,7 +60,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
   const profiles = new Map();
   for (const raw of rawProfiles) {
     assertPlainObject(raw, 'Provider profile');
-    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv']), 'Provider profile');
+    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'capabilities']), 'Provider profile');
     if (typeof raw.id !== 'string' || !PROFILE_ID.test(raw.id) || profiles.has(raw.id)) {
       throw configError('Provider profile IDs must be unique lowercase identifiers.');
     }
@@ -90,6 +91,16 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
         throw configError('Provider profile baseUrl must be an HTTP(S) URL without embedded credentials, query, or fragment.');
       }
     }
+    if (raw.capabilities !== undefined) {
+      assertPlainObject(raw.capabilities, 'Provider profile capabilities');
+      assertKeys(raw.capabilities, new Set(['usage']), 'Provider profile capabilities');
+      if (raw.capabilities.usage !== undefined && typeof raw.capabilities.usage !== 'boolean') {
+        throw configError('Provider profile usage capability must be a boolean.');
+      }
+      if (raw.capabilities.usage === true && !USAGE_METADATA_ADAPTERS.has(raw.adapter)) {
+        throw configError('The selected adapter does not expose a supported usage metadata normalizer.');
+      }
+    }
     if (raw.credentialEnv !== undefined &&
         (typeof raw.credentialEnv !== 'string' || raw.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' || !ENV_REFERENCE.test(raw.credentialEnv))) {
       throw configError('Provider profile credentialEnv must be an environment-variable reference name.');
@@ -102,7 +113,8 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       adapter: raw.adapter,
       model: raw.model,
       ...(raw.baseUrl !== undefined ? { baseUrl: raw.baseUrl } : {}),
-      ...(raw.credentialEnv !== undefined ? { credentialEnv: raw.credentialEnv } : {})
+      ...(raw.credentialEnv !== undefined ? { credentialEnv: raw.credentialEnv } : {}),
+      capabilities: Object.freeze({ usage: raw.capabilities?.usage === true })
     }));
   }
 

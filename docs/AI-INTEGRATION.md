@@ -80,6 +80,29 @@ Official protocol references: [Gemini API OpenAI compatibility](https://ai.googl
 - Amazon Bedrock also exposes a Responses API, but do not assume its `store:false` semantics match OpenAI. AWS documents Bedrock Runtime Responses storage behavior as different; the Hub Responses adapter is not qualified for Bedrock customer content. Prefer the stateless Chat Completions or Messages adapter until storage semantics and retention are explicitly approved.
 - Do not infer data residency, zero retention, idempotency, usage reporting, or billing guarantees from protocol compatibility. Record those decisions per provider and deployment.
 
+### Opt-in usage and normalized provider error metadata
+
+Provider profiles may declare only the optional metadata capability currently implemented by the Hub:
+
+```json
+{
+  "id": "approved-gateway",
+  "adapter": "openai-compatible",
+  "model": "deployment-pinned-model",
+  "baseUrl": "https://gateway.example.invalid/v1",
+  "credentialEnv": "GATEWAY_API_KEY",
+  "capabilities": {
+    "usage": true
+  }
+}
+```
+
+Usage collection is disabled unless the profile explicitly sets `capabilities.usage=true`. The declaration is accepted only for adapters with a protocol-specific normalizer: OpenAI Chat Completions-compatible, OpenAI Responses, and Anthropic Messages. Gemini Interactions and the mock adapter remain unsupported for usage metadata in this contract. Enabling the declaration means the deployment has qualified usage reporting for that exact endpoint/model; it does not guarantee every response includes usage.
+
+When reported, token counts are normalized to `inputTokens`, `outputTokens`, and `totalTokens`. Anthropic input counts include its reported cache-creation and cache-read input counts. Missing or malformed counts remain null; total tokens are derived only when both input and output counts are valid and the sum is safe. No price, spend, billing amount, cache discount, or token count is inferred. Provider usage is included only in the existing bounded audit event; it is not persisted as a billing ledger or used to drive quotas. Reconcile actual spend with provider invoices/usage APIs before using it for financial controls.
+
+Provider failures receive bounded diagnostic metadata containing protocol, a coarse category (`http`, `timeout`, `cancelled`, `transport`, or `provider`), a sanitized error code, and an HTTP status when available. Provider response bodies, arbitrary messages, URLs, headers, credentials, and raw exceptions are excluded. This metadata is descriptive only: it does not classify requests as safe to retry and does not change the worker's pre-dispatch retry / post-dispatch no-retry boundary in issue #554.
+
 ## Supported tasks
 
 ### 1. Generate a page draft
@@ -275,7 +298,7 @@ The server intentionally omits publication, deletion, user administration, plugi
 
 A production AI gateway should enforce per-site daily/monthly budgets, per-user limits, model allow-lists, maximum tokens, request timeouts, provider failover rules, optional redaction, retention settings, and approved data-processing regions. Budget exhaustion should disable or degrade AI features without disabling ordinary rendering.
 
-The current code records character count and latency; accurate token usage and persistent AI audit records need to be wired to provider usage metadata and PostgreSQL before production. OpenAI Responses and Gemini Interactions requests set `store:false` to opt out of response/interaction storage for later retrieval. This setting is not a guarantee of zero provider-side logging, abuse monitoring, or retention. Anthropic and third-party OpenAI-compatible gateways follow their own contracts and terms; review their current data retention controls before sending sensitive content.
+The current code records character count and latency. Profile-opted-in adapters can include normalized, provider-reported token counts in the bounded audit event, but those counts are not persisted to PostgreSQL, reconciled against provider invoices, or suitable as a billing ledger. Persistent AI audit records and financial usage reconciliation remain separate production gates. OpenAI Responses and Gemini Interactions requests set `store:false` to opt out of response/interaction storage for later retrieval. This setting is not a guarantee of zero provider-side logging, abuse monitoring, or retention. Anthropic and third-party OpenAI-compatible gateways follow their own contracts and terms; review their current data retention controls before sending sensitive content.
 
 ## Evaluations
 
@@ -351,7 +374,7 @@ A missing control schema prevents worker startup. A runtime control-state read f
 
 The built-in provider factory is backed by a versioned adapter registry (contract v1). The registry exposes stable adapter IDs, protocol identifiers, and conservative capability declarations for the native OpenAI Responses, OpenAI-compatible Chat Completions, Anthropic Messages, Gemini Interactions, and deterministic mock adapters. Runtime construction validates the normalized name, model, and generate() contract before returning an adapter. listAIProviderAdapters() exposes the contract version and capability metadata without exposing credentials or endpoint URLs.
 
-Capability values describe the implementation in this repository, not every feature offered by a vendor. false means this adapter does not currently expose that capability through the VirgoScorpio Hub contract; configured or endpoint-dependent means it must be explicitly enabled and verified for the selected endpoint. Do not infer streaming, tool calling, image input, usage accounting, idempotency, regional processing, or provider-side retention guarantees from a vendor name or protocol compatibility. The registry itself constructs one adapter from one explicit profile. The worker uses it to build the deployment-scoped task candidate chains documented below; it does not perform model discovery or runtime health checks. Candidate policy selection occurs before dispatch, while post-dispatch failover remains prohibited under the one-dispatch/unknown-outcome boundary tracked in issue #554.
+Capability values describe the implementation in this repository, not every feature offered by a vendor. false means this adapter does not currently expose that capability through the VirgoScorpio Hub contract; configured or endpoint-dependent means it must be explicitly enabled and verified for the selected endpoint. Do not infer streaming, tool calling, image input, usage reporting, idempotency, regional processing, or provider-side retention guarantees from a vendor name or protocol compatibility. Normalized usage reporting is available only through explicit per-profile opt-in for adapters with implemented protocol parsers. The registry itself constructs one adapter from one explicit profile. The worker uses it to build the deployment-scoped task candidate chains documented below; it does not perform model discovery or runtime health checks. Candidate policy selection occurs before dispatch, while post-dispatch failover remains prohibited under the one-dispatch/unknown-outcome boundary tracked in issue #554.
 
 The OpenAI-compatible adapter is the broad-coverage path for gateways and local inference servers that genuinely implement the supported Chat Completions request/response contract. Endpoint-specific behavior must be qualified with adapter conformance tests; protocol branding alone is not evidence of compatibility. Add a native adapter only when a provider's protocol materially differs, and reuse the shared transport, URL validation, cancellation, parsing, and redaction utilities rather than copying them.
 

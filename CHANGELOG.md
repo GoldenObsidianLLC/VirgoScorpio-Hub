@@ -1,3 +1,11 @@
+### Unreleased — opt-in provider usage and normalized error metadata
+
+- Add protocol-specific token-usage normalizers for OpenAI Chat Completions-compatible, OpenAI Responses, and Anthropic Messages adapters. Usage remains disabled by default and can be enabled only by an explicit profile `capabilities.usage=true` declaration; Gemini Interactions and mock remain unsupported.
+- Preserve missing/invalid token counts as unknown, derive total tokens only from two valid component counts, and never estimate pricing, spend, billing, or provider-side cost.
+- Add bounded provider error diagnostics (protocol, coarse category, sanitized code, optional HTTP status) without retaining response bodies, arbitrary messages, URLs, headers, credentials, or raw exceptions.
+- Keep diagnostics descriptive only: no retry classification, no retry/failover behavior change, no usage-based quota or billing ledger. Existing queue execution fence and post-dispatch no-retry policy remain unchanged.
+- Extend adapter/profile/service tests and document deployment qualification requirements. No database migration, public task response change, package version bump, tag, release, live provider call, or production enablement.
+
 ### Unreleased — expand provider protocol coverage and require explicit model identifiers (PR #564)
 
 - Remove guessed/default model IDs from the OpenAI Responses, Anthropic Messages, Gemini Interactions, and OpenAI-compatible provider constructors. Every external provider deployment must explicitly pin its model ID (or Azure deployment name); invalid or missing values fail during provider construction/startup.

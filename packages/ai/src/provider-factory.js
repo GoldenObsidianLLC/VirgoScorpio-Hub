@@ -18,6 +18,7 @@ const ADAPTERS = Object.freeze({
   }),
   'openai-responses': Object.freeze({
     protocol: 'openai-responses',
+    usageMetadata: true,
     capabilities: Object.freeze({ jsonSchema: 'configured', streaming: false, tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs }) => createOpenAIResponsesProvider({
       apiKey: env.OPENAI_API_KEY || env.AI_API_KEY,
@@ -29,6 +30,7 @@ const ADAPTERS = Object.freeze({
   }),
   'openai-compatible': Object.freeze({
     protocol: 'openai-chat-completions',
+    usageMetadata: true,
     capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', streaming: false, tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs }) => createOpenAICompatibleProvider({
       apiKey: env.AI_API_KEY,
@@ -40,6 +42,7 @@ const ADAPTERS = Object.freeze({
   }),
   anthropic: Object.freeze({
     protocol: 'anthropic-messages',
+    usageMetadata: true,
     capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs }) => createAnthropicProvider({
       apiKey: env.ANTHROPIC_API_KEY || env.AI_API_KEY,
@@ -175,7 +178,8 @@ function listAIProviderAdapters() {
     id,
     contractVersion: ADAPTER_CONTRACT_VERSION,
     protocol: adapter.protocol,
-    capabilities: adapter.capabilities
+    capabilities: adapter.capabilities,
+    metadataCapabilities: Object.freeze({ usage: adapter.usageMetadata === true })
   }));
 }
 
@@ -198,8 +202,10 @@ function createAIProviderFromEnv(env = process.env) {
   }
   return Object.freeze({
     ...instance,
+    protocol: adapter.protocol,
     contractVersion: ADAPTER_CONTRACT_VERSION,
-    capabilities: adapter.capabilities
+    capabilities: adapter.capabilities,
+    metadataCapabilities: Object.freeze({ usage: adapter.usageMetadata === true })
   });
 }
 
@@ -217,7 +223,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       ![Object.prototype, null].includes(Object.getPrototypeOf(profile))) {
     throw fail('AI provider profile must be an object.');
   }
-  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv']);
+  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'capabilities']);
   if (Object.keys(profile).some(key => !allowed.has(key)) ||
       typeof profile.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
       typeof profile.adapter !== 'string' || !Object.hasOwn(ADAPTERS, profile.adapter) ||
@@ -227,6 +233,15 @@ function createAIProviderFromProfile(profile, env = process.env) {
         (typeof profile.credentialEnv !== 'string' || profile.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' ||
           !/^[A-Z][A-Z0-9_]{0,127}$/.test(profile.credentialEnv)))) {
     throw fail('AI provider profile does not match the supported deployment profile contract.');
+  }
+  if (profile.capabilities !== undefined && (!profile.capabilities || typeof profile.capabilities !== 'object' || Array.isArray(profile.capabilities) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(profile.capabilities)) ||
+      Object.keys(profile.capabilities).some(key => key !== 'usage') ||
+      (profile.capabilities.usage !== undefined && typeof profile.capabilities.usage !== 'boolean'))) {
+    throw fail('AI provider profile capabilities may contain only a boolean usage declaration.');
+  }
+  if (profile.capabilities?.usage === true && ADAPTERS[profile.adapter].usageMetadata !== true) {
+    throw fail('The selected adapter does not expose a supported usage metadata normalizer.');
   }
   if (!env || typeof env !== 'object' || Array.isArray(env)) {
     throw fail('AI provider profile environment must be an object.');
@@ -287,7 +302,12 @@ function createAIProviderFromProfile(profile, env = process.env) {
       throw fail('AI provider profile adapter is not supported.');
   }
   const provider = createAIProviderFromEnv(scopedEnv);
-  return Object.freeze({ ...provider, profileId: profile.id });
+  const usageEnabled = profile.capabilities?.usage === true;
+  return Object.freeze({
+    ...provider,
+    profileId: profile.id,
+    capabilities: Object.freeze({ ...provider.capabilities, usage: usageEnabled })
+  });
 }
 
 module.exports = {

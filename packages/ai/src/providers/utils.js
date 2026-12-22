@@ -134,6 +134,71 @@ async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fet
   }
 }
 
+/**
+ * Normalize only protocol-reported token counts. Missing or malformed values
+ * remain null; this helper never estimates cost or fabricates usage.
+ */
+function normalizeTokenUsage(inputTokens, outputTokens, totalTokens) {
+  const valid = value => Number.isSafeInteger(value) && value >= 0;
+  const input = valid(inputTokens) ? inputTokens : null;
+  const output = valid(outputTokens) ? outputTokens : null;
+  let total = valid(totalTokens) ? totalTokens : null;
+  if (total === null && input !== null && output !== null && Number.isSafeInteger(input + output)) {
+    total = input + output;
+  }
+  if (input === null && output === null && total === null) return null;
+  return Object.freeze({ inputTokens: input, outputTokens: output, totalTokens: total });
+}
+
+function normalizeChatCompletionUsage(usage) {
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
+  return normalizeTokenUsage(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens);
+}
+
+function normalizeResponsesUsage(usage) {
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
+  return normalizeTokenUsage(usage.input_tokens, usage.output_tokens, usage.total_tokens);
+}
+
+function normalizeAnthropicUsage(usage) {
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
+  const valid = value => Number.isSafeInteger(value) && value >= 0;
+  const uncachedInput = valid(usage.input_tokens) ? usage.input_tokens : null;
+  const cacheCreation = valid(usage.cache_creation_input_tokens) ? usage.cache_creation_input_tokens : 0;
+  const cacheRead = valid(usage.cache_read_input_tokens) ? usage.cache_read_input_tokens : 0;
+  const combinedInput = uncachedInput === null ? null
+    : Number.isSafeInteger(uncachedInput + cacheCreation + cacheRead)
+      ? uncachedInput + cacheCreation + cacheRead : null;
+  return normalizeTokenUsage(combinedInput, usage.output_tokens, undefined);
+}
+
+/**
+ * Return bounded diagnostic metadata only. Never retain provider error bodies,
+ * arbitrary messages, URLs, headers, credentials, or raw exception objects.
+ * This is descriptive telemetry, not a retry/failover classification.
+ */
+function normalizeProviderError(error, protocol = 'unknown') {
+  const rawCode = typeof error?.code === 'string' ? error.code : '';
+  const code = /^[A-Z0-9_]{1,100}$/.test(rawCode)
+    ? rawCode : 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER';
+  const status = Number(error?.status ?? error?.statusCode);
+  const httpStatus = Number.isSafeInteger(status) && status >= 100 && status <= 599
+    ? status : null;
+  let category = 'provider';
+  if (code === 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED') category = 'cancelled';
+  else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT') category = 'timeout';
+  else if (httpStatus !== null) category = 'http';
+  else if (/^(ECONNRESET|EPIPE|ETIMEDOUT|EAI_AGAIN|UND_ERR_[A-Z0-9_]+)$/.test(code)) category = 'transport';
+  const safeProtocol = typeof protocol === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(protocol)
+    ? protocol : 'unknown';
+  return Object.freeze({
+    protocol: safeProtocol,
+    category,
+    code,
+    ...(httpStatus !== null ? { httpStatus } : {})
+  });
+}
+
 function makeOutputInstruction(schemaName, schema) {
   return `Return only one JSON object named by this task. Do not use Markdown fences. Output must match the supplied schema (${schemaName}). Do not add keys. Schema: ${JSON.stringify(schema)}`;
 }
@@ -146,5 +211,10 @@ module.exports = {
   parseJson,
   postJson,
   makeOutputInstruction,
-  createAICancellationError
+  createAICancellationError,
+  normalizeTokenUsage,
+  normalizeChatCompletionUsage,
+  normalizeResponsesUsage,
+  normalizeAnthropicUsage,
+  normalizeProviderError
 };
