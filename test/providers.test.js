@@ -388,6 +388,7 @@ test('OpenAI-compatible adapter conformance covers common hosted gateways and lo
     ['azure-openai', 'https://sample-resource.openai.azure.com/openai/v1'],
     ['bedrock-runtime', 'https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1'],
     ['bedrock-mantle', 'https://bedrock-mantle.us-east-1.api.aws/v1'],
+    ['gemini-openai-compatible', 'https://generativelanguage.googleapis.com/v1beta/openai'],
     ['vllm-local', 'http://127.0.0.1:8000/v1'],
     ['ollama-local', 'http://127.0.0.1:11434/v1']
   ];
