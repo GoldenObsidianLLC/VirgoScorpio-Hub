@@ -1,13 +1,14 @@
 'use strict';
 
-const { postJson, trimBaseUrl } = require('./utils');
+const { postJson, trimBaseUrl, assertProviderModel } = require('./utils');
 
 function createGeminiProvider({
   apiKey,
   baseUrl = 'https://generativelanguage.googleapis.com/v1beta',
-  model = 'gemini-4-argon',
+  model,
   timeoutMs = 30_000
 } = {}) {
+  model = assertProviderModel(model, 'GEMINI_MODEL');
   if (!apiKey) throw Object.assign(new Error('GEMINI_API_KEY is required for gemini.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
   return Object.freeze({
     name: 'gemini', model,

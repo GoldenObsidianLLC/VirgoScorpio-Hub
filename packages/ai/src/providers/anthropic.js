@@ -1,8 +1,9 @@
 'use strict';
 
-const { postJson, trimBaseUrl, makeOutputInstruction } = require('./utils');
+const { postJson, trimBaseUrl, makeOutputInstruction, assertProviderModel } = require('./utils');
 
-function createAnthropicProvider({ apiKey, baseUrl = 'https://api.anthropic.com/v1', model = 'claude-sonnet-5', timeoutMs = 30_000 } = {}) {
+function createAnthropicProvider({ apiKey, baseUrl = 'https://api.anthropic.com/v1', model, timeoutMs = 30_000 } = {}) {
+  model = assertProviderModel(model, 'ANTHROPIC_MODEL');
   if (!apiKey) throw Object.assign(new Error('ANTHROPIC_API_KEY is required for anthropic.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
   return Object.freeze({
     name: 'anthropic', model,

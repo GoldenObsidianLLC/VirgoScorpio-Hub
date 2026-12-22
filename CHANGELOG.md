@@ -1,3 +1,11 @@
+### Unreleased — expand provider protocol coverage and require explicit model identifiers (PR #564)
+
+- Remove guessed/default model IDs from the OpenAI Responses, Anthropic Messages, Gemini Interactions, and OpenAI-compatible provider constructors. Every external provider deployment must explicitly pin its model ID (or Azure deployment name); invalid or missing values fail during provider construction/startup.
+- Reuse protocol adapters to expand the documented/tested endpoint matrix across OpenAI, Anthropic, Google Gemini, Groq, Together AI, Fireworks, DeepSeek, Mistral, OpenRouter, DeepInfra, Hugging Face Inference Providers, MiniMax, Azure OpenAI, Amazon Bedrock Runtime/Mantle, vLLM, and Ollama. This is protocol compatibility evidence, not live endpoint/model certification.
+- Add mocked Chat Completions, Responses, and Anthropic Messages endpoint tests. Keep optional capabilities conservative and model catalogs deployment-owned; no runtime model discovery or prompt-selected endpoints/models.
+- Record the owner decision not to qualify Amazon Bedrock Responses until its endpoint-specific storage semantics are proven compatible with the Hub's store=false requirement. Use Chat Completions or Messages only after deployment-specific retention and regional-processing approval.
+- No live provider calls, spend, worker enablement, or production promotion. No package version, tag, or release change. Recommend 0.7.0 for the next release to communicate the stricter external-provider configuration contract; keep 0.6.2 unchanged until all release gates are satisfied.
+
 ### Unreleased — refresh release-gate and same-source SAST evidence (issue #445)
 
 - Record the second hosted diagnostic attempt against the same exact source SHA, Node 26.15.0, scanner 0.6.9 / rules 2026-12-18.2, parser versions and Ubuntu runner image. The two attempt medians are 323.91 ms and 391.50 ms; peak RSS is 234,884 KiB and 220,364 KiB. Both runs are CLEAN/complete with zero findings and full declared JS/MJS coverage.
