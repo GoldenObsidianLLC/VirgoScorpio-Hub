@@ -108,12 +108,19 @@ function createAIProviderFromProfile(profile, env = process.env) {
   const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv']);
   if (Object.keys(profile).some(key => !allowed.has(key)) ||
       typeof profile.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
-      typeof profile.adapter !== 'string' || !ADAPTERS[profile.adapter] ||
+      typeof profile.adapter !== 'string' || !Object.hasOwn(ADAPTERS, profile.adapter) ||
       typeof profile.model !== 'string' || profile.model.length < 1 || profile.model.length > 200 ||
       /[\r\n\u0000-\u001f]/.test(profile.model) ||
       (profile.credentialEnv !== undefined &&
         (typeof profile.credentialEnv !== 'string' || !/^[A-Z][A-Z0-9_]{0,127}$/.test(profile.credentialEnv)))) {
     throw fail('AI provider profile does not match the supported deployment profile contract.');
+  }
+  if (!env || typeof env !== 'object' || Array.isArray(env)) {
+    throw fail('AI provider profile environment must be an object.');
+  }
+  if (profile.adapter === 'mock' &&
+      (profile.baseUrl !== undefined || profile.credentialEnv !== undefined)) {
+    throw fail('Mock profiles cannot declare a provider endpoint or credential reference.');
   }
   if (['openai-responses', 'anthropic', 'gemini'].includes(profile.adapter) && !profile.credentialEnv) {
     throw fail('Native provider profiles require a credential environment reference.');

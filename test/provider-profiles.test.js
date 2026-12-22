@@ -21,7 +21,7 @@ const compatibleProfile = {
 
 test('deployment profiles resolve ordered candidates by task without exposing credential values', () => {
   const parsed = config([
-    { ...mockProfile, credentialEnv: 'LOCAL_MOCK_KEY' },
+    mockProfile,
     { ...compatibleProfile, credentialEnv: 'LOCAL_INFERENCE_API_KEY' }
   ], {
     page_draft: ['local-inference', 'mock-local'],
@@ -47,6 +47,8 @@ test('deployment profile configuration rejects missing configuration and malform
 
 test('deployment profiles reject unknown fields, adapters, and guessed model defaults', () => {
   assert.throws(() => config([{ ...mockProfile, endpoint: 'https://example.invalid' }], {}),
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => config([{ ...mockProfile, credentialEnv: 'MOCK_SECRET' }], {}),
     { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
   assert.throws(() => config([{ id: 'unknown', adapter: 'unregistered', model: 'm1' }], {}),
     { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
@@ -124,6 +126,9 @@ test('profile factory binds only the referenced deployment secret and pins the c
 
 test('profile factory fails closed when the referenced secret is unavailable', () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  assert.throws(() => createAIProviderFromProfile({
+    id: 'prototype-adapter', adapter: 'toString', model: 'pinned-model'
+  }, {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
   assert.throws(() => createAIProviderFromProfile({
     id: 'anthropic-primary',
     adapter: 'anthropic',

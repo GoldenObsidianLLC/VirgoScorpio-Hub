@@ -73,6 +73,10 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
     if (raw.adapter === 'openai-compatible' && (typeof raw.baseUrl !== 'string' || !raw.baseUrl)) {
       throw configError('OpenAI-compatible profiles require an explicit baseUrl.');
     }
+    if (raw.adapter === 'mock' &&
+        (raw.baseUrl !== undefined || raw.credentialEnv !== undefined)) {
+      throw configError('Mock profiles cannot declare a provider endpoint or credential reference.');
+    }
     if (raw.baseUrl !== undefined) {
       if (typeof raw.baseUrl !== 'string' || raw.baseUrl.length > 2048) {
         throw configError('Provider profile baseUrl must be a bounded URL string.');
