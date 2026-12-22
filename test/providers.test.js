@@ -352,3 +352,22 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
   assert.equal(provider.name, 'mock');
   assert.throws(() => createAIProviderFromEnv({ AI_PROVIDER: 'unregistered' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_UNKNOWN' });
 });
+
+
+test('legacy provider factory requires an exact allowlisted origin for custom remote endpoints', () => {
+  const { createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
+  assert.throws(() => createAIProviderFromEnv({
+    AI_PROVIDER: 'openai-compatible',
+    AI_BASE_URL: 'https://custom-gateway.example.invalid/v1',
+    AI_MODEL: 'pinned-model'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+
+  const provider = createAIProviderFromEnv({
+    AI_PROVIDER: 'openai-compatible',
+    AI_BASE_URL: 'https://custom-gateway.example.invalid/v1',
+    AI_MODEL: 'pinned-model',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://custom-gateway.example.invalid'
+  });
+  assert.equal(provider.name, 'openai-compatible');
+  assert.equal(provider.model, 'pinned-model');
+});

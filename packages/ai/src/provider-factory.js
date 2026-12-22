@@ -6,6 +6,7 @@ const { createAnthropicProvider } = require('./providers/anthropic');
 const { createGeminiProvider } = require('./providers/gemini');
 const { createMockProvider } = require('./providers/mock');
 const { boundedInt } = require('./config');
+const { isLoopbackHost, assertSafeProviderUrl } = require('./providers/utils');
 
 const ADAPTER_CONTRACT_VERSION = 1;
 
@@ -59,6 +60,116 @@ const ADAPTERS = Object.freeze({
   })
 });
 
+const DEFAULT_PROVIDER_ORIGINS = Object.freeze({
+  'openai-responses': Object.freeze(['https://api.openai.com']),
+  anthropic: Object.freeze(['https://api.anthropic.com']),
+  gemini: Object.freeze(['https://generativelanguage.googleapis.com'])
+});
+
+function providerEndpointError(code, message) {
+  return Object.assign(new Error(message), { code, statusCode: 500 });
+}
+
+function resolveProviderBaseUrl(provider, env) {
+  switch (provider) {
+    case 'openai-responses': return env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+    case 'openai-compatible': return env.AI_BASE_URL;
+    case 'anthropic': return env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1';
+    case 'gemini': return env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta';
+    default: return undefined;
+  }
+}
+
+/**
+ * Parse exact endpoint origins approved by deployment configuration.
+ * Wildcards, paths, credentials, queries, and fragments are intentionally
+ * unsupported so an entry cannot silently authorize sibling hosts or routes.
+ */
+function parseProviderEndpointAllowlist(env) {
+  const raw = env.AI_PROVIDER_ENDPOINT_ALLOWLIST;
+  if (raw === undefined || raw === null || raw === '') return new Set();
+  if (typeof raw !== 'string' || raw.length > 4096) {
+    throw providerEndpointError(
+      'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_ALLOWLIST_INVALID',
+      'AI_PROVIDER_ENDPOINT_ALLOWLIST must be a bounded comma-separated list of exact HTTP(S) origins.'
+    );
+  }
+  const entries = raw.split(',').map(value => value.trim()).filter(Boolean);
+  if (entries.length > 64) {
+    throw providerEndpointError(
+      'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_ALLOWLIST_INVALID',
+      'AI_PROVIDER_ENDPOINT_ALLOWLIST contains too many origins.'
+    );
+  }
+  const origins = new Set();
+  for (const entry of entries) {
+    let parsed;
+    try { parsed = new URL(entry); } catch {
+      throw providerEndpointError(
+        'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_ALLOWLIST_INVALID',
+        'AI_PROVIDER_ENDPOINT_ALLOWLIST entries must be exact HTTP(S) origins.'
+      );
+    }
+    if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname ||
+        parsed.username || parsed.password || parsed.hostname.includes('*') || parsed.pathname !== '/' ||
+        parsed.search || parsed.hash || parsed.origin === 'null' || origins.has(parsed.origin)) {
+      throw providerEndpointError(
+        'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_ALLOWLIST_INVALID',
+        'AI_PROVIDER_ENDPOINT_ALLOWLIST entries must be unique exact HTTP(S) origins without paths or credentials.'
+      );
+    }
+    origins.add(parsed.origin);
+  }
+  return origins;
+}
+
+/**
+ * Built-in public provider origins and loopback model hosts are allowed
+ * without an additional entry. Every other deployment endpoint must match an
+ * exact origin in AI_PROVIDER_ENDPOINT_ALLOWLIST.
+ */
+function providerHasCredential(provider, env) {
+  switch (provider) {
+    case 'openai-responses': return Boolean(env.OPENAI_API_KEY || env.AI_API_KEY);
+    case 'openai-compatible': return Boolean(env.AI_API_KEY);
+    case 'anthropic': return Boolean(env.ANTHROPIC_API_KEY || env.AI_API_KEY);
+    case 'gemini': return Boolean(env.GEMINI_API_KEY || env.AI_API_KEY);
+    default: return false;
+  }
+}
+
+function assertProviderEndpointAllowed(provider, baseUrl, env) {
+  if (!baseUrl) return;
+  let endpoint;
+  try { endpoint = new URL(baseUrl); } catch {
+    throw providerEndpointError(
+      'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_INVALID',
+      'AI provider endpoint must be an absolute HTTP(S) URL.'
+    );
+  }
+  if (!['https:', 'http:'].includes(endpoint.protocol) || !endpoint.hostname ||
+      endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+    throw providerEndpointError(
+      'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_INVALID',
+      'AI provider endpoint must be an HTTP(S) URL without embedded credentials, query, or fragment.'
+    );
+  }
+  const allowlist = parseProviderEndpointAllowlist(env);
+  // Apply the shared credential-aware TLS rule during startup, not only when
+  // the first request reaches the transport layer.
+  assertSafeProviderUrl(baseUrl, providerHasCredential(provider, env)
+    ? { authorization: 'configured-provider-credential' }
+    : {});
+  if (isLoopbackHost(endpoint.hostname) ||
+      (DEFAULT_PROVIDER_ORIGINS[provider] || []).includes(endpoint.origin)) return;
+  if (!allowlist.has(endpoint.origin)) {
+    throw providerEndpointError(
+      'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED',
+      'Custom AI provider endpoint origin is not present in AI_PROVIDER_ENDPOINT_ALLOWLIST.'
+    );
+  }
+}
+
 function listAIProviderAdapters() {
   return Object.entries(ADAPTERS).map(([id, adapter]) => Object.freeze({
     id,
@@ -77,6 +188,7 @@ function createAIProviderFromEnv(env = process.env) {
     });
   }
   const timeoutMs = boundedInt(env.AI_TIMEOUT_MS, 30_000, 1_000, 180_000, 'AI_TIMEOUT_MS');
+  if (provider !== 'mock') assertProviderEndpointAllowed(provider, resolveProviderBaseUrl(provider, env), env);
   const instance = adapter.create({ env, timeoutMs });
   if (!instance || typeof instance.generate !== 'function' ||
       typeof instance.name !== 'string' || typeof instance.model !== 'string') {
@@ -112,7 +224,8 @@ function createAIProviderFromProfile(profile, env = process.env) {
       typeof profile.model !== 'string' || profile.model.length < 1 || profile.model.length > 200 ||
       /[\r\n\u0000-\u001f]/.test(profile.model) ||
       (profile.credentialEnv !== undefined &&
-        (typeof profile.credentialEnv !== 'string' || !/^[A-Z][A-Z0-9_]{0,127}$/.test(profile.credentialEnv)))) {
+        (typeof profile.credentialEnv !== 'string' || profile.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' ||
+          !/^[A-Z][A-Z0-9_]{0,127}$/.test(profile.credentialEnv)))) {
     throw fail('AI provider profile does not match the supported deployment profile contract.');
   }
   if (!env || typeof env !== 'object' || Array.isArray(env)) {

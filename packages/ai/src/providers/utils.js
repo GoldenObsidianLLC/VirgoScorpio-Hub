@@ -127,6 +127,7 @@ function makeOutputInstruction(schemaName, schema) {
 }
 
 module.exports = {
+  isLoopbackHost,
   assertSafeProviderUrl,
   trimBaseUrl,
   parseJson,
