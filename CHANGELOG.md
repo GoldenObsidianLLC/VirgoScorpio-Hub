@@ -1,7 +1,7 @@
 ### Unreleased — opt-in provider usage and normalized error metadata
 
-- Add protocol-specific token-usage normalizers for OpenAI Chat Completions-compatible, OpenAI Responses, and Anthropic Messages adapters. Usage remains disabled by default and can be enabled only by an explicit profile `capabilities.usage=true` declaration; Gemini Interactions and mock remain unsupported.
-- Preserve missing/invalid token counts as unknown, derive total tokens only from two valid component counts, and never estimate pricing, spend, billing, or provider-side cost.
+- Add protocol-specific token-usage normalizers for OpenAI Chat Completions-compatible, OpenAI Responses, Anthropic Messages, and Gemini Interactions adapters. Gemini maps `usage.total_input_tokens`, `usage.total_output_tokens`, and `usage.total_tokens`. Usage remains disabled by default and can be enabled only by an explicit profile `capabilities.usage=true` declaration; mock remains unsupported.
+- Preserve missing/invalid token counts as unknown. Derive totals only where protocol semantics make the component sum valid; retain Gemini's provider aggregate as reported and leave it unknown when absent because it may include additional token categories. Never estimate pricing, spend, billing, or provider-side cost.
 - Add bounded provider error diagnostics (protocol, coarse category, sanitized code, optional HTTP status) without retaining response bodies, arbitrary messages, URLs, headers, credentials, or raw exceptions.
 - Distinguish policy and validation failures from upstream HTTP/transport outcomes; include HTTP status only from the adapter's provider-response status field, never the application's generic statusCode.
 - Keep diagnostics descriptive only: no retry classification, no retry/failover behavior change, no usage-based quota or billing ledger. Existing queue execution fence and post-dispatch no-retry policy remain unchanged.

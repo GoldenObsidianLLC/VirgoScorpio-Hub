@@ -212,7 +212,7 @@ test('Anthropic and Gemini adapters use headers rather than logging provider key
   global.fetch = async (url, options) => {
     calls.push({ url: String(url), headers: options.headers, body: JSON.parse(options.body) });
     const body = String(url).includes('/interactions')
-      ? { steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"text":"gemini"}' }] }] }
+      ? { steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"text":"gemini"}' }] }], usage: { total_tokens: 20, total_input_tokens: 8, total_output_tokens: 12 } }
       : { content: [{ type: 'text', text: '{"text":"claude"}' }] };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   };
@@ -220,6 +220,9 @@ test('Anthropic and Gemini adapters use headers rather than logging provider key
     const anthropic = createAnthropicProvider({ apiKey: 'anthropic-secret', baseUrl: 'https://example.invalid/v1', model: 'test', timeoutMs: 1000 });
     assert.equal(await anthropic.generate({ system: 'Return JSON', input: 'hello', schemaName: 'test', schema }), '{"text":"claude"}');
     const gemini = createGeminiProvider({ apiKey: 'gemini-secret', baseUrl: 'https://example.invalid/v1beta', model: 'test', timeoutMs: 1000 });
+    const geminiResult = await gemini.generateWithMetadata({ system: 'Return JSON', input: 'hello', schemaName: 'test', schema });
+    assert.equal(geminiResult.text, '{"text":"gemini"}');
+    assert.deepEqual(geminiResult.usage, { inputTokens: 8, outputTokens: 12, totalTokens: 20 });
     assert.equal(await gemini.generate({ system: 'Return JSON', input: 'hello', schemaName: 'test', schema }), '{"text":"gemini"}');
     assert.equal(calls[0].headers['x-api-key'], 'anthropic-secret');
     assert.equal(calls[1].headers['x-goog-api-key'], 'gemini-secret');
@@ -347,6 +350,8 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
     assert.equal(adapter.capabilities.images, false);
     assert.equal(adapter.capabilities.cancellation, true);
   }
+  assert.equal(adapters.find(adapter => adapter.id === 'gemini').metadataCapabilities.usage, true);
+  assert.equal(adapters.find(adapter => adapter.id === 'mock').metadataCapabilities.usage, false);
   const provider = createAIProviderFromEnv({ AI_PROVIDER: 'mock', AI_TIMEOUT_MS: '30000' });
   assert.equal(provider.contractVersion, ADAPTER_CONTRACT_VERSION);
   assert.equal(provider.name, 'mock');
@@ -568,7 +573,7 @@ test('provider usage metadata normalizes protocol-specific token counts without 
 test('provider usage normalization rejects unsafe counts and never fabricates absent usage', () => {
   const {
     normalizeChatCompletionUsage, normalizeResponsesUsage, normalizeAnthropicUsage,
-    normalizeProviderError
+    normalizeGeminiInteractionsUsage, normalizeProviderError
   } = require('../packages/ai/src/providers/utils');
   assert.equal(normalizeChatCompletionUsage(undefined), null);
   assert.equal(normalizeResponsesUsage({ input_tokens: Number.MAX_SAFE_INTEGER + 1, output_tokens: -1 }), null);
@@ -577,6 +582,13 @@ test('provider usage normalization rejects unsafe counts and never fabricates ab
   });
   assert.deepEqual(normalizeAnthropicUsage({ input_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: 4, output_tokens: 2 }), {
     inputTokens: 12, outputTokens: 2, totalTokens: 14
+  });
+  assert.deepEqual(normalizeGeminiInteractionsUsage({ total_input_tokens: 6, total_output_tokens: 4, total_tokens: 10 }), {
+    inputTokens: 6, outputTokens: 4, totalTokens: 10
+  });
+  assert.equal(normalizeGeminiInteractionsUsage(undefined), null);
+  assert.deepEqual(normalizeGeminiInteractionsUsage({ total_input_tokens: 6, total_output_tokens: 4 }), {
+    inputTokens: 6, outputTokens: 4, totalTokens: null
   });
   const error = normalizeProviderError(Object.assign(new Error('secret response body'), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP', status: 429
