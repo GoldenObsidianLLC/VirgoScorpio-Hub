@@ -7,6 +7,8 @@ assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { boundedInt } = require('../../../packages/ai/src/config');
 const { createAIService } = require('../../../packages/ai/src/service');
+const { createAIProviderFromProfile } = require('../../../packages/ai/src/provider-factory');
+const { parseAIProviderDeploymentConfig } = require('../../../packages/ai/src/provider-profiles');
 const { createAITaskQueueWorker } = require('../../../packages/ai/src/queue-worker');
 const { createAITaskQueueStore } = require('../../../packages/db/src/ai-task-queue');
 const { getAITaskPayloadCipherOptions } = require('../../../packages/security/src/ai-task-keyring');
@@ -78,7 +80,24 @@ function createAIWorkerRuntime({
 
   const globalAllowedProviders = new Set(String(env.AI_ALLOWED_PROVIDERS || 'mock')
     .split(',').map(value => value.trim().toLowerCase()).filter(Boolean));
-  const aiService = createAIService({ env });
+  const hasProfileConfig = env.AI_PROVIDER_PROFILES_JSON !== undefined ||
+    env.AI_TASK_PROVIDER_ROUTES_JSON !== undefined;
+  let aiService = null;
+  let aiServices = null;
+  let providerConfig = null;
+  if (hasProfileConfig) {
+    providerConfig = parseAIProviderDeploymentConfig({
+      profilesJson: env.AI_PROVIDER_PROFILES_JSON,
+      routesJson: env.AI_TASK_PROVIDER_ROUTES_JSON
+    });
+    aiServices = new Map();
+    for (const profile of providerConfig.profiles) {
+      const provider = createAIProviderFromProfile(profile, env);
+      aiServices.set(profile.id, createAIService({ provider, env }));
+    }
+  } else {
+    aiService = createAIService({ env });
+  }
   const queueStore = injectedQueueStore || createAITaskQueueStore({
     pool,
     ...getAITaskPayloadCipherOptions(env)
@@ -106,15 +125,22 @@ function createAIWorkerRuntime({
     batchSize: boundedInt(env.VIRGOSCORPIO_HUB_AI_WORKER_BATCH_SIZE, 5, 1, 50, 'VIRGOSCORPIO_HUB_AI_WORKER_BATCH_SIZE'),
     leaseMs: boundedInt(env.VIRGOSCORPIO_HUB_AI_WORKER_LEASE_MS, 30_000, 1_000, 300_000, 'VIRGOSCORPIO_HUB_AI_WORKER_LEASE_MS'),
     pollMs: boundedInt(env.VIRGOSCORPIO_HUB_AI_WORKER_POLL_MS, 1000, 100, 60_000, 'VIRGOSCORPIO_HUB_AI_WORKER_POLL_MS'),
-    resolveProvider: async () => aiService.providerInfo(),
+    resolveProvider: async ({ task }) => {
+      if (!providerConfig) return aiService.providerInfo();
+      return providerConfig.getCandidates(task.taskType).map(profile => ({
+        ...aiServices.get(profile.id).providerInfo(),
+        profileId: profile.id
+      }));
+    },
     authorizeTask: authorizer.authorize,
     shouldPause: async () => (await controlStore.get()).paused,
-    handler: createAITaskHandler({ aiService }),
+    handler: createAITaskHandler({ aiService, aiServices }),
     onProviderAttempt: event => structuredLogger.emit(
       event.state === 'unknown' ? 'warn' : 'info',
       'virgoscorpio_hub.ai_worker.provider_attempt', {
         component: 'ai', operation: 'provider_attempt',
         taskId: event.taskId, provider: event.provider, model: event.model,
+        ...(event.profileId ? { profileId: event.profileId } : {}),
         attempt: event.attempt, providerOutcome: event.state,
         ...(event.errorCode ? { code: event.errorCode } : {})
       }

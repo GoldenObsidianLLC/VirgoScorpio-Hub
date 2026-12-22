@@ -419,3 +419,49 @@ test('AI queue worker does not retry unknown programming errors by default', asy
   assert.equal(failure.fail.retryable, false);
   assert.equal(failure.fail.errorCode, 'ERR_VIRGOSCORPIO_HUB_AI_FAILURE');
 });
+
+test('AI queue worker binds the authorized candidate inside the authorization transaction', async () => {
+  const store = queueStore();
+  const candidates = [
+    { provider: 'openai-compatible', model: 'external-model', profileId: 'external-primary' },
+    { provider: 'mock', model: 'mock-v1', profileId: 'local-safe' }
+  ];
+  const queryable = { async query() { return { rows: [], rowCount: 1 }; } };
+  const events = [];
+  let handledProvider = null;
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => candidates,
+    authorizeTask: async ({ task: currentTask, candidates: available, markClaimExecuting }) => {
+      const selected = available[1];
+      const executionStarted = await markClaimExecuting(queryable, selected);
+      return {
+        siteId: currentTask.siteId,
+        actorId: currentTask.actorId,
+        provider: selected.provider,
+        model: selected.model,
+        profileId: selected.profileId,
+        executionStarted
+      };
+    },
+    handler: async ({ provider }) => {
+      handledProvider = provider.profileId;
+      return { selected: provider.profileId };
+    },
+    onProviderAttempt: event => events.push(event)
+  });
+
+  const result = await worker.processOne(job);
+  assert.equal(result.ok, true);
+  assert.equal(handledProvider, 'local-safe');
+  assert.deepEqual(events.map(event => event.profileId), ['local-safe', 'local-safe']);
+  const start = store.calls.find(call => call.start);
+  const execution = store.calls.find(call => call.executionStarted);
+  assert.equal(start.start.provider, 'mock');
+  assert.equal(start.start.model, 'mock-v1');
+  assert.equal(start.start.queryable, queryable);
+  assert.equal(execution.executionStarted.queryable, queryable);
+  assert.equal(store.calls.some(call => call.start?.provider === 'openai-compatible'), false);
+});
