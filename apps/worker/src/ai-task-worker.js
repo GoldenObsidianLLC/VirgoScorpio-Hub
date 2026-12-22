@@ -110,11 +110,24 @@ function createAIWorkerRuntime({
     authorizeTask: authorizer.authorize,
     shouldPause: async () => (await controlStore.get()).paused,
     handler: createAITaskHandler({ aiService }),
+    onProviderAttempt: event => structuredLogger.emit(
+      event.state === 'unknown' ? 'warn' : 'info',
+      'virgoscorpio_hub.ai_worker.provider_attempt', {
+        component: 'ai', operation: 'provider_attempt',
+        taskId: event.taskId, provider: event.provider, model: event.model,
+        attempt: event.attempt, providerOutcome: event.state,
+        ...(event.errorCode ? { code: event.errorCode } : {})
+      }
+    ),
     onError: event => structuredLogger.emit(event.blocked ? 'warn' : 'error',
       'virgoscorpio_hub.ai_worker.task_outcome', {
         component: 'ai', operation: 'task_execution',
         code: event.errorCode, outcome: event.blocked ? 'blocked' :
-          event.leaseLost ? 'lease_lost' : event.retried ? 'retry' : 'failed'
+          event.leaseLost ? 'lease_lost' : event.retried ? 'retry' : 'failed',
+        ...(event.provider ? { provider: event.provider } : {}),
+        ...(event.model ? { model: event.model } : {}),
+        ...(event.attempt ? { attempt: event.attempt } : {}),
+        ...(event.providerOutcome ? { providerOutcome: event.providerOutcome } : {})
       })
   });
   return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore });

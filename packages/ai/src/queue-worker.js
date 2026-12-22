@@ -7,6 +7,11 @@ function safeErrorCode(error) {
   return /^[A-Z0-9_]{1,100}$/.test(code) ? code : 'ERR_VIRGOSCORPIO_HUB_AI_FAILURE';
 }
 
+function safeProviderIdentifier(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value)
+    ? value : 'unknown';
+}
+
 const RETRYABLE_NETWORK_CODES = new Set([
   'ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN',
   'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'
@@ -54,7 +59,8 @@ function createAITaskQueueWorker({
   retryMaxMs = 300_000,
   isRetryable = defaultRetryable,
   shouldPause = async () => false,
-  onError = () => {}
+  onError = () => {},
+  onProviderAttempt = () => {}
 } = {}) {
   if (!queueStore || typeof queueStore.claimBatch !== 'function' ||
       typeof queueStore.startClaim !== 'function' ||
@@ -79,8 +85,9 @@ function createAITaskQueueWorker({
   ]) {
     if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new RangeError(name + ' is outside its allowed range.');
   }
-  if (typeof isRetryable !== 'function' || typeof shouldPause !== 'function' || typeof onError !== 'function') {
-    throw new TypeError('isRetryable, shouldPause and onError must be functions.');
+  if (typeof isRetryable !== 'function' || typeof shouldPause !== 'function' ||
+      typeof onError !== 'function' || typeof onProviderAttempt !== 'function') {
+    throw new TypeError('isRetryable, shouldPause, onError and onProviderAttempt must be functions.');
   }
 
   async function processOne(job, { signal: workerSignal } = {}) {
@@ -98,6 +105,20 @@ function createAITaskQueueWorker({
     let timer = null;
     let renewing = false;
     let leaseLost = false;
+    let provider = null;
+    let providerAttemptState = 'not_started';
+    const emitProviderAttempt = (state, errorCode) => {
+      try {
+        onProviderAttempt({
+          taskId: task.id,
+          provider: safeProviderIdentifier(provider?.provider),
+          model: safeProviderIdentifier(provider?.model),
+          attempt: job.attempt,
+          state,
+          ...(errorCode ? { errorCode } : {})
+        });
+      } catch {}
+    };
     const heartbeatMs = Math.max(10, Math.floor(leaseMs / 3));
 
     const heartbeat = async () => {
@@ -149,7 +170,7 @@ function createAITaskQueueWorker({
       }
     };
     try {
-      const provider = await resolveProvider({ task, payload: job.payload });
+      provider = await resolveProvider({ task, payload: job.payload });
       if (!provider || typeof provider.provider !== 'string' || typeof provider.model !== 'string') {
         throw Object.assign(new Error('AI worker provider selection is invalid.'), {
           code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_INVALID', statusCode: 503
@@ -193,10 +214,14 @@ function createAITaskQueueWorker({
         throw authorizationError;
       }
       if (controller.signal.aborted || leaseLost) return { taskId: task.id, ok: false, leaseLost: true };
+      providerAttemptState = 'in_flight';
+      emitProviderAttempt('started');
       const output = await handler({
         task, payload: job.payload, provider, authorization, attempt: job.attempt,
         signal: controller.signal
       });
+      providerAttemptState = 'succeeded';
+      emitProviderAttempt('succeeded');
       if (workerSignal?.aborted) return { taskId: task.id, ok: false, aborted: true };
       if (controller.signal.aborted || leaseLost) return { taskId: task.id, ok: false, leaseLost: true };
       const completed = await queueStore.completeClaim({
@@ -205,6 +230,10 @@ function createAITaskQueueWorker({
       });
       return { taskId: task.id, ok: true, result: completed };
     } catch (error) {
+      if (providerAttemptState === 'in_flight') {
+        providerAttemptState = 'unknown';
+        emitProviderAttempt('unknown', safeErrorCode(error));
+      }
       if (workerSignal?.aborted) {
         return { taskId: task.id, ok: false, aborted: true };
       }
@@ -226,7 +255,14 @@ function createAITaskQueueWorker({
           retryDelayMs: retryDelayMs(job.attempt, { baseMs: retryBaseMs, maxMs: retryMaxMs }),
           latencyMs: Date.now() - startedAt
         });
-        try { onError({ taskId: task.id, errorCode, retried: outcome.retried, attempts: outcome.attempts }); } catch {}
+        try {
+          onError({
+            taskId: task.id, errorCode, retried: outcome.retried, attempts: outcome.attempts,
+            provider: safeProviderIdentifier(provider?.provider),
+            model: safeProviderIdentifier(provider?.model), attempt: job.attempt,
+            providerOutcome: providerAttemptState
+          });
+        } catch {}
         return { taskId: task.id, ok: false, ...outcome };
       } catch (persistenceError) {
         try {

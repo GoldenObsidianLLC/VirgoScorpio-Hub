@@ -86,6 +86,18 @@ Each threshold is disabled when unset/blank. Configure only numeric thresholds e
 
 Use the platform's approved log/OTel pipeline to route these events. The readiness command's non-zero exit should separately feed the platform's worker availability alert. Define owner-approved severity, sustained duration, routing, escalation, suppression, and delivery fallback before enabling these thresholds. Track policy approval in #552; do not infer alert thresholds from the example configuration.
 
+## Provider attempt outcome telemetry
+
+The worker emits `virgoscorpio_hub.ai_worker.provider_attempt` structured events around each handler invocation:
+
+- `providerOutcome=started` records that the worker entered the provider handler.
+- `providerOutcome=succeeded` records that the handler returned successfully; it does not prove the queue result was durably committed.
+- `providerOutcome=unknown` records that the handler threw or was interrupted after invocation began. The provider may or may not have accepted or billed the request.
+
+Events include the task identifier, bounded provider/model identifiers, attempt number, and a sanitized error code when available. They exclude prompts, task payloads, credentials, and provider response bodies. A start event without a corresponding terminal event can indicate process interruption; it is not proof of provider acceptance.
+
+Treat `unknown` as an ambiguous billable outcome. Do not infer that retry or failover is safe from these events, and do not manually replay a task without checking provider usage and the approved duplicate-cost policy. The telemetry is diagnostic only: it does not change retry classification, add provider fallback, guarantee exactly-once execution, or persist a durable provider receipt. Retention and access for these events remain subject to the deployment's approved log policy.
+
 ## Remaining deployment acceptance
 
 The reference unit, readiness probe, and optional structured queue alert evaluator do not provide target-specific process supervision approval, notification delivery qualification, provider fallback, backup/restore qualification, or load/soak evidence. Those remain separate #546 operational acceptance gates and must be configured and tested for the target deployment before production enablement.
