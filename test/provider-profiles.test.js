@@ -68,6 +68,10 @@ test('native provider profiles require a credential environment reference, not a
     id: 'anthropic-primary', adapter: 'anthropic', model: 'explicit-model',
     credentialEnv: 'ANTHROPIC_API_KEY'
   }], {}));
+  assert.throws(() => config([{
+    id: 'reserved-reference', adapter: 'anthropic', model: 'explicit-model',
+    credentialEnv: 'AI_PROVIDER_ENDPOINT_ALLOWLIST'
+  }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
 });
 
 test('deployment profiles reject unsafe endpoint syntax and embedded credentials', () => {
@@ -162,4 +166,89 @@ test('profile factory rejects credential-bearing or non-HTTP endpoints before pr
       code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
     });
   }
+});
+
+
+test('profile factory requires exact origin allowlisting for non-loopback custom endpoints', () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const profile = {
+    id: 'approved-gateway',
+    adapter: 'openai-compatible',
+    model: 'deployment-pinned-model',
+    baseUrl: 'https://gateway.example.invalid/v1',
+    credentialEnv: 'GATEWAY_API_KEY'
+  };
+  assert.throws(() => createAIProviderFromProfile(profile, {
+    GATEWAY_API_KEY: 'deployment-secret'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+
+  const provider = createAIProviderFromProfile(profile, {
+    GATEWAY_API_KEY: 'deployment-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://gateway.example.invalid'
+  });
+  assert.equal(provider.profileId, 'approved-gateway');
+  assert.equal(provider.model, 'deployment-pinned-model');
+
+  assert.throws(() => createAIProviderFromProfile(profile, {
+    GATEWAY_API_KEY: 'deployment-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://other.example.invalid'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+});
+
+test('provider endpoint allowlist rejects paths, wildcards, duplicates, and malformed origins', () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const profile = {
+    id: 'approved-gateway',
+    adapter: 'openai-compatible',
+    model: 'deployment-pinned-model',
+    baseUrl: 'https://gateway.example.invalid/v1'
+  };
+  for (const allowlist of [
+    'https://gateway.example.invalid/v1',
+    'https://*.example.invalid',
+    'https://gateway.example.invalid,https://gateway.example.invalid:443',
+    'https://user:pass@gateway.example.invalid',
+    'file:///gateway.example.invalid'
+  ]) {
+    assert.throws(() => createAIProviderFromProfile(profile, {
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+    }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_ALLOWLIST_INVALID' });
+  }
+});
+
+test('built-in provider origins and loopback model endpoints remain available without custom allowlist entries', () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const anthropic = createAIProviderFromProfile({
+    id: 'anthropic-primary',
+    adapter: 'anthropic',
+    model: 'pinned-anthropic-model',
+    credentialEnv: 'ANTHROPIC_DEPLOYMENT_KEY'
+  }, { ANTHROPIC_DEPLOYMENT_KEY: 'deployment-secret' });
+  assert.equal(anthropic.name, 'anthropic');
+
+  const local = createAIProviderFromProfile({
+    id: 'local-inference',
+    adapter: 'openai-compatible',
+    model: 'local-pinned-model',
+    baseUrl: 'http://127.0.0.1:11434/v1'
+  }, {});
+  assert.equal(local.name, 'openai-compatible');
+});
+
+
+test('credentialed remote HTTP provider profiles fail during startup even when the origin is allowlisted', () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  assert.throws(() => createAIProviderFromProfile({
+    id: 'insecure-gateway',
+    adapter: 'openai-compatible',
+    model: 'deployment-pinned-model',
+    baseUrl: 'http://gateway.example.invalid/v1',
+    credentialEnv: 'GATEWAY_API_KEY'
+  }, {
+    GATEWAY_API_KEY: 'deployment-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'http://gateway.example.invalid'
+  }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG',
+    message: /must use HTTPS when provider credentials are configured/
+  });
 });

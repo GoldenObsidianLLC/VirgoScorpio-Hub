@@ -91,7 +91,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       }
     }
     if (raw.credentialEnv !== undefined &&
-        (typeof raw.credentialEnv !== 'string' || !ENV_REFERENCE.test(raw.credentialEnv))) {
+        (typeof raw.credentialEnv !== 'string' || raw.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' || !ENV_REFERENCE.test(raw.credentialEnv))) {
       throw configError('Provider profile credentialEnv must be an environment-variable reference name.');
     }
     if (['openai-responses', 'anthropic', 'gemini'].includes(raw.adapter) && !raw.credentialEnv) {
