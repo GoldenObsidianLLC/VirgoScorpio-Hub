@@ -138,12 +138,12 @@ async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fet
  * Normalize only protocol-reported token counts. Missing or malformed values
  * remain null; this helper never estimates cost or fabricates usage.
  */
-function normalizeTokenUsage(inputTokens, outputTokens, totalTokens) {
+function normalizeTokenUsage(inputTokens, outputTokens, totalTokens, deriveTotal = true) {
   const valid = value => Number.isSafeInteger(value) && value >= 0;
   const input = valid(inputTokens) ? inputTokens : null;
   const output = valid(outputTokens) ? outputTokens : null;
   let total = valid(totalTokens) ? totalTokens : null;
-  if (total === null && input !== null && output !== null && Number.isSafeInteger(input + output)) {
+  if (deriveTotal && total === null && input !== null && output !== null && Number.isSafeInteger(input + output)) {
     total = input + output;
   }
   if (input === null && output === null && total === null) return null;
@@ -170,6 +170,12 @@ function normalizeAnthropicUsage(usage) {
     : Number.isSafeInteger(uncachedInput + cacheCreation + cacheRead)
       ? uncachedInput + cacheCreation + cacheRead : null;
   return normalizeTokenUsage(combinedInput, usage.output_tokens, undefined);
+}
+
+function normalizeGeminiInteractionsUsage(usage) {
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
+  // Gemini's aggregate may include additional token categories; never infer it from the two component fields.
+  return normalizeTokenUsage(usage.total_input_tokens, usage.total_output_tokens, usage.total_tokens, false);
 }
 
 /**
@@ -218,5 +224,6 @@ module.exports = {
   normalizeChatCompletionUsage,
   normalizeResponsesUsage,
   normalizeAnthropicUsage,
+  normalizeGeminiInteractionsUsage,
   normalizeProviderError
 };

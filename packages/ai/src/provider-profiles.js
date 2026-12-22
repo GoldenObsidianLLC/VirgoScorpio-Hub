@@ -4,7 +4,7 @@ const TASK_TYPES = Object.freeze(['page_draft', 'content_assist', 'seo', 'transl
 const ADAPTER_IDS = new Set([
   'mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini'
 ]);
-const USAGE_METADATA_ADAPTERS = new Set(['openai-responses', 'openai-compatible', 'anthropic']);
+const USAGE_METADATA_ADAPTERS = new Set(['openai-responses', 'openai-compatible', 'anthropic', 'gemini']);
 const PROFILE_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const ENV_REFERENCE = /^[A-Z][A-Z0-9_]{0,127}$/;
 const MAX_CONFIG_CHARS = 64_000;

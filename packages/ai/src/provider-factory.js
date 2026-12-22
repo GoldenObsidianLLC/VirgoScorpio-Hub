@@ -53,6 +53,7 @@ const ADAPTERS = Object.freeze({
   }),
   gemini: Object.freeze({
     protocol: 'gemini-interactions',
+    usageMetadata: true,
     capabilities: Object.freeze({ jsonSchema: true, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs }) => createGeminiProvider({
       apiKey: env.GEMINI_API_KEY || env.AI_API_KEY,

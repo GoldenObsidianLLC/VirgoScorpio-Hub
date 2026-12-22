@@ -257,10 +257,11 @@ test('profile usage metadata is opt-in, normalized, and limited to supported ada
   const parsed = config([
     { id: 'chat', adapter: 'openai-compatible', model: 'pinned', baseUrl: 'http://127.0.0.1:8000/v1', capabilities: { usage: true } },
     { id: 'anthropic', adapter: 'anthropic', model: 'pinned', credentialEnv: 'ANTHROPIC_KEY' },
+    { id: 'gemini', adapter: 'gemini', model: 'pinned', credentialEnv: 'GEMINI_API_KEY', capabilities: { usage: true } },
     mockProfile
-  ], { page_draft: ['chat', 'anthropic', 'mock-local'] });
+  ], { page_draft: ['chat', 'anthropic', 'gemini', 'mock-local'] });
   assert.deepEqual(parsed.getCandidates('page_draft').map(profile => profile.capabilities), [
-    { usage: true }, { usage: false }, { usage: false }
+    { usage: true }, { usage: false }, { usage: true }, { usage: false }
   ]);
   assert.throws(() => config([
     { ...mockProfile, capabilities: { usage: true } }
@@ -288,6 +289,14 @@ test('profile factory enables reported usage only after explicit deployment decl
   assert.equal(typeof provider.generateWithMetadata, 'function');
   const disabled = createAIProviderFromProfile({ ...profile, capabilities: { usage: false } }, {});
   assert.equal(disabled.capabilities.usage, false);
+  const gemini = createAIProviderFromProfile({
+    id: 'gemini-primary', adapter: 'gemini', model: 'deployment-pinned-gemini',
+    credentialEnv: 'GEMINI_API_KEY', capabilities: { usage: true }
+  }, { GEMINI_API_KEY: 'deployment-secret' });
+  assert.equal(gemini.protocol, 'gemini-interactions');
+  assert.equal(gemini.capabilities.usage, true);
+  assert.equal(gemini.metadataCapabilities.usage, true);
+  assert.equal(typeof gemini.generateWithMetadata, 'function');
   assert.throws(() => createAIProviderFromProfile({
     id: 'mock-local', adapter: 'mock', model: 'mock-v1', capabilities: { usage: true }
   }, {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
