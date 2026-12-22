@@ -256,6 +256,7 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
         "  WHERE (SELECT paused FROM control) = false",
         "    AND t.status IN ('queued','running') AND q.payload_ciphertext IS NOT NULL",
         '    AND q.attempts < q.max_attempts AND q.available_at <= now()',
+        '    AND q.execution_started_at IS NULL',
         '    AND (q.claim_token IS NULL OR q.lease_expires_at <= now())',
         '  ORDER BY q.available_at,q.created_at,q.task_id',
         '  LIMIT $1 FOR UPDATE OF q,t SKIP LOCKED',
@@ -570,6 +571,34 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
       return queryable ? cancel(queryable) : withTransaction(pool, cancel);
     },
 
+    async reapAmbiguousLeases({ limit = 50 } = {}) {
+      requireInteger(limit, 'limit', 1, 500);
+      const sql = [
+        // An expired lease after the execution fence may have dispatched a
+        // billable provider request. Never make it eligible for another claim.
+        'WITH control_lock AS MATERIALIZED (',
+        ' SELECT pg_advisory_xact_lock_shared(' + CONTROL_LOCK_KEY_A + ', ' + CONTROL_LOCK_KEY_B + ')',
+        '), control AS MATERIALIZED (',
+        ' SELECT c.paused FROM public.ai_task_worker_control c CROSS JOIN control_lock WHERE c.control_id=1',
+        '), expired AS (',
+        ' SELECT q.task_id FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id',
+        ' WHERE (SELECT paused FROM control) = false',
+        "   AND t.status='running' AND q.claim_token IS NOT NULL",
+        '   AND q.execution_started_at IS NOT NULL AND q.lease_expires_at <= now()',
+        ' ORDER BY q.lease_expires_at,q.task_id LIMIT $1 FOR UPDATE OF q,t SKIP LOCKED',
+        '), failed AS (',
+        " UPDATE ai_tasks t SET status='failed',error_code='ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN',",
+        ' completed_at=now(),updated_at=now(),task_version=t.task_version+1',
+        " FROM expired e WHERE t.id=e.task_id AND t.status='running' RETURNING t.id",
+        ')',
+        'UPDATE ai_task_queue q SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,payload_key_id=NULL,',
+        ' locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,',
+        " last_error_code='ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN',updated_at=now()",
+        'FROM failed f WHERE q.task_id=f.id RETURNING q.task_id'
+      ].join('\n');
+      const result = await pool.query(sql, [limit]);
+      return result.rowCount || 0;
+    },
     async reapExhaustedLeases({ limit = 50 } = {}) {
       requireInteger(limit, 'limit', 1, 500);
       const sql = [
@@ -583,6 +612,7 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
         ' WHERE (SELECT paused FROM control) = false',
         "   AND t.status='running' AND q.claim_token IS NOT NULL",
         '   AND q.lease_expires_at <= now() AND q.attempts >= q.max_attempts',
+        '   AND q.execution_started_at IS NULL',
         ' ORDER BY q.lease_expires_at,q.task_id LIMIT $1 FOR UPDATE OF q SKIP LOCKED',
         '), failed AS (',
         " UPDATE ai_tasks t SET status='failed',error_code='ERR_VIRGOSCORPIO_HUB_AI_QUEUE_ATTEMPTS_EXHAUSTED',",

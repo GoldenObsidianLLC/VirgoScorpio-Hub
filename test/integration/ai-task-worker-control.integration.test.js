@@ -135,4 +135,27 @@ test('AI worker pause/resume is audited and serializes with concurrent claim adm
   const resumedClaims = await queue.claimBatch({ workerId: 'control-integration', batchSize: 1 });
   assert.equal(resumedClaims.length, 1);
   assert.equal(resumedClaims[0].task.id, task.task.id);
+  // Once the execution fence is committed, an expired lease must never be
+  // reclaimed for a second provider dispatch. It is quarantined as unknown.
+  assert.equal(await queue.markClaimExecuting({
+    taskId: task.task.id, siteId, workerId: 'control-integration',
+    claimToken: resumedClaims[0].claimToken
+  }), true);
+  await pool.query(
+    "UPDATE ai_task_queue SET lease_expires_at=now()-interval '1 second' WHERE task_id=$1",
+    [task.task.id]
+  );
+  assert.equal(await queue.reapAmbiguousLeases({ limit: 10 }), 1);
+  const quarantined = await pool.query(
+    'SELECT t.status,t.error_code,q.payload_ciphertext,q.claim_token ' +
+    'FROM ai_tasks t JOIN ai_task_queue q ON q.task_id=t.id WHERE t.id=$1',
+    [task.task.id]
+  );
+  assert.deepEqual(quarantined.rows[0], {
+    status: 'failed',
+    error_code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN',
+    payload_ciphertext: null,
+    claim_token: null
+  });
+  assert.deepEqual(await queue.claimBatch({ workerId: 'control-integration', batchSize: 1 }), []);
 });

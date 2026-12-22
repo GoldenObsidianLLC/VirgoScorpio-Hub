@@ -123,7 +123,9 @@ function createAIWorkerRuntime({
       'virgoscorpio_hub.ai_worker.task_outcome', {
         component: 'ai', operation: 'task_execution',
         code: event.errorCode, outcome: event.blocked ? 'blocked' :
-          event.leaseLost ? 'lease_lost' : event.retried ? 'retry' : 'failed',
+          event.ambiguousReaped ? 'provider_outcome_unknown' :
+            event.leaseLost ? 'lease_lost' : event.retried ? 'retry' : 'failed',
+        ...(event.ambiguousReaped ? { ambiguousReaped: event.ambiguousReaped } : {}),
         ...(event.provider ? { provider: event.provider } : {}),
         ...(event.model ? { model: event.model } : {}),
         ...(event.attempt ? { attempt: event.attempt } : {}),
