@@ -96,7 +96,32 @@ The worker emits `virgoscorpio_hub.ai_worker.provider_attempt` structured events
 
 Events include the task identifier, bounded provider/model identifiers, attempt number, and a sanitized error code when available. They exclude prompts, task payloads, credentials, and provider response bodies. A start event without a corresponding terminal event can indicate process interruption; it is not proof of provider acceptance.
 
-Treat `unknown` as an ambiguous billable outcome. Do not infer that retry or failover is safe from these events, and do not manually replay a task without checking provider usage and the approved duplicate-cost policy. The telemetry is diagnostic only: it does not change retry classification, add provider fallback, guarantee exactly-once execution, or persist a durable provider receipt. Retention and access for these events remain subject to the deployment's approved log policy.
+Treat unknown as an ambiguous billable outcome. Do not infer that retry or failover is safe from these events, and do not manually replay a task without checking provider usage and the approved duplicate-cost policy.
+
+The worker now applies a conservative dispatch boundary:
+
+- Transient failures before the provider handler is entered may use the bounded queue retry path; no provider request has been dispatched.
+- Once the provider handler is entered, caught failures are terminal for automatic retry, regardless of HTTP 429/4xx/5xx, timeout, connection reset, malformed output, or other transient-looking error codes.
+- A provider handler success followed by result-persistence failure is also not retried automatically. Reconcile provider usage and task/result state before any manual replay.
+- The database execution-start fence persists across lease expiry. A task whose lease expires after that fence is excluded from normal claims and moved to terminal failed with error code ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN; encrypted input is cleared. This avoids automatic re-dispatch after a worker crash at or after the fence.
+- The ambiguous-lease reaper runs before normal claims and uses the same shared transaction advisory pause lock. It does not cancel live claims and does not bypass operator pause.
+- Cancellation after the execution fence requests worker/provider abort but cannot prove the provider did not accept or bill the request. Treat executionStarted=true / abortRequested=true as an unknown provider outcome and reconcile usage before submitting a replacement task.
+
+The execution-start fence is deliberately conservative: a crash after the fence but before the actual network request may also be classified as unknown. This favors avoiding duplicate provider charges over automatically retrying potentially unissued work. It does not establish exactly-once provider execution or a provider-side idempotency guarantee. Retention and access for telemetry remain subject to the deployment's approved log policy.
+
+## Provider-neutral configuration and expansion
+
+The current worker selects one provider adapter and model at process startup. It does not yet provide an ordered multi-provider chain or per-task routing. The supported adapter surface is intentionally vendor-agnostic:
+
+- Native adapters: OpenAI Responses, Anthropic Messages, and Google Gemini Interactions.
+- Generic OpenAI-compatible Chat Completions: endpoints that pass the adapter's request/response conformance tests, including compatible local inference servers and gateways.
+- Mock: deterministic test-only behavior.
+
+Use exact deployment-approved model IDs and endpoint URLs. The generic compatibility label does not guarantee identical support for strict JSON Schema, streaming, tools, images, usage reporting, cancellation, idempotency, region controls, or retention. Treat these as adapter capabilities that must be explicitly verified. Do not select a model from prompt content, trust a provider's advertised feature set without tests, or assume that an OpenAI-compatible endpoint implements every optional field.
+
+Keep AI_ALLOWED_PROVIDERS=mock and AI_ALLOW_EXTERNAL_CONTENT=false as defaults. A deployment must explicitly allowlist the adapter and approve external data processing before sending customer content. Store credentials in the secret manager, validate remote credentialed endpoints over HTTPS, and do not put secrets in model profiles or logs. The generic adapter currently represents one configured endpoint/model per worker; do not create an implicit fallback chain by rotating environment values during execution.
+
+Provider/model registry, task-specific ordered routing, capability negotiation, and explicit multi-provider fallback are tracked in #557. Until that work is qualified, use a single explicitly configured provider/model per worker deployment and keep production worker gates off.
 
 ## Remaining deployment acceptance
 

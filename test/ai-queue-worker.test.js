@@ -24,6 +24,7 @@ function queueStore(overrides = {}) {
   const calls = [];
   return {
     calls,
+    async reapAmbiguousLeases() { calls.push('reap-ambiguous'); return 0; },
     async reapExhaustedLeases() { calls.push('reap'); return 0; },
     async claimBatch() { calls.push('claim'); return [job]; },
     async renewLease() { calls.push('renew'); return true; },
@@ -35,6 +36,32 @@ function queueStore(overrides = {}) {
     ...overrides
   };
 }
+
+test('AI queue worker quarantines ambiguous expired leases before claiming new work', async () => {
+  const calls = [];
+  const errors = [];
+  const store = queueStore({
+    async reapAmbiguousLeases() { calls.push('ambiguous'); return 2; },
+    async reapExhaustedLeases() { calls.push('exhausted'); return 1; },
+    async claimBatch() { calls.push('claim'); return []; }
+  });
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async () => ({}),
+    handler: async () => ({}),
+    onError: event => errors.push(event)
+  });
+  const batch = await worker.runOnce();
+  assert.deepEqual(calls, ['ambiguous', 'exhausted', 'claim']);
+  assert.equal(batch.ambiguous, 2);
+  assert.equal(batch.exhausted, 1);
+  assert.deepEqual(errors, [{
+    errorCode: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN',
+    ambiguousReaped: 2
+  }]);
+});
 
 test('AI queue worker does not reap or claim tasks while the operator control is paused', async () => {
   const store = queueStore();
@@ -141,7 +168,7 @@ test('AI queue worker marks adapter-shaped HTTP failures as unknown without chan
   assert.equal(failure.fail.retryable, false);
 });
 
-test('AI queue worker retries retryable provider failures using bounded exponential delay', async () => {
+test('AI queue worker does not retry provider failures after handler dispatch, even when the error looks transient', async () => {
   const store = queueStore();
   const worker = createAITaskQueueWorker({
     queueStore: store,
@@ -155,11 +182,57 @@ test('AI queue worker retries retryable provider failures using bounded exponent
     handler: async () => { throw Object.assign(new Error('busy'), { code: 'ERR_PROVIDER_BUSY', statusCode: 503 }); }
   });
   const batch = await worker.runOnce();
-  assert.equal(batch.outcomes[0].retried, true);
+  assert.equal(batch.outcomes[0].retried, false);
+  const failure = store.calls.find(call => call.fail);
+  assert.equal(failure.fail.retryable, false);
+  assert.equal(failure.fail.errorCode, 'ERR_PROVIDER_BUSY');
+});
+
+test('AI queue worker still retries transient failures before provider handler dispatch', async () => {
+  const store = queueStore();
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => {
+      throw Object.assign(new Error('provider configuration service unavailable'), {
+        code: 'ERR_PROVIDER_LOOKUP', statusCode: 503
+      });
+    },
+    authorizeTask: async () => { throw new Error('authorization must not run'); },
+    handler: async () => { throw new Error('provider must not be called'); }
+  });
+  const result = await worker.processOne(job);
+  assert.equal(result.retried, true);
   const failure = store.calls.find(call => call.fail);
   assert.equal(failure.fail.retryable, true);
-  assert.equal(failure.fail.retryDelayMs, 1000);
-  assert.equal(failure.fail.errorCode, 'ERR_PROVIDER_BUSY');
+  assert.equal(failure.fail.errorCode, 'ERR_PROVIDER_LOOKUP');
+});
+
+test('AI queue worker does not retry after a provider succeeds but result persistence fails', async () => {
+  const store = queueStore({
+    async completeClaim() {
+      throw Object.assign(new Error('database unavailable after provider success'), { code: 'ECONNRESET' });
+    }
+  });
+  const events = [];
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
+    }),
+    handler: async () => ({ result: 'provider-success' }),
+    onProviderAttempt: event => events.push(event)
+  });
+  const result = await worker.processOne(job);
+  assert.equal(result.retried, false);
+  assert.deepEqual(events.map(event => event.state), ['started', 'succeeded']);
+  const failure = store.calls.find(call => call.fail);
+  assert.equal(failure.fail.retryable, false);
 });
 
 test('AI queue worker aborts in-flight provider work after cancellation revokes its lease', async () => {
@@ -299,7 +372,6 @@ test('AI queue worker validates contracts and uses deterministic bounded backoff
     handler: async () => ({})
   }), /authorizeTask/);
 });
-
 
 test('AI queue worker aborts provider work on worker shutdown without marking the claim complete or failed', async () => {
   const store = queueStore();

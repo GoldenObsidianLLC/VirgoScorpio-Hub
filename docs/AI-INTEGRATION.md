@@ -15,6 +15,9 @@ AI is an integrated, optional capability for content creation and operations. It
 | Google Gemini Interactions | `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Implemented, request contract unit-tested | Uses current Interactions endpoint, schema-based JSON output, and `store:false`; domain validation remains authoritative |
 
 For OpenAI-compatible gateways and local model hosts, `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` defaults to `false` because support varies by endpoint; enable it only after verifying the selected server/model supports strict JSON Schema.
+The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. The generic OpenAI-compatible adapter can support additional gateways and local inference servers when they implement the actual Chat Completions request/response shape used by this project.
+
+Compatibility is not inferred from a brand name: each endpoint/model must pass adapter conformance tests and declare which optional capabilities it supports. The current worker selects one adapter/model at startup; it does not yet route across multiple providers or discover/switch model versions dynamically. The deployment must configure exact model IDs, endpoint URLs, provider credentials, and allowlists. Multi-provider profiles and task-specific routing are tracked in #557.
 
 Use secret management in deployed environments. External-provider calls are blocked by default. Set `AI_ALLOW_EXTERNAL_CONTENT=true` only after reviewing the provider, data-processing terms, and which submitted text may leave your environment. With this gate enabled, prompts and content sent to an external provider are processed by that provider. Never put provider keys in browser JavaScript, CMS page documents, widget properties, logs, MCP prompts, or version-controlled configuration files.
 
@@ -183,7 +186,7 @@ The server intentionally omits publication, deletion, user administration, plugi
 - Scripts, event handlers, arbitrary HTML blobs, and arbitrary JavaScript are not representable in the initial page-document contract.
 - Destructive or externally visible actions must use action-specific approval bound to the exact target and arguments.
 - Rate limits, output token limits, prompt size limits, and provider timeouts apply to each call.
-- Retry only safe/idempotent provider requests; never retry a write action with unknown commit state.
+- Retry transient failures only before provider handler dispatch. After dispatch, treat errors and expired execution leases as ambiguous and do not automatically retry or fail over; provider-side idempotency must be documented and verified for the exact operation before a future exception is permitted.
 - Provider refusal, timeout, or malformed output is surfaced as a safe error and never as partially generated content.
 
 ## Cost and privacy controls

@@ -68,7 +68,8 @@ function createAITaskQueueWorker({
       typeof queueStore.completeClaim !== 'function' ||
       typeof queueStore.failClaim !== 'function' ||
       typeof queueStore.blockClaim !== 'function' ||
-      typeof queueStore.markClaimExecuting !== 'function') {
+      typeof queueStore.markClaimExecuting !== 'function' ||
+      typeof queueStore.reapAmbiguousLeases !== 'function') {
     throw new TypeError('queueStore must implement the durable AI task queue contract.');
   }
   if (typeof resolveProvider !== 'function' || typeof authorizeTask !== 'function' ||
@@ -242,8 +243,15 @@ function createAITaskQueueWorker({
         return { taskId: task.id, ok: false, leaseLost: true };
       }
       const errorCode = safeErrorCode(error);
+      // Once the handler is entered, provider acceptance or billing may be
+      // ambiguous (or a successful provider response may not be durably stored).
+      // Never automatically replay that task unless a future provider-specific
+      // idempotency contract explicitly authorizes it. Retry only failures that
+      // occur before provider handler dispatch.
       let retry = false;
-      try { retry = isRetryable(error) === true; } catch {}
+      if (providerAttemptState === 'not_started') {
+        try { retry = isRetryable(error) === true; } catch {}
+      }
       try {
         const outcome = await queueStore.failClaim({
           taskId: task.id,
@@ -285,20 +293,24 @@ function createAITaskQueueWorker({
       if (signal?.aborted) return { claimed: 0, exhausted: 0, outcomes: [], aborted: true };
       // This read avoids unnecessary queue work while paused. claimBatch also
       // locks/checks the control row atomically to close the read/claim race.
-      if (await shouldPause()) return { claimed: 0, exhausted: 0, outcomes: [], paused: true };
+      if (await shouldPause()) return { claimed: 0, exhausted: 0, ambiguous: 0, outcomes: [], paused: true };
+      const ambiguous = await queueStore.reapAmbiguousLeases({ limit: batchSize * 10 });
+      if (ambiguous > 0) {
+        try { onError({ errorCode: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN', ambiguousReaped: ambiguous }); } catch {}
+      }
       const exhausted = typeof queueStore.reapExhaustedLeases === 'function'
         ? await queueStore.reapExhaustedLeases({ limit: batchSize * 10 })
         : 0;
       const jobs = await queueStore.claimBatch({ workerId, batchSize, leaseMs });
       const outcomes = await Promise.all(jobs.map(job => processOne(job, { signal })));
-      return { claimed: jobs.length, exhausted, outcomes };
+      return { claimed: jobs.length, exhausted, ambiguous, outcomes };
     },
 
     async run({ signal } = {}) {
       while (!signal?.aborted) {
         const batch = await this.runOnce({ signal });
         if (signal?.aborted) break;
-        if (batch.claimed === 0 && batch.exhausted === 0) {
+        if (batch.claimed === 0 && batch.exhausted === 0 && batch.ambiguous === 0) {
           try { await delay(pollMs, signal); }
           catch { break; }
         }

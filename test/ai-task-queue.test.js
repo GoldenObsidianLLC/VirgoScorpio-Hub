@@ -58,6 +58,22 @@ test('AI task queue exhausted-lease cleanup is serialized with the operator paus
   assert.equal(await queue.reapExhaustedLeases({ limit: 7 }), 0);
 });
 
+test('AI task queue quarantines expired leases after the execution fence as unknown provider outcomes', async () => {
+  const pool = createPool({ query: async (sql, values) => {
+    assert.match(sql, /WITH control_lock AS MATERIALIZED/);
+    assert.match(sql, /pg_advisory_xact_lock_shared\(57493100, 2\)/);
+    assert.match(sql, /WHERE \(SELECT paused FROM control\) = false/);
+    assert.match(sql, /q\.execution_started_at IS NOT NULL AND q\.lease_expires_at <= now\(\)/);
+    assert.match(sql, /ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN/);
+    assert.match(sql, /payload_ciphertext=NULL/);
+    assert.match(sql, /claim_token=NULL/);
+    assert.deepEqual(values, [7]);
+    return { rows: [], rowCount: 2 };
+  } });
+  const queue = createAITaskQueueStore({ pool, encryptionKey });
+  assert.equal(await queue.reapAmbiguousLeases({ limit: 7 }), 2);
+});
+
 test('AI task queue enqueue encrypts payload and binds it to one queued task/site', async () => {
   const pool = createPool({
     query: async (sql, values) => {
@@ -88,6 +104,7 @@ test('AI task queue claim decrypts the payload and returns a unique lease token'
     query: async (sql, values) => {
       assert.match(sql, /FOR UPDATE OF q,t SKIP LOCKED/);
       assert.match(sql, /gen_random_uuid\(\)/);
+      assert.match(sql, /q\.execution_started_at IS NULL/);
       assert.match(sql, /RETURNING t\.id,t\.site_id,t\.actor_id/);
       assert.match(sql, /SELECT s\.id AS task_id,s\.site_id/);
       assert.doesNotMatch(sql, /JOIN ai_tasks t ON t\.id=s\.id/);
@@ -363,7 +380,6 @@ test('AI task queue refuses invalid limits before making database calls', async 
   assert.equal(pool.calls.length, 0);
 });
 
-
 test('AI task queue binds provider/model to the active lease and preserves provider consistency', async () => {
   const statements = [];
   const pool = createPool({
@@ -415,7 +431,6 @@ test('AI task queue reads only actor/site-scoped results and authenticates encry
   assert.deepEqual(result.result, { proposal: 'private draft result' });
   assert.equal(result.outputChars, 32);
 });
-
 
 test('AI task queue creates metadata and encrypted payload atomically in one transaction', async () => {
   const cipher = createAITaskPayloadCipher({ encryptionKey });
