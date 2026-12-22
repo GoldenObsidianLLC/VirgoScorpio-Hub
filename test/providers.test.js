@@ -371,3 +371,56 @@ test('legacy provider factory requires an exact allowlisted origin for custom re
   assert.equal(provider.name, 'openai-compatible');
   assert.equal(provider.model, 'pinned-model');
 });
+
+
+test('OpenAI-compatible adapter conformance covers common hosted gateways and local runtimes', async () => {
+  const originalFetch = global.fetch;
+  const cases = [
+    ['groq', 'https://api.groq.com/openai/v1'],
+    ['together', 'https://api.together.ai/v1'],
+    ['fireworks', 'https://api.fireworks.ai/inference/v1'],
+    ['deepseek', 'https://api.deepseek.com'],
+    ['mistral-preview', 'https://api.mistral.ai/openai/v1'],
+    ['openrouter', 'https://openrouter.ai/api/v1'],
+    ['vllm-local', 'http://127.0.0.1:8000/v1'],
+    ['ollama-local', 'http://127.0.0.1:11434/v1']
+  ];
+  const calls = [];
+  global.fetch = async (url, options) => {
+    calls.push({ url: String(url), options, body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: '{"text":"conformant"}' } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    for (const [id, baseUrl] of cases) {
+      const provider = createOpenAICompatibleProvider({
+        apiKey: id.endsWith('-local') ? '' : 'deployment-key',
+        baseUrl,
+        model: 'deployment-pinned-model',
+        timeoutMs: 1000
+      });
+      const output = await provider.generate({
+        system: 'Return the requested JSON.',
+        input: 'test',
+        schemaName: 'test_schema',
+        schema,
+        maxOutputTokens: 128
+      });
+      assert.equal(output, '{"text":"conformant"}', id);
+    }
+  } finally {
+    global.fetch = originalFetch;
+  }
+  assert.equal(calls.length, cases.length);
+  for (const [index, [id, baseUrl]] of cases.entries()) {
+    assert.equal(calls[index].url, baseUrl + '/chat/completions', id);
+    assert.equal(calls[index].body.model, 'deployment-pinned-model', id);
+    assert.equal(calls[index].body.max_tokens, 128, id);
+    assert.deepEqual(calls[index].body.response_format, { type: 'json_object' }, id);
+    assert.equal(calls[index].options.redirect, 'error', id);
+    if (!id.endsWith('-local')) {
+      assert.equal(calls[index].options.headers.authorization, 'Bearer deployment-key', id);
+    }
+  }
+});

@@ -111,17 +111,36 @@ The execution-start fence is deliberately conservative: a crash after the fence 
 
 ## Provider-neutral configuration and expansion
 
-The current worker selects one provider adapter and model at process startup. It does not yet provide an ordered multi-provider chain or per-task routing. The supported adapter surface is intentionally vendor-agnostic:
+The provider-neutral adapter registry (contract v1), deployment-owned provider profiles, ordered task candidate routing, and exact-origin custom endpoint policy are implemented in `packages/ai/src/provider-factory.js` and `packages/ai/src/provider-profiles.js` (PRs #559-#562). The dedicated worker constructs one service per configured profile and selects the first candidate that passes execution-time global/site provider policy, external-content consent, and classification checks. Selection and provider/model binding occur before dispatch inside the authorization fence. This is deterministic policy fallback, not health-based fallback.
 
-- Native adapters: OpenAI Responses, Anthropic Messages, and Google Gemini Interactions.
-- Generic OpenAI-compatible Chat Completions: endpoints that pass the adapter's request/response conformance tests, including compatible local inference servers and gateways.
+Supported protocol adapters:
+
+- Native protocols: OpenAI Responses, Anthropic Messages, and Google Gemini Interactions.
+- Generic OpenAI-compatible Chat Completions: one adapter for conforming hosted gateways and self-hosted inference endpoints.
 - Mock: deterministic test-only behavior.
 
-Use exact deployment-approved model IDs and endpoint URLs. The generic compatibility label does not guarantee identical support for strict JSON Schema, streaming, tools, images, usage reporting, cancellation, idempotency, region controls, or retention. Treat these as adapter capabilities that must be explicitly verified. Do not select a model from prompt content, trust a provider's advertised feature set without tests, or assume that an OpenAI-compatible endpoint implements every optional field.
+The generic adapter gives broad provider/model coverage without duplicating nearly identical clients. Candidate hosted endpoints documented by their providers include:
 
-Keep AI_ALLOWED_PROVIDERS=mock and AI_ALLOW_EXTERNAL_CONTENT=false as defaults. A deployment must explicitly allowlist the adapter and approve external data processing before sending customer content. Store credentials in the secret manager, validate remote credentialed endpoints over HTTPS, and do not put secrets in model profiles or logs. The generic adapter currently represents one configured endpoint/model per worker; do not create an implicit fallback chain by rotating environment values during execution.
+| Provider/service | OpenAI-compatible base URL | Qualification note |
+| --- | --- | --- |
+| Groq | `https://api.groq.com/openai/v1` | Mostly compatible; unsupported fields and model-specific behavior remain provider-dependent. |
+| Together AI | `https://api.together.ai/v1` | Official OpenAI-client integration; regional endpoints may differ. |
+| Fireworks AI | `https://api.fireworks.ai/inference/v1` | Official OpenAI-compatible integration. |
+| DeepSeek | `https://api.deepseek.com` | Official docs describe OpenAI/Anthropic-compatible formats; pin the model and format. |
+| Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible endpoint is documented as public preview; native Mistral API is a different protocol. |
+| OpenRouter | `https://openrouter.ai/api/v1` | Aggregates models from many upstream providers; upstream routing and privacy terms still apply. |
+| vLLM | Deployment-owned, e.g. `http://127.0.0.1:8000/v1` | Self-hosted; exact route and model depend on the operator configuration. |
+| Ollama | Deployment-owned, e.g. `http://127.0.0.1:11434/v1` | Local inference; verify the served model and compatibility surface. |
 
-Provider/model registry, task-specific ordered routing, capability negotiation, and explicit multi-provider fallback are tracked in #557. Until that work is qualified, use a single explicitly configured provider/model per worker deployment and keep production worker gates off.
+These are protocol-entry examples, not a certified provider/model matrix. The conformance test uses mocked HTTP responses to verify URL composition, request shape, response extraction, bearer-header handling, and redirect rejection; it does not prove live vendor compatibility. Each endpoint/model pair must pass an authorized, deployment-specific qualification before use. Provider model catalogs change: do not commit guessed model IDs, scrape catalogs during runtime, or allow prompts/users to choose endpoints or models.
+
+The current generic adapter sends non-streaming Chat Completions requests with `max_tokens`, a fixed temperature, and JSON-object response mode (or configured strict-schema mode). It does not expose streaming, tools, image input, usage reconciliation, provider idempotency, or regional/retention guarantees. Registry capabilities intentionally remain conservative. A protocol-compatible endpoint may reject optional fields or implement them differently; only add capability support after contract changes, conformance coverage, and endpoint qualification.
+
+Profiles are deployment-owned and contain explicit adapter, model, endpoint, and optional secret-environment reference. `AI_PROVIDER_ENDPOINT_ALLOWLIST` restricts custom non-loopback origins by exact origin. Credential-bearing remote endpoints require HTTPS; loopback HTTP remains available for local inference. The origin allowlist is not DNS/IP pinning or a complete SSRF defense: deployment egress policy must block metadata services and unintended private-network destinations.
+
+The worker uses `AI_PROVIDER_PROFILES_JSON` and `AI_TASK_PROVIDER_ROUTES_JSON` together; if neither is set, legacy single-provider configuration remains supported, and if only one is set startup fails. Keep `AI_ALLOWED_PROVIDERS=mock` and `AI_ALLOW_EXTERNAL_CONTENT=false` as defaults. Store credentials in a secret manager, never in profile JSON or logs.
+
+A policy-ineligible candidate may be skipped before dispatch. There is no runtime health probing. Once a provider handler is entered, the outcome may be ambiguous and automatic second dispatch/retry remains prohibited. Do not add post-dispatch failover until issue #554's owner-approved acceptance criteria, provider-side idempotency evidence, explicit spend limits, and durable outcome semantics are satisfied. Retention, legal-hold, deletion, and data-processing region approvals remain separate deployment gates.
 
 ## Remaining deployment acceptance
 
