@@ -114,6 +114,9 @@ function createAITaskQueueWorker({
           taskId: task.id,
           provider: safeProviderIdentifier(provider?.provider),
           model: safeProviderIdentifier(provider?.model),
+          ...(typeof provider?.profileId === 'string'
+            ? { profileId: safeProviderIdentifier(provider.profileId) }
+            : {}),
           attempt: job.attempt,
           state,
           ...(errorCode ? { errorCode } : {})
@@ -171,39 +174,53 @@ function createAITaskQueueWorker({
       }
     };
     try {
-      provider = await resolveProvider({ task, payload: job.payload });
-      if (!provider || typeof provider.provider !== 'string' || typeof provider.model !== 'string') {
-        throw Object.assign(new Error('AI worker provider selection is invalid.'), {
+      const resolved = await resolveProvider({ task, payload: job.payload });
+      const candidates = Array.isArray(resolved) ? resolved : [resolved];
+      if (candidates.length < 1 || candidates.length > 10 || candidates.some(candidate =>
+        !candidate || typeof candidate.provider !== 'string' || typeof candidate.model !== 'string' ||
+        (candidate.profileId !== undefined && typeof candidate.profileId !== 'string'))) {
+        throw Object.assign(new Error('AI worker provider candidates are invalid.'), {
           code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_INVALID', statusCode: 503
         });
       }
-      await queueStore.startClaim({
-        taskId: task.id, siteId: task.siteId, workerId,
-        claimToken: job.claimToken, provider: provider.provider, model: provider.model
-      });
+      provider = candidates[0];
       let authorization;
       let executionStarted = false;
-      const markClaimExecuting = async queryable => {
-        if (executionStarted) return true;
+      let boundCandidate = null;
+      const markClaimExecuting = async (queryable, candidate = candidates[0]) => {
+        if (executionStarted) return boundCandidate === candidate;
+        if (!candidate || !candidates.includes(candidate)) return false;
+        await queueStore.startClaim({
+          taskId: task.id, siteId: task.siteId, workerId,
+          claimToken: job.claimToken, provider: candidate.provider, model: candidate.model,
+          ...(queryable ? { queryable } : {})
+        });
         executionStarted = await queueStore.markClaimExecuting({
           taskId: task.id, siteId: task.siteId, workerId, claimToken: job.claimToken,
           ...(queryable ? { queryable } : {})
         }) === true;
+        if (executionStarted) boundCandidate = candidate;
         return executionStarted;
       };
       try {
         authorization = await authorizeTask({
-          task, payload: job.payload, provider: provider.provider, markClaimExecuting
+          task, payload: job.payload, provider: candidates[0].provider,
+          candidates, markClaimExecuting
         });
-        if (!authorization || typeof authorization !== 'object' ||
-            authorization.provider !== provider.provider ||
+        const selectedCandidate = candidates.find(candidate =>
+          candidate.provider === authorization?.provider &&
+          (authorization?.model === undefined || candidate.model === authorization.model) &&
+          (authorization?.profileId === undefined || candidate.profileId === authorization.profileId));
+        if (!authorization || typeof authorization !== 'object' || !selectedCandidate ||
             authorization.siteId !== task.siteId.toLowerCase() ||
             authorization.actorId !== task.actorId?.toLowerCase() ||
-            authorization.executionStarted !== true || !executionStarted) {
+            authorization.executionStarted !== true || !executionStarted ||
+            selectedCandidate !== boundCandidate) {
           throw Object.assign(new Error('AI task execution authorization is invalid.'), {
             code: 'ERR_VIRGOSCORPIO_HUB_AI_TASK_AUTHORITY_INVALID', statusCode: 403
           });
         }
+        provider = selectedCandidate;
       } catch (authorizationError) {
         if (authorizationError?.code === 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST') {
           return { taskId: task.id, ok: false, leaseLost: true };

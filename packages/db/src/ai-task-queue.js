@@ -310,7 +310,7 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
       return Boolean(result.rowCount);
     },
 
-    async startClaim({ taskId, siteId, workerId, claimToken, provider, model }) {
+    async startClaim({ taskId, siteId, workerId, claimToken, provider, model, queryable = null }) {
       const id = requireUuid(taskId, 'taskId');
       const site = requireUuid(siteId, 'siteId');
       requireUuid(claimToken, 'claimToken');
@@ -319,7 +319,10 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
           typeof model !== 'string' || model.length < 1 || model.length > 180) {
         throw queueError('workerId, provider and model must be valid bounded strings.', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
       }
-      return withTransaction(pool, async client => {
+      if (queryable !== null && typeof queryable?.query !== 'function') {
+        throw queueError('queryable must expose query().', 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_INVALID');
+      }
+      const bind = async client => {
         const locked = await client.query(
           'SELECT t.status,t.provider,t.model FROM ai_task_queue q JOIN ai_tasks t ON t.id=q.task_id ' +
           'WHERE q.task_id=$1 AND t.site_id=$2 AND q.locked_by=$3 AND q.claim_token=$4 ' +
@@ -341,7 +344,8 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
         );
         if (!result.rows[0]) throw leaseLost();
         return { taskId: id, status: 'running', provider, model };
-      });
+      };
+      return queryable ? bind(queryable) : withTransaction(pool, bind);
     },
 
     async markClaimExecuting({ taskId, siteId, workerId, claimToken, queryable = null }) {

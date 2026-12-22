@@ -403,6 +403,25 @@ test('AI task queue binds provider/model to the active lease and preserves provi
   });
   assert.deepEqual(result, { taskId, status: 'running', provider: 'mock', model: 'mock-v1' });
   assert.equal(statements.some(statement => statement.sql.startsWith('UPDATE ai_tasks')), true);
+
+  const joinedStatements = [];
+  const queryable = {
+    async query(sql, values) {
+      joinedStatements.push({ sql, values });
+      if (sql.startsWith('SELECT t.status')) {
+        return { rows: [{ status: 'running', provider: null, model: null }] };
+      }
+      if (sql.startsWith('UPDATE ai_tasks')) return { rows: [{ id: taskId }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    }
+  };
+  const poolCallCount = pool.calls.length;
+  await store.startClaim({
+    taskId, siteId, workerId, claimToken,
+    provider: 'mock', model: 'mock-v1', queryable
+  });
+  assert.equal(joinedStatements.length, 2);
+  assert.equal(pool.calls.length, poolCallCount);
 });
 
 test('AI task queue reads only actor/site-scoped results and authenticates encrypted result payloads', async () => {

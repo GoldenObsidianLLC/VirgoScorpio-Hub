@@ -2,10 +2,14 @@
 
 const { validateAITaskPayload } = require('../../../packages/ai/src/task-contracts');
 
-function createAITaskHandler({ aiService } = {}) {
-  if (!aiService || ['generatePageDraft', 'assistContent', 'generateSeo', 'translate']
-    .some(name => typeof aiService[name] !== 'function')) {
-    throw new TypeError('aiService must implement the supported AI generation methods.');
+function createAITaskHandler({ aiService = null, aiServices = null } = {}) {
+  const services = aiServices instanceof Map ? aiServices : null;
+  const validService = service => service &&
+    ['generatePageDraft', 'assistContent', 'generateSeo', 'translate']
+      .every(name => typeof service[name] === 'function');
+  if ((!validService(aiService) && !services) ||
+      (services && (services.size < 1 || [...services.values()].some(service => !validService(service))))) {
+    throw new TypeError('AI task handler requires a valid default service or profile service map.');
   }
 
   return async function handleAITask({ task, payload, authorization, signal } = {}) {
@@ -17,22 +21,31 @@ function createAITaskHandler({ aiService } = {}) {
         statusCode: 403
       });
     }
+    const service = authorization.profileId && services
+      ? services.get(authorization.profileId)
+      : aiService;
+    if (!validService(service)) {
+      throw Object.assign(new Error('The authorized AI provider profile is not available.'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_INVALID',
+        statusCode: 503
+      });
+    }
     const input = validateAITaskPayload(task.taskType, payload);
     const actor = task.actorId;
     switch (task.taskType) {
       case 'page_draft':
-        return aiService.generatePageDraft({
+        return service.generatePageDraft({
           prompt: input.prompt, siteContext: input.siteContext, actor, signal
         });
       case 'content_assist':
-        return aiService.assistContent({
+        return service.assistContent({
           text: input.text, operation: input.operation,
           tone: input.tone, actor, signal
         });
       case 'seo':
-        return aiService.generateSeo({ title: input.title, content: input.content, actor, signal });
+        return service.generateSeo({ title: input.title, content: input.content, actor, signal });
       case 'translate':
-        return aiService.translate({
+        return service.translate({
           text: input.text, targetLanguage: input.targetLanguage, actor, signal
         });
       default:
