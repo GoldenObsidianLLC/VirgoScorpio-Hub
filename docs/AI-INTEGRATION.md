@@ -151,6 +151,29 @@ provider.generate({
 
 They return text. The AI service parses the JSON, validates and normalizes the document or task-specific response, records non-sensitive audit metadata, and returns an explicit status. Provider-native JSON schema features are useful but are not the validation boundary.
 
+### Provider and model coverage
+
+The native adapters cover OpenAI Responses, Anthropic Messages, and Google Gemini Interactions. For broad coverage without a separate client per vendor, use the generic OpenAI-compatible Chat Completions adapter with endpoints that implement the request/response shape this repository actually sends.
+
+Examples documented by the respective providers:
+
+| Provider/service | Base URL | Notes |
+| --- | --- | --- |
+| Groq | `https://api.groq.com/openai/v1` | Mostly OpenAI-compatible; feature support varies. |
+| Together AI | `https://api.together.ai/v1` | OpenAI client integration documented by Together. |
+| Fireworks AI | `https://api.fireworks.ai/inference/v1` | OpenAI client integration documented by Fireworks. |
+| DeepSeek | `https://api.deepseek.com` | Official docs describe OpenAI-compatible and Anthropic-compatible formats. |
+| Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible endpoint is public preview; native Mistral API is distinct. |
+| OpenRouter | `https://openrouter.ai/api/v1` | Aggregates models from multiple upstream providers; assess upstream routing and data terms. |
+| vLLM | Operator-owned, commonly `http://127.0.0.1:8000/v1` | Self-hosted; qualify the served model and server flags. |
+| Ollama | Operator-owned, commonly `http://127.0.0.1:11434/v1` | Local inference; qualify the served model and compatibility behavior. |
+
+This is an onboarding shortlist, not an approved/verified model catalog. Model IDs, availability, pricing, context limits, regional processing, retention, and optional capabilities change independently of protocol compatibility. Pin exact deployment-approved model IDs. Do not infer capabilities from vendor or model names, dynamically scrape catalogs at runtime, or let user prompts select the provider, model, or endpoint.
+
+The current compatibility adapter uses non-streaming Chat Completions, `max_tokens`, a fixed temperature, and JSON-object response mode (or explicitly configured strict-schema mode). It does not currently expose streaming, tools, image input, usage reconciliation, provider idempotency, or region/retention guarantees. An endpoint may reject or reinterpret optional parameters. The mocked conformance matrix checks URL composition, request/response shape, bearer authentication, and redirect rejection; it does not certify a live provider. Qualify each endpoint/model pair with deployment-owned tests before enabling it.
+
+Provider references: [Groq OpenAI compatibility](https://console.groq.com/docs/openai), [Together AI quickstart](https://docs.together.ai/docs/quickstart), [Fireworks OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility), [DeepSeek API format](https://api-docs.deepseek.com/), [Mistral OpenAI compatibility](https://docs.mistral.ai/inference/conversations/chat-completion), and [OpenRouter quickstart](https://openrouter.ai/docs/quickstart). For self-hosted runtimes, see [vLLM's OpenAI-compatible server](https://docs.vllm.ai/).
+
 ## MCP integration
 
 Start the stdio server with `npm run start:mcp` after `npm install`. Available tools:
