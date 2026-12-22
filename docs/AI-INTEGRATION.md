@@ -101,7 +101,7 @@ Usage collection is disabled unless the profile explicitly sets `capabilities.us
 
 When reported, token counts are normalized to `inputTokens`, `outputTokens`, and `totalTokens`. Anthropic input counts include its reported cache-creation and cache-read input counts. Missing or malformed counts remain null; total tokens are derived only when both input and output counts are valid and the sum is safe. No price, spend, billing amount, cache discount, or token count is inferred. Provider usage is included only in the existing bounded audit event; it is not persisted as a billing ledger or used to drive quotas. Reconcile actual spend with provider invoices/usage APIs before using it for financial controls.
 
-Provider failures receive bounded diagnostic metadata containing protocol, a coarse category (`http`, `timeout`, `cancelled`, `transport`, or `provider`), a sanitized error code, and an HTTP status when available. Provider response bodies, arbitrary messages, URLs, headers, credentials, and raw exceptions are excluded. This metadata is descriptive only: it does not classify requests as safe to retry and does not change the worker's pre-dispatch retry / post-dispatch no-retry boundary in issue #554.
+Provider failures receive bounded diagnostic metadata containing protocol, a coarse category (`http`, `timeout`, `cancelled`, `transport`, `policy`, `validation`, or `provider`), a sanitized error code, and an HTTP status when available. Provider response bodies, arbitrary messages, URLs, headers, credentials, and raw exceptions are excluded. This metadata is descriptive only: it does not classify requests as safe to retry and does not change the worker's pre-dispatch retry / post-dispatch no-retry boundary in issue #554.
 
 ## Supported tasks
 

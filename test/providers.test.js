@@ -588,4 +588,10 @@ test('provider usage normalization rejects unsafe counts and never fabricates ab
     httpStatus: 429
   });
   assert.equal(JSON.stringify(error).includes('secret response body'), false);
+  assert.deepEqual(normalizeProviderError(Object.assign(new Error('blocked'), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED', statusCode: 403
+  }), 'openai-chat-completions'), {
+    protocol: 'openai-chat-completions', category: 'policy',
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED'
+  });
 });

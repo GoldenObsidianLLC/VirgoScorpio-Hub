@@ -181,14 +181,16 @@ function normalizeProviderError(error, protocol = 'unknown') {
   const rawCode = typeof error?.code === 'string' ? error.code : '';
   const code = /^[A-Z0-9_]{1,100}$/.test(rawCode)
     ? rawCode : 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER';
-  const status = Number(error?.status ?? error?.statusCode);
+  const status = Number(error?.status);
   const httpStatus = Number.isSafeInteger(status) && status >= 100 && status <= 599
     ? status : null;
   let category = 'provider';
   if (code === 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED') category = 'cancelled';
-  else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT') category = 'timeout';
+  else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT' || code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT') category = 'timeout';
+  else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_NOT_ALLOWED' || code === 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED') category = 'policy';
+  else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT' || code === 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' || code === 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA') category = 'validation';
   else if (httpStatus !== null) category = 'http';
-  else if (/^(ECONNRESET|EPIPE|ETIMEDOUT|EAI_AGAIN|UND_ERR_[A-Z0-9_]+)$/.test(code)) category = 'transport';
+  else if (/^(ECONNRESET|EPIPE|EAI_AGAIN|UND_ERR_[A-Z0-9_]+)$/.test(code)) category = 'transport';
   const safeProtocol = typeof protocol === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(protocol)
     ? protocol : 'unknown';
   return Object.freeze({
