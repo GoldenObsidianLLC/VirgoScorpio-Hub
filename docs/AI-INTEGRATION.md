@@ -272,3 +272,38 @@ The built-in provider factory is backed by a versioned adapter registry (contrac
 Capability values describe the implementation in this repository, not every feature offered by a vendor. false means this adapter does not currently expose that capability through the VirgoScorpio Hub contract; configured or endpoint-dependent means it must be explicitly enabled and verified for the selected endpoint. Do not infer streaming, tool calling, image input, usage accounting, idempotency, regional processing, or provider-side retention guarantees from a vendor name or protocol compatibility. The current registry remains a single-provider factory; it does not perform model discovery, ordered candidate routing, or failover. Those behaviors require the separately reviewed deployment-scoped routing work in issue #557 and must preserve the one-dispatch/unknown-outcome policy in issue #554.
 
 The OpenAI-compatible adapter is the broad-coverage path for gateways and local inference servers that genuinely implement the supported Chat Completions request/response contract. Endpoint-specific behavior must be qualified with adapter conformance tests; protocol branding alone is not evidence of compatibility. Add a native adapter only when a provider's protocol materially differs, and reuse the shared transport, URL validation, cancellation, parsing, and redaction utilities rather than copying them.
+
+### Deployment-scoped provider profiles (configuration foundation)
+
+The provider-profile configuration foundation is implemented in `packages/ai/src/provider-profiles.js`. It validates deployment-owned JSON intended for `AI_PROVIDER_PROFILES_JSON` and `AI_TASK_PROVIDER_ROUTES_JSON`, including the complete profile and ordered task-candidate shape, before a caller can use it. Supported task keys are `page_draft`, `content_assist`, `seo`, and `translate`. Candidate order is preserved; unknown tasks, unknown fields, duplicate IDs, missing profile references, and oversized configuration fail closed.
+
+Example configuration (use deployment-pinned model identifiers that have been verified for the selected endpoint):
+
+```json
+[
+  {
+    "id": "primary-compatible",
+    "adapter": "openai-compatible",
+    "model": "deployment-pinned-model",
+    "baseUrl": "https://ai-gateway.example.invalid/v1",
+    "credentialEnv": "AI_GATEWAY_PRIMARY_KEY"
+  },
+  {
+    "id": "local-inference",
+    "adapter": "openai-compatible",
+    "model": "local-pinned-model",
+    "baseUrl": "http://127.0.0.1:11434/v1"
+  }
+]
+```
+
+```json
+{
+  "page_draft": ["primary-compatible", "local-inference"],
+  "content_assist": ["primary-compatible"]
+}
+```
+
+The profile's `credentialEnv` is an environment-variable **name**, not a credential value. The profile factory resolves that reference from its supplied deployment environment and fails closed if a declared secret is unavailable. It does not inherit the legacy generic API key into a profile that intentionally omits a credential reference. Profile identifiers, model names, endpoints, and credential-reference names are bounded and validated; endpoint credentials, query strings, and fragments are rejected.
+
+This is a configuration and adapter-construction foundation, not an active routing switch. The current worker bootstrap does not yet consume these JSON settings or instantiate candidate chains. It does not probe candidate health, dispatch requests, or perform failover. The next integration slice must bind one selected profile to the task's execution authorization fence and recheck provider allowlists, external-content consent, classification, and budgets for each candidate before any provider dispatch. After the handler is entered, unknown outcomes remain non-retryable and no second candidate may be dispatched. Do not enable this configuration in production until that execution path and its policy tests are complete.

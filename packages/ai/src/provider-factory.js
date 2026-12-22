@@ -91,4 +91,95 @@ function createAIProviderFromEnv(env = process.env) {
   });
 }
 
-module.exports = { ADAPTER_CONTRACT_VERSION, listAIProviderAdapters, createAIProviderFromEnv };
+/**
+ * Construct one explicitly selected deployment profile.
+ * credentialEnv is a reference to a secret injected by the deployment; the
+ * profile itself never carries credential material.
+ */
+function createAIProviderFromProfile(profile, env = process.env) {
+  const fail = message => Object.assign(new Error(message), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG',
+    statusCode: 500
+  });
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(profile))) {
+    throw fail('AI provider profile must be an object.');
+  }
+  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv']);
+  if (Object.keys(profile).some(key => !allowed.has(key)) ||
+      typeof profile.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
+      typeof profile.adapter !== 'string' || !Object.hasOwn(ADAPTERS, profile.adapter) ||
+      typeof profile.model !== 'string' || profile.model.length < 1 || profile.model.length > 200 ||
+      /[\r\n\u0000-\u001f]/.test(profile.model) ||
+      (profile.credentialEnv !== undefined &&
+        (typeof profile.credentialEnv !== 'string' || !/^[A-Z][A-Z0-9_]{0,127}$/.test(profile.credentialEnv)))) {
+    throw fail('AI provider profile does not match the supported deployment profile contract.');
+  }
+  if (!env || typeof env !== 'object' || Array.isArray(env)) {
+    throw fail('AI provider profile environment must be an object.');
+  }
+  if (profile.adapter === 'mock' &&
+      (profile.baseUrl !== undefined || profile.credentialEnv !== undefined)) {
+    throw fail('Mock profiles cannot declare a provider endpoint or credential reference.');
+  }
+  if (['openai-responses', 'anthropic', 'gemini'].includes(profile.adapter) && !profile.credentialEnv) {
+    throw fail('Native provider profiles require a credential environment reference.');
+  }
+  const secret = profile.credentialEnv ? env[profile.credentialEnv] : undefined;
+  if (profile.credentialEnv && (typeof secret !== 'string' || secret.length === 0)) {
+    throw fail('The configured provider credential reference is not available in the worker environment.');
+  }
+  if (profile.baseUrl !== undefined) {
+    if (typeof profile.baseUrl !== 'string' || profile.baseUrl.length > 2048) {
+      throw fail('AI provider profile baseUrl must be a bounded URL.');
+    }
+    let endpoint;
+    try { endpoint = new URL(profile.baseUrl); } catch {
+      throw fail('AI provider profile baseUrl must be an absolute HTTP(S) URL.');
+    }
+    if (!['https:', 'http:'].includes(endpoint.protocol) || !endpoint.hostname ||
+        endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+      throw fail('AI provider profile baseUrl must be an HTTP(S) URL without embedded credentials, query, or fragment.');
+    }
+  }
+  // Do not inherit a legacy generic credential when a profile intentionally
+  // omits a credential reference. Each profile owns its exact secret binding.
+  const scopedEnv = { ...env, AI_PROVIDER: profile.adapter, AI_API_KEY: '' };
+  const assign = (key, value) => { scopedEnv[key] = value; };
+  switch (profile.adapter) {
+    case 'mock':
+      assign('AI_MODEL', profile.model);
+      break;
+    case 'openai-responses':
+      assign('OPENAI_API_KEY', secret || '');
+      assign('OPENAI_MODEL', profile.model);
+      assign('OPENAI_BASE_URL', profile.baseUrl);
+      break;
+    case 'openai-compatible':
+      assign('AI_API_KEY', secret || '');
+      assign('AI_MODEL', profile.model);
+      assign('AI_BASE_URL', profile.baseUrl);
+      break;
+    case 'anthropic':
+      assign('ANTHROPIC_API_KEY', secret || '');
+      assign('ANTHROPIC_MODEL', profile.model);
+      assign('ANTHROPIC_BASE_URL', profile.baseUrl);
+      break;
+    case 'gemini':
+      assign('GEMINI_API_KEY', secret || '');
+      assign('GEMINI_MODEL', profile.model);
+      assign('GEMINI_BASE_URL', profile.baseUrl);
+      break;
+    default:
+      throw fail('AI provider profile adapter is not supported.');
+  }
+  const provider = createAIProviderFromEnv(scopedEnv);
+  return Object.freeze({ ...provider, profileId: profile.id });
+}
+
+module.exports = {
+  ADAPTER_CONTRACT_VERSION,
+  listAIProviderAdapters,
+  createAIProviderFromEnv,
+  createAIProviderFromProfile
+};
