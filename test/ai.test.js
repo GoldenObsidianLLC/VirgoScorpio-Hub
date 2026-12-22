@@ -122,3 +122,61 @@ test('external AI processing fails closed until explicitly enabled', async () =>
   assert.equal(result.text, 'result');
   assert.equal(calls, 1);
 });
+
+test('AI service emits only normalized opt-in provider usage metadata', async () => {
+  const events = [];
+  const provider = {
+    name: 'openai-compatible',
+    model: 'pinned-model',
+    protocol: 'openai-chat-completions',
+    capabilities: { usage: true },
+    metadataCapabilities: { usage: true },
+    async generateWithMetadata() {
+      return {
+        text: '{"text":"measured"}',
+        usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14, rawResponse: 'must-not-leak' }
+      };
+    },
+    async generate() { throw new Error('legacy generate path must not be used'); }
+  };
+  const ai = createAIService({
+    provider,
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
+    audit: event => events.push(event)
+  });
+  const result = await ai.assistContent({ text: 'approved test content' });
+  assert.equal(result.text, 'measured');
+  assert.deepEqual(events[0].usage, { inputTokens: 10, outputTokens: 4, totalTokens: 14 });
+  assert.equal(JSON.stringify(events[0]).includes('must-not-leak'), false);
+  assert.equal(ai.providerInfo().capabilities.usage, true);
+});
+
+test('AI service records bounded provider error metadata without response bodies', async () => {
+  const events = [];
+  const provider = {
+    name: 'openai-compatible',
+    model: 'pinned-model',
+    protocol: 'openai-chat-completions',
+    async generate() {
+      throw Object.assign(new Error('private provider response body'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
+        status: 429
+      });
+    }
+  };
+  const ai = createAIService({
+    provider,
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
+    audit: event => events.push(event)
+  });
+  await assert.rejects(() => ai.assistContent({ text: 'approved test content' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP'
+  });
+  assert.deepEqual(events[0].providerError, {
+    protocol: 'openai-chat-completions',
+    category: 'http',
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
+    httpStatus: 429
+  });
+  assert.equal(JSON.stringify(events[0]).includes('private provider response body'), false);
+});

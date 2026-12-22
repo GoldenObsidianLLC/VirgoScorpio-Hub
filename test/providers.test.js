@@ -529,3 +529,69 @@ test('Anthropic Messages adapter conformance covers native, compatible, and Bedr
     assert.equal(calls[index].body.max_tokens, 128, id);
   }
 });
+
+test('provider usage metadata normalizes protocol-specific token counts without estimating missing fields', async () => {
+  const chat = createOpenAICompatibleProvider({
+    baseUrl: 'http://127.0.0.1:8000/v1', model: 'pinned', timeoutMs: 1000,
+    fetchImpl: async () => ({
+      ok: true,
+      async json() {
+        return { choices: [{ message: { content: '{"text":"chat"}' } }], usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19 } };
+      }
+    })
+  });
+  const chatResult = await chat.generateWithMetadata({ system: 'system', input: 'input' });
+  assert.equal(chatResult.text, '{"text":"chat"}');
+  assert.deepEqual(chatResult.usage, { inputTokens: 12, outputTokens: 7, totalTokens: 19 });
+
+  const responses = createOpenAIResponsesProvider({
+    apiKey: 'test-key', baseUrl: 'https://example.invalid/v1', model: 'pinned',
+    fetchImpl: async () => ({
+      ok: true,
+      async json() { return { output_text: '{"text":"responses"}', usage: { input_tokens: 23, output_tokens: 11, total_tokens: 34 } }; }
+    })
+  });
+  const responsesResult = await responses.generateWithMetadata({ system: 'system', input: 'input' });
+  assert.deepEqual(responsesResult.usage, { inputTokens: 23, outputTokens: 11, totalTokens: 34 });
+
+  const anthropic = createAnthropicProvider({
+    apiKey: 'test-key', baseUrl: 'https://example.invalid/v1', model: 'pinned',
+    fetchImpl: async () => ({
+      ok: true,
+      async json() { return { content: [{ type: 'text', text: '{"text":"anthropic"}' }], usage: { input_tokens: 5, output_tokens: 2 } }; }
+    })
+  });
+  const anthropicResult = await anthropic.generateWithMetadata({ system: 'system', input: 'input' });
+  assert.deepEqual(anthropicResult.usage, { inputTokens: 5, outputTokens: 2, totalTokens: 7 });
+});
+
+test('provider usage normalization rejects unsafe counts and never fabricates absent usage', () => {
+  const {
+    normalizeChatCompletionUsage, normalizeResponsesUsage, normalizeAnthropicUsage,
+    normalizeProviderError
+  } = require('../packages/ai/src/providers/utils');
+  assert.equal(normalizeChatCompletionUsage(undefined), null);
+  assert.equal(normalizeResponsesUsage({ input_tokens: Number.MAX_SAFE_INTEGER + 1, output_tokens: -1 }), null);
+  assert.deepEqual(normalizeAnthropicUsage({ input_tokens: 5, output_tokens: 2 }), {
+    inputTokens: 5, outputTokens: 2, totalTokens: 7
+  });
+  assert.deepEqual(normalizeAnthropicUsage({ input_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: 4, output_tokens: 2 }), {
+    inputTokens: 12, outputTokens: 2, totalTokens: 14
+  });
+  const error = normalizeProviderError(Object.assign(new Error('secret response body'), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP', status: 429
+  }), 'openai-chat-completions');
+  assert.deepEqual(error, {
+    protocol: 'openai-chat-completions',
+    category: 'http',
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
+    httpStatus: 429
+  });
+  assert.equal(JSON.stringify(error).includes('secret response body'), false);
+  assert.deepEqual(normalizeProviderError(Object.assign(new Error('blocked'), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED', statusCode: 403
+  }), 'openai-chat-completions'), {
+    protocol: 'openai-chat-completions', category: 'policy',
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED'
+  });
+});
