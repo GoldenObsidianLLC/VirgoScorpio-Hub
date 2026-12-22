@@ -11,13 +11,16 @@ const MAX_PROMPT_DEFAULT = 20_000;
 const CONTENT_OPERATIONS = new Set(['rewrite', 'proofread', 'shorten', 'expand', 'make-clearer', 'change-tone']);
 function safeUsageMetadata(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const fields = ['inputTokens', 'outputTokens', 'totalTokens'];
   const usage = {};
-  for (const field of fields) {
+  for (const field of ['inputTokens', 'outputTokens', 'totalTokens']) {
     const count = value[field];
     usage[field] = Number.isSafeInteger(count) && count >= 0 ? count : null;
   }
-  return Object.values(usage).every(value => value === null) ? null : Object.freeze(usage);
+  for (const field of ['cachedInputTokens', 'reasoningTokens', 'toolUseTokens']) {
+    const count = value[field];
+    if (Number.isSafeInteger(count) && count >= 0) usage[field] = count;
+  }
+  return Object.values(usage).every(count => count === null) ? null : Object.freeze(usage);
 }
 
 const SYSTEM_PROMPT = [

@@ -134,7 +134,7 @@ test('AI service emits only normalized opt-in provider usage metadata', async ()
     async generateWithMetadata() {
       return {
         text: '{"text":"measured"}',
-        usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14, rawResponse: 'must-not-leak' }
+        usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14, cachedInputTokens: 2, reasoningTokens: 1, toolUseTokens: 0, rawResponse: 'must-not-leak' }
       };
     },
     async generate() { throw new Error('legacy generate path must not be used'); }
@@ -146,7 +146,7 @@ test('AI service emits only normalized opt-in provider usage metadata', async ()
   });
   const result = await ai.assistContent({ text: 'approved test content' });
   assert.equal(result.text, 'measured');
-  assert.deepEqual(events[0].usage, { inputTokens: 10, outputTokens: 4, totalTokens: 14 });
+  assert.deepEqual(events[0].usage, { inputTokens: 10, outputTokens: 4, totalTokens: 14, cachedInputTokens: 2, reasoningTokens: 1, toolUseTokens: 0 });
   assert.equal(JSON.stringify(events[0]).includes('must-not-leak'), false);
   assert.equal(ai.providerInfo().capabilities.usage, true);
 });

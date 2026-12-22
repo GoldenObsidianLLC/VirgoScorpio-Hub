@@ -138,7 +138,7 @@ async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fet
  * Normalize only protocol-reported token counts. Missing or malformed values
  * remain null; this helper never estimates cost or fabricates usage.
  */
-function normalizeTokenUsage(inputTokens, outputTokens, totalTokens, deriveTotal = true) {
+function normalizeTokenUsage(inputTokens, outputTokens, totalTokens, deriveTotal = true, details = {}) {
   const valid = value => Number.isSafeInteger(value) && value >= 0;
   const input = valid(inputTokens) ? inputTokens : null;
   const output = valid(outputTokens) ? outputTokens : null;
@@ -146,36 +146,58 @@ function normalizeTokenUsage(inputTokens, outputTokens, totalTokens, deriveTotal
   if (deriveTotal && total === null && input !== null && output !== null && Number.isSafeInteger(input + output)) {
     total = input + output;
   }
-  if (input === null && output === null && total === null) return null;
-  return Object.freeze({ inputTokens: input, outputTokens: output, totalTokens: total });
+  const normalized = { inputTokens: input, outputTokens: output, totalTokens: total };
+  for (const field of ['cachedInputTokens', 'reasoningTokens', 'toolUseTokens']) {
+    if (valid(details[field])) normalized[field] = details[field];
+  }
+  if (input === null && output === null && total === null &&
+      !['cachedInputTokens', 'reasoningTokens', 'toolUseTokens'].some(field => valid(details[field]))) return null;
+  return Object.freeze(normalized);
 }
 
 function normalizeChatCompletionUsage(usage) {
   if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
-  return normalizeTokenUsage(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens);
+  return normalizeTokenUsage(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens, true, {
+    cachedInputTokens: usage.prompt_tokens_details?.cached_tokens,
+    reasoningTokens: usage.completion_tokens_details?.reasoning_tokens
+  });
 }
 
 function normalizeResponsesUsage(usage) {
   if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
-  return normalizeTokenUsage(usage.input_tokens, usage.output_tokens, usage.total_tokens);
+  return normalizeTokenUsage(usage.input_tokens, usage.output_tokens, usage.total_tokens, true, {
+    cachedInputTokens: usage.input_tokens_details?.cached_tokens,
+    reasoningTokens: usage.output_tokens_details?.reasoning_tokens
+  });
 }
 
 function normalizeAnthropicUsage(usage) {
   if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
   const valid = value => Number.isSafeInteger(value) && value >= 0;
   const uncachedInput = valid(usage.input_tokens) ? usage.input_tokens : null;
-  const cacheCreation = valid(usage.cache_creation_input_tokens) ? usage.cache_creation_input_tokens : 0;
-  const cacheRead = valid(usage.cache_read_input_tokens) ? usage.cache_read_input_tokens : 0;
-  const combinedInput = uncachedInput === null ? null
+  const cacheCreationPresent = usage.cache_creation_input_tokens !== undefined;
+  const cacheReadPresent = usage.cache_read_input_tokens !== undefined;
+  const cacheCreation = cacheCreationPresent
+    ? (valid(usage.cache_creation_input_tokens) ? usage.cache_creation_input_tokens : null) : 0;
+  const cacheRead = cacheReadPresent
+    ? (valid(usage.cache_read_input_tokens) ? usage.cache_read_input_tokens : null) : 0;
+  const combinedInput = uncachedInput === null || cacheCreation === null || cacheRead === null ? null
     : Number.isSafeInteger(uncachedInput + cacheCreation + cacheRead)
       ? uncachedInput + cacheCreation + cacheRead : null;
-  return normalizeTokenUsage(combinedInput, usage.output_tokens, undefined);
+  const hasCacheBreakdown = cacheCreationPresent || cacheReadPresent;
+  const cachedInputTokens = hasCacheBreakdown && cacheCreation !== null && cacheRead !== null && Number.isSafeInteger(cacheCreation + cacheRead)
+    ? cacheCreation + cacheRead : null;
+  return normalizeTokenUsage(combinedInput, usage.output_tokens, undefined, true, { cachedInputTokens });
 }
 
 function normalizeGeminiInteractionsUsage(usage) {
   if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
   // Gemini's aggregate may include additional token categories; never infer it from the two component fields.
-  return normalizeTokenUsage(usage.total_input_tokens, usage.total_output_tokens, usage.total_tokens, false);
+  return normalizeTokenUsage(usage.total_input_tokens, usage.total_output_tokens, usage.total_tokens, false, {
+    cachedInputTokens: usage.total_cached_tokens,
+    reasoningTokens: usage.total_thought_tokens,
+    toolUseTokens: usage.total_tool_use_tokens
+  });
 }
 
 /**
