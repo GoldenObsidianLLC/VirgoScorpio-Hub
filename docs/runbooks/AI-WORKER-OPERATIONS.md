@@ -111,7 +111,7 @@ The execution-start fence is deliberately conservative: a crash after the fence 
 
 ## Provider-neutral configuration and expansion
 
-The provider-neutral adapter registry (contract v1), deployment-owned provider profiles, ordered task candidate routing, and exact-origin custom endpoint policy are implemented in `packages/ai/src/provider-factory.js` and `packages/ai/src/provider-profiles.js` (PRs #559-#562). The dedicated worker constructs one service per configured profile and selects the first candidate that passes execution-time global/site provider policy, external-content consent, and classification checks. Selection and provider/model binding occur before dispatch inside the authorization fence. This is deterministic policy fallback, not health-based fallback.
+The provider-neutral adapter registry (contract v1), deployment-owned provider profiles, ordered task candidate routing, exact-origin custom endpoint policy, and expanded protocol conformance matrix are implemented in `packages/ai/src/provider-factory.js` and `packages/ai/src/provider-profiles.js` (PRs #559-#563). The dedicated worker constructs one service per configured profile and selects the first candidate that passes execution-time global/site provider policy, external-content consent, and classification checks. Selection and provider/model binding occur before dispatch inside the authorization fence. This is deterministic policy fallback, not health-based fallback.
 
 Supported protocol adapters:
 
@@ -123,16 +123,20 @@ The generic adapter gives broad provider/model coverage without duplicating near
 
 | Provider/service | OpenAI-compatible base URL | Qualification note |
 | --- | --- | --- |
-| Groq | `https://api.groq.com/openai/v1` | Mostly compatible; unsupported fields and model-specific behavior remain provider-dependent. |
+| Groq | `https://api.groq.com/openai/v1` | Chat Completions; Responses API is separately documented as beta. |
 | Together AI | `https://api.together.ai/v1` | Official OpenAI-client integration; regional endpoints may differ. |
 | Fireworks AI | `https://api.fireworks.ai/inference/v1` | Official OpenAI-compatible integration. |
-| DeepSeek | `https://api.deepseek.com` | Official docs describe OpenAI/Anthropic-compatible formats; pin the model and format. |
-| Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible endpoint is documented as public preview; native Mistral API is a different protocol. |
-| OpenRouter | `https://openrouter.ai/api/v1` | Aggregates models from many upstream providers; upstream routing and privacy terms still apply. |
-| vLLM | Deployment-owned, e.g. `http://127.0.0.1:8000/v1` | Self-hosted; exact route and model depend on the operator configuration. |
+| DeepSeek | `https://api.deepseek.com` | Pin a current model ID; provider aliases and model availability change. |
+| Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible endpoint is public preview; native API differs. |
+| OpenRouter | `https://openrouter.ai/api/v1` | Aggregates upstream providers; review routing, fallback, and privacy terms. |
+| DeepInfra | `https://api.deepinfra.com/v1/openai` | Chat Completions and Responses endpoints documented. |
+| Hugging Face Inference Providers | `https://router.huggingface.co/v1` | Provider router; review upstream routing and retention. |
+| MiniMax | `https://api.minimax.io/v1` | Chat Completions and Responses; US hosting is a separate origin. |
+| Azure OpenAI | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; `model` is the deployment name. |
+| vLLM | Deployment-owned, e.g. `http://127.0.0.1:8000/v1` | Self-hosted; qualify server version, model, and chat template. |
 | Ollama | Deployment-owned, e.g. `http://127.0.0.1:11434/v1` | Local inference; verify the served model and compatibility surface. |
 
-These are protocol-entry examples, not a certified provider/model matrix. The conformance test uses mocked HTTP responses to verify URL composition, request shape, response extraction, bearer-header handling, and redirect rejection; it does not prove live vendor compatibility. Each endpoint/model pair must pass an authorized, deployment-specific qualification before use. Provider model catalogs change: do not commit guessed model IDs, scrape catalogs during runtime, or allow prompts/users to choose endpoints or models.
+See `docs/AI-INTEGRATION.md#provider-endpoint-compatibility-matrix` for the separate Responses-compatible endpoint list, official provider documentation, and deployment qualification rules. These are protocol-entry examples, not a certified provider/model matrix. The conformance test uses mocked HTTP responses to verify URL composition, request shape, response extraction, bearer-header handling, and redirect rejection; it does not prove live vendor compatibility. Each endpoint/model pair must pass an authorized, deployment-specific qualification before use. Every external provider requires an explicit deployment-pinned model identifier; missing or malformed IDs fail startup rather than selecting a guessed default. Provider model catalogs change: do not commit guessed model IDs, scrape catalogs during runtime, or allow prompts/users to choose endpoints or models.
 
 The current generic adapter sends non-streaming Chat Completions requests with `max_tokens`, a fixed temperature, and JSON-object response mode (or configured strict-schema mode). It does not expose streaming, tools, image input, usage reconciliation, provider idempotency, or regional/retention guarantees. Registry capabilities intentionally remain conservative. A protocol-compatible endpoint may reject optional fields or implement them differently; only add capability support after contract changes, conformance coverage, and endpoint qualification.
 

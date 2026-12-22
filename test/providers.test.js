@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -382,6 +382,10 @@ test('OpenAI-compatible adapter conformance covers common hosted gateways and lo
     ['deepseek', 'https://api.deepseek.com'],
     ['mistral-preview', 'https://api.mistral.ai/openai/v1'],
     ['openrouter', 'https://openrouter.ai/api/v1'],
+    ['deepinfra', 'https://api.deepinfra.com/v1/openai'],
+    ['huggingface-router', 'https://router.huggingface.co/v1'],
+    ['minimax', 'https://api.minimax.io/v1'],
+    ['azure-openai', 'https://sample-resource.openai.azure.com/openai/v1'],
     ['vllm-local', 'http://127.0.0.1:8000/v1'],
     ['ollama-local', 'http://127.0.0.1:11434/v1']
   ];
@@ -422,5 +426,63 @@ test('OpenAI-compatible adapter conformance covers common hosted gateways and lo
     if (!id.endsWith('-local')) {
       assert.equal(calls[index].options.headers.authorization, 'Bearer deployment-key', id);
     }
+  }
+});
+
+
+test('OpenAI Responses adapter conformance covers additional Responses-compatible provider endpoints', async () => {
+  const cases = [
+    ['openai', 'https://api.openai.com/v1'],
+    ['groq', 'https://api.groq.com/openai/v1'],
+    ['deepseek', 'https://api.deepseek.com'],
+    ['deepinfra', 'https://api.deepinfra.com/v1/openai'],
+    ['minimax', 'https://api.minimax.io/v1'],
+    ['perplexity', 'https://api.perplexity.ai/v1'],
+    ['azure-openai', 'https://sample-resource.openai.azure.com/openai/v1']
+  ];
+  for (const [id, baseUrl] of cases) {
+    let captured;
+    const provider = createOpenAIResponsesProvider({
+      apiKey: 'deployment-key',
+      baseUrl,
+      model: 'deployment-pinned-model',
+      fetchImpl: async (url, options) => {
+        captured = { url: String(url), options, body: JSON.parse(options.body) };
+        return { ok: true, async json() { return { output_text: '{"text":"responses-compatible"}' }; } };
+      }
+    });
+    const output = await provider.generate({ system: 'Return JSON.', input: 'test' });
+    assert.equal(output, '{"text":"responses-compatible"}', id);
+    assert.equal(captured.url, baseUrl + '/responses', id);
+    assert.equal(captured.body.model, 'deployment-pinned-model', id);
+    assert.equal(captured.body.store, false, id);
+    assert.equal(captured.options.headers.authorization, 'Bearer deployment-key', id);
+    assert.equal(captured.options.redirect, 'error', id);
+  }
+});
+
+test('external provider adapters require an explicit deployment-pinned model identifier', () => {
+  const { createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
+  const invalidModel = { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' };
+  assert.throws(() => createOpenAIResponsesProvider({ apiKey: 'key' }), invalidModel);
+  assert.throws(() => createAnthropicProvider({ apiKey: 'key' }), invalidModel);
+  assert.throws(() => createGeminiProvider({ apiKey: 'key' }), invalidModel);
+  assert.throws(() => createOpenAICompatibleProvider({ baseUrl: 'http://127.0.0.1:11434/v1' }), invalidModel);
+  assert.throws(() => createAIProviderFromEnv({
+    AI_PROVIDER: 'openai-responses', OPENAI_API_KEY: 'key'
+  }), invalidModel);
+  assert.throws(() => createAIProviderFromEnv({
+    AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'key'
+  }), invalidModel);
+  assert.throws(() => createAIProviderFromEnv({
+    AI_PROVIDER: 'gemini', GEMINI_API_KEY: 'key'
+  }), invalidModel);
+  assert.throws(() => createAIProviderFromEnv({
+    AI_PROVIDER: 'openai-compatible', AI_BASE_URL: 'http://127.0.0.1:11434/v1'
+  }), invalidModel);
+  for (const model of ['', ' model ', 'x'.repeat(201), 'model\nheader']) {
+    assert.throws(() => createOpenAICompatibleProvider({
+      baseUrl: 'http://127.0.0.1:11434/v1', model
+    }), invalidModel);
   }
 });

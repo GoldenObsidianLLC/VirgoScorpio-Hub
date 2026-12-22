@@ -1,8 +1,9 @@
 'use strict';
 
-const { postJson, trimBaseUrl } = require('./utils');
+const { postJson, trimBaseUrl, assertProviderModel } = require('./utils');
 
-function createOpenAIResponsesProvider({ apiKey, baseUrl = 'https://api.openai.com/v1', model = 'gpt-6-astra', timeoutMs = 30_000, strictJsonSchema = true, fetchImpl } = {}) {
+function createOpenAIResponsesProvider({ apiKey, baseUrl = 'https://api.openai.com/v1', model, timeoutMs = 30_000, strictJsonSchema = true, fetchImpl } = {}) {
+  model = assertProviderModel(model, 'OPENAI_MODEL');
   if (!apiKey) throw Object.assign(new Error('OPENAI_API_KEY is required for openai-responses.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
   return Object.freeze({
     name: 'openai-responses', model,

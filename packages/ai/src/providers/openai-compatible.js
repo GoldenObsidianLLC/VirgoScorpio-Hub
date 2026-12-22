@@ -1,13 +1,14 @@
 'use strict';
 
-const { postJson, trimBaseUrl, assertSafeProviderUrl } = require('./utils');
+const { postJson, trimBaseUrl, assertSafeProviderUrl, assertProviderModel } = require('./utils');
 
 function assertSafeBaseUrl(baseUrl, apiKey) {
   assertSafeProviderUrl(baseUrl, apiKey ? { authorization: 'Bearer ' + apiKey } : {});
 }
 
 function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs = 30_000, useStrictJsonSchema = false } = {}) {
-  if (!baseUrl || !model) throw Object.assign(new Error('AI_BASE_URL and AI_MODEL are required for openai-compatible.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
+  if (!baseUrl) throw Object.assign(new Error('AI_BASE_URL is required for openai-compatible.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
+  model = assertProviderModel(model, 'AI_MODEL');
   assertSafeBaseUrl(baseUrl, apiKey);
   return Object.freeze({
     name: 'openai-compatible', model,

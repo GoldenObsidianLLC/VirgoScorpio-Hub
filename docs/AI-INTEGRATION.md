@@ -6,20 +6,65 @@ AI is an integrated, optional capability for content creation and operations. It
 
 ## Provider adapters
 
-| Adapter | Environment | Status in 0.5.0 | Notes |
+| Adapter | Environment | Implementation status | Notes |
 |---|---|---|---|
 | `mock` | `AI_PROVIDER=mock` | Implemented for deterministic tests | No network call; never use it to claim a real AI result |
-| OpenAI Responses | `AI_PROVIDER=openai-responses`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Implemented | Uses Responses API and structured output when configured |
-| OpenAI-compatible | `AI_PROVIDER=openai-compatible`, `AI_BASE_URL`, `AI_MODEL`, optional `AI_API_KEY` | Implemented | Useful for gateways and local servers; model output is still validated locally |
-| Anthropic Messages | `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Implemented | JSON is requested in instructions, then parsed/validated locally |
-| Google Gemini Interactions | `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Implemented, request contract unit-tested | Uses current Interactions endpoint, schema-based JSON output, and `store:false`; domain validation remains authoritative |
+| OpenAI Responses protocol | `AI_PROVIDER=openai-responses`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Implemented | Uses Responses wire format; custom compatible endpoints require exact-origin allowlisting |
+| OpenAI Chat Completions protocol | `AI_PROVIDER=openai-compatible`, `AI_BASE_URL`, `AI_MODEL`, optional `AI_API_KEY` | Implemented | Broad gateway/local-server path; output is validated locally |
+| Anthropic Messages protocol | `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Implemented | JSON is requested in instructions, then parsed/validated locally |
+| Google Gemini Interactions | `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Implemented, request contract unit-tested | Uses Interactions endpoint, schema-based JSON output, and `store:false`; domain validation remains authoritative |
 
-For OpenAI-compatible gateways and local model hosts, `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` defaults to `false` because support varies by endpoint; enable it only after verifying the selected server/model supports strict JSON Schema.
-The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. The generic OpenAI-compatible adapter can support additional gateways and local inference servers when they implement the actual Chat Completions request/response shape used by this project.
+Every external provider requires an explicit deployment-pinned model identifier. The repository deliberately has no moving default model aliases: provider model catalogs, availability, and names change, so an absent model setting fails startup rather than silently selecting an unverified model. Profile-based configuration already requires an explicit model. The legacy environment path follows the same rule.
 
-Compatibility is not inferred from a brand name: each endpoint/model must pass adapter conformance tests and declare which optional capabilities it supports. The current worker selects one adapter/model at startup; it does not yet route across multiple providers or discover/switch model versions dynamically. The deployment must configure exact model IDs, endpoint URLs, provider credentials, and allowlists. Multi-provider profiles and task-specific routing are tracked in #557.
+For OpenAI-compatible gateways and local model hosts, `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` defaults to `false` because support varies by endpoint; enable it only after verifying the selected server/model supports strict JSON Schema. The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. Use the generic Chat Completions adapter for endpoints that implement its request/response shape; use the Responses adapter only for endpoints that implement the Responses wire contract.
+
+Compatibility is not inferred from a brand name: each endpoint/model must pass deployment-specific conformance and qualification. The worker supports deployment-owned profiles and ordered task-specific candidate routing through `AI_PROVIDER_PROFILES_JSON` and `AI_TASK_PROVIDER_ROUTES_JSON`. Candidate policy selection occurs before dispatch; after a provider handler begins, ambiguous outcomes are not automatically retried or failed over. Model discovery is not performed at runtime. The deployment pins exact model IDs, endpoint URLs, credentials, and endpoint allowlists.
 
 Use secret management in deployed environments. External-provider calls are blocked by default. Set `AI_ALLOW_EXTERNAL_CONTENT=true` only after reviewing the provider, data-processing terms, and which submitted text may leave your environment. With this gate enabled, prompts and content sent to an external provider are processed by that provider. Never put provider keys in browser JavaScript, CMS page documents, widget properties, logs, MCP prompts, or version-controlled configuration files.
+
+## Provider endpoint compatibility matrix
+
+The following endpoints are documented by their vendors for the corresponding protocol. They are onboarding references, not pre-approved providers, model catalogs, or a claim that every model supports the request fields used by this application. Configure the exact model/deployment ID, credentials, data-processing approvals, and exact endpoint origin per deployment.
+
+### OpenAI Chat Completions-compatible endpoints
+
+| Provider/service | Base URL | Notes |
+|---|---|---|
+| Groq | `https://api.groq.com/openai/v1` | Mostly compatible; unsupported request fields vary. |
+| Together AI | `https://api.together.ai/v1` | OpenAI client integration documented by Together. |
+| Fireworks AI | `https://api.fireworks.ai/inference/v1` | OpenAI-compatible inference endpoint. |
+| DeepSeek | `https://api.deepseek.com` | Pin a current model ID; provider aliases and model availability can change. |
+| Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible route is explicitly documented as public preview; native Mistral API is a different wire protocol. |
+| OpenRouter | `https://openrouter.ai/api/v1` | Gateway to many upstream models/providers; upstream routing, fallback, and data terms must be reviewed. |
+| DeepInfra | `https://api.deepinfra.com/v1/openai` | Chat Completions and Responses routes are documented. |
+| Hugging Face Inference Providers | `https://router.huggingface.co/v1` | Router across inference providers; provider routing and retention depend on deployment/account settings. |
+| MiniMax | `https://api.minimax.io/v1` | Supports Chat Completions; US endpoint `https://api-us.minimax.io/v1` is a separate origin and requires its own approval. |
+| Azure OpenAI | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; the `model` field is the Azure deployment name. |
+| vLLM | Operator-defined, commonly `http://127.0.0.1:8000/v1` | Self-hosted; qualify the server version, model, and chat template. |
+| Ollama | Operator-defined, commonly `http://127.0.0.1:11434/v1` | Local inference; qualify the served model and supported request parameters. |
+
+### OpenAI Responses-compatible endpoints
+
+| Provider/service | Base URL | Notes |
+|---|---|---|
+| OpenAI | `https://api.openai.com/v1` | Native target protocol. |
+| Groq | `https://api.groq.com/openai/v1` | Responses API is documented as beta; qualify before use. |
+| DeepSeek | `https://api.deepseek.com` | Chat Completions, Responses, and Anthropic Messages formats are documented; qualify each route separately. |
+| DeepInfra | `https://api.deepinfra.com/v1/openai` | Stateless Responses API documented for supported chat models. |
+| MiniMax | `https://api.minimax.io/v1` | Responses format is documented alongside Chat Completions. |
+| Perplexity Agent API | `https://api.perplexity.ai/v1` | Accepts the OpenAI Responses route as a compatibility alias; Perplexity's canonical Agent route differs. |
+| Azure OpenAI / Foundry | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; use the deployment name as `model`; not every deployment supports Responses. |
+
+Official protocol references: [Groq OpenAI compatibility](https://console.groq.com/docs/openai), [Groq Responses API](https://console.groq.com/docs/responses-api), [Together quickstart](https://docs.together.ai/docs/quickstart), [Fireworks OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility), [Mistral Chat Completions](https://docs.mistral.ai/inference/conversations/chat-completion), [OpenRouter quickstart](https://openrouter.ai/docs/quickstart), [DeepSeek Chat Completions and Responses](https://api-docs.deepseek.com/guides/responses_api/), [DeepInfra Chat Completions](https://docs.deepinfra.com/chat/overview) and [Responses API](https://docs.deepinfra.com/apis/responses), [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers/index), [MiniMax OpenAI SDK](https://platform.minimax.io/docs/api-reference/text-openai-api), [Perplexity OpenAI compatibility](https://docs.perplexity.ai/docs/agent-api/openai-compatibility), and [Azure OpenAI v1 endpoints](https://learn.microsoft.com/azure/ai-foundry/model-inference/concepts/endpoints).
+
+### Qualification and routing rules
+
+- These tables describe wire-protocol entry points only. The conformance tests use mocked responses; they do not call vendors, verify credentials, enumerate live models, measure latency, or certify every endpoint/model pair.
+- No mutable model catalog is committed and no provider model catalog is scraped at runtime. Supply an explicit deployment-pinned model ID (or Azure deployment name); an absent or malformed identifier fails at startup.
+- A compatible endpoint may reject `max_tokens`, `temperature`, JSON response modes, or other fields even when it accepts Chat Completions generally. The current adapter sends a bounded common request; optional features remain disabled unless separately qualified.
+- The app selects ordered task candidates before dispatch. Once a provider handler begins, an ambiguous outcome is terminal for automatic app-level retry/failover. This does not constrain internal routing or retries performed by a gateway such as OpenRouter or Hugging Face; review and pin upstream routing preferences where available.
+- Each custom non-loopback endpoint must be approved through `AI_PROVIDER_ENDPOINT_ALLOWLIST`. Azure resource URLs, regional endpoints, and MiniMax US hosting require their own exact-origin entry. Do not use wildcards.
+- Do not infer data residency, zero retention, idempotency, usage reporting, or billing guarantees from protocol compatibility. Record those decisions per provider and deployment.
 
 ## Supported tasks
 

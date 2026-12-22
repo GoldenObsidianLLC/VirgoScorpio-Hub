@@ -22,7 +22,7 @@ const ADAPTERS = Object.freeze({
     create: ({ env, timeoutMs }) => createOpenAIResponsesProvider({
       apiKey: env.OPENAI_API_KEY || env.AI_API_KEY,
       baseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
-      model: env.OPENAI_MODEL || env.AI_MODEL || 'gpt-6-astra',
+      model: env.OPENAI_MODEL || env.AI_MODEL,
       timeoutMs,
       strictJsonSchema: env.AI_USE_STRICT_JSON_SCHEMA !== 'false'
     })
@@ -44,7 +44,7 @@ const ADAPTERS = Object.freeze({
     create: ({ env, timeoutMs }) => createAnthropicProvider({
       apiKey: env.ANTHROPIC_API_KEY || env.AI_API_KEY,
       baseUrl: env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1',
-      model: env.ANTHROPIC_MODEL || env.AI_MODEL || 'claude-sonnet-5',
+      model: env.ANTHROPIC_MODEL || env.AI_MODEL,
       timeoutMs
     })
   }),
@@ -54,7 +54,7 @@ const ADAPTERS = Object.freeze({
     create: ({ env, timeoutMs }) => createGeminiProvider({
       apiKey: env.GEMINI_API_KEY || env.AI_API_KEY,
       baseUrl: env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta',
-      model: env.GEMINI_MODEL || env.AI_MODEL || 'gemini-4-argon',
+      model: env.GEMINI_MODEL || env.AI_MODEL,
       timeoutMs
     })
   })

@@ -2,6 +2,18 @@
 
 function trimBaseUrl(value) { return String(value || '').replace(/\/+$/, ''); }
 
+/** Require a deployment-pinned model identifier; never guess a moving catalog entry. */
+function assertProviderModel(model, settingName = 'AI model') {
+  if (typeof model !== 'string' || model.length < 1 || model.length > 200 ||
+      model.trim() !== model || /[\r\n\u0000-\u001f]/.test(model)) {
+    throw Object.assign(new Error(settingName + ' must be an explicit, bounded model identifier.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED',
+      statusCode: 500
+    });
+  }
+  return model;
+}
+
 function isLoopbackHost(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   return host === 'localhost' || host === '::1' || /^127(?:\.\d{1,3}){3}$/.test(host);
@@ -127,6 +139,7 @@ function makeOutputInstruction(schemaName, schema) {
 }
 
 module.exports = {
+  assertProviderModel,
   isLoopbackHost,
   assertSafeProviderUrl,
   trimBaseUrl,
