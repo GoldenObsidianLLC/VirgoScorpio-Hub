@@ -1,0 +1,137 @@
+'use strict';
+
+const TASK_TYPES = Object.freeze(['page_draft', 'content_assist', 'seo', 'translate']);
+const ADAPTER_IDS = new Set([
+  'mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini'
+]);
+const PROFILE_ID = /^[a-z][a-z0-9-]{0,62}$/;
+const ENV_REFERENCE = /^[A-Z][A-Z0-9_]{0,127}$/;
+const MAX_CONFIG_CHARS = 64_000;
+const MAX_PROFILES = 64;
+const MAX_CANDIDATES = 10;
+
+function configError(message) {
+  return Object.assign(new Error(message), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG',
+    statusCode: 500
+  });
+}
+
+function parseJsonConfig(value, name) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_CONFIG_CHARS) {
+    throw configError(name + ' must be a non-empty JSON string within the configuration size limit.');
+  }
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw configError(name + ' must contain valid JSON.');
+  }
+}
+
+function assertPlainObject(value, name) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+    throw configError(name + ' must be an object.');
+  }
+}
+
+function assertKeys(value, allowed, name) {
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) throw configError(name + ' contains an unsupported field.');
+  }
+}
+
+/**
+ * Parse deployment-owned provider profiles and ordered task routes.
+ *
+ * Profiles contain references to environment variables, never credential
+ * values. This module validates configuration only; it does not instantiate
+ * providers, perform health checks, or dispatch/fail over requests.
+ */
+function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
+  const rawProfiles = parseJsonConfig(profilesJson, 'AI_PROVIDER_PROFILES_JSON');
+  const rawRoutes = parseJsonConfig(routesJson, 'AI_TASK_PROVIDER_ROUTES_JSON');
+  if (!Array.isArray(rawProfiles) || rawProfiles.length < 1 || rawProfiles.length > MAX_PROFILES) {
+    throw configError('AI_PROVIDER_PROFILES_JSON must contain between 1 and ' + MAX_PROFILES + ' profiles.');
+  }
+  assertPlainObject(rawRoutes, 'AI_TASK_PROVIDER_ROUTES_JSON');
+
+  const profiles = new Map();
+  for (const raw of rawProfiles) {
+    assertPlainObject(raw, 'Provider profile');
+    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv']), 'Provider profile');
+    if (typeof raw.id !== 'string' || !PROFILE_ID.test(raw.id) || profiles.has(raw.id)) {
+      throw configError('Provider profile IDs must be unique lowercase identifiers.');
+    }
+    if (typeof raw.adapter !== 'string' || !ADAPTER_IDS.has(raw.adapter)) {
+      throw configError('Provider profile adapter is not supported.');
+    }
+    if (typeof raw.model !== 'string' || raw.model.length < 1 || raw.model.length > 200 ||
+        /[\r\n\u0000-\u001f]/.test(raw.model)) {
+      throw configError('Provider profile model must be an explicit, bounded identifier.');
+    }
+    if (raw.adapter === 'openai-compatible' && (typeof raw.baseUrl !== 'string' || !raw.baseUrl)) {
+      throw configError('OpenAI-compatible profiles require an explicit baseUrl.');
+    }
+    if (raw.baseUrl !== undefined) {
+      if (typeof raw.baseUrl !== 'string' || raw.baseUrl.length > 2048) {
+        throw configError('Provider profile baseUrl must be a bounded URL string.');
+      }
+      let endpoint;
+      try { endpoint = new URL(raw.baseUrl); } catch {
+        throw configError('Provider profile baseUrl must be an absolute HTTP(S) URL.');
+      }
+      if (!['https:', 'http:'].includes(endpoint.protocol) || !endpoint.hostname ||
+          endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+        throw configError('Provider profile baseUrl must be an HTTP(S) URL without embedded credentials, query, or fragment.');
+      }
+    }
+    if (raw.credentialEnv !== undefined &&
+        (typeof raw.credentialEnv !== 'string' || !ENV_REFERENCE.test(raw.credentialEnv))) {
+      throw configError('Provider profile credentialEnv must be an environment-variable reference name.');
+    }
+    if (['openai-responses', 'anthropic', 'gemini'].includes(raw.adapter) && !raw.credentialEnv) {
+      throw configError('Native provider profiles require an explicit credentialEnv reference.');
+    }
+    profiles.set(raw.id, Object.freeze({
+      id: raw.id,
+      adapter: raw.adapter,
+      model: raw.model,
+      ...(raw.baseUrl !== undefined ? { baseUrl: raw.baseUrl } : {}),
+      ...(raw.credentialEnv !== undefined ? { credentialEnv: raw.credentialEnv } : {})
+    }));
+  }
+
+  const routes = new Map();
+  for (const [taskType, candidateIds] of Object.entries(rawRoutes)) {
+    if (!TASK_TYPES.includes(taskType)) throw configError('Task routes contain an unsupported task type.');
+    if (!Array.isArray(candidateIds) || candidateIds.length < 1 || candidateIds.length > MAX_CANDIDATES) {
+      throw configError('Each task route must contain between 1 and ' + MAX_CANDIDATES + ' candidates.');
+    }
+    const seen = new Set();
+    const candidates = candidateIds.map(id => {
+      if (typeof id !== 'string' || !profiles.has(id) || seen.has(id)) {
+        throw configError('Task routes must reference existing, unique provider profile IDs.');
+      }
+      seen.add(id);
+      return profiles.get(id);
+    });
+    routes.set(taskType, Object.freeze(candidates));
+  }
+
+  const profileList = Object.freeze([...profiles.values()]);
+  const routeTable = Object.freeze(Object.fromEntries(routes));
+  return Object.freeze({
+    profiles: profileList,
+    routes: routeTable,
+    getCandidates(taskType) {
+      if (!TASK_TYPES.includes(taskType)) throw configError('Unsupported AI task type.');
+      return routeTable[taskType] || Object.freeze([]);
+    }
+  });
+}
+
+module.exports = {
+  AI_PROVIDER_TASK_TYPES: TASK_TYPES,
+  parseAIProviderDeploymentConfig
+};
