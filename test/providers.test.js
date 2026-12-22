@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -333,4 +333,22 @@ test('OpenAI Responses provider forwards caller cancellation into its HTTP reque
 
   await assert.rejects(pending, { code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED', statusCode: 499 });
   assert.equal(transportSignal.aborted, true);
+});
+
+test('provider registry exposes versioned, conservative adapter capabilities', () => {
+  const { ADAPTER_CONTRACT_VERSION, listAIProviderAdapters, createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
+  const adapters = listAIProviderAdapters();
+  assert.equal(ADAPTER_CONTRACT_VERSION, 1);
+  assert.deepEqual(adapters.map(adapter => adapter.id).sort(), ['anthropic', 'gemini', 'mock', 'openai-compatible', 'openai-responses']);
+  for (const adapter of adapters) {
+    assert.equal(adapter.contractVersion, ADAPTER_CONTRACT_VERSION);
+    assert.equal(adapter.capabilities.streaming, false);
+    assert.equal(adapter.capabilities.tools, false);
+    assert.equal(adapter.capabilities.images, false);
+    assert.equal(adapter.capabilities.cancellation, true);
+  }
+  const provider = createAIProviderFromEnv({ AI_PROVIDER: 'mock', AI_TIMEOUT_MS: '30000' });
+  assert.equal(provider.contractVersion, ADAPTER_CONTRACT_VERSION);
+  assert.equal(provider.name, 'mock');
+  assert.throws(() => createAIProviderFromEnv({ AI_PROVIDER: 'unregistered' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_UNKNOWN' });
 });
