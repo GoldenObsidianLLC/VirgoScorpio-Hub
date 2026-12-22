@@ -386,6 +386,8 @@ test('OpenAI-compatible adapter conformance covers common hosted gateways and lo
     ['huggingface-router', 'https://router.huggingface.co/v1'],
     ['minimax', 'https://api.minimax.io/v1'],
     ['azure-openai', 'https://sample-resource.openai.azure.com/openai/v1'],
+    ['bedrock-runtime', 'https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1'],
+    ['bedrock-mantle', 'https://bedrock-mantle.us-east-1.api.aws/v1'],
     ['vllm-local', 'http://127.0.0.1:8000/v1'],
     ['ollama-local', 'http://127.0.0.1:11434/v1']
   ];
@@ -484,5 +486,45 @@ test('external provider adapters require an explicit deployment-pinned model ide
     assert.throws(() => createOpenAICompatibleProvider({
       baseUrl: 'http://127.0.0.1:11434/v1', model
     }), invalidModel);
+  }
+});
+
+
+test('Anthropic Messages adapter conformance covers native, compatible, and Bedrock regional endpoints', async () => {
+  const originalFetch = global.fetch;
+  const cases = [
+    ['anthropic', 'https://api.anthropic.com/v1'],
+    ['deepseek', 'https://api.deepseek.com/anthropic/v1'],
+    ['minimax', 'https://api.minimax.io/anthropic/v1'],
+    ['bedrock-runtime', 'https://bedrock-runtime.us-east-1.amazonaws.com/anthropic/v1'],
+    ['bedrock-mantle', 'https://bedrock-mantle.us-east-1.api.aws/anthropic/v1']
+  ];
+  const calls = [];
+  global.fetch = async (url, options) => {
+    calls.push({ url: String(url), options, body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({ content: [{ type: 'text', text: '{"text":"messages-compatible"}' }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  try {
+    for (const [id, baseUrl] of cases) {
+      const provider = createAnthropicProvider({
+        apiKey: 'deployment-key', baseUrl, model: 'deployment-pinned-model', timeoutMs: 1000
+      });
+      const output = await provider.generate({ system: 'Return JSON.', input: 'test', maxOutputTokens: 128 });
+      assert.equal(output, '{"text":"messages-compatible"}', id);
+    }
+  } finally {
+    global.fetch = originalFetch;
+  }
+  assert.equal(calls.length, cases.length);
+  for (const [index, [id, baseUrl]] of cases.entries()) {
+    assert.equal(calls[index].url, baseUrl + '/messages', id);
+    assert.equal(calls[index].options.headers['x-api-key'], 'deployment-key', id);
+    assert.equal(calls[index].options.headers['anthropic-version'], '2023-06-01', id);
+    assert.equal(calls[index].options.redirect, 'error', id);
+    assert.equal(calls[index].body.model, 'deployment-pinned-model', id);
+    assert.equal(calls[index].body.max_tokens, 128, id);
   }
 });

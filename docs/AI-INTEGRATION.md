@@ -40,6 +40,8 @@ The following endpoints are documented by their vendors for the corresponding pr
 | Hugging Face Inference Providers | `https://router.huggingface.co/v1` | Router across inference providers; provider routing and retention depend on deployment/account settings. |
 | MiniMax | `https://api.minimax.io/v1` | Supports Chat Completions; US endpoint `https://api-us.minimax.io/v1` is a separate origin and requires its own approval. |
 | Azure OpenAI | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; the `model` field is the Azure deployment name. |
+| Amazon Bedrock Runtime | `https://bedrock-runtime.{region}.amazonaws.com/openai/v1` | Recommended regional Chat Completions endpoint; API-key auth is supported. |
+| Amazon Bedrock Mantle | `https://bedrock-mantle.{region}.api.aws/v1` | Compatibility endpoint; some model routes require /openai/v1. Confirm per model. |
 | vLLM | Operator-defined, commonly `http://127.0.0.1:8000/v1` | Self-hosted; qualify the server version, model, and chat template. |
 | Ollama | Operator-defined, commonly `http://127.0.0.1:11434/v1` | Local inference; qualify the served model and supported request parameters. |
 
@@ -55,7 +57,17 @@ The following endpoints are documented by their vendors for the corresponding pr
 | Perplexity Agent API | `https://api.perplexity.ai/v1` | Accepts the OpenAI Responses route as a compatibility alias; Perplexity's canonical Agent route differs. |
 | Azure OpenAI / Foundry | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; use the deployment name as `model`; not every deployment supports Responses. |
 
-Official protocol references: [Groq OpenAI compatibility](https://console.groq.com/docs/openai), [Groq Responses API](https://console.groq.com/docs/responses-api), [Together quickstart](https://docs.together.ai/docs/quickstart), [Fireworks OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility), [Mistral Chat Completions](https://docs.mistral.ai/inference/conversations/chat-completion), [OpenRouter quickstart](https://openrouter.ai/docs/quickstart), [DeepSeek Chat Completions and Responses](https://api-docs.deepseek.com/guides/responses_api/), [DeepInfra Chat Completions](https://docs.deepinfra.com/chat/overview) and [Responses API](https://docs.deepinfra.com/apis/responses), [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers/index), [MiniMax OpenAI SDK](https://platform.minimax.io/docs/api-reference/text-openai-api), [Perplexity OpenAI compatibility](https://docs.perplexity.ai/docs/agent-api/openai-compatibility), and [Azure OpenAI v1 endpoints](https://learn.microsoft.com/azure/ai-foundry/model-inference/concepts/endpoints).
+### Anthropic Messages-compatible endpoints
+
+| Provider/service | Base URL | Notes |
+|---|---|---|
+| Anthropic | `https://api.anthropic.com/v1` | Native target protocol. |
+| DeepSeek | `https://api.deepseek.com/anthropic/v1` | Anthropic Messages-compatible route; use DeepSeek model IDs, not Claude aliases. |
+| MiniMax | `https://api.minimax.io/anthropic/v1` | Anthropic Messages, Chat Completions, and Responses formats are documented. |
+| Amazon Bedrock Runtime | `https://bedrock-runtime.{region}.amazonaws.com/anthropic/v1` | Regional API-key route; this adapter does not implement AWS SigV4 signing. |
+| Amazon Bedrock Mantle | `https://bedrock-mantle.{region}.api.aws/anthropic/v1` | Regional API-key route; this adapter does not implement AWS SigV4 signing. |
+
+Official protocol references: [Groq OpenAI compatibility](https://console.groq.com/docs/openai), [Groq Responses API](https://console.groq.com/docs/responses-api), [Together quickstart](https://docs.together.ai/docs/quickstart), [Fireworks OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility), [Mistral Chat Completions](https://docs.mistral.ai/inference/conversations/chat-completion), [OpenRouter quickstart](https://openrouter.ai/docs/quickstart), [DeepSeek Chat Completions and Responses](https://api-docs.deepseek.com/guides/responses_api/), [DeepInfra Chat Completions](https://docs.deepinfra.com/chat/overview) and [Responses API](https://docs.deepinfra.com/apis/responses), [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers/index), [MiniMax OpenAI SDK](https://platform.minimax.io/docs/api-reference/text-openai-api), [Perplexity OpenAI compatibility](https://docs.perplexity.ai/docs/agent-api/openai-compatibility), [Azure OpenAI v1 endpoints](https://learn.microsoft.com/azure/ai-foundry/model-inference/concepts/endpoints), [Amazon Bedrock endpoint compatibility](https://docs.aws.amazon.com/bedrock/latest/userguide/endpoints.html), and [Amazon Bedrock Anthropic Messages API](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-messages-api.html).
 
 ### Qualification and routing rules
 
@@ -64,6 +76,7 @@ Official protocol references: [Groq OpenAI compatibility](https://console.groq.c
 - A compatible endpoint may reject `max_tokens`, `temperature`, JSON response modes, or other fields even when it accepts Chat Completions generally. The current adapter sends a bounded common request; optional features remain disabled unless separately qualified.
 - The app selects ordered task candidates before dispatch. Once a provider handler begins, an ambiguous outcome is terminal for automatic app-level retry/failover. This does not constrain internal routing or retries performed by a gateway such as OpenRouter or Hugging Face; review and pin upstream routing preferences where available.
 - Each custom non-loopback endpoint must be approved through `AI_PROVIDER_ENDPOINT_ALLOWLIST`. Azure resource URLs, regional endpoints, and MiniMax US hosting require their own exact-origin entry. Do not use wildcards.
+- Amazon Bedrock also exposes a Responses API, but do not assume its `store:false` semantics match OpenAI. AWS documents Bedrock Runtime Responses storage behavior as different; the Hub Responses adapter is not qualified for Bedrock customer content. Prefer the stateless Chat Completions or Messages adapter until storage semantics and retention are explicitly approved.
 - Do not infer data residency, zero retention, idempotency, usage reporting, or billing guarantees from protocol compatibility. Record those decisions per provider and deployment.
 
 ## Supported tasks
