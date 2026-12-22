@@ -212,7 +212,7 @@ test('Anthropic and Gemini adapters use headers rather than logging provider key
   global.fetch = async (url, options) => {
     calls.push({ url: String(url), headers: options.headers, body: JSON.parse(options.body) });
     const body = String(url).includes('/interactions')
-      ? { steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"text":"gemini"}' }] }], usage: { total_tokens: 20, total_input_tokens: 8, total_output_tokens: 12, total_cached_tokens: 3, total_thought_tokens: 5, total_tool_use_tokens: 2 } }
+      ? { steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"text":"gemini"}' }] }], usage: { total_tokens: 31, total_input_tokens: 8, total_output_tokens: 12, total_cached_tokens: 3, total_thought_tokens: 5, total_tool_use_tokens: 2 } }
       : { content: [{ type: 'text', text: '{"text":"claude"}' }] };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   };
@@ -222,7 +222,7 @@ test('Anthropic and Gemini adapters use headers rather than logging provider key
     const gemini = createGeminiProvider({ apiKey: 'gemini-secret', baseUrl: 'https://example.invalid/v1beta', model: 'test', timeoutMs: 1000 });
     const geminiResult = await gemini.generateWithMetadata({ system: 'Return JSON', input: 'hello', schemaName: 'test', schema });
     assert.equal(geminiResult.text, '{"text":"gemini"}');
-    assert.deepEqual(geminiResult.usage, { inputTokens: 8, outputTokens: 12, totalTokens: 20, cachedInputTokens: 3, reasoningTokens: 5, toolUseTokens: 2 });
+    assert.deepEqual(geminiResult.usage, { inputTokens: 8, outputTokens: 12, totalTokens: 31, cachedInputTokens: 3, reasoningTokens: 5, toolUseTokens: 2 });
     assert.equal(await gemini.generate({ system: 'Return JSON', input: 'hello', schemaName: 'test', schema }), '{"text":"gemini"}');
     assert.equal(calls[0].headers['x-api-key'], 'anthropic-secret');
     assert.equal(calls[1].headers['x-goog-api-key'], 'gemini-secret');
@@ -589,8 +589,8 @@ test('provider usage normalization rejects unsafe counts and never fabricates ab
   assert.deepEqual(normalizeAnthropicUsage({ input_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: 4, output_tokens: 2 }), {
     inputTokens: 12, outputTokens: 2, totalTokens: 14, cachedInputTokens: 7
   });
-  assert.deepEqual(normalizeGeminiInteractionsUsage({ total_input_tokens: 6, total_output_tokens: 4, total_tokens: 10, total_cached_tokens: 3, total_thought_tokens: 5, total_tool_use_tokens: 2 }), {
-    inputTokens: 6, outputTokens: 4, totalTokens: 10, cachedInputTokens: 3, reasoningTokens: 5, toolUseTokens: 2
+  assert.deepEqual(normalizeGeminiInteractionsUsage({ total_input_tokens: 6, total_output_tokens: 4, total_tokens: 20, total_cached_tokens: 3, total_thought_tokens: 5, total_tool_use_tokens: 2 }), {
+    inputTokens: 6, outputTokens: 4, totalTokens: 20, cachedInputTokens: 3, reasoningTokens: 5, toolUseTokens: 2
   });
   assert.equal(normalizeGeminiInteractionsUsage(undefined), null);
   assert.deepEqual(normalizeGeminiInteractionsUsage({ total_input_tokens: 6, total_output_tokens: 4 }), {

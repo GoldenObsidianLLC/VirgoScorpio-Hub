@@ -4,7 +4,7 @@
 - Preserve missing/invalid token counts as unknown. Derive totals only where protocol semantics make the component sum valid; retain Gemini's provider aggregate as reported and leave it unknown when absent because it may include additional token categories. Never estimate pricing, spend, billing, or provider-side cost.
 - Add bounded provider error diagnostics (protocol, coarse category, sanitized code, optional HTTP status) without retaining response bodies, arbitrary messages, URLs, headers, credentials, or raw exceptions.
 - Distinguish policy and validation failures from upstream HTTP/transport outcomes; include HTTP status only from the adapter's provider-response status field, never the application's generic statusCode.
-- Preserve provider-reported usage breakdowns for cached input, reasoning, and tool-use tokens where supported by Chat Completions, Responses, Anthropic Messages, and Gemini Interactions. These are optional subcategories, not additive billing totals.
+- Preserve provider-reported usage breakdowns for cached input, reasoning, and tool-use tokens where supported by Chat Completions, Responses, Anthropic Messages, and Gemini Interactions. Normalize protocol-specific accounting: cached tokens are input subcounts, while Gemini thought/tool-use tokens are separate aggregate components.
 - Keep diagnostics descriptive only: no retry classification, no retry/failover behavior change, no usage-based quota or billing ledger. Existing queue execution fence and post-dispatch no-retry policy remain unchanged.
 - Extend adapter/profile/service tests and document deployment qualification requirements. No database migration, public task response change, package version bump, tag, release, live provider call, or production enablement.
 
