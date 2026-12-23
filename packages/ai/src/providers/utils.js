@@ -32,7 +32,7 @@ function assertSafeProviderUrl(value, headers = {}) {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw invalid('AI provider URL must use https: or http:.');
   if (!parsed.hostname || parsed.username || parsed.password) throw invalid('AI provider URL must include a hostname and cannot contain embedded credentials.');
   const hasCredential = Object.entries(headers || {}).some(([name, credential]) =>
-    ['authorization', 'x-api-key', 'x-goog-api-key'].includes(String(name).toLowerCase()) &&
+    ['authorization', 'api-key', 'x-api-key', 'x-goog-api-key'].includes(String(name).toLowerCase()) &&
     typeof credential === 'string' && credential.length > 0
   );
   if (hasCredential && parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname)) {
