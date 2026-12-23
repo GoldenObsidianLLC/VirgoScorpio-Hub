@@ -19,13 +19,15 @@ const ADAPTERS = Object.freeze({
   'openai-responses': Object.freeze({
     protocol: 'openai-responses',
     usageMetadata: true,
-    capabilities: Object.freeze({ jsonSchema: 'configured', streaming: false, tools: false, images: false, cancellation: true, usage: false }),
-    create: ({ env, timeoutMs }) => createOpenAIResponsesProvider({
+    capabilities: Object.freeze({ jsonSchema: 'configured', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
+    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAIResponsesProvider({
       apiKey: env.OPENAI_API_KEY || env.AI_API_KEY,
       baseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
       model: env.OPENAI_MODEL || env.AI_MODEL,
       timeoutMs,
-      strictJsonSchema: env.AI_USE_STRICT_JSON_SCHEMA !== 'false'
+      strictJsonSchema: env.AI_USE_STRICT_JSON_SCHEMA !== 'false',
+      streaming,
+      includeStreamUsage
     })
   }),
   'openai-compatible': Object.freeze({
@@ -46,23 +48,27 @@ const ADAPTERS = Object.freeze({
   anthropic: Object.freeze({
     protocol: 'anthropic-messages',
     usageMetadata: true,
-    capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
-    create: ({ env, timeoutMs }) => createAnthropicProvider({
+    capabilities: Object.freeze({ jsonSchema: false, streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
+    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createAnthropicProvider({
       apiKey: env.ANTHROPIC_API_KEY || env.AI_API_KEY,
       baseUrl: env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1',
       model: env.ANTHROPIC_MODEL || env.AI_MODEL,
-      timeoutMs
+      timeoutMs,
+      streaming,
+      includeStreamUsage
     })
   }),
   gemini: Object.freeze({
     protocol: 'gemini-interactions',
     usageMetadata: true,
-    capabilities: Object.freeze({ jsonSchema: true, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
-    create: ({ env, timeoutMs }) => createGeminiProvider({
+    capabilities: Object.freeze({ jsonSchema: true, streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
+    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createGeminiProvider({
       apiKey: env.GEMINI_API_KEY || env.AI_API_KEY,
       baseUrl: env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta',
       model: env.GEMINI_MODEL || env.AI_MODEL,
-      timeoutMs
+      timeoutMs,
+      streaming,
+      includeStreamUsage
     })
   })
 });
@@ -259,8 +265,8 @@ function createAIProviderFromProfile(profile, env = process.env) {
       (profile.capabilities.streaming !== undefined && typeof profile.capabilities.streaming !== 'boolean'))) {
     throw fail('AI provider profile capabilities may contain only supported boolean declarations.');
   }
-  if (profile.capabilities?.streaming !== undefined && profile.adapter !== 'openai-compatible') {
-    throw fail('Profile-controlled streaming is supported only by the OpenAI-compatible adapter.');
+  if (profile.capabilities?.streaming === true && profile.adapter === 'mock') {
+    throw fail('The selected adapter does not support streaming.');
   }
   if (profile.capabilities?.jsonSchema !== undefined && profile.adapter !== 'openai-compatible') {
     throw fail('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible adapter.');
@@ -334,10 +340,8 @@ function createAIProviderFromProfile(profile, env = process.env) {
   });
   const usageEnabled = profile.capabilities?.usage === true;
   const capabilities = { ...provider.capabilities, usage: usageEnabled };
-  if (profile.adapter === 'openai-compatible') {
-    capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
-    capabilities.streaming = profile.capabilities?.streaming === true;
-  }
+  if (profile.adapter === 'openai-compatible') capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
+  capabilities.streaming = profile.capabilities?.streaming === true;
   return Object.freeze({
     ...provider,
     profileId: profile.id,

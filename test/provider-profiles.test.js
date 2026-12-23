@@ -261,7 +261,7 @@ test('profile usage metadata is opt-in, normalized, and limited to supported ada
     mockProfile
   ], { page_draft: ['chat', 'anthropic', 'gemini', 'mock-local'] });
   assert.deepEqual(parsed.getCandidates('page_draft').map(profile => profile.capabilities), [
-    { usage: true, jsonSchema: false, streaming: false }, { usage: false }, { usage: true }, { usage: false }
+    { usage: true, jsonSchema: false, streaming: false }, { usage: false, streaming: false }, { usage: true, streaming: false }, { usage: false, streaming: false }
   ]);
   assert.throws(() => config([
     { ...mockProfile, capabilities: { usage: true } }
@@ -427,7 +427,7 @@ test('profile factory enables reported usage only after explicit deployment decl
   }, {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
 });
 
-test('streaming is an explicit OpenAI-compatible profile capability and never inferred', () => {
+test('streaming is an explicit deployment profile capability for native and compatible protocols and never inferred', () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const defaults = config([compatibleProfile], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
   assert.equal(defaults.capabilities.streaming, false);
@@ -438,6 +438,14 @@ test('streaming is an explicit OpenAI-compatible profile capability and never in
   assert.throws(() => config([{ ...mockProfile, capabilities: { streaming: true } }], {}), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
   });
+  for (const [adapter, credentialEnv, secret] of [['openai-responses', 'OPENAI_KEY', 'openai-secret'], ['anthropic', 'ANTHROPIC_KEY', 'anthropic-secret'], ['gemini', 'GEMINI_KEY', 'gemini-secret']]) {
+    const native = createAIProviderFromProfile({ id: adapter, adapter, model: 'pinned-model', credentialEnv, capabilities: { streaming: true } }, { [credentialEnv]: secret });
+    assert.equal(native.capabilities.streaming, true);
+    assert.equal(typeof native.generateStream, 'function');
+    const off = createAIProviderFromProfile({ id: adapter + '-off', adapter, model: 'pinned-model', credentialEnv }, { [credentialEnv]: secret });
+    assert.equal(off.capabilities.streaming, false);
+    assert.equal(off.generateStream, undefined);
+  }
   const provider = createAIProviderFromProfile(enabled, {});
   assert.equal(provider.capabilities.streaming, true);
   assert.equal(typeof provider.generateStream, 'function');

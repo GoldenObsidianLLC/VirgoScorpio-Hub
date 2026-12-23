@@ -139,7 +139,7 @@ async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fet
  * are parsed as JSON and never included in errors or diagnostics. The caller
  * owns protocol-specific interpretation of each event.
  */
-async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchImpl = fetch, maxResponseBytes = 4 * 1024 * 1024 } = {}) {
+async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchImpl = fetch, maxResponseBytes = 4 * 1024 * 1024, isComplete } = {}) {
   assertSafeProviderUrl(url, headers);
   if (signal !== undefined && (!signal || typeof signal.aborted !== 'boolean' ||
       typeof signal.addEventListener !== 'function' || typeof signal.removeEventListener !== 'function')) {
@@ -148,7 +148,7 @@ async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchIm
     });
   }
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || typeof fetchImpl !== 'function' ||
-      !Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1 || maxResponseBytes > 16 * 1024 * 1024) {
+      !Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1 || maxResponseBytes > 16 * 1024 * 1024 || (isComplete !== undefined && typeof isComplete !== 'function')) {
     throw Object.assign(new Error('AI provider stream configuration is invalid.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', statusCode: 500
     });
@@ -201,8 +201,11 @@ async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchIm
       if (dataLines.length === 0) return null;
       const payload = dataLines.join('\n'); dataLines = [];
       if (payload === '[DONE]') { completed = true; return { done: true }; }
-      try { return { value: JSON.parse(payload) }; }
-      catch {
+      try {
+        const value = JSON.parse(payload);
+        if (isComplete?.(value) === true) completed = true;
+        return { value };
+      } catch {
         throw Object.assign(new Error('AI provider returned a malformed event-stream payload.'), {
           code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID'
         });
@@ -375,6 +378,10 @@ function normalizeProviderError(error, protocol = 'unknown') {
   });
 }
 
+function createAIStreamError(message, code = 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID') {
+  return Object.assign(new Error(message), { code });
+}
+
 function makeOutputInstruction(schemaName, schema) {
   return `Return only one JSON object named by this task. Do not use Markdown fences. Output must match the supplied schema (${schemaName}). Do not add keys. Schema: ${JSON.stringify(schema)}`;
 }
@@ -387,6 +394,7 @@ module.exports = {
   parseJson,
   postJson,
   postEventStream,
+  createAIStreamError,
   makeOutputInstruction,
   createAICancellationError,
   normalizeTokenUsage,
