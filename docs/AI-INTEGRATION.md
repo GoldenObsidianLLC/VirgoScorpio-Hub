@@ -16,7 +16,7 @@ AI is an integrated, optional capability for content creation and operations. It
 
 Every external provider requires an explicit deployment-pinned model identifier. The repository deliberately has no moving default model aliases: provider model catalogs, availability, and names change, so an absent model setting fails startup rather than silently selecting an unverified model. Profile-based configuration already requires an explicit model. The legacy environment path follows the same rule.
 
-For OpenAI-compatible gateways and local model hosts, the legacy `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` setting defaults to `false` because support varies by endpoint. Profile-based deployments use `capabilities.jsonSchema`, which is authoritative and defaults to `false` regardless of the legacy environment value. Enable strict mode only after verifying the selected server/model supports strict JSON Schema. The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. Use the generic Chat Completions adapter for endpoints that implement its request/response shape; use the Responses adapter only for endpoints that implement the Responses wire contract.
+For OpenAI-compatible gateways and local model hosts, `OPENAI_COMPATIBLE_AUTH_MODE` defaults to `bearer`; the only supported modes are `bearer` and `api-key`. Profile-based deployments use top-level `authMode`, which is authoritative over the legacy environment setting. `api-key` sends the configured credential only in the `api-key` header; arbitrary header names or prefixes are not configurable. Use it only for endpoints whose documentation specifies that header, including Azure OpenAI/Foundry v1. The legacy `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` setting defaults to `false` because support varies by endpoint. Profile-based deployments use `capabilities.jsonSchema`, which is authoritative and defaults to `false` regardless of the legacy environment value. Enable strict mode only after verifying the selected server/model supports strict JSON Schema. The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. Use the generic Chat Completions adapter for endpoints that implement its request/response shape; use the Responses adapter only for endpoints that implement the Responses wire contract.
 
 Compatibility is not inferred from a brand name: each endpoint/model must pass deployment-specific conformance and qualification. The worker supports deployment-owned profiles and ordered task-specific candidate routing through `AI_PROVIDER_PROFILES_JSON` and `AI_TASK_PROVIDER_ROUTES_JSON`. Candidate policy selection occurs before dispatch; after a provider handler begins, ambiguous outcomes are not automatically retried or failed over. Model discovery is not performed at runtime. The deployment pins exact model IDs, endpoint URLs, credentials, and endpoint allowlists.
 
@@ -79,7 +79,7 @@ Official protocol references: [Gemini API OpenAI compatibility](https://ai.googl
 - Each custom non-loopback endpoint must be approved through `AI_PROVIDER_ENDPOINT_ALLOWLIST`. Azure resource URLs, regional endpoints, and MiniMax US hosting require their own exact-origin entry. Do not use wildcards.
 - Amazon Bedrock also exposes a Responses API, but do not assume its `store:false` semantics match OpenAI. AWS documents Bedrock Runtime Responses storage behavior as different; the Hub Responses adapter is not qualified for Bedrock customer content. Prefer the stateless Chat Completions or Messages adapter until storage semantics and retention are explicitly approved.
 - Do not infer data residency, zero retention, idempotency, usage reporting, or billing guarantees from protocol compatibility. Record those decisions per provider and deployment.
-- The generic OpenAI-compatible adapter sends configured credentials as `Authorization: Bearer`. Azure API-key authentication through the `api-key` header is not implemented yet; for now, use a deployment-managed bearer token (for example, Microsoft Entra) and handle expiry/refresh outside the Hub. See [Microsoft Azure OpenAI authentication](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/latest) and the tracked follow-up in issue #569.
+- The generic OpenAI-compatible adapter sends configured credentials as `Authorization: Bearer` by default. Set profile `authMode: "api-key"` only for endpoints that document the `api-key` header, including Azure OpenAI/Foundry v1; the adapter emits that header without also sending a bearer credential. The only supported modes are `bearer` and `api-key`, and arbitrary header names/prefixes are not configurable. Bearer-token expiry/refresh remains deployment-owned. See [Microsoft Azure OpenAI authentication](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/latest).
 
 ### Profile-scoped capabilities, usage, and normalized provider error metadata
 
@@ -92,6 +92,7 @@ Provider profiles may declare the following opt-in capabilities implemented by t
   "model": "deployment-pinned-model",
   "baseUrl": "https://gateway.example.invalid/v1",
   "credentialEnv": "GATEWAY_API_KEY",
+  "authMode": "bearer",
   "capabilities": {
     "usage": true,
     "jsonSchema": true
@@ -395,7 +396,8 @@ Example configuration (use deployment-pinned model identifiers that have been ve
     "adapter": "openai-compatible",
     "model": "deployment-pinned-model",
     "baseUrl": "https://ai-gateway.example.invalid/v1",
-    "credentialEnv": "AI_GATEWAY_PRIMARY_KEY"
+    "credentialEnv": "AI_GATEWAY_PRIMARY_KEY",
+    "authMode": "bearer"
   },
   {
     "id": "local-inference",
@@ -406,6 +408,19 @@ Example configuration (use deployment-pinned model identifiers that have been ve
 ]
 ```
 
+For Azure OpenAI/Foundry API-key authentication, use an explicit profile such as:
+
+```json
+{
+  "id": "azure-openai",
+  "adapter": "openai-compatible",
+  "model": "deployment-name",
+  "baseUrl": "https://your-resource.openai.azure.com/openai/v1",
+  "credentialEnv": "AZURE_OPENAI_API_KEY",
+  "authMode": "api-key"
+}
+```
+
 ```json
 {
   "page_draft": ["primary-compatible", "local-inference"],
@@ -413,7 +428,7 @@ Example configuration (use deployment-pinned model identifiers that have been ve
 }
 ```
 
-The profile's `credentialEnv` is an environment-variable **name**, not a credential value. The profile factory resolves that reference from its supplied deployment environment and fails closed if a declared secret is unavailable. It does not inherit the legacy generic API key into a profile that intentionally omits a credential reference. Profile identifiers, model names, endpoints, and credential-reference names are bounded and validated; endpoint credentials, query strings, and fragments are rejected.
+The profile's `credentialEnv` is an environment-variable **name**, not a credential value. The profile factory resolves that reference from its supplied deployment environment and fails closed if a declared secret is unavailable. It does not inherit the legacy generic API key into a profile that intentionally omits a credential reference. OpenAI-compatible profiles default to `authMode: "bearer"`; `authMode: "api-key"` requires a credential reference and emits only the `api-key` header. Profile auth mode overrides the legacy `OPENAI_COMPATIBLE_AUTH_MODE` environment value. Profile identifiers, model names, endpoints, and credential-reference names are bounded and validated; endpoint credentials, query strings, and fragments are rejected.
 
 Custom provider endpoint origins are restricted at adapter construction. The built-in public origins for OpenAI, Anthropic, and Gemini and loopback hosts used by local inference are allowed without an additional entry. Every other custom origin must appear exactly in the deployment-owned comma-separated `AI_PROVIDER_ENDPOINT_ALLOWLIST`, for example `https://ai-gateway.example.invalid` (origin only: no wildcard, path, credentials, query, or fragment). The same check applies to legacy single-provider environment configuration and profile-based configuration. Credential-bearing non-loopback endpoints must use HTTPS; plaintext HTTP remains limited to loopback under the shared transport validation. Configure network egress controls and DNS protections as an additional boundary: an origin allowlist is not a substitute for blocking metadata services and unintended private-network destinations at the deployment network layer.
 

@@ -60,7 +60,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
   const profiles = new Map();
   for (const raw of rawProfiles) {
     assertPlainObject(raw, 'Provider profile');
-    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'capabilities']), 'Provider profile');
+    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities']), 'Provider profile');
     if (typeof raw.id !== 'string' || !PROFILE_ID.test(raw.id) || profiles.has(raw.id)) {
       throw configError('Provider profile IDs must be unique lowercase identifiers.');
     }
@@ -111,6 +111,15 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
         (typeof raw.credentialEnv !== 'string' || raw.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' || !ENV_REFERENCE.test(raw.credentialEnv))) {
       throw configError('Provider profile credentialEnv must be an environment-variable reference name.');
     }
+    if (raw.authMode !== undefined && !['bearer', 'api-key'].includes(raw.authMode)) {
+      throw configError('Provider profile authMode must be bearer or api-key.');
+    }
+    if (raw.authMode !== undefined && raw.adapter !== 'openai-compatible') {
+      throw configError('Profile-controlled authMode is supported only by the OpenAI-compatible adapter.');
+    }
+    if (raw.authMode === 'api-key' && !raw.credentialEnv) {
+      throw configError('The api-key authMode requires a credentialEnv reference.');
+    }
     if (['openai-responses', 'anthropic', 'gemini'].includes(raw.adapter) && !raw.credentialEnv) {
       throw configError('Native provider profiles require an explicit credentialEnv reference.');
     }
@@ -120,6 +129,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       model: raw.model,
       ...(raw.baseUrl !== undefined ? { baseUrl: raw.baseUrl } : {}),
       ...(raw.credentialEnv !== undefined ? { credentialEnv: raw.credentialEnv } : {}),
+      ...(raw.adapter === 'openai-compatible' ? { authMode: raw.authMode || 'bearer' } : {}),
       capabilities: Object.freeze({
         usage: raw.capabilities?.usage === true,
         ...(raw.adapter === 'openai-compatible' ? { jsonSchema: raw.capabilities?.jsonSchema === true } : {})

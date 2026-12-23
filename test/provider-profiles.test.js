@@ -321,6 +321,84 @@ test('OpenAI-compatible profiles enable strict JSON Schema only after explicit o
     global.fetch = originalFetch;
   }
 });
+
+test('compatible profile auth modes are allowlisted and default to bearer', () => {
+  const defaultProfile = config([
+    compatibleProfile
+  ], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
+  assert.equal(defaultProfile.authMode, 'bearer');
+  const azureProfile = config([
+    { ...compatibleProfile, authMode: 'api-key', credentialEnv: 'AZURE_OPENAI_API_KEY' }
+  ], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
+  assert.equal(azureProfile.authMode, 'api-key');
+  assert.throws(() => config([
+    { ...compatibleProfile, authMode: 'custom' }
+  ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => config([
+    { ...mockProfile, authMode: 'api-key', credentialEnv: 'MOCK_API_KEY' }
+  ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => config([
+    { ...compatibleProfile, authMode: 'api-key' }
+  ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+});
+
+test('profile auth mode selects only the configured credential header and overrides legacy env defaults', async () => {
+  const { createAIProviderFromProfile, createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  let captured;
+  const mockFetch = async (url, options) => {
+    captured = { url, headers: options.headers };
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"text":"ok"}' } }] }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const baseProfile = {
+    id: 'azure-openai', adapter: 'openai-compatible', model: 'deployment-name',
+    baseUrl: 'https://azure.example.invalid/openai/v1', credentialEnv: 'AZURE_OPENAI_API_KEY'
+  };
+  const env = {
+    AZURE_OPENAI_API_KEY: 'azure-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://azure.example.invalid',
+    OPENAI_COMPATIBLE_AUTH_MODE: 'bearer'
+  };
+  try {
+    global.fetch = mockFetch;
+    assert.throws(() => createAIProviderFromProfile({
+      id: 'invalid-native-auth', adapter: 'gemini', model: 'pinned-gemini',
+      credentialEnv: 'GEMINI_API_KEY', authMode: 'api-key'
+    }, { GEMINI_API_KEY: 'deployment-secret' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+    assert.throws(() => createAIProviderFromProfile({ ...baseProfile, authMode: 'custom' }, env), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+    assert.throws(() => createAIProviderFromProfile({
+      id: 'missing-api-key-env', adapter: 'openai-compatible', model: 'deployment-name',
+      baseUrl: 'https://azure.example.invalid/openai/v1', authMode: 'api-key'
+    }, env), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+
+    const apiKeyProvider = createAIProviderFromProfile({ ...baseProfile, authMode: 'api-key' }, env);
+    await apiKeyProvider.generate({ system: 'rules', input: 'hello' });
+    assert.equal(captured.headers['api-key'], 'azure-secret');
+    assert.equal(captured.headers.authorization, undefined);
+
+    const bearerProvider = createAIProviderFromProfile(baseProfile, {
+      ...env, OPENAI_COMPATIBLE_AUTH_MODE: 'api-key'
+    });
+    await bearerProvider.generate({ system: 'rules', input: 'hello' });
+    assert.equal(captured.headers.authorization, 'Bearer azure-secret');
+    assert.equal(captured.headers['api-key'], undefined);
+
+    const legacyProvider = createAIProviderFromEnv({
+      AI_PROVIDER: 'openai-compatible', AI_MODEL: 'deployment-name',
+      AI_BASE_URL: 'https://azure.example.invalid/openai/v1', AI_API_KEY: 'legacy-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://azure.example.invalid',
+      OPENAI_COMPATIBLE_AUTH_MODE: 'api-key'
+    });
+    await legacyProvider.generate({ system: 'rules', input: 'hello' });
+    assert.equal(captured.headers['api-key'], 'legacy-secret');
+    assert.equal(captured.headers.authorization, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('profile factory enables reported usage only after explicit deployment declaration', () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const profile = {

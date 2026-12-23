@@ -1,3 +1,9 @@
+### Unreleased — profile-scoped compatible authentication modes
+
+- Add explicit `authMode` configuration for OpenAI-compatible profiles: `bearer` by default or `api-key` for endpoints that document the `api-key` header.
+- Keep credentials sourced only from `credentialEnv`; reject arbitrary modes, non-compatible adapter use, and API-key mode without a credential reference. Include `api-key` in transport credential detection so remote plaintext HTTP remains rejected.
+- Preserve legacy Bearer behavior; support `OPENAI_COMPATIBLE_AUTH_MODE` for legacy environment configuration while profile configuration remains authoritative. Native adapters and local response validation are unchanged.
+
 ### Unreleased — profile-scoped strict JSON Schema opt-in
 
 - Allow deployment-owned OpenAI-compatible profiles to opt into strict JSON Schema response mode with `capabilities.jsonSchema=true`; the default remains JSON-object mode.

@@ -37,7 +37,8 @@ const ADAPTERS = Object.freeze({
       baseUrl: env.AI_BASE_URL,
       model: env.AI_MODEL,
       timeoutMs,
-      useStrictJsonSchema: env.OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA === 'true'
+      useStrictJsonSchema: env.OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA === 'true',
+      authMode: env.OPENAI_COMPATIBLE_AUTH_MODE || 'bearer'
     })
   }),
   anthropic: Object.freeze({
@@ -224,7 +225,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       ![Object.prototype, null].includes(Object.getPrototypeOf(profile))) {
     throw fail('AI provider profile must be an object.');
   }
-  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'capabilities']);
+  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities']);
   if (Object.keys(profile).some(key => !allowed.has(key)) ||
       typeof profile.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
       typeof profile.adapter !== 'string' || !Object.hasOwn(ADAPTERS, profile.adapter) ||
@@ -234,6 +235,15 @@ function createAIProviderFromProfile(profile, env = process.env) {
         (typeof profile.credentialEnv !== 'string' || profile.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' ||
           !/^[A-Z][A-Z0-9_]{0,127}$/.test(profile.credentialEnv)))) {
     throw fail('AI provider profile does not match the supported deployment profile contract.');
+  }
+  if (profile.authMode !== undefined && !['bearer', 'api-key'].includes(profile.authMode)) {
+    throw fail('AI provider profile authMode must be bearer or api-key.');
+  }
+  if (profile.authMode !== undefined && profile.adapter !== 'openai-compatible') {
+    throw fail('Profile-controlled authMode is supported only by the OpenAI-compatible adapter.');
+  }
+  if (profile.authMode === 'api-key' && !profile.credentialEnv) {
+    throw fail('The api-key authMode requires a credentialEnv reference.');
   }
   if (profile.capabilities !== undefined && (!profile.capabilities || typeof profile.capabilities !== 'object' || Array.isArray(profile.capabilities) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(profile.capabilities)) ||
@@ -293,6 +303,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       assign('AI_MODEL', profile.model);
       assign('AI_BASE_URL', profile.baseUrl);
       assign('OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA', profile.capabilities?.jsonSchema === true ? 'true' : 'false');
+      assign('OPENAI_COMPATIBLE_AUTH_MODE', profile.authMode || 'bearer');
       break;
     case 'anthropic':
       assign('ANTHROPIC_API_KEY', secret || '');

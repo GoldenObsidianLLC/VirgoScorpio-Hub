@@ -46,12 +46,38 @@ test('OpenAI-compatible adapter uses configured base URL and JSON output mode', 
   } finally { global.fetch = originalFetch; }
 });
 
+
+test('OpenAI-compatible adapter supports the explicit API-key header mode', async () => {
+  let captured;
+  const provider = createOpenAICompatibleProvider({
+    baseUrl: 'https://azure.example.invalid/openai/v1',
+    model: 'deployment-name',
+    apiKey: 'azure-secret',
+    authMode: 'api-key',
+    fetchImpl: async (url, options) => {
+      captured = { url, headers: options.headers };
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"text":"azure"}' } }] }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+  assert.equal(await provider.generate({ system: 'rules', input: 'hello' }), '{"text":"azure"}');
+  assert.equal(captured.url, 'https://azure.example.invalid/openai/v1/chat/completions');
+  assert.equal(captured.headers['api-key'], 'azure-secret');
+  assert.equal(captured.headers.authorization, undefined);
+});
+
 test('OpenAI-compatible provider rejects plaintext HTTP with API key to remote hosts', () => {
   // Pentest reproduction: remote HTTP URL with API key should be rejected
   assert.throws(
     () => createOpenAICompatibleProvider({ baseUrl: 'http://evil.example.com/v1', apiKey: 'secret-key', model: 'test' }),
     { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
   );
+  assert.throws(
+    () => createOpenAICompatibleProvider({ baseUrl: 'http://evil.example.com/v1', apiKey: 'secret-key', model: 'test', authMode: 'api-key' }),
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /must use HTTPS when provider credentials are configured/ }
+  );
+  assert.throws(() => createOpenAICompatibleProvider({ baseUrl: 'https://api.example.invalid/v1', model: 'test', authMode: 'custom' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
   
   // Various remote HTTP hosts should all be rejected when API key is present
   assert.throws(
