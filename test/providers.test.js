@@ -212,7 +212,7 @@ test('Anthropic and Gemini adapters use headers rather than logging provider key
   global.fetch = async (url, options) => {
     calls.push({ url: String(url), headers: options.headers, body: JSON.parse(options.body) });
     const body = String(url).includes('/interactions')
-      ? { steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"text":"gemini"}' }] }], usage: { total_tokens: 20, total_input_tokens: 8, total_output_tokens: 12 } }
+      ? { steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"text":"gemini"}' }] }], usage: { total_tokens: 31, total_input_tokens: 8, total_output_tokens: 12, total_cached_tokens: 3, total_thought_tokens: 5, total_tool_use_tokens: 2 } }
       : { content: [{ type: 'text', text: '{"text":"claude"}' }] };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   };
@@ -222,7 +222,7 @@ test('Anthropic and Gemini adapters use headers rather than logging provider key
     const gemini = createGeminiProvider({ apiKey: 'gemini-secret', baseUrl: 'https://example.invalid/v1beta', model: 'test', timeoutMs: 1000 });
     const geminiResult = await gemini.generateWithMetadata({ system: 'Return JSON', input: 'hello', schemaName: 'test', schema });
     assert.equal(geminiResult.text, '{"text":"gemini"}');
-    assert.deepEqual(geminiResult.usage, { inputTokens: 8, outputTokens: 12, totalTokens: 20 });
+    assert.deepEqual(geminiResult.usage, { inputTokens: 8, outputTokens: 12, totalTokens: 31, cachedInputTokens: 3, reasoningTokens: 5, toolUseTokens: 2 });
     assert.equal(await gemini.generate({ system: 'Return JSON', input: 'hello', schemaName: 'test', schema }), '{"text":"gemini"}');
     assert.equal(calls[0].headers['x-api-key'], 'anthropic-secret');
     assert.equal(calls[1].headers['x-goog-api-key'], 'gemini-secret');
@@ -541,33 +541,33 @@ test('provider usage metadata normalizes protocol-specific token counts without 
     fetchImpl: async () => ({
       ok: true,
       async json() {
-        return { choices: [{ message: { content: '{"text":"chat"}' } }], usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19 } };
+        return { choices: [{ message: { content: '{"text":"chat"}' } }], usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, prompt_tokens_details: { cached_tokens: 3 }, completion_tokens_details: { reasoning_tokens: 2 } } };
       }
     })
   });
   const chatResult = await chat.generateWithMetadata({ system: 'system', input: 'input' });
   assert.equal(chatResult.text, '{"text":"chat"}');
-  assert.deepEqual(chatResult.usage, { inputTokens: 12, outputTokens: 7, totalTokens: 19 });
+  assert.deepEqual(chatResult.usage, { inputTokens: 12, outputTokens: 7, totalTokens: 19, cachedInputTokens: 3, reasoningTokens: 2 });
 
   const responses = createOpenAIResponsesProvider({
     apiKey: 'test-key', baseUrl: 'https://example.invalid/v1', model: 'pinned',
     fetchImpl: async () => ({
       ok: true,
-      async json() { return { output_text: '{"text":"responses"}', usage: { input_tokens: 23, output_tokens: 11, total_tokens: 34 } }; }
+      async json() { return { output_text: '{"text":"responses"}', usage: { input_tokens: 23, output_tokens: 11, total_tokens: 34, input_tokens_details: { cached_tokens: 5 }, output_tokens_details: { reasoning_tokens: 4 } } }; }
     })
   });
   const responsesResult = await responses.generateWithMetadata({ system: 'system', input: 'input' });
-  assert.deepEqual(responsesResult.usage, { inputTokens: 23, outputTokens: 11, totalTokens: 34 });
+  assert.deepEqual(responsesResult.usage, { inputTokens: 23, outputTokens: 11, totalTokens: 34, cachedInputTokens: 5, reasoningTokens: 4 });
 
   const anthropic = createAnthropicProvider({
     apiKey: 'test-key', baseUrl: 'https://example.invalid/v1', model: 'pinned',
     fetchImpl: async () => ({
       ok: true,
-      async json() { return { content: [{ type: 'text', text: '{"text":"anthropic"}' }], usage: { input_tokens: 5, output_tokens: 2 } }; }
+      async json() { return { content: [{ type: 'text', text: '{"text":"anthropic"}' }], usage: { input_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: 4, output_tokens: 2 } }; }
     })
   });
   const anthropicResult = await anthropic.generateWithMetadata({ system: 'system', input: 'input' });
-  assert.deepEqual(anthropicResult.usage, { inputTokens: 5, outputTokens: 2, totalTokens: 7 });
+  assert.deepEqual(anthropicResult.usage, { inputTokens: 12, outputTokens: 2, totalTokens: 14, cachedInputTokens: 7 });
 });
 
 test('provider usage normalization rejects unsafe counts and never fabricates absent usage', () => {
@@ -576,15 +576,21 @@ test('provider usage normalization rejects unsafe counts and never fabricates ab
     normalizeGeminiInteractionsUsage, normalizeProviderError
   } = require('../packages/ai/src/providers/utils');
   assert.equal(normalizeChatCompletionUsage(undefined), null);
+  assert.deepEqual(normalizeChatCompletionUsage({ prompt_tokens: 10, completion_tokens: 4, total_tokens: 14, prompt_tokens_details: { cached_tokens: 2 }, completion_tokens_details: { reasoning_tokens: 1 } }), {
+    inputTokens: 10, outputTokens: 4, totalTokens: 14, cachedInputTokens: 2, reasoningTokens: 1
+  });
   assert.equal(normalizeResponsesUsage({ input_tokens: Number.MAX_SAFE_INTEGER + 1, output_tokens: -1 }), null);
+  assert.deepEqual(normalizeResponsesUsage({ input_tokens: 10, output_tokens: 4, total_tokens: 14, input_tokens_details: { cached_tokens: 3 }, output_tokens_details: { reasoning_tokens: 2 } }), {
+    inputTokens: 10, outputTokens: 4, totalTokens: 14, cachedInputTokens: 3, reasoningTokens: 2
+  });
   assert.deepEqual(normalizeAnthropicUsage({ input_tokens: 5, output_tokens: 2 }), {
     inputTokens: 5, outputTokens: 2, totalTokens: 7
   });
   assert.deepEqual(normalizeAnthropicUsage({ input_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: 4, output_tokens: 2 }), {
-    inputTokens: 12, outputTokens: 2, totalTokens: 14
+    inputTokens: 12, outputTokens: 2, totalTokens: 14, cachedInputTokens: 7
   });
-  assert.deepEqual(normalizeGeminiInteractionsUsage({ total_input_tokens: 6, total_output_tokens: 4, total_tokens: 10 }), {
-    inputTokens: 6, outputTokens: 4, totalTokens: 10
+  assert.deepEqual(normalizeGeminiInteractionsUsage({ total_input_tokens: 6, total_output_tokens: 4, total_tokens: 20, total_cached_tokens: 3, total_thought_tokens: 5, total_tool_use_tokens: 2 }), {
+    inputTokens: 6, outputTokens: 4, totalTokens: 20, cachedInputTokens: 3, reasoningTokens: 5, toolUseTokens: 2
   });
   assert.equal(normalizeGeminiInteractionsUsage(undefined), null);
   assert.deepEqual(normalizeGeminiInteractionsUsage({ total_input_tokens: 6, total_output_tokens: 4 }), {
