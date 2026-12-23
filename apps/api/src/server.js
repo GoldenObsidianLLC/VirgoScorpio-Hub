@@ -8,7 +8,8 @@ const { randomUUID, timingSafeEqual } = require('node:crypto');
 const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-policy');
 assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
-const { createAIService } = require('../../../packages/ai/src/service');
+const { createAIService, CONTENT_OPERATIONS } = require('../../../packages/ai/src/service');
+const { createAIStreamWriter } = require('../../../packages/ai/src/sse');
 const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
 const { createPostgresPool, createPostgresStore, extractPageText } = require('../../../packages/db/src/postgres-store');
 const { withTransaction } = require('../../../packages/db/src/transaction');
@@ -156,9 +157,14 @@ async function readJson(req, maxBytes) {
   try { return JSON.parse(rawBody.toString('utf8')); }
   catch { throw fail(400, 'ERR_VIRGOSCORPIO_HUB_INVALID_JSON', 'Request body must be valid JSON.'); }
 }
-function createRateLimiter(env, { maxKey = 'RATE_LIMIT_MAX_REQUESTS', defaultMax = 60 } = {}) {
+function createRateLimiter(env, {
+  maxKey = 'RATE_LIMIT_MAX_REQUESTS',
+  defaultMax = 60,
+  windowKey = 'RATE_LIMIT_WINDOW_MS',
+  defaultWindowMs = 60_000
+} = {}) {
   const buckets = new Map();
-  const windowMs = boundedInt(env.RATE_LIMIT_WINDOW_MS, 60_000, 1_000, 3_600_000, 'RATE_LIMIT_WINDOW_MS');
+  const windowMs = boundedInt(env[windowKey], defaultWindowMs, 1_000, 3_600_000, windowKey);
   const maxRequests = boundedInt(env[maxKey], defaultMax, 1, 10_000, maxKey);
   let lastSweep = 0;
   return function allow(key) {
@@ -214,7 +220,7 @@ async function writeTaxonomyOutboxEvent(client, { term, status, actorId = null, 
     ]
   );
 }
-function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAITaskStore, aiTaskQueueStore: injectedAITaskQueueStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null, onTestInternalError = null } = {}) {
+function createApiServer({ env = process.env, aiService, aiStreamLimiter: injectedAIStreamLimiter, aiTaskStore: injectedAITaskStore, aiTaskQueueStore: injectedAITaskQueueStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null, onTestInternalError = null } = {}) {
   if (onTestInternalError !== null && (env.NODE_ENV !== 'test' || typeof onTestInternalError !== 'function')) {
     throw new TypeError('onTestInternalError is available only as a function in test environments.');
   }
@@ -246,6 +252,30 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
   const maxBody = boundedInt(env.MAX_REQUEST_BYTES, MAX_BODY_DEFAULT, 1_024, 16 * 1024 * 1024, 'MAX_REQUEST_BYTES');
   const maxMediaBody = Math.max(maxBody, MAX_MEDIA_BODY);
   const allowRequest = createRateLimiter(env);
+  const allowAIStreamRequest = createRateLimiter(env, {
+    maxKey: 'VIRGOSCORPIO_HUB_AI_STREAM_RATE_LIMIT_MAX_REQUESTS',
+    defaultMax: 5,
+    windowKey: 'VIRGOSCORPIO_HUB_AI_STREAM_RATE_LIMIT_WINDOW_MS',
+    defaultWindowMs: 60_000
+  });
+  const aiStreamingEnabled = env.VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED === 'true';
+  const aiStreamMaxDurationMs = boundedInt(env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_DURATION_MS, 60_000, 5_000, 120_000, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_DURATION_MS');
+  const aiStreamMaxDrainMs = boundedInt(env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_DRAIN_MS, 10_000, 1_000, 30_000, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_DRAIN_MS');
+  const aiStreamMaxEventBytes = boundedInt(env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_EVENT_BYTES, 160 * 1024, 1024, 256 * 1024, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_EVENT_BYTES');
+  const aiStreamMaxTotalBytes = boundedInt(env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_TOTAL_BYTES, 192 * 1024, 1024, 512 * 1024, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_TOTAL_BYTES');
+  const aiStreamMaxRequestBytes = boundedInt(env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_REQUEST_BYTES, 64 * 1024, 1024, 256 * 1024, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_REQUEST_BYTES');
+  const aiStreamLimits = {
+    maxGlobal: boundedInt(env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_GLOBAL, 4, 1, 100, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_GLOBAL'),
+    maxPerSite: boundedInt(env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_PER_SITE, 2, 1, 50, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_PER_SITE'),
+    maxPerPrincipal: boundedInt(env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_PER_PRINCIPAL, 1, 1, 10, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_PER_PRINCIPAL')
+  };
+  if (aiStreamMaxTotalBytes < aiStreamMaxEventBytes + 512) throw new Error('VIRGOSCORPIO_HUB_AI_STREAM_MAX_TOTAL_BYTES must exceed MAX_EVENT_BYTES by at least 512 bytes.');
+  if (aiStreamingEnabled && env.NODE_ENV === 'production' && (!injectedAIStreamLimiter || typeof injectedAIStreamLimiter.acquire !== 'function')) {
+    throw new Error('Public AI streaming in production requires an injected distributed aiStreamLimiter; process-local quotas are not production-safe.');
+  }
+  const aiStreamLimiter = injectedAIStreamLimiter || (aiStreamingEnabled && env.NODE_ENV !== 'production'
+    ? createMemoryRealtimeConnectionLimiter({ limits: aiStreamLimits, leaseMs: aiStreamMaxDurationMs + (2 * aiStreamMaxDrainMs) + 5_000 })
+    : null);
   // Dedicated per-IP budget for the unauthenticated Stripe webhook, enforced before its body is buffered.
   const allowWebhookRequest = createRateLimiter(env, { maxKey: 'STRIPE_WEBHOOK_RATE_LIMIT_MAX_REQUESTS', defaultMax: 300 });
   const webhookBodyTimeoutMs = boundedInt(env.STRIPE_WEBHOOK_BODY_TIMEOUT_MS, 10_000, 1_000, 60_000, 'STRIPE_WEBHOOK_BODY_TIMEOUT_MS');
@@ -2008,6 +2038,176 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
         });
         return sendJson(res, 200, { ...result, requestId, taskId, humanReviewRequired: true });
       }
+      if (req.method === 'POST' && url.pathname === '/api/v1/ai/content-assist/stream') {
+        if (!aiStreamingEnabled) {
+          return sendJson(res, 503, {
+            error: 'Consumer-facing AI streaming is disabled by deployment policy.',
+            code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAMING_DISABLED',
+            requestId
+          });
+        }
+        if (!/^application\/json(?:\s*;|$)/i.test(String(req.headers['content-type'] || ''))) {
+          throw fail(415, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_CONTENT_TYPE', 'AI streaming requests require application/json.');
+        }
+        const body = await readJson(req, aiStreamMaxRequestBytes);
+        if (!body || typeof body !== 'object' || Array.isArray(body) ||
+            Object.keys(body).some(key => !['siteId', 'dataClassification', 'text', 'operation', 'tone'].includes(key))) {
+          throw fail(400, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_REQUEST_INVALID', 'The AI streaming request contains unsupported fields.');
+        }
+        if (typeof body.text !== 'string' || body.text.length < 1 || body.text.length > 12_000) {
+          throw fail(400, 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT', 'text must be a non-empty string up to 12000 characters.');
+        }
+        const operation = body.operation === undefined ? 'make-clearer' : body.operation;
+        const tone = body.tone === undefined ? 'clear and professional' : body.tone;
+        if (!CONTENT_OPERATIONS.has(operation)) {
+          throw fail(400, 'ERR_VIRGOSCORPIO_HUB_AI_OPERATION', 'Unsupported content operation.');
+        }
+        if (typeof tone !== 'string' || tone.length > 120) {
+          throw fail(400, 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT', 'tone must be a string up to 120 characters.');
+        }
+        const siteId = await ensureSiteCapabilityForAI(actor, url, body, 'ai:use', req);
+        const providerInfo = ai.providerInfo();
+        if (typeof ai.assistContentStream !== 'function' || providerInfo?.capabilities?.streaming !== true) {
+          throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_STREAMING_UNAVAILABLE', 'The selected AI deployment does not support the validated content streaming contract.');
+        }
+        const principalId = actor.user?.id || (actor.isDeveloper ? 'local-developer' : null);
+        if (!principalId) throw fail(401, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_PRINCIPAL_REQUIRED', 'A persistent authenticated principal is required for AI streaming.');
+        const streamKey = (siteId || 'local') + ':' + principalId;
+        const streamRate = allowAIStreamRequest(streamKey);
+        if (!streamRate.allowed) {
+          res.setHeader('retry-after', String(streamRate.retryAfterSeconds));
+          return sendJson(res, 429, {
+            error: 'The AI streaming request rate limit has been reached.',
+            code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_RATE_LIMIT',
+            requestId
+          });
+        }
+
+        const quotaSiteId = siteId || '00000000-0000-4000-8000-000000000000';
+        let lease;
+        try {
+          lease = await aiStreamLimiter.acquire({ siteId: quotaSiteId, principalId });
+          if (!lease || typeof lease.renew !== 'function' || typeof lease.release !== 'function') {
+            throw new Error('The AI stream quota adapter returned an invalid lease.');
+          }
+        } catch (error) {
+          if (error?.statusCode === 429) throw error;
+          throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_QUOTA_UNAVAILABLE', 'AI streaming capacity is unavailable.');
+        }
+
+        let writer = null;
+        let startedEventWritten = false;
+        let parentSignal = null;
+        let timedOut = false;
+        try {
+          const governed = await runGovernedAIForRequest({
+            req, res, actor, siteId, body, action: 'content_assist',
+            inputChars: body.text.length, requestId,
+            run: async signal => {
+              parentSignal = signal;
+              let renewed;
+              try {
+                renewed = await lease.renew();
+              } catch {
+                throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_QUOTA_UNAVAILABLE', 'AI streaming capacity is unavailable.');
+              }
+              if (!renewed) throw fail(429, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_QUOTA_EXPIRED', 'AI streaming capacity expired during preflight.');
+              writer = createAIStreamWriter({
+                response: res,
+                requestId,
+                maxEventBytes: aiStreamMaxEventBytes,
+                maxTotalBytes: aiStreamMaxTotalBytes,
+                maxDrainMs: aiStreamMaxDrainMs,
+                signal
+              });
+              writer.begin();
+              await writer.emit('stream.started', {
+                taskType: 'content_assist',
+                outputMode: 'validated-result'
+              });
+              startedEventWritten = true;
+
+              const timeoutController = new AbortController();
+              const timer = setTimeout(() => {
+                timedOut = true;
+                timeoutController.abort(new Error('The AI stream exceeded its configured duration.'));
+              }, aiStreamMaxDurationMs);
+              try {
+                const serviceSignal = AbortSignal.any([signal, timeoutController.signal]);
+                return await ai.assistContentStream({
+                  text: body.text,
+                  operation,
+                  tone,
+                  actor: actor.user.id || 'local-development-token',
+                  signal: serviceSignal
+                });
+              } finally {
+                clearTimeout(timer);
+              }
+            }
+          });
+          await writer.complete({
+            result: { ...governed.result.result, humanReviewRequired: true },
+            ...(governed.taskId ? { taskId: governed.taskId } : {}),
+            validation: { valid: true },
+            ...(governed.result.usage ? { usage: governed.result.usage } : {})
+          });
+          return;
+        } catch (error) {
+          if (writer?.started && !startedEventWritten && !res.destroyed && !res.writableEnded) {
+            res.destroy();
+            return;
+          }
+          if (writer?.started && !res.destroyed && !res.writableEnded) {
+            if (writer.terminal || error?.code === 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_WRITE_TIMEOUT' ||
+                error?.code === 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_WRITE_FAILED') {
+              res.destroy();
+              return;
+            }
+            try {
+              if (timedOut) {
+                await writer.cancel({ reason: 'timeout', providerOutcome: 'unknown' });
+              } else if (parentSignal?.aborted || error?.code === 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED') {
+                await writer.cancel({ reason: 'client_disconnect', providerOutcome: 'unknown' });
+              } else {
+                const code = typeof error?.code === 'string' && /^ERR_VIRGOSCORPIO_HUB_[A-Z0-9_]{1,100}$/.test(error.code)
+                  ? error.code
+                  : 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_FAILED';
+                const category = error?.statusCode === 403 || error?.statusCode === 429 ||
+                  /PROVIDER_NOT_ALLOWED|EXTERNAL_CONTENT|AI_POLICY/.test(code)
+                  ? 'policy'
+                  : error?.statusCode === 400 || error?.statusCode === 422 ||
+                    /AI_SCHEMA|INVALID_JSON|JSON_INVALID|AI_OUTPUT_LIMIT|AI_INPUT_LIMIT/.test(code)
+                    ? 'validation'
+                    : /TIMEOUT/.test(code)
+                      ? 'timeout'
+                      : /STREAM|TRANSPORT|INCOMPLETE/.test(code)
+                        ? 'transport'
+                        : 'provider';
+                await writer.fail({
+                  error: { code, category },
+                  partialOutputDisposition: 'discard'
+                });
+              }
+            } catch {
+              if (!res.destroyed && !res.writableEnded) res.destroy();
+            }
+            return;
+          }
+          throw error;
+        } finally {
+          try {
+            await lease?.release?.();
+          } catch {
+            structuredLogger.emit('error', 'virgoscorpio_hub.ai.stream_quota_release_failed', {
+              component: 'ai',
+              operation: 'stream_quota_release',
+              code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_QUOTA_RELEASE'
+            });
+          }
+        }
+      }
+
       if (req.method === 'POST' && url.pathname === '/api/v1/ai/content-assist') {
         const body = await readJson(req, maxBody); const siteId = await ensureSiteCapabilityForAI(actor, url, body, 'ai:use', req);
         const { result, taskId } = await runGovernedAIForRequest({ req, res, actor, siteId, body, action: 'content_assist', inputChars: String(body.text || '').length, requestId, run: signal => ai.assistContent({ text: body.text, operation: body.operation || 'make-clearer', tone: body.tone || 'clear and professional', actor: actor.user.id || 'local-development-token', signal }) });
@@ -2752,6 +2952,7 @@ function createApiServer({ env = process.env, aiService, aiTaskStore: injectedAI
     async close() {
       await realtimeGateway?.close?.().catch(() => {});
       await realtimeWebSocketGateway?.close?.().catch(() => {});
+      if (aiStreamLimiter && typeof aiStreamLimiter.close === 'function') await Promise.resolve(aiStreamLimiter.close()).catch(() => {});
       realtimeHub?.close?.();
       if (realtimeBridge && typeof realtimeBridge.close === 'function') await Promise.resolve(realtimeBridge.close()).catch(() => {});
       if (presence && typeof presence.close === 'function') await Promise.resolve(presence.close()).catch(() => {});
@@ -2851,15 +3052,31 @@ async function main() {
       throw error;
     }
   }
+  let aiStreamLimiter = null;
+  if (process.env.NODE_ENV === 'production' && process.env.VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED === 'true') {
+    aiStreamLimiter = await createRedisRealtimeConnectionLimiter({
+      url: process.env.VIRGOSCORPIO_HUB_AI_STREAM_REDIS_URL,
+      keyPrefix: 'virgoscorpio_hub:ai-stream:v1:connections',
+      limits: {
+        maxGlobal: boundedInt(process.env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_GLOBAL, 4, 1, 100, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_GLOBAL'),
+        maxPerSite: boundedInt(process.env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_PER_SITE, 2, 1, 50, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_PER_SITE'),
+        maxPerPrincipal: boundedInt(process.env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_PER_PRINCIPAL, 1, 1, 10, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_PER_PRINCIPAL')
+      },
+      leaseMs: boundedInt(process.env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_DURATION_MS, 60_000, 5_000, 120_000, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_DURATION_MS') +
+        (2 * boundedInt(process.env.VIRGOSCORPIO_HUB_AI_STREAM_MAX_DRAIN_MS, 10_000, 1_000, 30_000, 'VIRGOSCORPIO_HUB_AI_STREAM_MAX_DRAIN_MS')) + 5_000,
+      metrics: realtimeMetrics
+    });
+  }
   let server;
   try {
-    server = createApiServer({ presenceService, realtimeBridge, realtimeMetrics, realtimeConnectionLimiter, structuredLogger });
+    server = createApiServer({ presenceService, realtimeBridge, realtimeMetrics, realtimeConnectionLimiter, aiStreamLimiter, structuredLogger });
     await server.virgoScorpioHub.ready();
   } catch (error) {
     await Promise.all([
       presenceService?.close?.().catch(() => {}),
       realtimeBridge?.close?.().catch(() => {}),
-      realtimeConnectionLimiter?.close?.().catch(() => {})
+      realtimeConnectionLimiter?.close?.().catch(() => {}),
+      aiStreamLimiter?.close?.().catch(() => {})
     ]);
     throw error;
   }
@@ -2869,7 +3086,10 @@ async function main() {
   }));
   const shutdown = async () => { server.close(async () => {
     await server.virgoScorpioHub.close().catch(() => {});
-    await Promise.all([tracingRuntime.shutdown().catch(() => {}), logRuntime.shutdown().catch(() => {})]);
+    await Promise.all([
+      tracingRuntime.shutdown().catch(() => {}),
+      logRuntime.shutdown().catch(() => {})
+    ]);
     process.exit(0);
   }); setTimeout(() => process.exit(1), 5000).unref(); };
   process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);

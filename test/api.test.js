@@ -78,6 +78,298 @@ test('page-draft endpoint returns validated proposal, not a published record', a
   });
 });
 
+test('consumer AI stream route emits validated SSE lifecycle events and releases its quota lease', async () => {
+  let calls = 0;
+  let acquired = 0;
+  let released = 0;
+  let receivedInput = null;
+  const aiService = {
+    providerInfo() {
+      return { provider: 'mock', model: 'stream-route-test', capabilities: { streaming: true } };
+    },
+    async assistContentStream(input) {
+      calls += 1;
+      receivedInput = input;
+      return {
+        result: { text: 'A complete validated suggestion.', status: 'suggestion', saved: false },
+        usage: { inputTokens: 12, outputTokens: 8, totalTokens: 20 }
+      };
+    }
+  };
+  const aiStreamLimiter = {
+    async acquire(scope) {
+      acquired += 1;
+      assert.equal(scope.principalId, 'local-developer');
+      return { async renew() { return true; }, async release() { released += 1; } };
+    }
+  };
+
+  await withServer(async base => {
+    const response = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Improve this.', operation: 'make-clearer', tone: 'direct' })
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');
+    assert.equal(response.headers.get('cache-control'), 'no-store, no-transform');
+    assert.equal(response.headers.get('x-accel-buffering'), 'no');
+    const frames = (await response.text()).trim().split('\n\n');
+    assert.equal(frames.length, 2);
+    const events = frames.map(frame => {
+      const lines = frame.split('\n');
+      const payload = JSON.parse(lines[1].slice('data: '.length));
+      assert.equal(lines[0], 'event: ' + payload.type);
+      return payload;
+    });
+    assert.deepEqual(events.map(event => event.type), ['stream.started', 'stream.completed']);
+    assert.deepEqual(events.map(event => event.sequence), [0, 1]);
+    assert.equal(events[0].data.taskType, 'content_assist');
+    assert.equal(events[0].data.outputMode, 'validated-result');
+    assert.deepEqual(events[1].data.result, {
+      text: 'A complete validated suggestion.', status: 'suggestion', saved: false, humanReviewRequired: true
+    });
+    assert.deepEqual(events[1].data.validation, { valid: true });
+    assert.deepEqual(events[1].data.usage, { inputTokens: 12, outputTokens: 8, totalTokens: 20 });
+    assert.equal(JSON.stringify(events).includes('text_delta'), false);
+    assert.equal(calls, 1);
+    assert.equal(receivedInput.text, 'Improve this.');
+    assert.equal(receivedInput.operation, 'make-clearer');
+    assert.equal(receivedInput.tone, 'direct');
+    assert.equal(receivedInput.signal.aborted, false);
+    assert.equal(acquired, 1);
+    assert.equal(released, 1);
+  }, {
+    VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true'
+  }, { aiService, aiStreamLimiter });
+});
+
+test('consumer AI stream route rejects disabled and ineligible profiles before SSE headers', async () => {
+  let calls = 0;
+  const aiService = {
+    providerInfo() {
+      return { provider: 'mock', model: 'buffered-only', capabilities: { streaming: false } };
+    },
+    async assistContentStream() {
+      calls += 1;
+      throw new Error('stream method must not be called');
+    }
+  };
+
+  await withServer(async base => {
+    const disabled = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: '{invalid-json'
+    });
+    assert.equal(disabled.status, 503);
+    assert.equal((await disabled.json()).code, 'ERR_VIRGOSCORPIO_HUB_AI_STREAMING_DISABLED');
+  });
+
+  await withServer(async base => {
+    const ineligible = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Do not dispatch.' })
+    });
+    assert.equal(ineligible.status, 503);
+    assert.equal((await ineligible.json()).code, 'ERR_VIRGOSCORPIO_HUB_AI_STREAMING_UNAVAILABLE');
+    assert.equal(calls, 0);
+  }, { VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true' }, { aiService });
+});
+
+test('consumer AI stream disconnect aborts provider work and releases its quota lease', async () => {
+  let providerAbortedResolve;
+  const providerAborted = new Promise(resolve => { providerAbortedResolve = resolve; });
+  let acquired = 0;
+  let released = 0;
+  const aiService = {
+    providerInfo() {
+      return { provider: 'mock', model: 'stream-cancel-test', capabilities: { streaming: true } };
+    },
+    async assistContentStream({ signal }) {
+      return new Promise((resolve, reject) => {
+        const onAbort = () => {
+          providerAbortedResolve();
+          reject(Object.assign(new Error('client disconnected'), {
+            code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED',
+            statusCode: 499
+          }));
+        };
+        if (signal.aborted) onAbort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+      });
+    }
+  };
+  const aiStreamLimiter = {
+    async acquire() {
+      acquired += 1;
+      return { async renew() { return true; }, async release() { released += 1; } };
+    }
+  };
+
+  await withServer(async base => {
+    const controller = new AbortController();
+    const response = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Cancel this stream.' })
+    });
+    assert.equal(response.status, 200);
+    const reader = response.body.getReader();
+    const first = await reader.read();
+    assert.equal(new TextDecoder().decode(first.value).includes('stream.started'), true);
+    controller.abort();
+    await providerAborted;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(acquired, 1);
+    assert.equal(released, 1);
+    await reader.cancel().catch(() => {});
+  }, { VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true' }, { aiService, aiStreamLimiter });
+});
+
+test('consumer AI stream route fails closed when a preflight quota lease expires', async () => {
+  let providerCalls = 0;
+  let released = 0;
+  const aiService = {
+    providerInfo() {
+      return { provider: 'mock', model: 'expired-lease-test', capabilities: { streaming: true } };
+    },
+    async assistContentStream() {
+      providerCalls += 1;
+      return { result: { text: 'must not run' } };
+    }
+  };
+  const aiStreamLimiter = {
+    async acquire() {
+      return {
+        async renew() { return false; },
+        async release() { released += 1; }
+      };
+    }
+  };
+
+  await withServer(async base => {
+    const response = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Preflight lease.' })
+    });
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).code, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_QUOTA_EXPIRED');
+    assert.equal(providerCalls, 0);
+    assert.equal(released, 1);
+  }, { VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true' }, { aiService, aiStreamLimiter });
+});
+
+test('consumer AI stream route enforces its actor/site request-rate ceiling', async () => {
+  let providerCalls = 0;
+  const aiService = {
+    providerInfo() {
+      return { provider: 'mock', model: 'rate-limit-test', capabilities: { streaming: true } };
+    },
+    async assistContentStream() {
+      providerCalls += 1;
+      return { result: { text: 'validated' } };
+    }
+  };
+  const aiStreamLimiter = {
+    async acquire() {
+      return { async renew() { return true; }, async release() {} };
+    }
+  };
+
+  await withServer(async base => {
+    const send = () => fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Rate limited.' })
+    });
+    const first = await send();
+    assert.equal(first.status, 200);
+    await first.text();
+    const second = await send();
+    assert.equal(second.status, 429);
+    assert.equal((await second.json()).code, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_RATE_LIMIT');
+    assert.equal(providerCalls, 1);
+  }, {
+    VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true',
+    VIRGOSCORPIO_HUB_AI_STREAM_RATE_LIMIT_MAX_REQUESTS: '1'
+  }, { aiService, aiStreamLimiter });
+});
+
+test('consumer AI stream route rejects exhausted distributed quota before committing SSE headers', async () => {
+  let providerCalls = 0;
+  const aiService = {
+    providerInfo() {
+      return { provider: 'mock', model: 'quota-test', capabilities: { streaming: true } };
+    },
+    async assistContentStream() {
+      providerCalls += 1;
+      return { result: { text: 'should not run' } };
+    }
+  };
+  const aiStreamLimiter = {
+    async acquire() {
+      throw Object.assign(new Error('quota is full'), {
+        statusCode: 429,
+        code: 'ERR_VIRGOSCORPIO_HUB_REALTIME_CONNECTION_LIMIT'
+      });
+    }
+  };
+
+  await withServer(async base => {
+    const response = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'No dispatch.' })
+    });
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).code, 'ERR_VIRGOSCORPIO_HUB_REALTIME_CONNECTION_LIMIT');
+    assert.equal(providerCalls, 0);
+  }, { VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true' }, { aiService, aiStreamLimiter });
+});
+
+test('consumer AI stream route validates request and emits a normalized terminal failure', async () => {
+  const aiService = {
+    providerInfo() {
+      return { provider: 'mock', model: 'stream-failure-test', capabilities: { streaming: true } };
+    },
+    async assistContentStream() {
+      throw Object.assign(new Error('provider response details must not escape'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA'
+      });
+    }
+  };
+
+  await withServer(async base => {
+    const invalid = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'hello', provider: 'client-controlled' })
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).code, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_REQUEST_INVALID');
+
+    const failed = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'hello' })
+    });
+    assert.equal(failed.status, 200);
+    const frames = (await failed.text()).trim().split('\n\n');
+    assert.equal(frames.length, 2);
+    const terminal = JSON.parse(frames[1].split('\n')[1].slice('data: '.length));
+    assert.equal(terminal.type, 'stream.failed');
+    assert.deepEqual(terminal.data, {
+      error: { code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA', category: 'validation' },
+      partialOutputDisposition: 'discard'
+    });
+    assert.equal(JSON.stringify(terminal).includes('provider response details'), false);
+  }, { VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true' }, { aiService });
+});
+
 test('client disconnect cancels the governed AI task and releases the request handler', async () => {
   let startedResolve;
   let cancelledResolve;

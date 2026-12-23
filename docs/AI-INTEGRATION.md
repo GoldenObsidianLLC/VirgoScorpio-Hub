@@ -145,7 +145,19 @@ Only the selected page title and bounded visible text/alt content are extracted.
 
 Allowed operations: `rewrite`, `proofread`, `shorten`, `expand`, `make-clearer`, `change-tone`.
 
-### 3. SEO suggestion
+### 3. Validated content-assist SSE stream
+
+`POST /api/v1/ai/content-assist/stream`
+
+This separate Fetch-SSE endpoint is opt-in and is disabled unless `VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED=true` is set by deployment policy. The selected provider must also declare `capabilities.streaming=true`. It uses the same authenticated `ai:use`, CSRF, site AI policy, provider allowlist, external-content approval, quota, and human-review boundaries as the buffered route.
+
+The JSON request body accepts the same `text`, optional `operation` and `tone` fields as `POST /api/v1/ai/content-assist`, plus the existing `siteId` and `dataClassification` selectors. The route emits a version 1 SSE envelope with monotonically increasing `sequence` values. Current structured content-assist output does not stream provider fragments: the service aggregates and validates the complete JSON/domain result before `stream.completed`. The terminal result is a suggestion with `saved: false` and `humanReviewRequired: true`. Failures and cancellations are terminal and never replay through the buffered route or another provider.
+
+Default resource budgets: 60-second maximum provider duration, 10-second maximum downstream drain wait per write, 160 KiB per event, 192 KiB total event bytes, 64 KiB request body, four concurrent streams globally, two per site, one per principal, and five requests per actor/site per 60-second process-local window. All settings have bounded deployment overrides. Production requires Redis-backed distributed concurrency quotas configured with `VIRGOSCORPIO_HUB_AI_STREAM_REDIS_URL`. The actor/site request-rate counter is process-local; multi-replica production enablement also requires distributed ingress rate limiting.
+
+No browser client parser or production reverse-proxy qualification is included yet. Keep the feature flag off until client handling, endpoint/model qualification, shared quota, security review, and deployment-specific proxy tests pass. The existing buffered endpoint and durable AI task routes remain unchanged.
+
+### 4. SEO suggestion
 
 `POST /api/v1/ai/seo`
 
@@ -155,7 +167,7 @@ Allowed operations: `rewrite`, `proofread`, `shorten`, `expand`, `make-clearer`,
 
 Returns `title`, `description`, and `keywords` as suggestions. Review facts, character limits, target language, and search intent before saving.
 
-### 4. Translate content
+### 5. Translate content
 
 `POST /api/v1/ai/translate`
 

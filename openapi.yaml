@@ -321,6 +321,45 @@ paths:
       responses:
         '200': { description: Suggestion only; not persisted; includes taskId when the PostgreSQL AI task migration is available }
         '503': { description: AI provider unavailable or not configured }
+  /api/v1/ai/content-assist/stream:
+    post:
+      summary: Stream a validated content-assist result using versioned server-sent events
+      description: >
+        Opt-in Fetch SSE endpoint. Requires the deployment streaming feature flag,
+        a selected provider profile with streaming capability, authenticated ai:use
+        authorization, site AI policy approval, and available stream quota. The
+        server emits lifecycle events only; provider text deltas are withheld until
+        a complete structured result has passed JSON and domain validation.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                siteId: { type: string, format: uuid }
+                dataClassification: { type: string, enum: [public, internal, confidential] }
+                text: { type: string, minLength: 1, maxLength: 12000 }
+                operation: { type: string, enum: [rewrite, proofread, shorten, expand, make-clearer, change-tone] }
+                tone: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Version 1 SSE stream with stream.started followed by exactly one stream.completed, stream.failed, or stream.cancelled terminal event. A completed suggestion is not saved and requires human review.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: UTF-8 SSE frames; each data field contains a versioned JSON envelope with requestId, monotonic sequence, type, and data.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '415': { description: Request content type must be application/json }
+        '429': { description: Per-actor stream rate or concurrency quota exceeded }
+        '503': { description: Streaming is disabled, the selected provider is ineligible, or stream capacity is unavailable }
   /api/v1/ai/seo:
     post:
       summary: Generate SEO metadata suggestions

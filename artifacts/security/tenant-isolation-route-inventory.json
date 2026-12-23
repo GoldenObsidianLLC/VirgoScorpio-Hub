@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 37,
-    "sha256": "bce9a671922c85016bd0e0d7fd31c9b42aa5cbb2d8561b4ca7be0945c98dec3e",
+    "sha256": "23c7a266b2c5fed227264436ff141fd98435d64cf161cf6805aa8e3531de4d3e",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -50,11 +50,12 @@
     ]
   },
   "testTree": {
-    "fileCount": 83,
-    "sha256": "3af9ffb09baf3a9e22baf8329a84970a2e39229d24b6b963e4f5143d6ec2f215",
+    "fileCount": 84,
+    "sha256": "f6fb0b866eea3887b471a6d414af0c4fc77e543b4e185bda899500722f8f50df",
     "files": [
       "test/ai-context-api.test.js",
       "test/ai-queue-worker.test.js",
+      "test/ai-sse.test.js",
       "test/ai-task-queue.test.js",
       "test/ai-task-routes.test.js",
       "test/api.test.js",
@@ -144,7 +145,7 @@
     "nonHttpFamilyCount": 4,
     "declaredRoutePatternCount": 81,
     "sourceFileCount": 37,
-    "testFileCount": 83
+    "testFileCount": 84
   },
   "commonControls": [
     {
@@ -157,13 +158,13 @@
             {
               "anchor": "async function authenticate(req)",
               "lines": [
-                455
+                485
               ]
             },
             {
               "anchor": "if (env.NODE_ENV !== 'production' && devToken",
               "lines": [
-                482
+                512
               ]
             }
           ]
@@ -203,13 +204,13 @@
             {
               "anchor": "async function siteIdFor(",
               "lines": [
-                493
+                523
               ]
             },
             {
               "anchor": "const selectorEntries = [",
               "lines": [
-                498
+                528
               ]
             }
           ]
@@ -229,13 +230,13 @@
             {
               "anchor": "async function requireCapability(",
               "lines": [
-                531
+                561
               ]
             },
             {
               "anchor": "async function requireRealtimeCapability(",
               "lines": [
-                536
+                566
               ]
             }
           ]
@@ -255,19 +256,19 @@
             {
               "anchor": "authorizeCollaborationDocument",
               "lines": [
-                445,
-                544,
-                628
+                475,
+                574,
+                658
               ]
             },
             {
               "anchor": "canEditContent",
               "lines": [
-                633,
-                2137,
-                2168,
-                2315,
-                2347
+                663,
+                2337,
+                2368,
+                2515,
+                2547
               ]
             }
           ]
@@ -329,19 +330,19 @@
             {
               "anchor": "url.pathname === '/health'",
               "lines": [
-                1074
+                1104
               ]
             },
             {
               "anchor": "url.pathname === '/ready'",
               "lines": [
-                1117
+                1147
               ]
             },
             {
               "anchor": "url.pathname === '/metrics'",
               "lines": [
-                1067
+                1097
               ]
             }
           ]
@@ -453,8 +454,8 @@
             {
               "anchor": "url.pathname === '/api/v1/sites'",
               "lines": [
-                1583,
-                1587
+                1613,
+                1617
               ]
             }
           ]
@@ -534,7 +535,7 @@
             {
               "anchor": "const siteMembershipHandled = await handleSiteMembershipRoute({",
               "lines": [
-                2377
+                2577
               ]
             }
           ]
@@ -600,55 +601,55 @@
             {
               "anchor": "const designSystemMatch",
               "lines": [
-                1594
+                1624
               ]
             },
             {
               "anchor": "const reusableCollectionMatch",
               "lines": [
-                1627
+                1657
               ]
             },
             {
               "anchor": "const auditMutation = async (action, component, queryable) =>",
               "lines": [
-                1632
+                1662
               ]
             },
             {
               "anchor": "const templateCollectionMatch",
               "lines": [
-                1688
+                1718
               ]
             },
             {
               "anchor": "const termsCollectionMatch",
               "lines": [
-                1725
+                1755
               ]
             },
             {
               "anchor": "const relationshipsCollectionMatch",
               "lines": [
-                1797
+                1827
               ]
             },
             {
               "anchor": "const menuCollectionMatch",
               "lines": [
-                1862
+                1892
               ]
             },
             {
               "anchor": "const aiPolicyMatch",
               "lines": [
-                1948
+                1978
               ]
             },
             {
               "anchor": "async function reconcileRouteSiteContext(routeSiteId, body = {})",
               "lines": [
-                1489
+                1519
               ]
             }
           ]
@@ -824,32 +825,32 @@
             {
               "anchor": "const pageIdMatch",
               "lines": [
-                2255
+                2455
               ]
             },
             {
               "anchor": "const revisionsMatch",
               "lines": [
-                2282
+                2482
               ]
             },
             {
               "anchor": "const restoreMatch",
               "lines": [
-                2311
+                2511
               ]
             },
             {
               "anchor": "const workflowMatch",
               "lines": [
-                2330
+                2530
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/pages/drafts'",
               "lines": [
-                2118,
-                2132
+                2318,
+                2332
               ]
             }
           ]
@@ -917,70 +918,70 @@
             {
               "anchor": "const collaborationMatch",
               "lines": [
-                2150
+                2350
               ]
             },
             {
               "anchor": "authorizeCollaborationDocument",
               "lines": [
-                445,
-                544,
-                628
+                475,
+                574,
+                658
               ]
             },
             {
               "anchor": "getContentEditScopeInTransaction",
               "lines": [
-                21,
-                574,
-                2181,
-                2236
+                22,
+                604,
+                2381,
+                2436
               ]
             },
             {
               "anchor": "const sync = canUseTransactionalContentAccess()",
               "lines": [
-                2234
+                2434
               ]
             },
             {
               "anchor": "const result = canUseTransactionalContentAccess()",
               "lines": [
-                2179
+                2379
               ]
             },
             {
               "anchor": "store.applyCollaborationOperation({",
               "lines": [
-                611,
-                631,
-                2196,
-                2201
+                641,
+                661,
+                2396,
+                2401
               ]
             },
             {
               "anchor": "function canUseTransactionalContentAccess()",
               "lines": [
-                1032
+                1062
               ]
             },
             {
               "anchor": "if (canUseTransactionalContentAccess()) {",
               "lines": [
-                620,
-                783
+                650,
+                813
               ]
             },
             {
               "anchor": "async function applyAuthorizedCollaborationOperation({ principal, sessionId, siteId, contentId, operation })",
               "lines": [
-                555
+                585
               ]
             },
             {
               "anchor": "applyDocumentOperation: applyAuthorizedCollaborationOperation",
               "lines": [
-                446
+                476
               ]
             }
           ]
@@ -1105,9 +1106,9 @@
       ],
       "sideEffects": [
         "Task enqueue/claim/complete",
-        "Provider invocation",
+        "Direct-request provider invocation and validated-result SSE delivery",
         "Usage/audit records",
-        "Cancellation and lease transitions"
+        "Cancellation and bounded stream quota lease transitions"
       ],
       "sourceRefs": [
         {
@@ -1116,37 +1117,43 @@
             {
               "anchor": "async function ensureSiteCapabilityForAI(",
               "lines": [
-                645
+                675
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/page-draft'",
               "lines": [
-                1995
+                2025
               ]
             },
             {
               "anchor": "async function runGovernedAI({",
               "lines": [
-                852
+                882
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/content-assist'",
               "lines": [
-                2011
+                2211
+              ]
+            },
+            {
+              "anchor": "url.pathname === '/api/v1/ai/content-assist/stream'",
+              "lines": [
+                2041
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/seo'",
               "lines": [
-                2016
+                2216
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/translate'",
               "lines": [
-                2021
+                2221
               ]
             }
           ]
@@ -1181,19 +1188,19 @@
             {
               "anchor": "async function ensureSiteCapabilityForAI(",
               "lines": [
-                645
+                675
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/ai/page-draft'",
               "lines": [
-                1995
+                2025
               ]
             },
             {
               "anchor": "async function prepareAIPageDraftContext(",
               "lines": [
-                710
+                740
               ]
             }
           ]
@@ -1217,11 +1224,12 @@
         "test/api.test.js",
         "test/integration/tenant-ai-task-read-authorization.integration.test.js",
         "test/ai-context-api.test.js",
+        "test/ai-sse.test.js",
         "test/integration/tenant-ai-page-context-read-authorization.integration.test.js"
       ],
       "coverage": {
         "level": "targeted-with-f1-96-task-read-f1-98-ai-generation-admission-and-f1-99-saved-page-context-revocation-regressions",
-        "limits": "Tenant-bound task cursors, payload AAD, policy and provider guards have focused tests; every selected-page/context/provider path and concurrent quota isolation require broader review. F1.96 / PR #393 merged 2 December 2026 and closed issue #390. The pre-fix hosted PostgreSQL barrier reproduced stale HTTP 200 metadata on both GET /api/v1/ai/tasks and GET /api/v1/ai/tasks/:id after a concurrent ai:use revocation committed. The added test/integration/tenant-ai-task-read-authorization.integration.test.js proves both reads wait for the revocation lock, return 403 and omit tasks/task metadata after revocation. Authorization and the native task metadata SELECT share the site-first transaction/queryable; actor/site predicates, metadata-only responses, cursor binding, pagination, pool-backed defaults and the injected-store fallback remain intact. Exact-main workflow #1823 passed 253/253 hosted PostgreSQL/Memgraph tests with zero skips across 42 serialized files. This remains maintainer/automation evidence, not independent assessment #14/#25. F1.98 / issue #399 was implemented in PR #400 and merged at `94e22da4f73752d6cdd6c71e24f211fd7424c596`; exact-main workflow #47152288804 passed 7/7, including signed lockfile/SBOM attestation. Its pre-fix hosted two-site PostgreSQL barrier reproduced AI generation continuing after concurrent `ai:use` revocation. The post-fix regression on the code-bearing candidate returned 403 with zero provider calls, native task inserts, daily quota reservations or AI-run audit writes; active-capability positive control succeeded. The native task store inserts through the same authorization/quota transaction queryable; injected adapters retain the post-commit fallback. F1.99 / issue #401 was reproduced before the fix in hosted PostgreSQL workflow #1858: a selected saved page could be read and sent to the provider after `content:read` was revoked while `ai:use` remained active. The fix merged in PR #402 at `26f56331482c5392feaf4c7f0aa434f32636f5a5`; exact-main workflow #47156137411 passed 7/7, including signed lockfile/SBOM attestation. The post-fix hosted PostgreSQL regression passed all four assertions with zero skips: revocation returns 403 with no selected-page read/provider call; site-wide read remains functional; owner-only access is constrained to the actor's page; foreign-page access remains generic 404 with no provider call. The full hosted PostgreSQL/Memgraph producer passed 257/257 across 43 serialized files with zero skips. Both changes are maintainer-led targeted regressions, not independent tenant/platform assessment. Broader selected-page/context/provider-path and concurrent multi-request quota-isolation review remains open."
+        "limits": "Tenant-bound task cursors, payload AAD, policy and provider guards have focused tests. The direct content-assist SSE route is opt-in/off by default, requires the same ai:use and site AI policy gates, uses per-process actor/site rate limits and global/site/principal distributed stream leases, and returns only validated suggestions; its lifecycle writer has byte/backpressure bounds and cancellation cleanup. Unit/API tests cover capability preflight, quota denial, disconnect cancellation, result validation and no raw provider fragments. Every selected-page/context/provider path, deployment proxy behavior and concurrent multi-request quota isolation require broader review. F1.96 / PR #393 merged 2 December 2026 and closed issue #390. The pre-fix hosted PostgreSQL barrier reproduced stale HTTP 200 metadata on both GET /api/v1/ai/tasks and GET /api/v1/ai/tasks/:id after a concurrent ai:use revocation committed. The added test/integration/tenant-ai-task-read-authorization.integration.test.js proves both reads wait for the revocation lock, return 403 and omit tasks/task metadata after revocation. Authorization and the native task metadata SELECT share the site-first transaction/queryable; actor/site predicates, metadata-only responses, cursor binding, pagination, pool-backed defaults and the injected-store fallback remain intact. Exact-main workflow #1823 passed 253/253 hosted PostgreSQL/Memgraph tests with zero skips across 42 serialized files. This remains maintainer/automation evidence, not independent assessment #14/#25. F1.98 / issue #399 was implemented in PR #400 and merged at `94e22da4f73752d6cdd6c71e24f211fd7424c596`; exact-main workflow #47152288804 passed 7/7, including signed lockfile/SBOM attestation. Its pre-fix hosted two-site PostgreSQL barrier reproduced AI generation continuing after concurrent `ai:use` revocation. The post-fix regression on the code-bearing candidate returned 403 with zero provider calls, native task inserts, daily quota reservations or AI-run audit writes; active-capability positive control succeeded. The native task store inserts through the same authorization/quota transaction queryable; injected adapters retain the post-commit fallback. F1.99 / issue #401 was reproduced before the fix in hosted PostgreSQL workflow #1858: a selected saved page could be read and sent to the provider after `content:read` was revoked while `ai:use` remained active. The fix merged in PR #402 at `26f56331482c5392feaf4c7f0aa434f32636f5a5`; exact-main workflow #47156137411 passed 7/7, including signed lockfile/SBOM attestation. The post-fix hosted PostgreSQL regression passed all four assertions with zero skips: revocation returns 403 with no selected-page read/provider call; site-wide read remains functional; owner-only access is constrained to the actor's page; foreign-page access remains generic 404 with no provider call. The full hosted PostgreSQL/Memgraph producer passed 257/257 across 43 serialized files with zero skips. Both changes are maintainer-led targeted regressions, not independent tenant/platform assessment. Broader selected-page/context/provider-path and concurrent multi-request quota-isolation review remains open."
       },
       "methods": [
         "GET",
@@ -1257,19 +1265,19 @@
             {
               "anchor": "url.pathname === '/api/v1/media'",
               "lines": [
-                2052
+                2252
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/media/uploads'",
               "lines": [
-                2062
+                2262
               ]
             },
             {
               "anchor": "const authorizeUpload = identity && actor.user.id && !actor.isDeveloper",
               "lines": [
-                2065
+                2265
               ]
             }
           ]
@@ -1447,31 +1455,31 @@
             {
               "anchor": "const publicSearchMatch",
               "lines": [
-                1191
+                1221
               ]
             },
             {
               "anchor": "const publicProductsMatch",
               "lines": [
-                1219
+                1249
               ]
             },
             {
               "anchor": "const publicPlansMatch",
               "lines": [
-                1228
+                1258
               ]
             },
             {
               "anchor": "const publicProductPath",
               "lines": [
-                1458
+                1488
               ]
             },
             {
               "anchor": "const publicPlansPath",
               "lines": [
-                1473
+                1503
               ]
             }
           ]
@@ -1519,19 +1527,19 @@
             {
               "anchor": "const mediaPublicMatch",
               "lines": [
-                1182
+                1212
               ]
             },
             {
               "anchor": "const libraryVariantMatch",
               "lines": [
-                1200
+                1230
               ]
             },
             {
               "anchor": "const libraryPublicMatch",
               "lines": [
-                1209
+                1239
               ]
             }
           ]
@@ -1708,7 +1716,7 @@
             {
               "anchor": "url.pathname === '/api/v1/billing/stripe/webhook'",
               "lines": [
-                1236
+                1266
               ]
             }
           ]
@@ -1800,7 +1808,7 @@
             {
               "anchor": "/api/v1/sites/{siteId}/memberships/checkout-attempts/{attemptId}/reconciliation:",
               "lines": [
-                1007
+                1046
               ]
             }
           ]
@@ -2010,37 +2018,37 @@
             {
               "anchor": "url.pathname === '/api/v1/plugins'",
               "lines": [
-                2394
+                2594
               ]
             },
             {
               "anchor": "url.pathname === '/api/v1/plugins/register'",
               "lines": [
-                2423
+                2623
               ]
             },
             {
               "anchor": "const pluginActionMatch",
               "lines": [
-                2473
+                2673
               ]
             },
             {
               "anchor": "if (action === 'invoke') {",
               "lines": [
-                2477
+                2677
               ]
             },
             {
               "anchor": "return getPlugin(siteId, pluginId, { queryable: client, forUpdate: true });",
               "lines": [
-                2488
+                2688
               ]
             },
             {
               "anchor": "const output = await sandboxRunner.invoke(",
               "lines": [
-                2495
+                2695
               ]
             }
           ]
@@ -2289,14 +2297,14 @@
             {
               "anchor": "const menuCollectionMatch",
               "lines": [
-                1862
+                1892
               ]
             },
             {
               "anchor": "withIdentityAuditTransaction(",
               "lines": [
-                1879,
-                1915
+                1909,
+                1945
               ]
             }
           ]
@@ -2349,13 +2357,13 @@
             {
               "anchor": "url.pathname === '/api/v1/billing/stripe/webhook'",
               "lines": [
-                1236
+                1266
               ]
             },
             {
               "anchor": "verifyStripeSignature(",
               "lines": [
-                1242
+                1272
               ]
             }
           ]
@@ -2425,25 +2433,25 @@
             {
               "anchor": "const presenceMatch",
               "lines": [
-                1493
+                1523
               ]
             },
             {
               "anchor": "const realtimeEventsMatch",
               "lines": [
-                1495
+                1525
               ]
             },
             {
               "anchor": "upgradePath = url.pathname",
               "lines": [
-                2664
+                2864
               ]
             },
             {
               "anchor": "async function reconcileRouteSiteContext(routeSiteId, body = {})",
               "lines": [
-                1489
+                1519
               ]
             }
           ]
