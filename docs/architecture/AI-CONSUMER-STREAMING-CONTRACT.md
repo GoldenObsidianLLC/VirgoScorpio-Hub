@@ -1,6 +1,6 @@
 # Consumer-Facing AI Streaming Contract
 
-**Status:** Service boundary and opt-in API route implemented; deployment feature flag remains off; client/proxy qualification pending
+**Status:** Service boundary, opt-in API route, and browser consumer implemented; deployment feature flag remains off; reverse-proxy qualification pending
 **Contract version:** 1
 **Decision scope:** API consumers, AI service boundary, durable worker interaction
 **Related:** AI adapter contract v1; provider streaming conformance in PRs #571 and #572; roadmap issue #557
@@ -197,7 +197,7 @@ Roll out behind an off-by-default API feature flag plus the existing per-profile
 1. **Complete:** Add a provider-neutral service stream method for `content_assist`, aggregate provider deltas under existing limits, and validate the final structured result before returning success.
 2. **Complete:** Add a versioned SSE encoder/writer with monotonic sequence, bounded backpressure, cancellation propagation, and terminal-event enforcement.
 3. **Implemented behind an off-by-default flag:** Add the authenticated `POST /api/v1/ai/content-assist/stream` route with request, auth, CSRF, site capability, provider capability, site policy, rate, and quota preflight before SSE headers. Keep durable task submission/status/cancellation routes unchanged.
-4. Add browser/client parser and UI provisional/validated state handling.
+4. **Implemented:** Add a browser/client parser and Studio UI for validated-result state handling. The Fetch-SSE consumer validates UTF-8 framing, version, request ID, event name, monotonic sequence, and the validated terminal result; it supports cancellation and requires explicit human application to the local draft.
 5. **Partially complete:** Add integration tests through the real API server. Reverse-proxy/load-balancer qualification and exact provider/model profile qualification remain rollout gates.
 6. Consider durable task-status subscriptions only as a separate persisted-state stream, never as a provider token stream.
 
@@ -207,11 +207,11 @@ The first service-layer increment implements the internal aggregation boundary f
 
 The provider-neutral service method requires both the selected provider's explicit `capabilities.streaming === true` declaration and a callable stream iterator. It reuses global provider allowlisting, external-content consent, input/output ceilings, JSON parsing, task validation, cancellation, and redacted audit behavior. Once iterator consumption begins, audit records mark dispatch as entered; errors and cancellation are terminal and never trigger a buffered replay or provider fallback.
 
-The API route and event writer are implemented behind `VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED`, which defaults off. The first route emits only `stream.started` and one validated `stream.completed`, or a normalized failure/cancellation terminal event; it does not emit provider deltas. The browser/client parser and real reverse-proxy qualification remain outstanding. Production startup now provisions a Redis-backed distributed quota adapter when streaming is explicitly enabled; it fails closed if the Redis URL or service is unavailable. Public streaming remains unavailable while the feature flag is off.
+The API route and event writer are implemented behind `VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED`, which defaults off. The first route emits only `stream.started` and one validated `stream.completed`, or a normalized failure/cancellation terminal event; it does not emit provider deltas. The Studio client parses the versioned SSE contract, rejects incomplete or malformed streams, and exposes only validated suggestions for explicit human application. Production startup now provisions a Redis-backed distributed quota adapter when streaming is explicitly enabled; it fails closed if the Redis URL or service is unavailable. Reverse-proxy and exact provider/model qualification remain outstanding; public streaming remains unavailable while the feature flag is off.
 
 ## 15. Remaining rollout gates
 
-- Implement and qualify a browser Fetch-SSE parser that validates envelope version, request ID, event type, and sequence; only `stream.completed` may become a usable suggestion.
+- Browser consumer unit coverage is implemented for arbitrary UTF-8/CRLF chunk boundaries, envelope/version/request/sequence validation, terminal failures, and incomplete streams. Add an authenticated browser end-to-end test against the Studio UI before rollout.
 - Qualify the exact production reverse proxy/load balancer for buffering, compression, idle timeout, response flushing, and disconnect propagation. Add heartbeat comments only if required by that measured deployment behavior.
 - Confirm the production Redis URL is configured and reachable, and that its site/principal/global concurrency limits match the documented bounded configuration; custom production hosts must inject an equivalent shared limiter.
 - Add/verify distributed ingress rate limiting for the actor/site request budget; the API's current rate counter is process-local and must not be treated as a deployment-wide limit.

@@ -6,7 +6,9 @@
 - Add authenticated `POST /api/v1/ai/content-assist/stream` behind the off-by-default `VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED` flag. Complete request, auth/CSRF, site capability, provider capability, site policy, rate, and quota checks before SSE headers. The first route emits lifecycle events and a validated terminal result only; no provider deltas are public.
 - Set bounded defaults: 60-second provider duration, 10-second downstream drain deadline per write, 160 KiB/event, 192 KiB total, 64 KiB request body, four global/two per-site/one per-principal concurrent streams, and five requests per actor/site per 60-second process-local window. Production uses a Redis-backed distributed concurrency quota adapter configured with `VIRGOSCORPIO_HUB_AI_STREAM_REDIS_URL`; startup fails closed when it is unavailable.
 - Add route and writer regression coverage for disabled/ineligible profiles, validated result publication, malformed output, failure redaction, byte limits, backpressure, cancellation, and quota release. Update OpenAPI, API contracts, AI integration and architecture documentation.
-- Keep browser client parsing, production reverse-proxy qualification, and deployment enablement out of scope. Durable worker/task behavior, dependencies, schema, migrations, package version, tag, and release are unchanged.
+- Add a browser Fetch-SSE consumer with strict version/request/sequence/event validation, UTF-8-safe chunk parsing, terminal-state enforcement, incomplete-stream rejection, and no automatic retry or buffered downgrade.
+- Integrate AI content assistance into Studio with explicit operation/tone controls, cancellation, validated-result preview, and deliberate human application to selected heading/text/quote components. Suggestions never auto-save or publish; live collaboration blocks local application.
+- Keep streaming disabled by default. Production reverse-proxy qualification and deployment enablement remain separate gates. Durable worker/task behavior, dependencies, schema, migrations, package version, tag, and release are unchanged.
 
 ### Unreleased — profile-scoped native protocol streaming conformance
 
