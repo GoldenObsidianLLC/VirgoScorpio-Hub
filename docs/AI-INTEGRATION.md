@@ -227,6 +227,10 @@ Protected API routes use database-backed sessions or a server-side bearer sessio
 
 ## Provider-neutral contract
 
+### Consumer-facing streaming contract
+
+Provider adapters now expose independently profile-gated protocol streaming, but this is an internal adapter capability only. The proposed public contract, event envelope, validation boundary, cancellation and disconnect rules, backpressure, audit/usage semantics, durable-worker isolation, and rollout gates are specified in [AI Consumer-Facing Streaming Contract](architecture/AI-CONSUMER-STREAMING-CONTRACT.md). It is a design document, not a live API: current task responses and durable worker execution remain buffered, structured output is not streamed as raw JSON fragments, and public streaming stays disabled until the contract is implemented and qualified.
+
 Providers implement:
 
 ```js

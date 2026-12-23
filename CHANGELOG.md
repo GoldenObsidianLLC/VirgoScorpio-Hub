@@ -1,3 +1,11 @@
+### Unreleased — consumer-facing AI streaming contract (design only)
+
+- Specify a provider-neutral, versioned SSE consumer contract with monotonic event sequencing, terminal-state rules, validation-before-success, provisional-output discard behavior, and normalized error envelopes.
+- Define direct-request cancellation/disconnect and bounded backpressure semantics while preserving the durable queue worker boundary and persisted execution-start fence.
+- Keep current structured JSON task output buffered until complete parsing and task/domain validation; do not expose raw JSON fragments or imply token streaming for existing tasks.
+- Define provider-reported usage and redacted audit finalization, pre-dispatch eligibility, and no post-dispatch retry/failover.
+- Documentation/design only. No public route, runtime/API behavior, feature flag, dependency, schema, migration, package version, tag, release, or provider enablement changed.
+
 ### Unreleased — profile-scoped native protocol streaming conformance
 
 - Extend opt-in streaming to native OpenAI Responses, Anthropic Messages, and Gemini Interactions adapters while preserving independent protocol-specific request/event parsing; retain the existing OpenAI-compatible Chat Completions implementation. Streaming remains disabled by default and is deployment-profile scoped.
