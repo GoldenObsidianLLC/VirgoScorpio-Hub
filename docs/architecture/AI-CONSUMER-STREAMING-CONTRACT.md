@@ -1,6 +1,6 @@
 # Consumer-Facing AI Streaming Contract
 
-**Status:** Contract baseline; service-layer implementation in progress (public API remains disabled)
+**Status:** Service boundary and opt-in API route implemented; deployment feature flag remains off; client/proxy qualification pending
 **Contract version:** 1
 **Decision scope:** API consumers, AI service boundary, durable worker interaction
 **Related:** AI adapter contract v1; provider streaming conformance in PRs #571 and #572; roadmap issue #557
@@ -47,7 +47,7 @@ The public contract uses authenticated HTTP Server-Sent Events (SSE) over a requ
 
 ### Proposed HTTP shape
 
-Use a new opt-in `POST` route under the authenticated AI API, with a request body equivalent to the existing task input contract and an explicit streaming preference. The exact path should be selected alongside OpenAPI and route implementation; do not change the existing `POST /api/v1/ai/tasks` durable-submission contract or its idempotency behavior.
+Use `POST /api/v1/ai/content-assist/stream` as the first direct-request streaming route. The path itself is the explicit streaming preference; the JSON body reuses the content-assist input fields (`text`, optional `operation` and `tone`) and accepts the existing `siteId` and `dataClassification` selectors. The route is authenticated and uses Fetch streaming. Do not change the existing buffered `POST /api/v1/ai/content-assist` route or the durable `POST /api/v1/ai/tasks` submission contract or its idempotency behavior.
 
 Use Fetch streaming rather than browser `EventSource`: task input is a JSON POST body and the route requires existing session/bearer and CSRF protections. The client passes an `AbortSignal`; aborting the fetch closes the connection. The server must also observe request/response disconnect and abort its local provider signal.
 
@@ -140,7 +140,8 @@ Do not attach an SSE subscriber directly to the worker's provider iterator. If t
 
 - Prefer a pull-driven async iterator / response writer. Await downstream writes and pause provider iteration when the consumer is slow.
 - If the HTTP framework requires an intermediate queue, it must be bounded by both event count and bytes. On overflow, abort the provider and fail the stream; never silently drop or reorder text deltas.
-- Reuse provider transport timeout, response-byte, and output-character ceilings. Add explicit API stream duration, per-event bytes, total event bytes, and concurrent-stream limits before enabling the route; values must be deployment-configured and bounded, not inferred from provider limits.
+- Reuse provider transport timeout, response-byte, and output-character ceilings. The first route defaults to a 60-second provider duration, 10-second maximum downstream drain wait per write, 160 KiB maximum event, 192 KiB total event bytes, 64 KiB request body, 4 concurrent streams globally, 2 per site, 1 per principal, and 5 requests per actor/site per 60-second process-local window. All values have bounded deployment overrides. Production activation requires a Redis-backed distributed concurrency quota. The actor/site request-rate counter is process-local and must be complemented by distributed ingress rate limiting before multi-replica enablement.
+- The response writer is pull/backpressure aware, waits for `drain`, and rejects event/total byte overflow. No heartbeat is emitted; proxy idle-timeout qualification remains a deployment gate.
 - Do not buffer the entire provider output twice. Keep one bounded aggregate for validation and only the minimal bounded transport/write buffer.
 - Disable intermediary response buffering/compression for SSE where required, and verify behavior through the actual reverse proxy/load balancer.
 - Enforce request rate limits and per-actor/site concurrency before dispatch. A disconnected stream must release its slot in a `finally` path.
@@ -193,11 +194,11 @@ Roll out behind an off-by-default API feature flag plus the existing per-profile
 
 ## 13. Implementation sequence
 
-1. Add a provider-neutral service stream method that reuses the exact policy/input/audit boundaries of buffered requests, aggregates provider deltas under existing limits, and validates the final structured result before emitting success.
-2. Add a small versioned SSE encoder/writer with monotonic sequence, bounded backpressure, cancellation propagation, and terminal-event enforcement.
-3. Add a new authenticated API route with preflight checks before headers and direct-request semantics only. Keep durable task submission/status/cancellation routes unchanged.
+1. **Complete:** Add a provider-neutral service stream method for `content_assist`, aggregate provider deltas under existing limits, and validate the final structured result before returning success.
+2. **Complete:** Add a versioned SSE encoder/writer with monotonic sequence, bounded backpressure, cancellation propagation, and terminal-event enforcement.
+3. **Implemented behind an off-by-default flag:** Add the authenticated `POST /api/v1/ai/content-assist/stream` route with request, auth, CSRF, site capability, provider capability, site policy, rate, and quota preflight before SSE headers. Keep durable task submission/status/cancellation routes unchanged.
 4. Add browser/client parser and UI provisional/validated state handling.
-5. Add integration tests through the real API server and reverse proxy; qualify exact provider/model profiles separately.
+5. **Partially complete:** Add integration tests through the real API server. Reverse-proxy/load-balancer qualification and exact provider/model profile qualification remain rollout gates.
 6. Consider durable task-status subscriptions only as a separate persisted-state stream, never as a provider token stream.
 
 ## 14. Implementation decisions and progress
@@ -206,14 +207,15 @@ The first service-layer increment implements the internal aggregation boundary f
 
 The provider-neutral service method requires both the selected provider's explicit `capabilities.streaming === true` declaration and a callable stream iterator. It reuses global provider allowlisting, external-content consent, input/output ceilings, JSON parsing, task validation, cancellation, and redacted audit behavior. Once iterator consumption begins, audit records mark dispatch as entered; errors and cancellation are terminal and never trigger a buffered replay or provider fallback.
 
-The API route, feature flag, event writer, client parser, numeric stream budgets, and reverse-proxy qualification are not implemented by this service increment. Public streaming remains unavailable until those controls are complete and reviewed.
+The API route and event writer are implemented behind `VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED`, which defaults off. The first route emits only `stream.started` and one validated `stream.completed`, or a normalized failure/cancellation terminal event; it does not emit provider deltas. The browser/client parser and real reverse-proxy qualification remain outstanding. Production startup now provisions a Redis-backed distributed quota adapter when streaming is explicitly enabled; it fails closed if the Redis URL or service is unavailable. Public streaming remains unavailable while the feature flag is off.
 
-## 15. Explicitly unresolved before public API implementation
+## 15. Remaining rollout gates
 
-- Exact public route path and request payload naming (must be reflected in OpenAPI).
-- Which task type, if any, receives an incremental-safe plain-text output contract first.
-- API stream duration/concurrency/event-byte budgets and rate-limit policy for the target deployment.
-- Whether any deployment requires heartbeat comments and the associated proxy idle timeout.
-- The concrete audit retention and actor/site identifier policy for stream terminal events.
+- Implement and qualify a browser Fetch-SSE parser that validates envelope version, request ID, event type, and sequence; only `stream.completed` may become a usable suggestion.
+- Qualify the exact production reverse proxy/load balancer for buffering, compression, idle timeout, response flushing, and disconnect propagation. Add heartbeat comments only if required by that measured deployment behavior.
+- Confirm the production Redis URL is configured and reachable, and that its site/principal/global concurrency limits match the documented bounded configuration; custom production hosts must inject an equivalent shared limiter.
+- Add/verify distributed ingress rate limiting for the actor/site request budget; the API's current rate counter is process-local and must not be treated as a deployment-wide limit.
+- Complete the deployment-specific audit retention and actor/site identifier review, plus security and observability review.
+- Keep incremental text deltas disabled until a separate task-specific safe-output contract and client discard behavior are approved.
 
-These are implementation inputs, not reasons to weaken the defaults above. Until resolved and tested, keep public streaming disabled.
+The route is not enabled merely because it is implemented. Keep the feature flag off until all rollout gates pass.

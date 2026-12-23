@@ -1,10 +1,12 @@
-### Unreleased — consumer-facing AI streaming contract and service boundary
+### Unreleased — consumer-facing AI streaming service and opt-in SSE route
 
 - Specify a provider-neutral, versioned SSE consumer contract with monotonic event sequencing, terminal-state rules, validation-before-success, provisional-output discard behavior, and normalized error envelopes.
-- Add the first provider-neutral service aggregation method for the structured `content_assist` task. Provider text deltas remain private; the method aggregates under the existing output ceiling, parses JSON, applies the task-level result validation, and returns only the validated suggestion.
-- Require the selected provider's explicit streaming capability and stream iterator; reuse provider allowlisting, external-content consent, cancellation, and normalized optional provider-reported usage. Record dispatch entry in the redacted terminal audit and never replay through the buffered path or retry/fail over after dispatch.
-- Add regression coverage for validated result publication, capability rejection, malformed JSON, output overflow, cancellation cleanup, usage redaction, and audit finalization.
-- Keep the public API disabled: no route, API feature flag, SSE writer, client parser, numeric stream budgets, or reverse-proxy qualification is included yet. Durable worker/task behavior, dependencies, schema, migrations, package version, tag, and release are unchanged.
+- Add the first provider-neutral service aggregation method for structured `content_assist`. Provider text deltas remain private; the service aggregates under the existing output ceiling, parses JSON, applies task/domain validation, and returns only the validated suggestion.
+- Add a bounded SSE writer with monotonic event sequence, terminal-event enforcement, byte ceilings, and downstream backpressure handling.
+- Add authenticated `POST /api/v1/ai/content-assist/stream` behind the off-by-default `VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED` flag. Complete request, auth/CSRF, site capability, provider capability, site policy, rate, and quota checks before SSE headers. The first route emits lifecycle events and a validated terminal result only; no provider deltas are public.
+- Set bounded defaults: 60-second provider duration, 10-second downstream drain deadline per write, 160 KiB/event, 192 KiB total, 64 KiB request body, four global/two per-site/one per-principal concurrent streams, and five requests per actor/site per 60-second process-local window. Production uses a Redis-backed distributed concurrency quota adapter configured with `VIRGOSCORPIO_HUB_AI_STREAM_REDIS_URL`; startup fails closed when it is unavailable.
+- Add route and writer regression coverage for disabled/ineligible profiles, validated result publication, malformed output, failure redaction, byte limits, backpressure, cancellation, and quota release. Update OpenAPI, API contracts, AI integration and architecture documentation.
+- Keep browser client parsing, production reverse-proxy qualification, and deployment enablement out of scope. Durable worker/task behavior, dependencies, schema, migrations, package version, tag, and release are unchanged.
 
 ### Unreleased — profile-scoped native protocol streaming conformance
 

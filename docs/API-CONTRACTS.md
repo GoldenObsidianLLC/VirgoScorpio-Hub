@@ -61,6 +61,7 @@ These routes preserve the existing HTTP paths and database schema. Definition va
 - `GET /api/v1/ai/tasks/{taskId}?siteId=...` — retrieve metadata-only task state for the same actor/site with `ai:use`; available after migration `0017` is applied.
 - `POST /api/v1/ai/page-draft` — return a validated, unsaved page proposal. Optional `contextContentIds` selects up to five pages in the resolved site; requires `ai:use` plus `content:read` or owner-scoped `content:read:own`. Selected page text is bounded, untrusted context and is classified as confidential before site AI policy checks.
 - `POST /api/v1/ai/content-assist` — return a content edit suggestion.
+- `POST /api/v1/ai/content-assist/stream` — opt-in Fetch-SSE content-assist route, disabled by default; emits only lifecycle events and a fully validated result, with bounded stream duration/bytes/concurrency and no provider-fragment passthrough.
 - `POST /api/v1/ai/seo` — return SEO metadata suggestions.
 - `POST /api/v1/ai/translate` — return a translation proposal.
 - `GET /api/v1/widgets` — list core widget metadata.
