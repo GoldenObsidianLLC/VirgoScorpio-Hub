@@ -16,7 +16,7 @@ AI is an integrated, optional capability for content creation and operations. It
 
 Every external provider requires an explicit deployment-pinned model identifier. The repository deliberately has no moving default model aliases: provider model catalogs, availability, and names change, so an absent model setting fails startup rather than silently selecting an unverified model. Profile-based configuration already requires an explicit model. The legacy environment path follows the same rule.
 
-For OpenAI-compatible gateways and local model hosts, `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` defaults to `false` because support varies by endpoint; enable it only after verifying the selected server/model supports strict JSON Schema. The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. Use the generic Chat Completions adapter for endpoints that implement its request/response shape; use the Responses adapter only for endpoints that implement the Responses wire contract.
+For OpenAI-compatible gateways and local model hosts, the legacy `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` setting defaults to `false` because support varies by endpoint. Profile-based deployments use `capabilities.jsonSchema`, which is authoritative and defaults to `false` regardless of the legacy environment value. Enable strict mode only after verifying the selected server/model supports strict JSON Schema. The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. Use the generic Chat Completions adapter for endpoints that implement its request/response shape; use the Responses adapter only for endpoints that implement the Responses wire contract.
 
 Compatibility is not inferred from a brand name: each endpoint/model must pass deployment-specific conformance and qualification. The worker supports deployment-owned profiles and ordered task-specific candidate routing through `AI_PROVIDER_PROFILES_JSON` and `AI_TASK_PROVIDER_ROUTES_JSON`. Candidate policy selection occurs before dispatch; after a provider handler begins, ambiguous outcomes are not automatically retried or failed over. Model discovery is not performed at runtime. The deployment pins exact model IDs, endpoint URLs, credentials, and endpoint allowlists.
 
@@ -79,10 +79,11 @@ Official protocol references: [Gemini API OpenAI compatibility](https://ai.googl
 - Each custom non-loopback endpoint must be approved through `AI_PROVIDER_ENDPOINT_ALLOWLIST`. Azure resource URLs, regional endpoints, and MiniMax US hosting require their own exact-origin entry. Do not use wildcards.
 - Amazon Bedrock also exposes a Responses API, but do not assume its `store:false` semantics match OpenAI. AWS documents Bedrock Runtime Responses storage behavior as different; the Hub Responses adapter is not qualified for Bedrock customer content. Prefer the stateless Chat Completions or Messages adapter until storage semantics and retention are explicitly approved.
 - Do not infer data residency, zero retention, idempotency, usage reporting, or billing guarantees from protocol compatibility. Record those decisions per provider and deployment.
+- The generic OpenAI-compatible adapter sends configured credentials as `Authorization: Bearer`. Azure API-key authentication through the `api-key` header is not implemented yet; for now, use a deployment-managed bearer token (for example, Microsoft Entra) and handle expiry/refresh outside the Hub. See [Microsoft Azure OpenAI authentication](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/latest) and the tracked follow-up in issue #569.
 
-### Opt-in usage and normalized provider error metadata
+### Profile-scoped capabilities, usage, and normalized provider error metadata
 
-Provider profiles may declare only the optional metadata capability currently implemented by the Hub:
+Provider profiles may declare the following opt-in capabilities implemented by the Hub:
 
 ```json
 {
@@ -92,7 +93,8 @@ Provider profiles may declare only the optional metadata capability currently im
   "baseUrl": "https://gateway.example.invalid/v1",
   "credentialEnv": "GATEWAY_API_KEY",
   "capabilities": {
-    "usage": true
+    "usage": true,
+    "jsonSchema": true
   }
 }
 ```
@@ -100,6 +102,8 @@ Provider profiles may declare only the optional metadata capability currently im
 Usage collection is disabled unless the profile explicitly sets `capabilities.usage=true`. The declaration is accepted only for adapters with a protocol-specific normalizer: OpenAI Chat Completions-compatible, OpenAI Responses, Anthropic Messages, and Gemini Interactions. Gemini Interactions maps `usage.total_input_tokens`, `usage.total_output_tokens`, and `usage.total_tokens`; the mock adapter remains unsupported. Enabling the declaration means the deployment has qualified usage reporting for that exact endpoint/model; it does not guarantee every response includes usage.
 
 When reported, token counts are normalized to `inputTokens`, `outputTokens`, and `totalTokens`. Optional breakdowns are exposed as `cachedInputTokens`, `reasoningTokens`, and `toolUseTokens` only when the provider reports them. Anthropic input counts include its reported cache-creation and cache-read input counts. Missing or malformed counts remain null. Chat Completions, Responses, and Anthropic derive total tokens only when both input and output counts are valid and the sum is safe; Gemini preserves its provider-reported aggregate and leaves it unknown when absent because that total may include additional token categories. Breakdown semantics are protocol-specific: cached input is a subset of input tokens; Chat Completions and Responses reasoning tokens are included in output tokens; Anthropic cache-creation/read counts are included in input tokens. Gemini Interactions reports thought and tool-use tokens as separate aggregate components, and its `total_tokens` may include additional categories. Never add any reported breakdown to `totalTokens` a second time, and never derive Gemini `totalTokens` from only the exposed components. No price, spend, billing amount, or cache discount is inferred. Provider usage is included only in the existing bounded audit event; it is not persisted as a billing ledger or used to drive quotas. Reconcile actual spend with provider invoices/usage APIs before using it for financial controls.
+
+Strict JSON Schema mode is independently disabled by default for the OpenAI-compatible adapter; set `capabilities.jsonSchema=true` only after qualifying that exact endpoint/model. The setting is rejected for other adapters, whose structured-output behavior is fixed by their native protocol implementation. Provider acceptance of the JSON Schema request format is not a validation boundary: the Hub still parses and validates every response locally.
 
 Provider failures receive bounded diagnostic metadata containing protocol, a coarse category (`http`, `timeout`, `cancelled`, `transport`, `policy`, `validation`, or `provider`), a sanitized error code, and an HTTP status when available. Provider response bodies, arbitrary messages, URLs, headers, credentials, and raw exceptions are excluded. This metadata is descriptive only: it does not classify requests as safe to retry and does not change the worker's pre-dispatch retry / post-dispatch no-retry boundary in issue #554.
 

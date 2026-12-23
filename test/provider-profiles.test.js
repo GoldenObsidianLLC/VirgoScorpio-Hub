@@ -261,7 +261,7 @@ test('profile usage metadata is opt-in, normalized, and limited to supported ada
     mockProfile
   ], { page_draft: ['chat', 'anthropic', 'gemini', 'mock-local'] });
   assert.deepEqual(parsed.getCandidates('page_draft').map(profile => profile.capabilities), [
-    { usage: true }, { usage: false }, { usage: true }, { usage: false }
+    { usage: true, jsonSchema: false }, { usage: false }, { usage: true }, { usage: false }
   ]);
   assert.throws(() => config([
     { ...mockProfile, capabilities: { usage: true } }
@@ -272,8 +272,55 @@ test('profile usage metadata is opt-in, normalized, and limited to supported ada
   assert.throws(() => config([
     { ...mockProfile, capabilities: { usage: 'yes' } }
   ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  const strict = config([
+    { ...compatibleProfile, capabilities: { jsonSchema: true } }
+  ], { page_draft: ['local-inference'] });
+  assert.equal(strict.getCandidates('page_draft')[0].capabilities.jsonSchema, true);
+  assert.throws(() => config([
+    { ...mockProfile, capabilities: { jsonSchema: true } }
+  ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => config([
+    { ...compatibleProfile, capabilities: { jsonSchema: 'true' } }
+  ], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
 });
 
+
+test('OpenAI-compatible profiles enable strict JSON Schema only after explicit opt-in', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  let captured;
+  global.fetch = async (url, options) => {
+    captured = { url, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"text":"ok"}' } }] }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const outputSchema = { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } };
+  try {
+    const strict = createAIProviderFromProfile({
+      id: 'strict-local', adapter: 'openai-compatible', model: 'pinned-local-model',
+      baseUrl: 'http://127.0.0.1:8000/v1', capabilities: { jsonSchema: true }
+    }, {});
+    assert.equal(strict.capabilities.jsonSchema, true);
+    assert.equal(await strict.generate({ system: 'rules', input: 'hello', schemaName: 'text_result', schema: outputSchema }), '{"text":"ok"}');
+    assert.deepEqual(captured.body.response_format, {
+      type: 'json_schema', json_schema: { name: 'text_result', strict: true, schema: outputSchema }
+    });
+    const conservative = createAIProviderFromProfile({
+      id: 'default-local', adapter: 'openai-compatible', model: 'pinned-local-model',
+      baseUrl: 'http://127.0.0.1:8000/v1'
+    }, { OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA: 'true' });
+    assert.equal(conservative.capabilities.jsonSchema, false);
+    await conservative.generate({ system: 'rules', input: 'hello', schemaName: 'text_result', schema: outputSchema });
+    assert.deepEqual(captured.body.response_format, { type: 'json_object' });
+    assert.throws(() => createAIProviderFromProfile({
+      id: 'invalid-native', adapter: 'gemini', model: 'pinned-gemini',
+      credentialEnv: 'GEMINI_API_KEY', capabilities: { jsonSchema: true }
+    }, { GEMINI_API_KEY: 'deployment-secret' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
 test('profile factory enables reported usage only after explicit deployment declaration', () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const profile = {

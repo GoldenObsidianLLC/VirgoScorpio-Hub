@@ -237,9 +237,13 @@ function createAIProviderFromProfile(profile, env = process.env) {
   }
   if (profile.capabilities !== undefined && (!profile.capabilities || typeof profile.capabilities !== 'object' || Array.isArray(profile.capabilities) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(profile.capabilities)) ||
-      Object.keys(profile.capabilities).some(key => key !== 'usage') ||
-      (profile.capabilities.usage !== undefined && typeof profile.capabilities.usage !== 'boolean'))) {
-    throw fail('AI provider profile capabilities may contain only a boolean usage declaration.');
+      Object.keys(profile.capabilities).some(key => !['usage', 'jsonSchema'].includes(key)) ||
+      (profile.capabilities.usage !== undefined && typeof profile.capabilities.usage !== 'boolean') ||
+      (profile.capabilities.jsonSchema !== undefined && typeof profile.capabilities.jsonSchema !== 'boolean'))) {
+    throw fail('AI provider profile capabilities may contain only boolean usage and JSON Schema declarations.');
+  }
+  if (profile.capabilities?.jsonSchema !== undefined && profile.adapter !== 'openai-compatible') {
+    throw fail('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible adapter.');
   }
   if (profile.capabilities?.usage === true && ADAPTERS[profile.adapter].usageMetadata !== true) {
     throw fail('The selected adapter does not expose a supported usage metadata normalizer.');
@@ -288,6 +292,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       assign('AI_API_KEY', secret || '');
       assign('AI_MODEL', profile.model);
       assign('AI_BASE_URL', profile.baseUrl);
+      assign('OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA', profile.capabilities?.jsonSchema === true ? 'true' : 'false');
       break;
     case 'anthropic':
       assign('ANTHROPIC_API_KEY', secret || '');
@@ -304,10 +309,12 @@ function createAIProviderFromProfile(profile, env = process.env) {
   }
   const provider = createAIProviderFromEnv(scopedEnv);
   const usageEnabled = profile.capabilities?.usage === true;
+  const capabilities = { ...provider.capabilities, usage: usageEnabled };
+  if (profile.adapter === 'openai-compatible') capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
   return Object.freeze({
     ...provider,
     profileId: profile.id,
-    capabilities: Object.freeze({ ...provider.capabilities, usage: usageEnabled })
+    capabilities: Object.freeze(capabilities)
   });
 }
 

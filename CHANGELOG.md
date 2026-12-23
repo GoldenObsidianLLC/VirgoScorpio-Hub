@@ -1,3 +1,9 @@
+### Unreleased — profile-scoped strict JSON Schema opt-in
+
+- Allow deployment-owned OpenAI-compatible profiles to opt into strict JSON Schema response mode with `capabilities.jsonSchema=true`; the default remains JSON-object mode.
+- Reject non-boolean declarations and attempts to configure this adapter-specific capability on native or mock adapters. Preserve local parsing and domain validation as the authoritative boundary.
+- Keep the option endpoint/model-specific: do not infer support from a provider name or OpenAI-compatible protocol label. No runtime discovery, production enablement, provider spend, package version bump, tag, or release.
+
 ### Unreleased — opt-in provider usage and normalized error metadata
 
 - Add protocol-specific token-usage normalizers for OpenAI Chat Completions-compatible, OpenAI Responses, Anthropic Messages, and Gemini Interactions adapters. Gemini maps `usage.total_input_tokens`, `usage.total_output_tokens`, and `usage.total_tokens`. Usage remains disabled by default and can be enabled only by an explicit profile `capabilities.usage=true` declaration; mock remains unsupported.

@@ -93,12 +93,18 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
     }
     if (raw.capabilities !== undefined) {
       assertPlainObject(raw.capabilities, 'Provider profile capabilities');
-      assertKeys(raw.capabilities, new Set(['usage']), 'Provider profile capabilities');
+      assertKeys(raw.capabilities, new Set(['usage', 'jsonSchema']), 'Provider profile capabilities');
       if (raw.capabilities.usage !== undefined && typeof raw.capabilities.usage !== 'boolean') {
         throw configError('Provider profile usage capability must be a boolean.');
       }
       if (raw.capabilities.usage === true && !USAGE_METADATA_ADAPTERS.has(raw.adapter)) {
         throw configError('The selected adapter does not expose a supported usage metadata normalizer.');
+      }
+      if (raw.capabilities.jsonSchema !== undefined && typeof raw.capabilities.jsonSchema !== 'boolean') {
+        throw configError('Provider profile JSON Schema capability must be a boolean.');
+      }
+      if (raw.capabilities.jsonSchema !== undefined && raw.adapter !== 'openai-compatible') {
+        throw configError('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible adapter.');
       }
     }
     if (raw.credentialEnv !== undefined &&
@@ -114,7 +120,10 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       model: raw.model,
       ...(raw.baseUrl !== undefined ? { baseUrl: raw.baseUrl } : {}),
       ...(raw.credentialEnv !== undefined ? { credentialEnv: raw.credentialEnv } : {}),
-      capabilities: Object.freeze({ usage: raw.capabilities?.usage === true })
+      capabilities: Object.freeze({
+        usage: raw.capabilities?.usage === true,
+        ...(raw.adapter === 'openai-compatible' ? { jsonSchema: raw.capabilities?.jsonSchema === true } : {})
+      })
     }));
   }
 
