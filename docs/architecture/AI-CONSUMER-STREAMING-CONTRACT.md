@@ -1,6 +1,6 @@
 # Consumer-Facing AI Streaming Contract
 
-**Status:** Proposed contract, not implemented
+**Status:** Contract baseline; service-layer implementation in progress (public API remains disabled)
 **Contract version:** 1
 **Decision scope:** API consumers, AI service boundary, durable worker interaction
 **Related:** AI adapter contract v1; provider streaming conformance in PRs #571 and #572; roadmap issue #557
@@ -200,7 +200,15 @@ Roll out behind an off-by-default API feature flag plus the existing per-profile
 5. Add integration tests through the real API server and reverse proxy; qualify exact provider/model profiles separately.
 6. Consider durable task-status subscriptions only as a separate persisted-state stream, never as a provider token stream.
 
-## 14. Explicitly unresolved before implementation
+## 14. Implementation decisions and progress
+
+The first service-layer increment implements the internal aggregation boundary for **`content_assist`**. This is the smallest existing structured task result (the `TEXT_RESULT_SCHEMA` contract plus a bounded 30,000-character domain check) and does not require inventing an incremental-safe text format. Provider `text_delta` events remain private to the service; the caller receives only the complete validated result and separately opted-in normalized provider usage. No other task type is eligible yet.
+
+The provider-neutral service method requires both the selected provider's explicit `capabilities.streaming === true` declaration and a callable stream iterator. It reuses global provider allowlisting, external-content consent, input/output ceilings, JSON parsing, task validation, cancellation, and redacted audit behavior. Once iterator consumption begins, audit records mark dispatch as entered; errors and cancellation are terminal and never trigger a buffered replay or provider fallback.
+
+The API route, feature flag, event writer, client parser, numeric stream budgets, and reverse-proxy qualification are not implemented by this service increment. Public streaming remains unavailable until those controls are complete and reviewed.
+
+## 15. Explicitly unresolved before public API implementation
 
 - Exact public route path and request payload naming (must be reflected in OpenAPI).
 - Which task type, if any, receives an incremental-safe plain-text output contract first.

@@ -178,5 +178,131 @@ test('AI service records bounded provider error metadata without response bodies
     code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
     httpStatus: 429
   });
+
   assert.equal(JSON.stringify(events[0]).includes('private provider response body'), false);
+});
+
+test('streamed content assist withholds provider fragments and returns only validated structured output', async () => {
+  const auditEvents = [];
+  const providerCalls = [];
+  const provider = {
+    name: 'openai-compatible',
+    model: 'pinned-stream-model',
+    profileId: 'approved-stream-profile',
+    protocol: 'openai-chat-completions',
+    capabilities: { streaming: true, usage: true },
+    metadataCapabilities: { usage: true },
+    async *generateStream(args) {
+      providerCalls.push(args);
+      yield { type: 'text_delta', text: '{"text":' };
+      yield { type: 'text_delta', text: '"validated result"}' };
+      yield { type: 'usage', usage: { inputTokens: 12, outputTokens: 5, totalTokens: 17, raw: 'discard-me' } };
+    }
+  };
+  const ai = createAIService({
+    provider,
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
+    audit: event => auditEvents.push(event)
+  });
+
+  const response = await ai.assistContentStream({ text: 'source content', actor: 'actor-1' });
+  assert.deepEqual(response, {
+    result: { text: 'validated result', status: 'suggestion', saved: false },
+    usage: { inputTokens: 12, outputTokens: 5, totalTokens: 17 }
+  });
+  assert.equal(providerCalls.length, 1);
+  assert.equal(providerCalls[0].signal, undefined);
+  assert.equal(auditEvents.length, 1);
+  assert.equal(auditEvents[0].succeeded, true);
+  assert.equal(auditEvents[0].dispatched, true);
+  assert.equal(auditEvents[0].profileId, 'approved-stream-profile');
+  assert.equal(JSON.stringify(auditEvents).includes('validated result'), false);
+  assert.equal(JSON.stringify(response).includes('discard-me'), false);
+});
+
+test('streamed content assist fails closed for disabled capability, malformed output, and output overflow', async () => {
+  const disabled = createAIService({
+    provider: { name: 'mock', model: 'mock-v1', async generate() { throw new Error('must not use buffered fallback'); } },
+    env: { AI_ALLOWED_PROVIDERS: 'mock' }, audit: silentAudit()
+  });
+  await assert.rejects(() => disabled.assistContentStream({ text: 'source' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAMING_UNAVAILABLE', statusCode: 503
+  });
+
+  const malformed = createAIService({
+    provider: {
+      name: 'openai-compatible', model: 'pinned', capabilities: { streaming: true },
+      async *generateStream() { yield { type: 'text_delta', text: '{"text":' }; }
+    },
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
+    audit: silentAudit()
+  });
+  await assert.rejects(() => malformed.assistContentStream({ text: 'source' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_INVALID_JSON'
+  });
+
+  const overflow = createAIService({
+    provider: {
+      name: 'openai-compatible', model: 'pinned', capabilities: { streaming: true },
+      async *generateStream() { yield { type: 'text_delta', text: 'x'.repeat(1001) }; }
+    },
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true', AI_MAX_OUTPUT_CHARS: '1000' },
+    audit: silentAudit()
+  });
+  await assert.rejects(() => overflow.assistContentStream({ text: 'source' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
+  });
+
+  const duplicateUsage = createAIService({
+    provider: {
+      name: 'openai-compatible', model: 'pinned',
+      capabilities: { streaming: true, usage: true }, metadataCapabilities: { usage: true },
+      async *generateStream() {
+        yield { type: 'text_delta', text: '{"text":"ok"}' };
+        yield { type: 'usage', usage: { inputTokens: 1 } };
+        yield { type: 'usage', usage: { inputTokens: 2 } };
+      }
+    },
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
+    audit: silentAudit()
+  });
+  await assert.rejects(() => duplicateUsage.assistContentStream({ text: 'source' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID'
+  });
+});
+
+test('streamed content assist propagates cancellation and finalizes a redacted dispatched audit outcome', async () => {
+  const controller = new AbortController();
+  const auditEvents = [];
+  let providerSignal;
+  let returnCalled = false;
+  const provider = {
+    name: 'openai-compatible', model: 'pinned', capabilities: { streaming: true },
+    async *generateStream({ signal }) {
+      providerSignal = signal;
+      try {
+        yield { type: 'text_delta', text: '{"text":' };
+        await new Promise((resolve, reject) => {
+          signal.addEventListener('abort', () => reject(createAICancellationError(signal.reason)), { once: true });
+        });
+      } finally {
+        returnCalled = true;
+      }
+    }
+  };
+  const ai = createAIService({
+    provider,
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
+    audit: event => auditEvents.push(event)
+  });
+  const pending = ai.assistContentStream({ text: 'source', signal: controller.signal });
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort(new Error('client disconnected'));
+  await assert.rejects(pending, { code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED', statusCode: 499 });
+  assert.equal(providerSignal, controller.signal);
+  assert.equal(returnCalled, true);
+  assert.equal(auditEvents.length, 1);
+  assert.equal(auditEvents[0].succeeded, false);
+  assert.equal(auditEvents[0].dispatched, true);
+  assert.equal(JSON.stringify(auditEvents).includes('client disconnected'), false);
 });

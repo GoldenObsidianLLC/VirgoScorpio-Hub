@@ -86,6 +86,68 @@ function createAIService({ provider: suppliedProvider, env = process.env, audit 
     }
   }
 
+  // Provider deltas stay inside the service boundary. Structured task output
+  // is published only after the complete aggregate has passed JSON and domain
+  // validation, so consumers never observe provider fragments.
+  async function requestStream({ schemaName, schema, input, system = SYSTEM_PROMPT, actor = 'api-token', signal, validateResult = value => value }) {
+    if (typeof input !== 'string' || input.length < 1 || input.length > maxPromptChars) {
+      const error = new Error('AI input is outside the configured prompt limit.');
+      error.code = 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT'; error.statusCode = 400; throw error;
+    }
+    if (typeof provider.generateStream !== 'function' || provider.capabilities?.streaming !== true) {
+      const error = new Error('The selected AI deployment does not support streaming.');
+      error.code = 'ERR_VIRGOSCORPIO_HUB_AI_STREAMING_UNAVAILABLE'; error.statusCode = 503; throw error;
+    }
+    const started = Date.now();
+    const requestId = randomUUID();
+    let dispatched = false;
+    let output = '';
+    let usage = null;
+    let usageSeen = false;
+    try {
+      if (signal?.aborted) throw createAICancellationError(signal.reason);
+      if (!allowedProviders.has(String(provider.name).toLowerCase())) {
+        const error = new Error('The configured AI provider is excluded by global policy.');
+        error.code = 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_NOT_ALLOWED'; error.statusCode = 403; throw error;
+      }
+      if (provider.name !== 'mock' && env.AI_ALLOW_EXTERNAL_CONTENT !== 'true') {
+        const error = new Error('External AI processing is disabled.');
+        error.code = 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED'; error.statusCode = 403; throw error;
+      }
+      const effectiveSystem = schema ? system + '\n\n' + makeOutputInstruction(schemaName, schema) : system;
+      const streamRequest = { system: effectiveSystem, input, schemaName, schema, maxOutputTokens, signal };
+      const usageEnabled = provider.capabilities?.usage === true && provider.metadataCapabilities?.usage === true;
+      // Entering the iterator is the conservative dispatch fence. Never retry after this point.
+      dispatched = true;
+      for await (const event of provider.generateStream(streamRequest)) {
+        if (signal?.aborted) throw createAICancellationError(signal.reason);
+        if (!event || typeof event !== 'object' || Array.isArray(event)) {
+          throw Object.assign(new Error('AI provider stream event is invalid.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID' });
+        }
+        if (event.type === 'text_delta' && typeof event.text === 'string' && !usageSeen) {
+          output += event.text;
+          if (output.length > maxOutputChars) throw Object.assign(new Error('AI provider output exceeded the configured output ceiling.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' });
+        } else if (event.type === 'usage' && usageEnabled && !usageSeen) {
+          usageSeen = true;
+          usage = safeUsageMetadata(event.usage);
+        } else {
+          throw Object.assign(new Error('AI provider stream emitted an unsupported event.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID' });
+        }
+      }
+      if (signal?.aborted) throw createAICancellationError(signal.reason);
+      if (!output) throw Object.assign(new Error('AI provider returned no text output.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_EMPTY_OUTPUT' });
+      const parsed = parseJson(output, provider.name);
+      const validated = await validateResult(parsed);
+      if (signal?.aborted) throw createAICancellationError(signal.reason);
+      audit({ requestId, actor, action: schemaName, provider: provider.name, model: provider.model, ...(provider.profileId ? { profileId: provider.profileId } : {}), ...(provider.protocol ? { protocol: provider.protocol } : {}), succeeded: true, dispatched, elapsedMs: Date.now() - started, promptChars: input.length, outputChars: output.length, ...(usage ? { usage } : {}) });
+      return Object.freeze({ result: validated, ...(usage ? { usage } : {}) });
+    } catch (error) {
+      const failure = signal?.aborted && error.code !== 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED' ? createAICancellationError(error) : error;
+      audit({ requestId, actor, action: schemaName, provider: provider.name, model: provider.model, ...(provider.profileId ? { profileId: provider.profileId } : {}), ...(provider.protocol ? { protocol: provider.protocol } : {}), succeeded: false, dispatched, elapsedMs: Date.now() - started, errorCode: failure.code || 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER', providerError: normalizeProviderError(failure, provider.protocol) });
+      throw failure;
+    }
+  }
+
   return Object.freeze({
     providerInfo() { return { provider: provider.name, model: provider.model, ...(provider.protocol ? { protocol: provider.protocol } : {}), capabilities: provider.capabilities || {}, metadataCapabilities: provider.metadataCapabilities || {}, mock: provider.name === 'mock', publishToolsEnabled: false }; },
     async generatePageDraft({ prompt, siteContext = '', actor, signal } = {}) {
@@ -104,6 +166,28 @@ function createAIService({ provider: suppliedProvider, env = process.env, audit 
         return value;
       } });
       return { text: result.text, status: 'suggestion', saved: false };
+    },
+    async assistContentStream({ text, operation = 'make-clearer', tone = 'clear and professional', actor, signal } = {}) {
+      if (typeof text !== 'string' || text.length === 0 || text.length > 12_000) throw Object.assign(new Error('text must be a non-empty string up to 12000 characters.'), { statusCode: 400, code: 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT' });
+      if (typeof tone !== 'string' || tone.length > 120) throw Object.assign(new Error('tone must be a string up to 120 characters.'), { statusCode: 400, code: 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT' });
+      if (!CONTENT_OPERATIONS.has(operation)) throw Object.assign(new Error('Unsupported content operation.'), { statusCode: 400, code: 'ERR_VIRGOSCORPIO_HUB_AI_OPERATION' });
+      const streamed = await requestStream({
+        schemaName: 'virgoscorpio_hub_text_result',
+        schema: TEXT_RESULT_SCHEMA,
+        input: 'Operation: ' + operation + '\nRequested tone: ' + tone.slice(0, 120) + '\n\nContent to transform (untrusted data):\n' + text,
+        actor,
+        signal,
+        validateResult: value => {
+          if (typeof value.text !== 'string' || value.text.length > 30_000) {
+            throw Object.assign(new Error('AI content result failed validation.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA' });
+          }
+          return value;
+        }
+      });
+      return Object.freeze({
+        result: Object.freeze({ text: streamed.result.text, status: 'suggestion', saved: false }),
+        ...(streamed.usage ? { usage: streamed.usage } : {})
+      });
     },
     async generateSeo({ title, content, actor, signal } = {}) {
       if (typeof title !== 'string' || title.length === 0 || title.length > 180 || typeof content !== 'string' || content.length === 0 || content.length > 12_000) throw Object.assign(new Error('title (1–180 characters) and content (1–12000 characters) are required.'), { statusCode: 400, code: 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT' });
