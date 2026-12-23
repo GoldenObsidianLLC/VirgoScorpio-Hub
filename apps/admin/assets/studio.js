@@ -7,7 +7,7 @@
     selectedNodeId: null, dirty: false, undo: [], redo: [], dragComponent: null, dragNodeId: null, breakpoint: 'desktop',
     slugTouched: false, toastTimer: null, lastSavedDocument: null,
     collaborationClient: null, collaborationBusy: false, collaborationState: 'closed',
-    aiController: null, aiTargetNodeId: null, aiResult: null
+    aiController: null, aiTargetNodeId: null, aiTargetOriginalText: null, aiResult: null
   };
   const styleFields = [
     ['backgroundColor', 'Background color', 'text', '#ffffff'], ['color', 'Text color', 'text', '#202b3a'],
@@ -653,6 +653,7 @@
     const node = findNode(state.selectedNodeId);
     const textNode = node && ['widget.heading', 'widget.text', 'widget.quote'].includes(node.type) ? node : null;
     state.aiTargetNodeId = textNode?.id || null;
+    state.aiTargetOriginalText = textNode?.props.text ?? null;
     state.aiResult = null;
     $('ai-assist-source').value = textNode?.props.text || '';
     $('ai-assist-result').value = '';
@@ -751,6 +752,10 @@
     }
     if (state.collaborationClient) {
       notify('Leave live collaboration before applying an AI suggestion.', true);
+      return;
+    }
+    if (target.props.text !== state.aiTargetOriginalText) {
+      notify('The selected component changed while AI was working. Reopen AI Assist to review the latest text.', true);
       return;
     }
     const result = state.aiResult;
@@ -917,6 +922,8 @@
   $('ai-assist-dialog').addEventListener('close', () => {
     state.aiController?.abort();
     state.aiResult = null;
+    state.aiTargetNodeId = null;
+    state.aiTargetOriginalText = null;
     $('ai-assist-apply').disabled = true;
   });
   for (const button of document.querySelectorAll('[data-viewport]')) button.addEventListener('click', () => {
