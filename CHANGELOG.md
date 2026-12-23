@@ -1,10 +1,10 @@
-### Unreleased — profile-scoped OpenAI-compatible streaming
+### Unreleased — profile-scoped native protocol streaming conformance
 
-- Add an optional, profile-gated Server-Sent Events iterator to the OpenAI-compatible Chat Completions adapter. Streaming remains disabled by default and is rejected for native adapters until their protocol-specific implementations have equivalent conformance coverage.
-- Normalize text deltas and optionally provider-reported usage events; never estimate missing usage or silently retry/fallback to a non-streaming request.
-- Bound stream response bytes and generated text; validate JSON, UTF-8, and the `[DONE]` completion marker; reject redirects, non-SSE responses, unsupported tool-call output, and truncated completions; preserve caller cancellation, early-consumer abort, and request timeouts.
-- Keep the existing AI service and worker on the buffered `generate()` contract with full local JSON/domain validation; this adapter-level capability does not expose partial public API results.
-- Add mocked transport/profile conformance tests and update AI integration/worker operations documentation. No dependency, database, package version, tag, release, live provider call, or production enablement.
+- Extend opt-in streaming to native OpenAI Responses, Anthropic Messages, and Gemini Interactions adapters while preserving independent protocol-specific request/event parsing; retain the existing OpenAI-compatible Chat Completions implementation. Streaming remains disabled by default and is deployment-profile scoped.
+- Require each protocol's own successful terminal event (`response.completed`, `message_stop`, `interaction.completed`, or Chat Completions `[DONE]`); reject provider errors, incomplete/truncated output, unsupported tool/function-call and non-text output. Gemini thought summaries/signatures are deliberately not exposed.
+- Reuse the bounded SSE transport with strict UTF-8/JSON, event-stream content type, response-byte ceilings, timeout/caller cancellation, early-consumer cleanup, and redirect rejection. Emit usage only from final provider-reported metadata when usage and streaming are both enabled.
+- Keep worker/service/public API generation buffered with full local JSON/domain validation; no partial public API result, automatic retry/failover, live provider qualification, or production enablement is implied.
+- Add mocked conformance and profile-gate tests for all three native protocols. No dependency, database, package version, tag, release, or live provider call.
 ### Unreleased — profile-scoped compatible authentication modes
 
 - Add explicit `authMode` configuration for OpenAI-compatible profiles: `bearer` by default or `api-key` for endpoints that document the `api-key` header.

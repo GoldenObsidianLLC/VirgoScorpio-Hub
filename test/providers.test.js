@@ -371,7 +371,7 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
   assert.deepEqual(adapters.map(adapter => adapter.id).sort(), ['anthropic', 'gemini', 'mock', 'openai-compatible', 'openai-responses']);
   for (const adapter of adapters) {
     assert.equal(adapter.contractVersion, ADAPTER_CONTRACT_VERSION);
-    assert.equal(adapter.capabilities.streaming, adapter.id === 'openai-compatible' ? 'endpoint-dependent' : false);
+    assert.equal(adapter.capabilities.streaming, ['openai-compatible', 'openai-responses', 'anthropic', 'gemini'].includes(adapter.id) ? 'endpoint-dependent' : false);
     assert.equal(adapter.capabilities.tools, false);
     assert.equal(adapter.capabilities.images, false);
     assert.equal(adapter.capabilities.cancellation, true);
@@ -808,4 +808,175 @@ test('provider SSE transport enforces its request timeout while waiting for head
       })
     })) { /* consume */ }
   }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT' });
+});
+
+
+function nativeSseResponse(events) {
+  const body = events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('');
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+
+test('OpenAI Responses native streaming uses typed lifecycle events and reports only final opted-in usage', async () => {
+  let captured;
+  const provider = createOpenAIResponsesProvider({
+    apiKey: 'openai-secret', baseUrl: 'https://example.invalid/v1', model: 'pinned-responses-model',
+    streaming: true, includeStreamUsage: true,
+    fetchImpl: async (url, options) => {
+      captured = { url, options, body: JSON.parse(options.body) };
+      return nativeSseResponse([
+        { type: 'response.created', response: { id: 'resp_1' } },
+        { type: 'response.output_item.added', item: { type: 'message' } },
+        { type: 'response.output_text.delta', delta: 'hello ' },
+        { type: 'response.output_text.delta', delta: 'world' },
+        { type: 'response.completed', response: { status: 'completed', usage: { input_tokens: 5, output_tokens: 2, total_tokens: 7 } } }
+      ]);
+    }
+  });
+  const events = [];
+  for await (const event of provider.generateStream({ system: 'rules', input: 'hello', maxOutputTokens: 123 })) events.push(event);
+  assert.equal(captured.url, 'https://example.invalid/v1/responses');
+  assert.equal(captured.options.headers.authorization, 'Bearer openai-secret');
+  assert.equal(captured.body.stream, true);
+  assert.equal(captured.body.store, false);
+  assert.equal(captured.body.max_output_tokens, 123);
+  assert.deepEqual(events, [
+    { type: 'text_delta', text: 'hello ' },
+    { type: 'text_delta', text: 'world' },
+    { type: 'usage', usage: { inputTokens: 5, outputTokens: 2, totalTokens: 7 } }
+  ]);
+});
+
+test('OpenAI Responses native streaming is opt-in and rejects tools or incomplete terminal states', async () => {
+  const disabled = createOpenAIResponsesProvider({ apiKey: 'key', model: 'pinned' });
+  assert.equal(disabled.generateStream, undefined);
+  const make = events => createOpenAIResponsesProvider({
+    apiKey: 'key', baseUrl: 'https://example.invalid/v1', model: 'pinned', streaming: true,
+    fetchImpl: async () => nativeSseResponse(events)
+  });
+  await assert.rejects(async () => {
+    for await (const _event of make([
+      { type: 'response.output_item.added', item: { type: 'function_call' } },
+      { type: 'response.completed', response: { status: 'completed' } }
+    ]).generateStream({ system: 'rules', input: 'hi' })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED' });
+  await assert.rejects(async () => {
+    for await (const _event of make([
+      { type: 'response.output_text.delta', delta: 'partial' },
+      { type: 'response.incomplete', response: { status: 'incomplete' } }
+    ]).generateStream({ system: 'rules', input: 'hi' })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INCOMPLETE' });
+});
+
+test('Anthropic Messages native streaming handles text blocks and cumulative usage without exposing tool or thinking deltas', async () => {
+  let captured;
+  const provider = createAnthropicProvider({
+    apiKey: 'anthropic-secret', baseUrl: 'https://example.invalid/v1', model: 'pinned-claude-model',
+    streaming: true, includeStreamUsage: true,
+    fetchImpl: async (url, options) => {
+      captured = { url, options, body: JSON.parse(options.body) };
+      return nativeSseResponse([
+        { type: 'message_start', message: { usage: { input_tokens: 4, cache_read_input_tokens: 2 } } },
+        { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'hello' } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 3 } },
+        { type: 'message_stop' }
+      ]);
+    }
+  });
+  const events = [];
+  for await (const event of provider.generateStream({ system: 'rules', input: 'hi', maxOutputTokens: 99 })) events.push(event);
+  assert.equal(captured.url, 'https://example.invalid/v1/messages');
+  assert.equal(captured.options.headers['x-api-key'], 'anthropic-secret');
+  assert.equal(captured.options.headers['anthropic-version'], '2023-06-01');
+  assert.equal(captured.body.stream, true);
+  assert.equal(captured.body.max_tokens, 99);
+  assert.deepEqual(events, [
+    { type: 'text_delta', text: 'hello' },
+    { type: 'usage', usage: { inputTokens: 6, outputTokens: 3, totalTokens: 9, cachedInputTokens: 2 } }
+  ]);
+});
+
+test('Anthropic Messages native streaming rejects tool blocks, max-token truncation, and missing message_stop', async () => {
+  const make = events => createAnthropicProvider({
+    apiKey: 'key', baseUrl: 'https://example.invalid/v1', model: 'pinned', streaming: true,
+    fetchImpl: async () => nativeSseResponse(events)
+  });
+  await assert.rejects(async () => {
+    for await (const _event of make([
+      { type: 'message_start', message: { usage: { input_tokens: 1 } } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'tool_use' } },
+      { type: 'message_stop' }
+    ]).generateStream({ system: 'rules', input: 'hi' })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED' });
+  await assert.rejects(async () => {
+    for await (const _event of make([
+      { type: 'message_start', message: { usage: { input_tokens: 1 } } },
+      { type: 'message_delta', delta: { stop_reason: 'max_tokens' }, usage: { output_tokens: 2 } },
+      { type: 'message_stop' }
+    ]).generateStream({ system: 'rules', input: 'hi' })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' });
+  await assert.rejects(async () => {
+    for await (const _event of make([
+      { type: 'message_start', message: { usage: { input_tokens: 1 } } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'partial' } }
+    ]).generateStream({ system: 'rules', input: 'hi' })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INCOMPLETE' });
+});
+
+test('Gemini Interactions native streaming maps model text deltas and provider-reported completion usage', async () => {
+  let captured;
+  const provider = createGeminiProvider({
+    apiKey: 'gemini-secret', baseUrl: 'https://example.invalid/v1beta', model: 'pinned-gemini-model',
+    streaming: true, includeStreamUsage: true,
+    fetchImpl: async (url, options) => {
+      captured = { url, options, body: JSON.parse(options.body) };
+      return nativeSseResponse([
+        { event_type: 'interaction.created', interaction: { id: 'int_1', status: 'in_progress' } },
+        { event_type: 'step.start', index: 0, step: { type: 'model_output' } },
+        { event_type: 'step.delta', index: 0, delta: { type: 'text', text: 'hello ' } },
+        { event_type: 'step.delta', index: 0, delta: { type: 'text', text: 'world' } },
+        { event_type: 'step.stop', index: 0 },
+        { event_type: 'interaction.completed', interaction: { status: 'completed', usage: { total_input_tokens: 5, total_output_tokens: 3, total_tokens: 12, total_cached_tokens: 1 } } }
+      ]);
+    }
+  });
+  const events = [];
+  for await (const event of provider.generateStream({ system: 'rules', input: 'hi', maxOutputTokens: 77, schemaName: 'answer', schema })) events.push(event);
+  assert.equal(captured.url, 'https://example.invalid/v1beta/interactions');
+  assert.equal(captured.options.headers['x-goog-api-key'], 'gemini-secret');
+  assert.equal(captured.body.stream, true);
+  assert.equal(captured.body.store, false);
+  assert.equal(captured.body.generation_config.max_output_tokens, 77);
+  assert.deepEqual(captured.body.response_format, { type: 'text', mime_type: 'application/json', schema });
+  assert.deepEqual(events, [
+    { type: 'text_delta', text: 'hello ' },
+    { type: 'text_delta', text: 'world' },
+    { type: 'usage', usage: { inputTokens: 5, outputTokens: 3, totalTokens: 12, cachedInputTokens: 1 } }
+  ]);
+});
+
+test('Gemini Interactions native streaming is opt-in, skips thought summaries, and rejects tool/image steps', async () => {
+  const disabled = createGeminiProvider({ apiKey: 'key', model: 'pinned' });
+  assert.equal(disabled.generateStream, undefined);
+  const make = events => createGeminiProvider({
+    apiKey: 'key', baseUrl: 'https://example.invalid/v1beta', model: 'pinned', streaming: true,
+    fetchImpl: async () => nativeSseResponse(events)
+  });
+  await assert.rejects(async () => {
+    for await (const _event of make([
+      { event_type: 'step.start', index: 0, step: { type: 'function_call' } },
+      { event_type: 'interaction.completed', interaction: { status: 'completed' } }
+    ]).generateStream({ system: 'rules', input: 'hi' })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED' });
+  const thoughtEvents = [];
+  for await (const event of make([
+    { event_type: 'step.start', index: 0, step: { type: 'thought' } },
+    { event_type: 'step.delta', index: 0, delta: { type: 'thought_summary', content: { type: 'text', text: 'private summary' } } },
+    { event_type: 'step.start', index: 1, step: { type: 'model_output' } },
+    { event_type: 'step.delta', index: 1, delta: { type: 'text', text: 'visible' } },
+    { event_type: 'interaction.completed', interaction: { status: 'completed' } }
+  ]).generateStream({ system: 'rules', input: 'hi' })) thoughtEvents.push(event);
+  assert.deepEqual(thoughtEvents, [{ type: 'text_delta', text: 'visible' }]);
 });
