@@ -93,12 +93,18 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
     }
     if (raw.capabilities !== undefined) {
       assertPlainObject(raw.capabilities, 'Provider profile capabilities');
-      assertKeys(raw.capabilities, new Set(['usage', 'jsonSchema']), 'Provider profile capabilities');
+      assertKeys(raw.capabilities, new Set(['usage', 'jsonSchema', 'streaming']), 'Provider profile capabilities');
       if (raw.capabilities.usage !== undefined && typeof raw.capabilities.usage !== 'boolean') {
         throw configError('Provider profile usage capability must be a boolean.');
       }
       if (raw.capabilities.usage === true && !USAGE_METADATA_ADAPTERS.has(raw.adapter)) {
         throw configError('The selected adapter does not expose a supported usage metadata normalizer.');
+      }
+      if (raw.capabilities.streaming !== undefined && typeof raw.capabilities.streaming !== 'boolean') {
+        throw configError('Provider profile streaming capability must be a boolean.');
+      }
+      if (raw.capabilities.streaming !== undefined && raw.adapter !== 'openai-compatible') {
+        throw configError('Profile-controlled streaming is supported only by the OpenAI-compatible adapter.');
       }
       if (raw.capabilities.jsonSchema !== undefined && typeof raw.capabilities.jsonSchema !== 'boolean') {
         throw configError('Provider profile JSON Schema capability must be a boolean.');
@@ -132,7 +138,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       ...(raw.adapter === 'openai-compatible' ? { authMode: raw.authMode || 'bearer' } : {}),
       capabilities: Object.freeze({
         usage: raw.capabilities?.usage === true,
-        ...(raw.adapter === 'openai-compatible' ? { jsonSchema: raw.capabilities?.jsonSchema === true } : {})
+        ...(raw.adapter === 'openai-compatible' ? { jsonSchema: raw.capabilities?.jsonSchema === true, streaming: raw.capabilities?.streaming === true } : {})
       })
     }));
   }

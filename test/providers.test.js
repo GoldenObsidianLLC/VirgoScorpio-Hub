@@ -371,7 +371,7 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
   assert.deepEqual(adapters.map(adapter => adapter.id).sort(), ['anthropic', 'gemini', 'mock', 'openai-compatible', 'openai-responses']);
   for (const adapter of adapters) {
     assert.equal(adapter.contractVersion, ADAPTER_CONTRACT_VERSION);
-    assert.equal(adapter.capabilities.streaming, false);
+    assert.equal(adapter.capabilities.streaming, adapter.id === 'openai-compatible' ? 'endpoint-dependent' : false);
     assert.equal(adapter.capabilities.tools, false);
     assert.equal(adapter.capabilities.images, false);
     assert.equal(adapter.capabilities.cancellation, true);
@@ -638,4 +638,174 @@ test('provider usage normalization rejects unsafe counts and never fabricates ab
     protocol: 'openai-chat-completions', category: 'policy',
     code: 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED'
   });
+});
+
+test('OpenAI-compatible streaming adapter emits bounded text deltas and explicitly requested usage', async () => {
+  let captured;
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"hello "}}]}\r\n\r\ndata: {"choices":[{"delta":{"content":"world"}}]}\r\n\r\ndata: {"choices":[],"usage":{"prompt_tokens":4,"completion_tokens":2,"total_tokens":6}}\r\n\r\ndata: [DONE]\r\n\r\n'));
+      controller.close();
+    }
+  });
+  const provider = createOpenAICompatibleProvider({
+    baseUrl: 'https://gateway.example.invalid/v1', model: 'pinned-stream-model',
+    streaming: true, includeStreamUsage: true,
+    fetchImpl: async (url, options) => {
+      captured = { url, options, body: JSON.parse(options.body) };
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+  });
+  const events = [];
+  for await (const event of provider.generateStream({ system: 'rules', input: 'hello' })) events.push(event);
+  assert.equal(captured.url, 'https://gateway.example.invalid/v1/chat/completions');
+  assert.equal(captured.body.model, 'pinned-stream-model');
+  assert.equal(captured.body.stream, true);
+  assert.deepEqual(captured.body.stream_options, { include_usage: true });
+  assert.deepEqual(events, [
+    { type: 'text_delta', text: 'hello ' },
+    { type: 'text_delta', text: 'world' },
+    { type: 'usage', usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 } }
+  ]);
+});
+
+test('OpenAI-compatible streaming remains unavailable unless explicitly enabled', () => {
+  const provider = createOpenAICompatibleProvider({
+    baseUrl: 'http://127.0.0.1:8000/v1', model: 'pinned-local-model'
+  });
+  assert.equal(provider.generateStream, undefined);
+});
+
+test('provider SSE transport rejects malformed, oversized, and incomplete streams without exposing payloads', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  const responseFor = value => new Response(value, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  await assert.rejects(async () => {
+    for await (const _event of postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 1000, {
+      fetchImpl: async () => responseFor('data: {not-json}\n\ndata: [DONE]\n\n')
+    })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID' });
+  await assert.rejects(async () => {
+    for await (const _event of postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 1000, {
+      maxResponseBytes: 8, fetchImpl: async () => responseFor('data: [DONE]\n\n')
+    })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' });
+  await assert.rejects(async () => {
+    for await (const _event of postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 1000, {
+      fetchImpl: async () => responseFor('data: {"choices":[]}\n\n')
+    })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INCOMPLETE' });
+});
+test('provider SSE transport preserves caller cancellation during stream setup', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  const controller = new AbortController();
+  const iterator = postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 1000, {
+    signal: controller.signal,
+    fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+    })
+  });
+  const pending = iterator.next();
+  controller.abort(new Error('caller disconnected'));
+  await assert.rejects(pending, { code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED' });
+});
+
+test('provider SSE transport preserves fragmented UTF-8 and CR-only event boundaries', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  const bytes = new TextEncoder().encode('data: {"text":"café 🌍"}\r\rdata: [DONE]\r\r');
+  const splitAt = bytes.findIndex(byte => byte === 0xf0) + 2;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes.slice(0, splitAt));
+      controller.enqueue(bytes.slice(splitAt));
+      controller.close();
+    }
+  });
+  const events = [];
+  for await (const event of postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 1000, {
+    fetchImpl: async () => new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+  })) events.push(event);
+  assert.deepEqual(events, [{ text: 'café 🌍' }]);
+});
+
+test('provider SSE consumer cancellation aborts and releases its underlying stream', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  let cancelled = false;
+  let transportSignal;
+  const stream = new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode('data: {"delta":"first"}\n\n')); },
+    cancel() { cancelled = true; }
+  });
+  const iterator = postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 1000, {
+    fetchImpl: async (_url, options) => {
+      transportSignal = options.signal;
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+  });
+  assert.deepEqual(await iterator.next(), { value: { delta: 'first' }, done: false });
+  await iterator.return();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(transportSignal.aborted, true);
+  assert.equal(cancelled, true);
+});
+
+test('OpenAI-compatible streaming options reject implicit or contradictory declarations', () => {
+  assert.throws(() => createOpenAICompatibleProvider({
+    baseUrl: 'http://127.0.0.1:8000/v1', model: 'pinned-local-model', streaming: 'true'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
+  assert.throws(() => createOpenAICompatibleProvider({
+    baseUrl: 'http://127.0.0.1:8000/v1', model: 'pinned-local-model', includeStreamUsage: true
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
+});
+
+test('provider SSE transport rejects invalid UTF-8 without returning payload bytes', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  const invalid = new Uint8Array([100, 97, 116, 97, 58, 32, 0xff, 10, 10]);
+  const stream = new ReadableStream({ start(controller) { controller.enqueue(invalid); controller.close(); } });
+  await assert.rejects(async () => {
+    for await (const _event of postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 1000, {
+      fetchImpl: async () => new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID' });
+});
+
+test('OpenAI-compatible streaming fails closed on tool calls and truncated completions', async () => {
+  const createStreamProvider = event => createOpenAICompatibleProvider({
+    baseUrl: 'http://127.0.0.1:8000/v1', model: 'pinned-local-model', streaming: true,
+    fetchImpl: async () => new Response(`data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n`, {
+      status: 200, headers: { 'content-type': 'text/event-stream' }
+    })
+  });
+  await assert.rejects(async () => {
+    for await (const _event of createStreamProvider({
+      choices: [{ delta: { tool_calls: [{ index: 0 }] } }]
+    }).generateStream({ system: 'rules', input: 'hello' })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED' });
+  await assert.rejects(async () => {
+    for await (const _event of createStreamProvider({
+      choices: [{ delta: { content: 'partial' }, finish_reason: 'length' }]
+    }).generateStream({ system: 'rules', input: 'hello' })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' });
+});
+
+test('provider SSE transport rejects non-event-stream responses without parsing their bodies', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  await assert.rejects(async () => {
+    for await (const _event of postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 1000, {
+      fetchImpl: async () => new Response('{"error":"private provider details"}', {
+        status: 200, headers: { 'content-type': 'application/json' }
+      })
+    })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED' });
+});
+
+test('provider SSE transport enforces its request timeout while waiting for headers', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  await assert.rejects(async () => {
+    for await (const _event of postEventStream('http://127.0.0.1:8000/v1/chat/completions', {}, {}, 10, {
+      fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+      })
+    })) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT' });
 });

@@ -1,3 +1,10 @@
+### Unreleased — profile-scoped OpenAI-compatible streaming
+
+- Add an optional, profile-gated Server-Sent Events iterator to the OpenAI-compatible Chat Completions adapter. Streaming remains disabled by default and is rejected for native adapters until their protocol-specific implementations have equivalent conformance coverage.
+- Normalize text deltas and optionally provider-reported usage events; never estimate missing usage or silently retry/fallback to a non-streaming request.
+- Bound stream response bytes and generated text; validate JSON, UTF-8, and the `[DONE]` completion marker; reject redirects, non-SSE responses, unsupported tool-call output, and truncated completions; preserve caller cancellation, early-consumer abort, and request timeouts.
+- Keep the existing AI service and worker on the buffered `generate()` contract with full local JSON/domain validation; this adapter-level capability does not expose partial public API results.
+- Add mocked transport/profile conformance tests and update AI integration/worker operations documentation. No dependency, database, package version, tag, release, live provider call, or production enablement.
 ### Unreleased — profile-scoped compatible authentication modes
 
 - Add explicit `authMode` configuration for OpenAI-compatible profiles: `bearer` by default or `api-key` for endpoints that document the `api-key` header.

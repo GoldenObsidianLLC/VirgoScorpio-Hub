@@ -135,6 +135,152 @@ async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fet
 }
 
 /**
+ * Consume a bounded Server-Sent Events response from a provider. Event payloads
+ * are parsed as JSON and never included in errors or diagnostics. The caller
+ * owns protocol-specific interpretation of each event.
+ */
+async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchImpl = fetch, maxResponseBytes = 4 * 1024 * 1024 } = {}) {
+  assertSafeProviderUrl(url, headers);
+  if (signal !== undefined && (!signal || typeof signal.aborted !== 'boolean' ||
+      typeof signal.addEventListener !== 'function' || typeof signal.removeEventListener !== 'function')) {
+    throw Object.assign(new Error('AI request cancellation signal is invalid.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_SIGNAL_INVALID', statusCode: 500
+    });
+  }
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || typeof fetchImpl !== 'function' ||
+      !Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1 || maxResponseBytes > 16 * 1024 * 1024) {
+    throw Object.assign(new Error('AI provider stream configuration is invalid.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', statusCode: 500
+    });
+  }
+  const controller = new AbortController();
+  let timedOut = false;
+  let reader;
+  let completed = false;
+  const abortFromCaller = () => { if (!controller.signal.aborted) controller.abort(signal?.reason); };
+  if (signal?.aborted) abortFromCaller();
+  else signal?.addEventListener('abort', abortFromCaller, { once: true });
+  const timer = setTimeout(() => { timedOut = true; controller.abort(new Error('AI request timed out')); }, timeoutMs);
+  try {
+    if (signal?.aborted) throw createAICancellationError(signal.reason);
+    const response = await fetchImpl(url, {
+      method: 'POST', redirect: 'error',
+      headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...headers },
+      body: JSON.stringify(body), signal: controller.signal
+    });
+    if (!response.ok) {
+      const error = new Error(`AI provider request failed with HTTP ${response.status}.`);
+      error.code = 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP'; error.status = response.status; throw error;
+    }
+    const contentType = response.headers?.get?.('content-type') || '';
+    if (!/^text\/event-stream(?:\s*;|$)/i.test(contentType)) {
+      throw Object.assign(new Error('AI provider did not return the required event-stream content type.'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED'
+      });
+    }
+    if (!response.body || typeof response.body.getReader !== 'function') {
+      throw Object.assign(new Error('AI provider did not return a readable event stream.'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED'
+      });
+    }
+    reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const decodeStreamBytes = (bytes, options) => {
+      try { return decoder.decode(bytes, options); }
+      catch {
+        throw Object.assign(new Error('AI provider returned invalid UTF-8 event-stream data.'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID'
+        });
+      }
+    };
+    let buffer = '';
+    let dataLines = [];
+    let receivedBytes = 0;
+
+    const parseData = () => {
+      if (dataLines.length === 0) return null;
+      const payload = dataLines.join('\n'); dataLines = [];
+      if (payload === '[DONE]') { completed = true; return { done: true }; }
+      try { return { value: JSON.parse(payload) }; }
+      catch {
+        throw Object.assign(new Error('AI provider returned a malformed event-stream payload.'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INVALID'
+        });
+      }
+    };
+    const processLine = line => {
+      if (line === '') {
+        const event = parseData();
+        if (event?.value !== undefined) return event.value;
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).replace(/^ /, ''));
+      }
+      return undefined;
+    };
+    const drainLines = final => {
+      const events = [];
+      while (true) {
+        const delimiter = /[\r\n]/.exec(buffer);
+        if (!delimiter) return events;
+        if (delimiter[0] === '\r' && delimiter.index === buffer.length - 1 && !final) return events;
+        const line = buffer.slice(0, delimiter.index);
+        const delimiterLength = delimiter[0] === '\r' && buffer[delimiter.index + 1] === '\n' ? 2 : 1;
+        buffer = buffer.slice(delimiter.index + delimiterLength);
+        const event = processLine(line);
+        if (event !== undefined) events.push(event);
+        if (completed) return events;
+      }
+    };
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        buffer += decodeStreamBytes();
+        for (const event of drainLines(true)) yield event;
+        if (buffer.length) {
+          const finalEvent = processLine(buffer);
+          if (finalEvent !== undefined) yield finalEvent;
+          buffer = '';
+        }
+        const finalEvent = parseData();
+        if (finalEvent?.value !== undefined) yield finalEvent.value;
+        break;
+      }
+      receivedBytes += chunk.value.byteLength;
+      if (receivedBytes > maxResponseBytes) {
+        throw Object.assign(new Error('AI provider event stream exceeded its response limit.'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
+        });
+      }
+      buffer += decodeStreamBytes(chunk.value, { stream: true });
+      if (buffer.length > maxResponseBytes) {
+        throw Object.assign(new Error('AI provider event stream exceeded its response limit.'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
+        });
+      }
+      for (const event of drainLines(false)) yield event;
+      if (completed) break;
+    }
+    if (!completed) {
+      throw Object.assign(new Error('AI provider event stream ended before its completion marker.'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INCOMPLETE'
+      });
+    }
+    if (signal?.aborted) throw createAICancellationError(signal.reason);
+  } catch (error) {
+    if (timedOut) {
+      const timeout = new Error('AI provider request timed out.');
+      timeout.code = 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'; timeout.cause = error; throw timeout;
+    }
+    if (signal?.aborted) throw createAICancellationError(error || signal.reason);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abortFromCaller);
+    if (!completed && !controller.signal.aborted) controller.abort(new Error('AI stream consumer stopped.'));
+    try { void reader?.cancel()?.catch(() => {}); } catch { /* stream cleanup is best-effort */ }
+  }
+}
+/**
  * Normalize only protocol-reported token counts. Missing or malformed values
  * remain null; this helper never estimates cost or fabricates usage.
  */
@@ -240,6 +386,7 @@ module.exports = {
   trimBaseUrl,
   parseJson,
   postJson,
+  postEventStream,
   makeOutputInstruction,
   createAICancellationError,
   normalizeTokenUsage,
