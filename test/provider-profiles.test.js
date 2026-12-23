@@ -261,7 +261,7 @@ test('profile usage metadata is opt-in, normalized, and limited to supported ada
     mockProfile
   ], { page_draft: ['chat', 'anthropic', 'gemini', 'mock-local'] });
   assert.deepEqual(parsed.getCandidates('page_draft').map(profile => profile.capabilities), [
-    { usage: true, jsonSchema: false }, { usage: false }, { usage: true }, { usage: false }
+    { usage: true, jsonSchema: false, streaming: false }, { usage: false }, { usage: true }, { usage: false }
   ]);
   assert.throws(() => config([
     { ...mockProfile, capabilities: { usage: true } }
@@ -425,4 +425,23 @@ test('profile factory enables reported usage only after explicit deployment decl
   assert.throws(() => createAIProviderFromProfile({
     id: 'mock-local', adapter: 'mock', model: 'mock-v1', capabilities: { usage: true }
   }, {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+});
+
+test('streaming is an explicit OpenAI-compatible profile capability and never inferred', () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const defaults = config([compatibleProfile], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
+  assert.equal(defaults.capabilities.streaming, false);
+  const enabled = config([{ ...compatibleProfile, capabilities: { streaming: true } }], {
+    page_draft: ['local-inference']
+  }).getCandidates('page_draft')[0];
+  assert.equal(enabled.capabilities.streaming, true);
+  assert.throws(() => config([{ ...mockProfile, capabilities: { streaming: true } }], {}), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
+  });
+  const provider = createAIProviderFromProfile(enabled, {});
+  assert.equal(provider.capabilities.streaming, true);
+  assert.equal(typeof provider.generateStream, 'function');
+  const disabled = createAIProviderFromProfile(defaults, {});
+  assert.equal(disabled.capabilities.streaming, false);
+  assert.equal(disabled.generateStream, undefined);
 });

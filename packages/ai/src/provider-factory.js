@@ -31,14 +31,16 @@ const ADAPTERS = Object.freeze({
   'openai-compatible': Object.freeze({
     protocol: 'openai-chat-completions',
     usageMetadata: true,
-    capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', streaming: false, tools: false, images: false, cancellation: true, usage: false }),
-    create: ({ env, timeoutMs }) => createOpenAICompatibleProvider({
+    capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
+    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAICompatibleProvider({
       apiKey: env.AI_API_KEY,
       baseUrl: env.AI_BASE_URL,
       model: env.AI_MODEL,
       timeoutMs,
       useStrictJsonSchema: env.OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA === 'true',
-      authMode: env.OPENAI_COMPATIBLE_AUTH_MODE || 'bearer'
+      authMode: env.OPENAI_COMPATIBLE_AUTH_MODE || 'bearer',
+      streaming,
+      includeStreamUsage
     })
   }),
   anthropic: Object.freeze({
@@ -185,7 +187,7 @@ function listAIProviderAdapters() {
   }));
 }
 
-function createAIProviderFromEnv(env = process.env) {
+function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
   const provider = String(env.AI_PROVIDER || 'mock').trim().toLowerCase();
   const adapter = ADAPTERS[provider];
   if (!adapter) {
@@ -195,7 +197,11 @@ function createAIProviderFromEnv(env = process.env) {
   }
   const timeoutMs = boundedInt(env.AI_TIMEOUT_MS, 30_000, 1_000, 180_000, 'AI_TIMEOUT_MS');
   if (provider !== 'mock') assertProviderEndpointAllowed(provider, resolveProviderBaseUrl(provider, env), env);
-  const instance = adapter.create({ env, timeoutMs });
+  const instance = adapter.create({
+    env, timeoutMs,
+    streaming: adapterOptions?.streaming === true,
+    includeStreamUsage: adapterOptions?.includeStreamUsage === true
+  });
   if (!instance || typeof instance.generate !== 'function' ||
       typeof instance.name !== 'string' || typeof instance.model !== 'string') {
     throw Object.assign(new Error(`AI adapter ${provider} violates contract v${ADAPTER_CONTRACT_VERSION}.`), {
@@ -247,10 +253,14 @@ function createAIProviderFromProfile(profile, env = process.env) {
   }
   if (profile.capabilities !== undefined && (!profile.capabilities || typeof profile.capabilities !== 'object' || Array.isArray(profile.capabilities) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(profile.capabilities)) ||
-      Object.keys(profile.capabilities).some(key => !['usage', 'jsonSchema'].includes(key)) ||
+      Object.keys(profile.capabilities).some(key => !['usage', 'jsonSchema', 'streaming'].includes(key)) ||
       (profile.capabilities.usage !== undefined && typeof profile.capabilities.usage !== 'boolean') ||
-      (profile.capabilities.jsonSchema !== undefined && typeof profile.capabilities.jsonSchema !== 'boolean'))) {
-    throw fail('AI provider profile capabilities may contain only boolean usage and JSON Schema declarations.');
+      (profile.capabilities.jsonSchema !== undefined && typeof profile.capabilities.jsonSchema !== 'boolean') ||
+      (profile.capabilities.streaming !== undefined && typeof profile.capabilities.streaming !== 'boolean'))) {
+    throw fail('AI provider profile capabilities may contain only supported boolean declarations.');
+  }
+  if (profile.capabilities?.streaming !== undefined && profile.adapter !== 'openai-compatible') {
+    throw fail('Profile-controlled streaming is supported only by the OpenAI-compatible adapter.');
   }
   if (profile.capabilities?.jsonSchema !== undefined && profile.adapter !== 'openai-compatible') {
     throw fail('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible adapter.');
@@ -318,10 +328,16 @@ function createAIProviderFromProfile(profile, env = process.env) {
     default:
       throw fail('AI provider profile adapter is not supported.');
   }
-  const provider = createAIProviderFromEnv(scopedEnv);
+  const provider = createAIProviderFromEnv(scopedEnv, {
+    streaming: profile.capabilities?.streaming === true,
+    includeStreamUsage: profile.capabilities?.streaming === true && profile.capabilities?.usage === true
+  });
   const usageEnabled = profile.capabilities?.usage === true;
   const capabilities = { ...provider.capabilities, usage: usageEnabled };
-  if (profile.adapter === 'openai-compatible') capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
+  if (profile.adapter === 'openai-compatible') {
+    capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
+    capabilities.streaming = profile.capabilities?.streaming === true;
+  }
   return Object.freeze({
     ...provider,
     profileId: profile.id,
