@@ -1,10 +1,10 @@
-### Unreleased — consumer-facing AI streaming contract (design only)
+### Unreleased — consumer-facing AI streaming contract and service boundary
 
 - Specify a provider-neutral, versioned SSE consumer contract with monotonic event sequencing, terminal-state rules, validation-before-success, provisional-output discard behavior, and normalized error envelopes.
-- Define direct-request cancellation/disconnect and bounded backpressure semantics while preserving the durable queue worker boundary and persisted execution-start fence.
-- Keep current structured JSON task output buffered until complete parsing and task/domain validation; do not expose raw JSON fragments or imply token streaming for existing tasks.
-- Define provider-reported usage and redacted audit finalization, pre-dispatch eligibility, and no post-dispatch retry/failover.
-- Documentation/design only. No public route, runtime/API behavior, feature flag, dependency, schema, migration, package version, tag, release, or provider enablement changed.
+- Add the first provider-neutral service aggregation method for the structured `content_assist` task. Provider text deltas remain private; the method aggregates under the existing output ceiling, parses JSON, applies the task-level result validation, and returns only the validated suggestion.
+- Require the selected provider's explicit streaming capability and stream iterator; reuse provider allowlisting, external-content consent, cancellation, and normalized optional provider-reported usage. Record dispatch entry in the redacted terminal audit and never replay through the buffered path or retry/fail over after dispatch.
+- Add regression coverage for validated result publication, capability rejection, malformed JSON, output overflow, cancellation cleanup, usage redaction, and audit finalization.
+- Keep the public API disabled: no route, API feature flag, SSE writer, client parser, numeric stream budgets, or reverse-proxy qualification is included yet. Durable worker/task behavior, dependencies, schema, migrations, package version, tag, and release are unchanged.
 
 ### Unreleased — profile-scoped native protocol streaming conformance
 
