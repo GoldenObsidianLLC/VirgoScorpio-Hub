@@ -13,6 +13,7 @@ const { createAITaskQueueWorker } = require('../../../packages/ai/src/queue-work
 const { createAITaskQueueStore } = require('../../../packages/db/src/ai-task-queue');
 const { getAITaskPayloadCipherOptions } = require('../../../packages/security/src/ai-task-keyring');
 const { createPostgresPool } = require('../../../packages/db/src/postgres-store');
+const { recordAIProviderExecution, assertAIProviderUsageSchemaAvailable } = require('../../../packages/db/src/ai-usage-store');
 const { createAITaskExecutionAuthorizer } = require('./ai-task-execution-authorization');
 const { createAITaskHandler } = require('./ai-task-handler');
 const { initializeTracing } = require('../../../packages/observability/src/tracing');
@@ -135,6 +136,53 @@ function createAIWorkerRuntime({
     authorizeTask: authorizer.authorize,
     shouldPause: async () => (await controlStore.get()).paused,
     handler: createAITaskHandler({ aiService, aiServices }),
+    onProviderExecution: async event => {
+      try {
+        const result = await recordAIProviderExecution(pool, {
+          siteId: event.siteId,
+          actorId: event.actorId,
+          requestId: event.requestId,
+          taskId: event.taskId,
+          attempt: event.attempt,
+          provider: event.provider,
+          model: event.model,
+          profileId: event.profileId,
+          protocol: event.protocol,
+          action: event.taskType,
+          status: event.status,
+          providerOutcome: event.providerOutcome,
+          latencyMs: event.latencyMs,
+          inputChars: event.inputChars,
+          outputChars: event.outputChars,
+          errorCode: event.errorCode,
+          usage: event.usage
+        });
+        if (result.inserted && event.usage) {
+          structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.provider_usage', {
+            component: 'ai',
+            operation: 'provider_usage',
+            taskId: event.taskId,
+            attempt: event.attempt,
+            provider: event.provider,
+            model: event.model,
+            ...(event.profileId ? { profileId: event.profileId } : {}),
+            inputTokens: event.usage.inputTokens,
+            outputTokens: event.usage.outputTokens,
+            totalTokens: event.usage.totalTokens,
+            cachedInputTokens: event.usage.cachedInputTokens,
+            reasoningTokens: event.usage.reasoningTokens,
+            toolUseTokens: event.usage.toolUseTokens
+          });
+        }
+      } catch (auditError) {
+        structuredLogger.emit('error', 'virgoscorpio_hub.ai_worker.provider_usage_persist_failed', {
+          component: 'ai',
+          operation: 'provider_usage_persist',
+          taskId: event.taskId,
+          code: auditError.code || 'ERR_VIRGOSCORPIO_HUB_AI_AUDIT_FAILED'
+        });
+      }
+    },
     onProviderAttempt: event => structuredLogger.emit(
       event.state === 'unknown' ? 'warn' : 'info',
       'virgoscorpio_hub.ai_worker.provider_attempt', {
@@ -197,6 +245,7 @@ async function main() {
       ...getAITaskPayloadCipherOptions(process.env)
     });
     await assertAIQueueSchemaAvailable(queueStore);
+    await assertAIProviderUsageSchemaAvailable(pool);
     const heartbeatStore = createAITaskWorkerHeartbeatStore({ pool });
     await assertAIWorkerHeartbeatSchemaAvailable(heartbeatStore);
     const controlStore = createAITaskWorkerControlStore({ pool });

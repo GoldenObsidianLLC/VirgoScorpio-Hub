@@ -465,3 +465,78 @@ test('AI queue worker binds the authorized candidate inside the authorization tr
   assert.equal(execution.executionStarted.queryable, queryable);
   assert.equal(store.calls.some(call => call.start?.provider === 'openai-compatible'), false);
 });
+
+test('AI queue worker records normalized provider usage after a successful execution', async () => {
+  const store = queueStore();
+  const executions = [];
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1', profileId: 'primary', protocol: 'mock' }),
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
+    }),
+    handler: async ({ onUsage }) => {
+      onUsage({
+        provider: 'mock',
+        model: 'mock-v1',
+        profileId: 'primary',
+        protocol: 'mock',
+        usage: { inputTokens: 12, outputTokens: 5, totalTokens: 17, raw: 'must-not-persist' },
+        rawResponse: 'must-not-persist'
+      });
+      return { result: 'safe' };
+    },
+    onProviderExecution: event => executions.push(event)
+  });
+
+  const result = await worker.processOne(job);
+  assert.equal(result.ok, true);
+  assert.equal(executions.length, 1);
+  assert.equal(executions[0].status, 'succeeded');
+  assert.equal(executions[0].providerOutcome, 'succeeded');
+  assert.equal(executions[0].provider, 'mock');
+  assert.equal(executions[0].model, 'mock-v1');
+  assert.equal(executions[0].profileId, 'primary');
+  assert.equal(executions[0].attempt, 1);
+  assert.deepEqual(executions[0].usage, {
+    inputTokens: 12, outputTokens: 5, totalTokens: 17
+  });
+  assert.equal(JSON.stringify(executions[0]).includes('must-not-persist'), false);
+  assert.equal(Object.hasOwn(executions[0], 'payload'), false);
+});
+
+test('AI queue worker preserves provider usage when output validation fails after dispatch', async () => {
+  const store = queueStore();
+  const executions = [];
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
+    }),
+    handler: async ({ onUsage }) => {
+      onUsage({
+        provider: 'mock', model: 'mock-v1',
+        usage: { inputTokens: 9, outputTokens: 2, totalTokens: 11 }
+      });
+      throw Object.assign(new Error('generated result failed schema validation'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA'
+      });
+    },
+    onProviderExecution: event => executions.push(event)
+  });
+
+  const result = await worker.processOne(job);
+  assert.equal(result.retried, false);
+  assert.equal(executions.length, 1);
+  assert.equal(executions[0].status, 'failed');
+  assert.equal(executions[0].providerOutcome, 'succeeded');
+  assert.equal(executions[0].usage.totalTokens, 11);
+  assert.equal(executions[0].errorCode, 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA');
+});

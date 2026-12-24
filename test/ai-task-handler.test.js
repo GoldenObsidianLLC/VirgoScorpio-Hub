@@ -54,14 +54,16 @@ test('AI task handler dispatches only the declared task type to its matching ser
   const handler = createAITaskHandler({ aiService });
   const task = { taskType: 'content_assist', siteId: SITE, actorId: ACTOR };
   const authorization = { siteId: SITE, actorId: ACTOR };
+  const onUsage = event => calls.push({ name: 'usage', input: event });
   const result = await handler({
-    task, payload: { text: 'Hello', operation: 'proofread' }, authorization
+    task, payload: { text: 'Hello', operation: 'proofread' }, authorization, onUsage
   });
   assert.deepEqual(result, { ok: true });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, 'assistContent');
   assert.equal(calls[0].input.actor, ACTOR);
   assert.equal(calls[0].input.operation, 'proofread');
+  assert.equal(calls[0].input.onUsage, onUsage);
 });
 
 test('AI task handler rejects mismatched authorization before service dispatch', async () => {
