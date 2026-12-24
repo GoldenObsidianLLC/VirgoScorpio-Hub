@@ -161,6 +161,25 @@ test('AI service emits only normalized opt-in provider usage metadata', async ()
   assert.equal(ai.providerInfo().capabilities.usage, true);
 });
 
+test('AI service exposes the validated provider operation semantics contract', () => {
+  const { createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
+  const provider = createAIProviderFromEnv({
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL: 'pinned-model',
+    AI_API_KEY: '',
+    AI_BASE_URL: 'http://127.0.0.1:8000/v1'
+  });
+  const ai = createAIService({
+    provider,
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' }
+  });
+  const info = ai.providerInfo();
+  assert.equal(info.operationSemanticsVersion, 1);
+  assert.equal(info.operationSemantics.operations.generate.idempotency.status, 'unverified');
+  assert.equal(info.operationSemantics.operations.generate.definitiveNonAcceptance.status, 'unverified');
+  assert.equal(JSON.stringify(info).includes('test-only-secret'), false);
+});
+
 test('AI service records bounded provider error metadata without response bodies', async () => {
   const events = [];
   const provider = {

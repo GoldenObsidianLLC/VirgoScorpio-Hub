@@ -53,6 +53,14 @@ Health results are cached per process/profile and concurrent checks share one in
 
 Health probes currently support OpenAI-compatible worker profiles with an explicit `baseUrl` and the direct API default provider when `AI_PROVIDER_HEALTH_PROBE_JSON` and `AI_BASE_URL` are explicitly configured. Native provider adapters and mock profiles remain unprobed until an exact non-billable health endpoint contract is qualified. Health events expose only bounded profile ID, state, reason, eligibility, age, and probe latency. Endpoint URLs, credentials, raw errors, prompts, and response bodies are excluded. See [AI provider health eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md).
 
+### Provider operation idempotency and definitive non-acceptance
+
+Every registered adapter now exposes a versioned, operation-specific semantics declaration for `generate` and `stream`. All external providers currently report both idempotency and definitive non-acceptance as `unverified`; the local mock reports `not_applicable`. This is deliberate: protocol compatibility, an HTTP status, a timeout, or an error message does not prove provider-side idempotency or that a request was rejected before acceptance.
+
+A future `verified` idempotency declaration requires an exact header, key scope, bounded retention window, replay semantics, HTTPS documentation source, verification date and repository conformance test. A definitive non-acceptance declaration requires an exact HTTP status **and** provider-specific error code, documented meaning, verification date and conformance test. Generic 4xx/5xx status codes alone never qualify. The metadata predicates validate the full contract and fail closed; they do not add idempotency headers or perform retries.
+
+The durable one-dispatch/unknown-outcome fence remains unchanged. Even a future verified operation declaration would not itself enable retry or cross-provider fallback: a separate task-level attempt/spend budget and explicit policy integration would still be required. No current adapter is eligible for provider-side replay or definitive-non-acceptance fallback. See [provider operation semantics](architecture/AI-PROVIDER-OPERATION-SEMANTICS.md).
+
 Use secret management in deployed environments. External-provider calls are blocked by default. Set `AI_ALLOW_EXTERNAL_CONTENT=true` only after reviewing the provider, data-processing terms, and which submitted text may leave your environment. With this gate enabled, prompts and content sent to an external provider are processed by that provider. Never put provider keys in browser JavaScript, CMS page documents, widget properties, logs, MCP prompts, or version-controlled configuration files.
 
 ## Provider endpoint compatibility matrix
