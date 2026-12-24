@@ -31,6 +31,8 @@ All external adapters bind the exact configured model identifier into the reques
 
 Potential compatible endpoints documented in [AI Integration](AI-INTEGRATION.md) include Groq, Together AI, Fireworks AI, DeepSeek, Mistral, OpenRouter, DeepInfra, Hugging Face, MiniMax, Perplexity's OpenAI Responses-compatible route, Azure OpenAI/Foundry v1, API-key-compatible Amazon Bedrock Runtime/Mantle routes and Google's OpenAI-compatible Gemini route. These are candidates only when the exact configured endpoint and model implement the tested protocol; names alone do not establish compatibility. Azure legacy deployment/query paths, Cohere-native APIs, AWS-native SigV4 and Bedrock Converse are not claimed and require separate qualification or a dedicated adapter.
 
+Native provider health is a separate pre-dispatch concern. The reviewed OpenAI, Anthropic, and Gemini model-catalog endpoints require credentials and are not health checks; no native health probe is configured. See [AI Provider Health Eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md) for the official endpoint references and the fail-closed owner decision.
+
 ## Shared transport contract
 
 The adapters share one bounded transport implementation:

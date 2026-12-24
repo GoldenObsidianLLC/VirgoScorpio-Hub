@@ -2,7 +2,7 @@
 
 **Status:** Implemented for explicitly configured OpenAI-compatible worker profiles and the direct API default provider; disabled when no probe is configured.
 **Scope:** Pre-dispatch eligibility only. This is not a provider/model availability guarantee or a retry/failover mechanism.
-**Related:** [AI integration guide](../AI-INTEGRATION.md), [provider usage reconciliation](AI-PROVIDER-USAGE-RECONCILIATION.md), roadmap issue #557.
+**Related:** [AI integration guide](../AI-INTEGRATION.md), [provider usage reconciliation](AI-PROVIDER-USAGE-RECONCILIATION.md), roadmap issues #557 and #590.
 
 ## Interface and responsibility
 
@@ -88,6 +88,20 @@ If every candidate is ineligible, the worker returns a bounded 503 pre-dispatch 
 ## Observability
 
 The worker emits a structured `virgoscorpio_hub.ai_worker.provider_health_eligibility` event; the API emits `virgoscorpio_hub.ai.provider_health_eligibility`. Approved fields are profile ID, health state/reason, eligibility, cache age, and probe latency. The central structured logger allowlist maps these fields to bounded OTLP attributes. No provider URL, model input, raw error, response body, or credential is logged.
+
+## Native provider endpoint qualification — 24 December 2026 (issue #590)
+
+The native provider API references reviewed do not document an unauthenticated health endpoint that meets the Hub's probe contract. Their model-catalog routes require provider credentials and are not health checks:
+
+| Native adapter | Documented catalog request | Success response semantics | Authentication requirement | Decision |
+|---|---|---|---|---|
+| OpenAI Responses | `GET https://api.openai.com/v1/models` | `200` model list for the authenticated organization | `Authorization: Bearer` API credential | Not eligible; do not send credentials from a health probe. |
+| Anthropic Messages | `GET https://api.anthropic.com/v1/models` | `200` paginated model catalog | Provider API credential (documented bearer authentication; API credentials are required) | Not eligible; catalog availability does not establish Messages/model readiness. |
+| Gemini Interactions | `GET https://generativelanguage.googleapis.com/v1beta/models` | `200` model catalog | `x-goog-api-key` API key | Not eligible; do not send credentials from a health probe. |
+
+Official references: [OpenAI List Models](https://developers.openai.com/api/reference/resources/models/methods/list), [Anthropic List Models](https://platform.claude.com/docs/en/api/models/list), and [Gemini API authentication](https://ai.google.dev/gemini-api/docs/api-key).
+
+**Owner decision:** no native adapter receives a health probe. Do not repurpose model-catalog endpoints as health endpoints, guess a vendor `/health` path, send credentials, or make a generation request for health. Billing behavior of catalog requests is not relied upon; the explicit unauthenticated requirement is already unmet. Native provider health therefore remains `unconfigured`; no network request is made and the existing profile behavior is preserved. This is a deliberate fail-closed qualification result, not missing implementation. Existing OpenAI-compatible gateway probes remain opt-in and must use an explicitly approved, unauthenticated, non-billable same-origin path. Unknown state remains deny by default.
 
 ## Limitations and follow-on work
 

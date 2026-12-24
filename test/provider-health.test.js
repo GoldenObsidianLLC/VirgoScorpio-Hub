@@ -6,6 +6,7 @@ const {
   createAIProviderHealthMonitor,
   selectHealthEligibleProviderCandidates
 } = require('../packages/ai/src/provider-health');
+const { startFakeProviderServer } = require('./helpers/provider-adapter-contract');
 
 function profile(overrides = {}) {
   return {
@@ -76,6 +77,31 @@ test('health probes use bounded unauthenticated same-origin GET and cache health
   assert.ok(requestOptions.signal instanceof AbortSignal);
 });
 
+test('health probe contract uses a loopback fake server without credentials or task content', async () => {
+  const server = await startFakeProviderServer(({ res }) => {
+    res.writeHead(204, { 'content-length': '0' });
+    res.end();
+  });
+  try {
+    const result = await createAIProviderHealthMonitor().evaluate(profile({ baseUrl: server.baseUrl }));
+    assert.equal(result.state, 'healthy');
+    assert.equal(result.eligible, true);
+    assert.equal(server.requests.length, 1);
+    const request = server.requests[0];
+    assert.equal(request.method, 'GET');
+    assert.equal(request.url, '/health');
+    assert.equal(request.headers.accept, 'application/json');
+    assert.equal(request.headers.authorization, undefined);
+    assert.equal(request.headers['x-api-key'], undefined);
+    assert.equal(request.headers['x-goog-api-key'], undefined);
+    assert.equal(request.headers['api-key'], undefined);
+    assert.equal(request.body, null);
+    assert.doesNotMatch(JSON.stringify(request), /prompt|secret|credential|task input/i);
+  } finally {
+    await server.close();
+  }
+});
+
 test('non-success health status is unhealthy and ineligible until the bounded cache expires', async () => {
   let now = 1_000;
   let calls = 0;
@@ -112,6 +138,60 @@ test('probe errors produce unknown state and obey the explicit deny or allow pol
   assert.equal(JSON.stringify(deny).includes('private network error detail'), false);
   assert.equal(allow.state, 'unknown');
   assert.equal(allow.eligible, true);
+});
+
+test('TLS and redirect transport failures remain unknown and never expose request details', async () => {
+  for (const failure of [
+    new TypeError('TLS certificate validation failed for private endpoint'),
+    new TypeError('redirect rejected for private endpoint')
+  ]) {
+    let options;
+    const result = await createAIProviderHealthMonitor({
+      async fetchImpl(_url, requestOptions) {
+        options = requestOptions;
+        throw failure;
+      }
+    }).evaluate(profile());
+
+    assert.equal(result.state, 'unknown');
+    assert.equal(result.eligible, false);
+    assert.equal(result.reason, 'probe_error');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    assert.deepEqual(options.headers, { accept: 'application/json' });
+    assert.doesNotMatch(JSON.stringify(result), /private endpoint|TLS certificate/i);
+  }
+});
+
+test('malformed health responses fail closed and oversized response bodies are cancelled without reading', async () => {
+  let cancellations = 0;
+  let bodyReadAttempts = 0;
+  const monitor = createAIProviderHealthMonitor({
+    async fetchImpl(_url) {
+      return {
+        status: 200,
+        headers: { get: name => name === 'content-length' ? String(8 * 1024 * 1024) : null },
+        body: {
+          cancel() { cancellations += 1; return Promise.resolve(); },
+          getReader() { bodyReadAttempts += 1; throw new Error('health body must never be read'); }
+        }
+      };
+    }
+  });
+  const result = await monitor.evaluate(profile());
+  assert.equal(result.state, 'healthy');
+  assert.equal(result.eligible, true);
+  assert.equal(cancellations, 1);
+  assert.equal(bodyReadAttempts, 0);
+
+  const malformed = await createAIProviderHealthMonitor({
+    async fetchImpl() { return { status: '200', body: { cancel() { cancellations += 1; } } }; }
+  }).evaluate(profile({ id: 'gateway-malformed-health-response' }));
+  assert.equal(malformed.state, 'unknown');
+  assert.equal(malformed.eligible, false);
+  assert.equal(malformed.reason, 'invalid_response');
+  assert.equal(cancellations, 2);
 });
 
 test('probe timeout is bounded and never promotes an unknown endpoint to healthy', async () => {

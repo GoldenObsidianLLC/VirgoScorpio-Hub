@@ -492,13 +492,19 @@ test('health probes are rejected for native adapters, mock profiles, and profile
   assert.throws(() => config([{ ...mockProfile, healthProbe }], {}), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
   });
-  assert.throws(() => config([{
-    id: 'anthropic-primary',
-    adapter: 'anthropic',
-    model: 'pinned-model',
-    credentialEnv: 'ANTHROPIC_API_KEY',
-    healthProbe
-  }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  for (const [id, adapter] of [
+    ['openai-responses-primary', 'openai-responses'],
+    ['anthropic-primary', 'anthropic'],
+    ['gemini-primary', 'gemini']
+  ]) {
+    assert.throws(() => config([{
+      id,
+      adapter,
+      model: 'pinned-model',
+      credentialEnv: 'PROVIDER_API_KEY',
+      healthProbe
+    }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  }
   assert.throws(() => config([{
     id: 'gateway',
     adapter: 'openai-compatible',
