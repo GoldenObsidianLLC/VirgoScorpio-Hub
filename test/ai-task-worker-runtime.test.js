@@ -277,3 +277,92 @@ test('worker filters an unhealthy provider before the execution-start fence and 
   assert.equal(healthRequests[0].options.method, 'GET');
   assert.equal(healthRequests[0].options.headers.authorization, undefined);
 });
+
+test('worker startup requires a matching model catalog for configured external profiles', () => {
+  const pool = {
+    async query() { return { rows: [] }; },
+    async connect() { return { async query() { return { rows: [] }; }, release() {} }; }
+  };
+  const env = {
+    VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED: 'true',
+    AI_ALLOWED_PROVIDERS: 'openai-compatible',
+    AI_MODEL_CATALOG_REQUIRED: 'true',
+    AI_PROVIDER_PROFILES_JSON: JSON.stringify([{
+      id: 'gateway-primary',
+      adapter: 'openai-compatible',
+      model: 'pinned-gateway-model',
+      baseUrl: 'http://127.0.0.1:1/v1'
+    }]),
+    AI_TASK_PROVIDER_ROUTES_JSON: JSON.stringify({
+      content_assist: ['gateway-primary']
+    })
+  };
+
+  assert.throws(() => createAIWorkerRuntime({ pool, env }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_MODEL_CATALOG_REQUIRED'
+  });
+});
+
+test('worker accepts one shared catalog entry when its exact profile identity and capabilities match', () => {
+  const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const { createAIService } = require('../packages/ai/src/service');
+  const profileJson = JSON.stringify([{
+    id: 'gateway-primary',
+    adapter: 'openai-compatible',
+    model: 'pinned-gateway-model',
+    baseUrl: 'http://127.0.0.1:1/v1'
+  }]);
+  const routesJson = JSON.stringify({ content_assist: ['gateway-primary'] });
+  const baseEnv = {
+    VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED: 'true',
+    AI_ALLOWED_PROVIDERS: 'openai-compatible',
+    AI_PROVIDER_PROFILES_JSON: profileJson,
+    AI_TASK_PROVIDER_ROUTES_JSON: routesJson
+  };
+  const parsed = parseAIProviderDeploymentConfig({
+    profilesJson: profileJson,
+    routesJson
+  });
+  const provider = createAIProviderFromProfile(parsed.profiles[0], baseEnv);
+  const info = createAIService({ provider, env: baseEnv }).providerInfo();
+  const catalogEntry = {
+    scope: 'worker',
+    profileId: 'gateway-primary',
+    provider: info.provider,
+    model: info.model,
+    protocol: info.protocol,
+    verifiedAt: '2026-12-23',
+    sourceUrl: 'https://docs.vendor.example/models/pinned-gateway-model',
+    capabilities: info.capabilities,
+    metadataCapabilities: info.metadataCapabilities
+  };
+  const env = {
+    ...baseEnv,
+    AI_MODEL_CATALOG_REQUIRED: 'true',
+    AI_MODEL_CATALOG_JSON: JSON.stringify({ version: 1, entries: [catalogEntry] })
+  };
+  const pool = {
+    async query() { return { rows: [] }; },
+    async connect() { return { async query() { return { rows: [] }; }, release() {} }; }
+  };
+  const queueStore = {
+    async claimBatch() { return []; },
+    async startClaim() { return true; },
+    async markClaimExecuting() { return true; },
+    async renewLease() { return true; },
+    async completeClaim() { return true; },
+    async failClaim() { return { retried: false }; },
+    async blockClaim() { return { blocked: true }; },
+    async reapAmbiguousLeases() { return 0; }
+  };
+  const runtime = createAIWorkerRuntime({
+    pool,
+    env,
+    queueStore,
+    controlStore: { async get() { return { paused: false }; } }
+  });
+
+  assert.equal(runtime.aiModelCatalog.configured, true);
+  assert.equal(runtime.aiModelCatalog.get('gateway-primary').model, 'pinned-gateway-model');
+});

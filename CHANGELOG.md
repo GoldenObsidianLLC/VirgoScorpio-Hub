@@ -1,3 +1,11 @@
+### Unreleased — deployment-owned AI model catalog
+
+- Add a version-1 deployment-owned model catalog shared by API and worker processes, with separate API/worker scopes and exact profile/provider/model/protocol identity matching.
+- Require exact agreement with effective provider capability and metadata-capability maps; record a verification date and HTTPS documentation source. Allow optional documented context-window and maximum-output metadata without inventing unknown values.
+- Add a strict JSON Schema and bounded runtime parser; reject unknown fields (including prices/costs), duplicate/stale/missing entries, malformed provenance, invalid limits, and provider/catalog drift at startup.
+- Add opt-in AI_MODEL_CATALOG_REQUIRED enforcement for external providers; mock-only development remains compatible. If a catalog is supplied, all external bindings in the current process scope must match.
+- Keep the catalog as metadata only: no model discovery, network fetch, provider routing change, token-limit enforcement, price/spend estimation, dependency, migration, package version bump, tag, or release.
+
 ### Unreleased — direct API default-provider health eligibility
 
 - Apply the shared bounded provider health monitor to direct API calls that use the legacy single-provider `AI_PROVIDER` configuration. Configure it with `AI_PROVIDER_HEALTH_PROBE_JSON` and an explicit `AI_BASE_URL`; only the OpenAI-compatible adapter is supported.

@@ -13,6 +13,7 @@
 - [Strategic roadmap](ROADMAP.md) — product and security-assurance priorities.
 - [AI provider usage reconciliation](architecture/AI-PROVIDER-USAGE-RECONCILIATION.md) — normalized provider-reported usage, tenant/day aggregates, privacy boundaries and remaining provider/model architecture gates.
 - [AI provider health eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md) — bounded non-billable probes, stale/unknown semantics, pre-dispatch candidate filtering and observability.
+- [AI model catalog](architecture/AI-MODEL-CATALOG.md) — deployment-owned model identity/protocol provenance, verified capabilities, optional documented limits and startup enforcement.
 - [Implementation roadmap](IMPLEMENTATION-ROADMAP.md) — delivery gates and implementation sequencing.
 - [Platform expansion roadmap](PLATFORM-EXPANSION-ROADMAP.md) — proposed sequence for data/runtime stabilization, the React/TypeScript/Vite client decision, Omni-modal experiences, and D3.js/Cesium.js integrations.
 - [Internal Security Assurance Toolchain](security/INTERNAL-SECURITY-TOOLCHAIN.md) — internal security tooling architecture and governance.

@@ -521,3 +521,14 @@ The browser uses Fetch streaming for the JSON POST body. Its shared SSE consumer
 Studio presents the validated suggestion separately from the source. The user must explicitly apply it to the selected heading, text, or quote component. Applying it updates the local draft and undo history only; it does not save, approve, or publish. Applying suggestions is blocked during live collaboration. The current stream contract emits no provider text deltas to the browser.
 
 Production startup requires both Redis-backed distributed concurrency and actor/site request-rate limiters; Redis errors fail closed before provider dispatch. CI also includes a disposable, hardened Nginx reference-proxy qualification for SSE flush, request-body streaming, compression, idle timeout, and disconnect propagation, recording the image digest and config SHA-256. That fixture does not certify the exact production reverse proxy/CDN/ingress. Production enablement still requires deployment-specific proxy qualification, exact provider/model qualification, observability, resource-budget review, and data-processing approval. Browser integration does not change the off-by-default deployment policy.
+
+
+## Deployment-owned model catalog
+
+The API and worker can validate their configured external provider bindings against one shared, deployment-owned catalog. Supply the version-1 document through `AI_MODEL_CATALOG_JSON`; set `AI_MODEL_CATALOG_REQUIRED=true` to fail startup when an external provider has no matching entry. The default is optional for compatibility, but if a catalog is supplied it is always validated strictly.
+
+The catalog uses `scope: "api"` with `profileId: "api-default"` for the API's legacy single-provider configuration, and `scope: "worker"` with the exact deployment profile ID (or `worker-default` when profile routing is not configured) for the worker. Both scopes may live in the same JSON document. Each entry pins the exact provider, model ID, protocol, effective capabilities, metadata capabilities, verification date, and HTTPS documentation source. Context-window and maximum-output values are optional and must be sourced from authoritative documentation.
+
+Runtime validation requires exact agreement with the effective provider service. Missing, stale, duplicate, or mismatched entries fail startup; mock providers are exempt. The catalog schema is [ai-model-catalog.schema.json](../config/ai-model-catalog.schema.json), and the design/operational contract is documented in [AI-MODEL-CATALOG.md](architecture/AI-MODEL-CATALOG.md).
+
+The catalog is metadata only: it does not discover models, alter routing, send provider requests, enforce token limits, estimate spend, or accept pricing fields. Unknown limits must be omitted, not guessed.

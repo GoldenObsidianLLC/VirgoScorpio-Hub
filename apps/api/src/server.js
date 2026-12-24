@@ -11,6 +11,7 @@ const { loadEnvFile } = require('../../../scripts/load-env');
 const { createAIService, CONTENT_OPERATIONS } = require('../../../packages/ai/src/service');
 const { createAIProviderHealthMonitor } = require('../../../packages/ai/src/provider-health');
 const { parseAIProviderHealthProbe } = require('../../../packages/ai/src/provider-profiles');
+const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
 const { normalizeAIProviderUsageEvent } = require('../../../packages/ai/src/usage');
 const { createAIStreamWriter } = require('../../../packages/ai/src/sse');
 const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
@@ -318,10 +319,22 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
       code: event.errorCode
     })
   });
-  let defaultAIProviderInfo = null;
+  const modelCatalogRequired = parseAIModelCatalogRequired(env.AI_MODEL_CATALOG_REQUIRED);
+  const modelCatalogConfigured = env.AI_MODEL_CATALOG_JSON !== undefined && env.AI_MODEL_CATALOG_JSON !== '';
+  const defaultHealthProbeConfigured = env.AI_PROVIDER_HEALTH_PROBE_JSON !== undefined && env.AI_PROVIDER_HEALTH_PROBE_JSON !== '';
+  const defaultAIProviderInfo = modelCatalogRequired || modelCatalogConfigured || defaultHealthProbeConfigured
+    ? ai.providerInfo()
+    : null;
+  const aiModelCatalog = modelCatalogRequired || modelCatalogConfigured
+    ? createAIModelCatalog({
+      rawJson: env.AI_MODEL_CATALOG_JSON,
+      required: modelCatalogRequired,
+      scope: 'api',
+      providers: [{ profileId: 'api-default', providerInfo: defaultAIProviderInfo }]
+    })
+    : null;
   let defaultAIProviderHealthProbe = null;
-  if (env.AI_PROVIDER_HEALTH_PROBE_JSON !== undefined && env.AI_PROVIDER_HEALTH_PROBE_JSON !== '') {
-    defaultAIProviderInfo = ai.providerInfo();
+  if (defaultHealthProbeConfigured) {
     const rawHealthProbe = env.AI_PROVIDER_HEALTH_PROBE_JSON;
     if (typeof rawHealthProbe !== 'string' || Buffer.byteLength(rawHealthProbe, 'utf8') > 4096) {
       throw fail(500, 'ERR_VIRGOSCORPIO_HUB_AI_HEALTH_CONFIG',
@@ -3073,7 +3086,7 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
   });
 
   server.virgoScorpioHub = {
-    get contentStore() { return store; }, get pool() { return localPool; }, get identityService() { return identity; }, get aiTaskStore() { return aiTaskStore; }, get libraryStore() { return libraryStore; }, get firewall() { return firewall; },
+    get contentStore() { return store; }, get pool() { return localPool; }, get identityService() { return identity; }, get aiTaskStore() { return aiTaskStore; }, get aiModelCatalog() { return aiModelCatalog; }, get libraryStore() { return libraryStore; }, get firewall() { return firewall; },
     get realtimeHub() { return realtimeHub; }, get realtimeBridge() { return realtimeBridge; }, get presenceService() { return presence; }, get realtimeConnectionLimiter() { return realtimeConnectionLimiter; }, get realtimeMetrics() { return realtimeMetrics.snapshot(); },
     ready() {
       return Promise.all([
