@@ -13,7 +13,7 @@
 
 ## Production configuration gates
 
-`NODE_ENV=production` startup requires `DATABASE_URL`, `SESSION_COOKIE_SECURE=true`, and a reviewed AI provider or the explicit mock-only exception. This startup check is a necessary guard, not a full production readiness validation. Put the API behind HTTPS; keep database and graph ports private; configure backup policies, rate limits, metrics, egress policy, secrets, logs, and reverse-proxy trust.
+`NODE_ENV=production` startup requires `DATABASE_URL`, `SESSION_COOKIE_SECURE=true`, and a reviewed AI provider or the explicit mock-only exception. This startup check is a necessary guard, not a full production readiness validation. Before enabling external AI providers, configure and require the exact deployment-owned AI operations ownership policy (`AI_PROVIDER_OPERATIONS_POLICY_JSON` / `AI_PROVIDER_OPERATIONS_POLICY_REQUIRED=true`) alongside the model, data-processing, pricing and health evidence gates; the policy declares service/on-call/cost/data owners, alert route and runbook/incident/rollback/dashboard/alert-test evidence, but does not prove live staffing or alert delivery. See [AI provider operations ownership](architecture/AI-PROVIDER-OPERATIONS-OWNERSHIP.md). Put the API behind HTTPS; keep database and graph ports private; configure backup policies, rate limits, metrics, egress policy, secrets, logs, and reverse-proxy trust.
 
 Use different database identities for migration and runtime. Grant the runtime only the least privilege it needs. Do not assume `DATABASE_URL` can use a superuser in production. Back up PostgreSQL, media storage and relevant deployment/configuration manifests; test restores regularly.
 

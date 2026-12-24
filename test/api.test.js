@@ -1915,6 +1915,53 @@ test('API startup requires fresh exact pricing when provider pricing enforcement
   }, { aiService });
 });
 
+test('API startup enforces exact deployment operations ownership evidence when required', async () => {
+  const deploymentInfo = {
+    provider: 'openai-compatible',
+    model: 'vendor/model-v1',
+    protocol: 'openai-chat-completions',
+    endpointBaseUrl: 'https://api.vendor.example/v1'
+  };
+  const aiService = {
+    providerInfo: () => deploymentInfo,
+    deploymentInfo: () => deploymentInfo
+  };
+
+  await assert.rejects(() => withServer(async () => {}, {
+    AI_PROVIDER: 'openai-compatible',
+    AI_PROVIDER_OPERATIONS_POLICY_REQUIRED: 'true'
+  }, { aiService }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OPERATIONS_POLICY_REQUIRED'
+  });
+
+  const entry = {
+    scope: 'api',
+    profileId: 'api-default',
+    ...deploymentInfo,
+    serviceOwnerTeam: 'platform-ai',
+    onCallTeam: 'platform-oncall',
+    costOwnerTeam: 'finops-ai',
+    dataOwnerTeam: 'data-governance',
+    alertRoute: 'ai-provider-alerts',
+    runbookUrl: 'https://ops.example/runbooks/ai-provider',
+    incidentResponseUrl: 'https://ops.example/incidents/ai',
+    rollbackUrl: 'https://ops.example/runbooks/ai-rollback',
+    dashboardUrl: 'https://ops.example/dashboards/ai-provider',
+    alertingEvidenceUrl: 'https://ops.example/evidence/ai-alert-test',
+    verifiedAt: new Date().toISOString().slice(0, 10)
+  };
+  await withServer(async base => {
+    const response = await fetch(base + '/health');
+    assert.equal(response.status, 200);
+  }, {
+    AI_PROVIDER: 'openai-compatible',
+    AI_PROVIDER_OPERATIONS_POLICY_REQUIRED: 'true',
+    AI_PROVIDER_OPERATIONS_POLICY_JSON: JSON.stringify({
+      version: 1, maxAgeDays: 365, entries: [entry]
+    })
+  }, { aiService });
+});
+
 test('API startup requires a matching model catalog when external-provider catalog enforcement is enabled', async () => {
   const providerInfo = {
     provider: 'openai-compatible',

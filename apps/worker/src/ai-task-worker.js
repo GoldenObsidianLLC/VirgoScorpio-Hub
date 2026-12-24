@@ -12,6 +12,7 @@ const { parseAIProviderDeploymentConfig } = require('../../../packages/ai/src/pr
 const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
 const { createAIDataProcessingPolicy, parseAIDataProcessingPolicyRequired } = require('../../../packages/ai/src/data-processing-policy');
 const { createAIProviderPricingCatalog, parseAIProviderPricingRequired } = require('../../../packages/ai/src/provider-pricing');
+const { createAIProviderOperationsPolicy, parseAIProviderOperationsPolicyRequired } = require('../../../packages/ai/src/provider-operations-policy');
 const {
   createAIProviderHealthMonitor,
   selectHealthEligibleProviderCandidates
@@ -153,6 +154,24 @@ function createAIWorkerRuntime({
         : [{ profileId: 'worker-default', providerInfo: aiService.providerInfo() }]
     })
     : null;
+  const providerOperationsPolicyRequired = parseAIProviderOperationsPolicyRequired(
+    env.AI_PROVIDER_OPERATIONS_POLICY_REQUIRED
+  );
+  const providerOperationsPolicyConfigured = env.AI_PROVIDER_OPERATIONS_POLICY_JSON !== undefined &&
+    env.AI_PROVIDER_OPERATIONS_POLICY_JSON !== '';
+  const aiProviderOperationsPolicy = providerOperationsPolicyRequired || providerOperationsPolicyConfigured
+    ? createAIProviderOperationsPolicy({
+      rawJson: env.AI_PROVIDER_OPERATIONS_POLICY_JSON,
+      required: providerOperationsPolicyRequired,
+      scope: 'worker',
+      providers: providerConfig
+        ? providerConfig.profiles.map(profile => ({
+          profileId: profile.id,
+          providerInfo: aiServices.get(profile.id).deploymentInfo()
+        }))
+        : [{ profileId: 'worker-default', providerInfo: aiService.deploymentInfo() }]
+    })
+    : null;
   const queueStore = injectedQueueStore || createAITaskQueueStore({
     pool,
     ...getAITaskPayloadCipherOptions(env)
@@ -290,7 +309,7 @@ function createAIWorkerRuntime({
         ...(event.providerOutcome ? { providerOutcome: event.providerOutcome } : {})
       })
   });
-  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog, aiDataProcessingPolicy, aiProviderPricingCatalog });
+  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog, aiDataProcessingPolicy, aiProviderPricingCatalog, aiProviderOperationsPolicy });
 }
 
 async function main() {

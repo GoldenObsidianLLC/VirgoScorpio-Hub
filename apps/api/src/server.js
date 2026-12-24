@@ -14,6 +14,7 @@ const { parseAIProviderHealthProbe } = require('../../../packages/ai/src/provide
 const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
 const { createAIDataProcessingPolicy, parseAIDataProcessingPolicyRequired } = require('../../../packages/ai/src/data-processing-policy');
 const { createAIProviderPricingCatalog, parseAIProviderPricingRequired } = require('../../../packages/ai/src/provider-pricing');
+const { createAIProviderOperationsPolicy, parseAIProviderOperationsPolicyRequired } = require('../../../packages/ai/src/provider-operations-policy');
 const { normalizeAIProviderUsageEvent } = require('../../../packages/ai/src/usage');
 const { createAIStreamWriter } = require('../../../packages/ai/src/sse');
 const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
@@ -362,6 +363,24 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
       providers: [{ profileId: 'api-default', providerInfo: defaultAIProviderInfo }]
     })
     : null;
+  const providerOperationsPolicyRequired = parseAIProviderOperationsPolicyRequired(
+    env.AI_PROVIDER_OPERATIONS_POLICY_REQUIRED
+  );
+  const providerOperationsPolicyConfigured = env.AI_PROVIDER_OPERATIONS_POLICY_JSON !== undefined &&
+    env.AI_PROVIDER_OPERATIONS_POLICY_JSON !== '';
+  if ((providerOperationsPolicyRequired || providerOperationsPolicyConfigured) &&
+      typeof ai.deploymentInfo !== 'function') {
+    throw fail(500, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OPERATIONS_POLICY',
+      'The configured AI service does not expose a validated deployment binding for operations ownership enforcement.');
+  }
+  if (providerOperationsPolicyRequired || providerOperationsPolicyConfigured) {
+    createAIProviderOperationsPolicy({
+      rawJson: env.AI_PROVIDER_OPERATIONS_POLICY_JSON,
+      required: providerOperationsPolicyRequired,
+      scope: 'api',
+      providers: [{ profileId: 'api-default', providerInfo: ai.deploymentInfo() }]
+    });
+  }
   let defaultAIProviderHealthProbe = null;
   if (defaultHealthProbeConfigured) {
     const rawHealthProbe = env.AI_PROVIDER_HEALTH_PROBE_JSON;
