@@ -1569,3 +1569,17 @@ test('page endpoints preserve valid page operations and bind writes and revision
   ]);
   assert.ok(observed.transitions.every(({ input }) => input.expectedContentType === 'page'));
 });
+
+test('Studio AI stream consumer is served as a same-origin static asset', async () => {
+  await withServer(async base => {
+    const page = await fetch(base + '/admin');
+    const html = await page.text();
+    assert.equal(page.status, 200);
+    assert.match(html, /AI content assistance/);
+    assert.match(html, /\/assets\/ai-stream\.js/);
+    const script = await fetch(base + '/assets/ai-stream.js');
+    assert.equal(script.status, 200);
+    assert.match(script.headers.get('content-type'), /javascript/);
+    assert.match(await script.text(), /consumeAIStream/);
+  });
+});

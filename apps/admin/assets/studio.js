@@ -6,7 +6,8 @@
     user: null, sites: [], siteId: '', pages: [], document: null, contentId: null, version: null, status: 'draft',
     selectedNodeId: null, dirty: false, undo: [], redo: [], dragComponent: null, dragNodeId: null, breakpoint: 'desktop',
     slugTouched: false, toastTimer: null, lastSavedDocument: null,
-    collaborationClient: null, collaborationBusy: false, collaborationState: 'closed'
+    collaborationClient: null, collaborationBusy: false, collaborationState: 'closed',
+    aiController: null, aiTargetNodeId: null, aiTargetOriginalText: null, aiResult: null
   };
   const styleFields = [
     ['backgroundColor', 'Background color', 'text', '#ffffff'], ['color', 'Text color', 'text', '#202b3a'],
@@ -647,6 +648,125 @@
       $('preview-frame').srcdoc = await response.text(); $('preview-dialog').showModal();
     } catch (error) { notify(error.message, true); }
   }
+  function openAIAssist() {
+    if (!state.siteId || !state.document) return notify('Load or create a page before using AI assistance.', true);
+    const node = findNode(state.selectedNodeId);
+    const textNode = node && ['widget.heading', 'widget.text', 'widget.quote'].includes(node.type) ? node : null;
+    state.aiTargetNodeId = textNode?.id || null;
+    state.aiTargetOriginalText = textNode?.props.text ?? null;
+    state.aiResult = null;
+    $('ai-assist-source').value = textNode?.props.text || '';
+    $('ai-assist-result').value = '';
+    $('ai-assist-apply').disabled = true;
+    $('ai-assist-stop').disabled = true;
+    $('ai-assist-generate').disabled = false;
+    $('ai-assist-status').textContent = state.collaborationClient
+      ? 'Live collaboration is active. You can generate a suggestion, but applying it requires leaving collaboration first.'
+      : textNode
+        ? 'The selected text component will be updated only after you review and apply the suggestion.'
+        : 'Enter text below. To apply a suggestion, select a heading, text, or quote component first.';
+    $('ai-assist-dialog').showModal();
+    $('ai-assist-source').focus();
+  }
+
+  function invalidateAIAssistResult() {
+    state.aiResult = null;
+    $('ai-assist-result').value = '';
+    $('ai-assist-apply').disabled = true;
+  }
+
+  async function generateAIAssist() {
+    const source = $('ai-assist-source').value;
+    const tone = $('ai-assist-tone').value;
+    if (!source.trim() || source.length > 12_000) {
+      $('ai-assist-status').textContent = 'Enter between 1 and 12,000 characters of source text.';
+      return;
+    }
+    if (tone.length > 120) {
+      $('ai-assist-status').textContent = 'Tone must be 120 characters or fewer.';
+      return;
+    }
+    if (!window.VSHAIStream?.consumeAIStream) {
+      $('ai-assist-status').textContent = 'The AI stream client did not load. Reload the Studio and try again.';
+      return;
+    }
+
+    state.aiController?.abort();
+    const controller = new AbortController();
+    state.aiController = controller;
+    invalidateAIAssistResult();
+    $('ai-assist-generate').disabled = true;
+    $('ai-assist-stop').disabled = false;
+    $('ai-assist-status').textContent = 'Connecting to the approved AI deployment…';
+
+    try {
+      const response = await fetch('/api/v1/ai/content-assist/stream', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          ...siteHeaders(),
+          'content-type': 'application/json',
+          ...(csrfFromCookie() ? { 'x-csrf-token': csrfFromCookie() } : {})
+        },
+        body: JSON.stringify({
+          siteId: state.siteId,
+          text: source,
+          operation: $('ai-assist-operation').value,
+          tone
+        }),
+        signal: controller.signal
+      });
+      const completed = await window.VSHAIStream.consumeAIStream(response, {
+        signal: controller.signal,
+        onStarted: () => { $('ai-assist-status').textContent = 'Stream established. Waiting for the fully validated result…'; }
+      });
+      state.aiResult = completed.result.text;
+      $('ai-assist-result').value = state.aiResult;
+      const target = findNode(state.aiTargetNodeId);
+      const canApply = Boolean(target && ['widget.heading', 'widget.text', 'widget.quote'].includes(target.type) && !state.collaborationClient);
+      $('ai-assist-apply').disabled = !canApply;
+      $('ai-assist-status').textContent = canApply
+        ? 'Validated suggestion ready. Review it before applying; the page remains an unsaved draft.'
+        : state.collaborationClient
+          ? 'Validated suggestion ready. Leave live collaboration before applying it to the page.'
+          : 'Validated suggestion ready. You can copy it manually or select a text component and reopen AI Assist to apply it.';
+    } catch (error) {
+      if (controller.signal.aborted || error?.name === 'AbortError') {
+        $('ai-assist-status').textContent = 'Generation stopped. No partial output was accepted.';
+      } else {
+        $('ai-assist-status').textContent = error.message || 'AI assistance could not be completed.';
+      }
+    } finally {
+      if (state.aiController === controller) state.aiController = null;
+      $('ai-assist-generate').disabled = false;
+      $('ai-assist-stop').disabled = true;
+    }
+  }
+
+  function applyAIAssist() {
+    if (typeof state.aiResult !== 'string') return;
+    const target = findNode(state.aiTargetNodeId);
+    if (!target || !['widget.heading', 'widget.text', 'widget.quote'].includes(target.type)) {
+      notify('The original text component is no longer available. Reopen AI Assist from a selected component.', true);
+      return;
+    }
+    if (state.collaborationClient) {
+      notify('Leave live collaboration before applying an AI suggestion.', true);
+      return;
+    }
+    if (target.props.text !== state.aiTargetOriginalText) {
+      notify('The selected component changed while AI was working. Reopen AI Assist to review the latest text.', true);
+      return;
+    }
+    const result = state.aiResult;
+    mutate(() => {
+      target.props.text = result;
+      state.selectedNodeId = target.id;
+    });
+    $('ai-assist-dialog').close();
+    notify('Validated suggestion applied to the local draft. Save when ready.');
+  }
+
   function downloadJson() {
     if (!state.document) return;
     const blob = new Blob([JSON.stringify(state.document, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob);
@@ -786,6 +906,26 @@
   for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => $(button.dataset.close).close());
   for (const button of document.querySelectorAll('.inspector-tabs button')) button.addEventListener('click', () => activateInspector(button.dataset.tab));
   $('responsive-breakpoint').addEventListener('change', () => { state.breakpoint = $('responsive-breakpoint').value; renderAll(); });
+  $('ai-assist-button').addEventListener('click', openAIAssist);
+  $('ai-assist-generate').addEventListener('click', () => { void generateAIAssist(); });
+  $('ai-assist-stop').addEventListener('click', () => {
+    state.aiController?.abort();
+    $('ai-assist-status').textContent = 'Stopping generation…';
+  });
+  $('ai-assist-apply').addEventListener('click', applyAIAssist);
+  for (const id of ['ai-assist-source', 'ai-assist-operation', 'ai-assist-tone']) {
+    $(id).addEventListener('input', () => {
+      state.aiController?.abort();
+      invalidateAIAssistResult();
+    });
+  }
+  $('ai-assist-dialog').addEventListener('close', () => {
+    state.aiController?.abort();
+    state.aiResult = null;
+    state.aiTargetNodeId = null;
+    state.aiTargetOriginalText = null;
+    $('ai-assist-apply').disabled = true;
+  });
   for (const button of document.querySelectorAll('[data-viewport]')) button.addEventListener('click', () => {
     state.breakpoint = button.dataset.viewport; $('responsive-breakpoint').value = state.breakpoint; for (const item of document.querySelectorAll('[data-viewport]')) item.classList.toggle('active', item === button);
     $('canvas-frame').classList.remove('desktop','tablet','mobile'); $('canvas-frame').classList.add(state.breakpoint); renderAll();
