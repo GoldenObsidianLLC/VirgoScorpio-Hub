@@ -1,3 +1,11 @@
+### Unreleased — deployment-owned AI data-processing policy
+
+- Add a strict version-1 shared API/worker data-processing policy catalog bound to exact provider profile, adapter, model, protocol and normalized endpoint base URL.
+- Validate deployment allowlists for processing/storage regions, maximum retention days and training-use permission against each provider's declared processing/storage regions, retention and training-use behavior.
+- Require HTTPS documentation provenance and a verification date; reject missing, stale, duplicate, unused, mismatched, out-of-allowlist, over-retention, unsafe URL, remote plaintext HTTP and future-dated entries.
+- Add opt-in `AI_DATA_PROCESSING_POLICY_REQUIRED=true` startup enforcement for API default provider and every worker profile. Mock-only deployments remain compatible; public provider status and health responses do not expose endpoint base URLs.
+- Add JSON Schema, API/worker integration tests, and operational documentation. This is an evidence gate, not automatic vendor certification or network inspection; no provider call, data transfer, migration, dependency, package version bump, tag, release or production enablement.
+
 ### Unreleased — versioned provider operation semantics
 
 - Expose a separate version-1 operation semantics contract for every registered adapter and through provider status, covering `generate` and `stream` idempotency and definitive non-acceptance claims.

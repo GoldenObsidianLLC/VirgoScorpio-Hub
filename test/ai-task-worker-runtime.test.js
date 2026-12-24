@@ -181,6 +181,76 @@ test('AI worker constructs the profile service registry from validated deploymen
   assert.equal(typeof runtime.worker.processOne, 'function');
 });
 
+test('worker startup enforces exact deployment-owned data-processing policy for every external profile', () => {
+  const endpointBaseUrl = 'http://127.0.0.1:8000/v1';
+  const profile = {
+    id: 'gateway-primary', adapter: 'openai-compatible',
+    model: 'pinned-gateway-model', baseUrl: endpointBaseUrl
+  };
+  const policy = {
+    version: 1,
+    policy: {
+      allowedProcessingRegions: ['local'], allowedStorageRegions: [],
+      maxRetentionDays: 0, allowTrainingUse: false
+    },
+    entries: [{
+      scope: 'worker', profileId: profile.id, provider: 'openai-compatible',
+      model: profile.model, protocol: 'openai-chat-completions', endpointBaseUrl,
+      processingRegions: ['local'], storageRegions: [], retentionDays: 0,
+      trainingUse: false, sourceUrl: 'https://docs.vendor.example/privacy',
+      verifiedAt: '2026-12-01'
+    }]
+  };
+  const runtime = createAIWorkerRuntime({
+    pool: { async query() {}, async connect() {} },
+    queueStore: {
+      async claimBatch() {}, async startClaim() {}, async renewLease() {},
+      async completeClaim() {}, async failClaim() {}, async blockClaim() {},
+      async markClaimExecuting() {}, async reapAmbiguousLeases() {}
+    },
+    controlStore: { async get() { return { paused: true }; } },
+    env: {
+      VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED: 'true',
+      AI_ALLOWED_PROVIDERS: 'openai-compatible',
+      AI_PROVIDER_PROFILES_JSON: JSON.stringify([profile]),
+      AI_TASK_PROVIDER_ROUTES_JSON: JSON.stringify({
+        page_draft: ['gateway-primary'], content_assist: ['gateway-primary'],
+        seo: ['gateway-primary'], translate: ['gateway-primary']
+      }),
+      AI_DATA_PROCESSING_POLICY_REQUIRED: 'true',
+      AI_DATA_PROCESSING_POLICY_JSON: JSON.stringify(policy)
+    }
+  });
+  assert.equal(runtime.aiDataProcessingPolicy.required, true);
+  assert.equal(runtime.aiDataProcessingPolicy.get('gateway-primary').endpointBaseUrl, endpointBaseUrl);
+});
+
+test('worker startup fails closed when required data-processing evidence is missing', () => {
+  const profile = {
+    id: 'gateway-primary', adapter: 'openai-compatible',
+    model: 'pinned-gateway-model', baseUrl: 'http://127.0.0.1:8000/v1'
+  };
+  assert.throws(() => createAIWorkerRuntime({
+    pool: { async query() {}, async connect() {} },
+    queueStore: {
+      async claimBatch() {}, async startClaim() {}, async renewLease() {},
+      async completeClaim() {}, async failClaim() {}, async blockClaim() {},
+      async markClaimExecuting() {}, async reapAmbiguousLeases() {}
+    },
+    controlStore: { async get() { return { paused: true }; } },
+    env: {
+      VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED: 'true',
+      AI_ALLOWED_PROVIDERS: 'openai-compatible',
+      AI_PROVIDER_PROFILES_JSON: JSON.stringify([profile]),
+      AI_TASK_PROVIDER_ROUTES_JSON: JSON.stringify({
+        page_draft: ['gateway-primary'], content_assist: ['gateway-primary'],
+        seo: ['gateway-primary'], translate: ['gateway-primary']
+      }),
+      AI_DATA_PROCESSING_POLICY_REQUIRED: 'true'
+    }
+  }), error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_DATA_PROCESSING_POLICY_REQUIRED');
+});
+
 test('worker filters an unhealthy provider before the execution-start fence and selects the next healthy candidate', async () => {
   const siteId = '11111111-1111-4111-8111-111111111111';
   const actorId = '33333333-3333-4333-8333-333333333333';

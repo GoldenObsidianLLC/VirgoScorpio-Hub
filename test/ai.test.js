@@ -174,6 +174,8 @@ test('AI service exposes the validated provider operation semantics contract', (
     env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' }
   });
   const info = ai.providerInfo();
+  assert.equal(info.endpointBaseUrl, undefined);
+  assert.equal(ai.deploymentInfo().endpointBaseUrl, 'http://127.0.0.1:8000/v1');
   assert.equal(info.operationSemanticsVersion, 1);
   assert.equal(info.operationSemantics.operations.generate.idempotency.status, 'unverified');
   assert.equal(info.operationSemantics.operations.generate.definitiveNonAcceptance.status, 'unverified');

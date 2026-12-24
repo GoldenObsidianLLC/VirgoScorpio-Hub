@@ -12,6 +12,7 @@ const { createAIService, CONTENT_OPERATIONS } = require('../../../packages/ai/sr
 const { createAIProviderHealthMonitor } = require('../../../packages/ai/src/provider-health');
 const { parseAIProviderHealthProbe } = require('../../../packages/ai/src/provider-profiles');
 const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
+const { createAIDataProcessingPolicy, parseAIDataProcessingPolicyRequired } = require('../../../packages/ai/src/data-processing-policy');
 const { normalizeAIProviderUsageEvent } = require('../../../packages/ai/src/usage');
 const { createAIStreamWriter } = require('../../../packages/ai/src/sse');
 const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
@@ -331,6 +332,22 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
       required: modelCatalogRequired,
       scope: 'api',
       providers: [{ profileId: 'api-default', providerInfo: defaultAIProviderInfo }]
+    })
+    : null;
+  const dataProcessingPolicyRequired = parseAIDataProcessingPolicyRequired(env.AI_DATA_PROCESSING_POLICY_REQUIRED);
+  const dataProcessingPolicyConfigured = env.AI_DATA_PROCESSING_POLICY_JSON !== undefined &&
+    env.AI_DATA_PROCESSING_POLICY_JSON !== '';
+  if ((dataProcessingPolicyRequired || dataProcessingPolicyConfigured) &&
+      typeof ai.deploymentInfo !== 'function') {
+    throw fail(500, 'ERR_VIRGOSCORPIO_HUB_AI_DATA_PROCESSING_POLICY',
+      'The configured AI service does not expose a validated deployment binding for data-processing policy enforcement.');
+  }
+  const aiDataProcessingPolicy = dataProcessingPolicyRequired || dataProcessingPolicyConfigured
+    ? createAIDataProcessingPolicy({
+      rawJson: env.AI_DATA_PROCESSING_POLICY_JSON,
+      required: dataProcessingPolicyRequired,
+      scope: 'api',
+      providers: [{ profileId: 'api-default', providerInfo: ai.deploymentInfo() }]
     })
     : null;
   let defaultAIProviderHealthProbe = null;
@@ -3086,7 +3103,7 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
   });
 
   server.virgoScorpioHub = {
-    get contentStore() { return store; }, get pool() { return localPool; }, get identityService() { return identity; }, get aiTaskStore() { return aiTaskStore; }, get aiModelCatalog() { return aiModelCatalog; }, get libraryStore() { return libraryStore; }, get firewall() { return firewall; },
+    get contentStore() { return store; }, get pool() { return localPool; }, get identityService() { return identity; }, get aiTaskStore() { return aiTaskStore; }, get aiModelCatalog() { return aiModelCatalog; }, get aiDataProcessingPolicy() { return aiDataProcessingPolicy; }, get libraryStore() { return libraryStore; }, get firewall() { return firewall; },
     get realtimeHub() { return realtimeHub; }, get realtimeBridge() { return realtimeBridge; }, get presenceService() { return presence; }, get realtimeConnectionLimiter() { return realtimeConnectionLimiter; }, get realtimeMetrics() { return realtimeMetrics.snapshot(); },
     ready() {
       return Promise.all([

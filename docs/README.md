@@ -15,6 +15,7 @@
 - [AI provider health eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md) — bounded non-billable probes, stale/unknown semantics, pre-dispatch candidate filtering and observability.
 - [AI model catalog](architecture/AI-MODEL-CATALOG.md) — deployment-owned model identity/protocol provenance, verified capabilities, optional documented limits and startup enforcement.
 - [AI provider operation semantics](architecture/AI-PROVIDER-OPERATION-SEMANTICS.md) — operation-specific idempotency and definitive non-acceptance evidence requirements; no unverified retry guarantees.
+- [AI data-processing and region policy](architecture/AI-DATA-PROCESSING-POLICY.md) — deployment-owned provider region, retention and training-use allowlists enforced against exact API/worker bindings.
 - [Implementation roadmap](IMPLEMENTATION-ROADMAP.md) — delivery gates and implementation sequencing.
 - [Platform expansion roadmap](PLATFORM-EXPANSION-ROADMAP.md) — proposed sequence for data/runtime stabilization, the React/TypeScript/Vite client decision, Omni-modal experiences, and D3.js/Cesium.js integrations.
 - [Internal Security Assurance Toolchain](security/INTERNAL-SECURITY-TOOLCHAIN.md) — internal security tooling architecture and governance.

@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createApiServer, sameSecret } = require('../apps/api/src/server');
+const { createAIService } = require('../packages/ai/src/service');
+const { createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
 
 test('shared secret comparison is byte-safe, constant-time for equal lengths, and rejects mismatches', () => {
   assert.equal(sameSecret('test-secret', 'test-secret'), true);
@@ -40,6 +42,66 @@ test('health endpoint is public and reports renderer and AI', async () => {
     assert.equal(data.version, require('../package.json').version);
     assert.equal(data.ai.provider, 'mock');
   });
+});
+
+test('API startup enforces exact deployment-owned data-processing policy without exposing endpoint URLs', async () => {
+  const endpointBaseUrl = 'http://127.0.0.1:8000/v1';
+  const aiService = createAIService({
+    provider: createAIProviderFromEnv({
+      AI_PROVIDER: 'openai-compatible',
+      AI_MODEL: 'pinned-model',
+      AI_API_KEY: '',
+      AI_BASE_URL: endpointBaseUrl
+    }),
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' }
+  });
+  const dataProcessingPolicy = {
+    version: 1,
+    policy: {
+      allowedProcessingRegions: ['local'],
+      allowedStorageRegions: [],
+      maxRetentionDays: 0,
+      allowTrainingUse: false
+    },
+    entries: [{
+      scope: 'api', profileId: 'api-default', provider: 'openai-compatible',
+      model: 'pinned-model', protocol: 'openai-chat-completions', endpointBaseUrl,
+      processingRegions: ['local'], storageRegions: [], retentionDays: 0,
+      trainingUse: false, sourceUrl: 'https://docs.vendor.example/privacy',
+      verifiedAt: '2026-12-01'
+    }]
+  };
+  assert.throws(() => createApiServer({
+    env: {
+      NODE_ENV: 'test', VIRGOSCORPIO_HUB_API_TOKEN: 'test-secret-token',
+      AI_DATA_PROCESSING_POLICY_REQUIRED: 'true'
+    },
+    logger: { error() {} },
+    aiService
+  }), error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_DATA_PROCESSING_POLICY_REQUIRED');
+  const server = createApiServer({
+    env: {
+      NODE_ENV: 'test', VIRGOSCORPIO_HUB_API_TOKEN: 'test-secret-token',
+      AI_DATA_PROCESSING_POLICY_REQUIRED: 'true',
+      AI_DATA_PROCESSING_POLICY_JSON: JSON.stringify(dataProcessingPolicy)
+    },
+    logger: { error() {} },
+    aiService
+  });
+  assert.equal(server.virgoScorpioHub.aiDataProcessingPolicy.required, true);
+  assert.equal(server.virgoScorpioHub.aiDataProcessingPolicy.get('api-default').endpointBaseUrl, endpointBaseUrl);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/health');
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.ai.provider, 'openai-compatible');
+    assert.equal(body.ai.endpointBaseUrl, undefined);
+    assert.equal(JSON.stringify(body).includes(endpointBaseUrl), false);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    await server.virgoScorpioHub.close();
+  }
 });
 
 test('API requires bearer token', async () => {

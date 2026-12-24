@@ -217,7 +217,9 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
     });
   }
   const timeoutMs = boundedInt(env.AI_TIMEOUT_MS, 30_000, 1_000, 180_000, 'AI_TIMEOUT_MS');
-  if (provider !== 'mock') assertProviderEndpointAllowed(provider, resolveProviderBaseUrl(provider, env), env);
+  const baseUrl = provider === 'mock' ? undefined : resolveProviderBaseUrl(provider, env);
+  if (provider !== 'mock') assertProviderEndpointAllowed(provider, baseUrl, env);
+  const endpointBaseUrl = baseUrl ? new URL(baseUrl).toString() : null;
   const instance = adapter.create({
     env, timeoutMs,
     streaming: adapterOptions?.streaming === true,
@@ -232,6 +234,7 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
   return Object.freeze({
     ...instance,
     protocol: adapter.protocol,
+    ...(endpointBaseUrl ? { endpointBaseUrl } : {}),
     contractVersion: ADAPTER_CONTRACT_VERSION,
     operationSemanticsVersion: PROVIDER_OPERATION_SEMANTICS_VERSION,
     operationSemantics: validateProviderOperationSemantics(adapter.operationSemantics),
