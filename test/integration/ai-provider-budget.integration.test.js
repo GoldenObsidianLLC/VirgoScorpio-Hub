@@ -131,7 +131,7 @@ test('provider budget reservations are atomic, idempotent, currency-partitioned 
     [bySuffix(6), randomUUID()]
   );
   const queueStore = createAITaskQueueStore({
-    pool, encryptionKey: Buffer.alloc(32, 7), budgetReservationsEnabled: true
+    pool, encryptionKey: Buffer.alloc(32, 7).toString('base64url'), budgetReservationsEnabled: true
   });
   assert.equal(await queueStore.reapAmbiguousLeases({ limit: 10 }), 1);
   const recovered = await pool.query(
