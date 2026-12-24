@@ -93,11 +93,11 @@ The worker emits a structured `virgoscorpio_hub.ai_worker.provider_health_eligib
 
 The native provider API references reviewed do not document an unauthenticated health endpoint that meets the Hub's probe contract. Their model-catalog routes require provider credentials and are not health checks:
 
-| Native adapter | Documented catalog request | Authentication requirement | Decision |
-|---|---|---|---|
-| OpenAI Responses | `GET https://api.openai.com/v1/models` | `Authorization: Bearer` API credential | Not eligible; do not send credentials from a health probe. |
-| Anthropic Messages | `GET https://api.anthropic.com/v1/models` | Provider API credential (documented bearer authentication; API credentials are required) | Not eligible; catalog availability does not establish Messages/model readiness. |
-| Gemini Interactions | `GET https://generativelanguage.googleapis.com/v1beta/models` | `x-goog-api-key` API key | Not eligible; do not send credentials from a health probe. |
+| Native adapter | Documented catalog request | Success response semantics | Authentication requirement | Decision |
+|---|---|---|---|---|
+| OpenAI Responses | `GET https://api.openai.com/v1/models` | `200` model list for the authenticated organization | `Authorization: Bearer` API credential | Not eligible; do not send credentials from a health probe. |
+| Anthropic Messages | `GET https://api.anthropic.com/v1/models` | `200` paginated model catalog | Provider API credential (documented bearer authentication; API credentials are required) | Not eligible; catalog availability does not establish Messages/model readiness. |
+| Gemini Interactions | `GET https://generativelanguage.googleapis.com/v1beta/models` | `200` model catalog | `x-goog-api-key` API key | Not eligible; do not send credentials from a health probe. |
 
 Official references: [OpenAI List Models](https://developers.openai.com/api/reference/resources/models/methods/list), [Anthropic List Models](https://platform.claude.com/docs/en/api/models/list), and [Gemini API authentication](https://ai.google.dev/gemini-api/docs/api-key).
 

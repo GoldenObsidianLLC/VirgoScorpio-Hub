@@ -6,6 +6,7 @@ const {
   createAIProviderHealthMonitor,
   selectHealthEligibleProviderCandidates
 } = require('../packages/ai/src/provider-health');
+const { startFakeProviderServer } = require('./helpers/provider-adapter-contract');
 
 function profile(overrides = {}) {
   return {
@@ -74,6 +75,31 @@ test('health probes use bounded unauthenticated same-origin GET and cache health
   assert.equal(requestOptions.credentials, 'omit');
   assert.equal(requestOptions.referrerPolicy, 'no-referrer');
   assert.ok(requestOptions.signal instanceof AbortSignal);
+});
+
+test('health probe contract uses a loopback fake server without credentials or task content', async () => {
+  const server = await startFakeProviderServer(({ res }) => {
+    res.writeHead(204, { 'content-length': '0' });
+    res.end();
+  });
+  try {
+    const result = await createAIProviderHealthMonitor().evaluate(profile({ baseUrl: server.baseUrl }));
+    assert.equal(result.state, 'healthy');
+    assert.equal(result.eligible, true);
+    assert.equal(server.requests.length, 1);
+    const request = server.requests[0];
+    assert.equal(request.method, 'GET');
+    assert.equal(request.url, '/health');
+    assert.equal(request.headers.accept, 'application/json');
+    assert.equal(request.headers.authorization, undefined);
+    assert.equal(request.headers['x-api-key'], undefined);
+    assert.equal(request.headers['x-goog-api-key'], undefined);
+    assert.equal(request.headers['api-key'], undefined);
+    assert.equal(request.body, null);
+    assert.doesNotMatch(JSON.stringify(request), /prompt|secret|credential|task input/i);
+  } finally {
+    await server.close();
+  }
 });
 
 test('non-success health status is unhealthy and ineligible until the bounded cache expires', async () => {
