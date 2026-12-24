@@ -47,7 +47,9 @@ function createAIProviderHealthMonitor({ fetchImpl = globalThis.fetch, now = Dat
         method: 'GET',
         headers: { accept: 'application/json' },
         cache: 'no-store',
+        credentials: 'omit',
         redirect: 'error',
+        referrerPolicy: 'no-referrer',
         signal: controller.signal
       });
       const status = response?.status;

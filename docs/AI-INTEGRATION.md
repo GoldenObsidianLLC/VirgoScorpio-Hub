@@ -40,7 +40,7 @@ An OpenAI-compatible deployment profile may opt into a non-billable health probe
 }
 ```
 
-The worker issues only an unauthenticated `GET` with a small `Accept: application/json` header, `redirect: error`, `cache: no-store`, no body, and an abort timeout. It never sends provider credentials or task content, never reads or logs the response body, and never follows redirects. The probe path is constrained to the exact profile origin. The existing endpoint allowlist and TLS rules still apply to the provider profile itself.
+The worker issues only an unauthenticated `GET` with a small `Accept: application/json` header, `redirect: error`, `cache: no-store`, `credentials: omit`, `referrerPolicy: no-referrer`, no body, and an abort timeout. It never sends provider credentials or task content, never reads or logs the response body, and never follows redirects. The probe path is constrained to the exact profile origin. The existing endpoint allowlist and TLS rules still apply to the provider profile itself.
 
 Health results are cached per worker/profile and concurrent checks share one in-flight probe. The configured interval is the maximum cache age; an expired result is refreshed before candidate selection. States are:
 

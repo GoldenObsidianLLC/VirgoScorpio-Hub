@@ -44,7 +44,7 @@ The path is resolved against the profile's exact configured origin. A separate U
 ## Probe transport and privacy
 
 - Send one unauthenticated `GET` with only `Accept: application/json`.
-- Use `cache: no-store`, `redirect: error`, and an abort timeout.
+- Use `cache: no-store`, `credentials: omit`, `redirect: error`, `referrerPolicy: no-referrer`, and an abort timeout.
 - Never send provider credentials, task payload, prompt, model request, or generated content.
 - Never read, persist, or log the response body.
 - Never log endpoint URLs, query values, raw network exceptions, headers, or secret references.

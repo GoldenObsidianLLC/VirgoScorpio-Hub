@@ -71,6 +71,8 @@ test('health probes use bounded unauthenticated same-origin GET and cache health
   assert.equal(requestOptions.body, undefined);
   assert.equal(requestOptions.redirect, 'error');
   assert.equal(requestOptions.cache, 'no-store');
+  assert.equal(requestOptions.credentials, 'omit');
+  assert.equal(requestOptions.referrerPolicy, 'no-referrer');
   assert.ok(requestOptions.signal instanceof AbortSignal);
 });
 
