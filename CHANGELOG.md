@@ -8,6 +8,7 @@
 - Add route and writer regression coverage for disabled/ineligible profiles, validated result publication, malformed output, failure redaction, byte limits, backpressure, cancellation, and quota release. Update OpenAPI, API contracts, AI integration and architecture documentation.
 - Add a browser Fetch-SSE consumer with strict version/request/sequence/event validation, UTF-8-safe chunk parsing, terminal-state enforcement, incomplete-stream rejection, and no automatic retry or buffered downgrade.
 - Integrate AI content assistance into Studio with explicit operation/tone controls, cancellation, validated-result preview, and deliberate human application to selected heading/text/quote components. Suggestions never auto-save or publish; live collaboration blocks local application.
+- Enforce an atomic Redis-backed actor/site fixed-window request budget for public AI streaming across API replicas; require the distributed limiter in production and fail closed on Redis errors before provider dispatch.
 - Add Playwright coverage for the Studio validated-result flow, explicit apply boundary, and failed-stream discard; add a session-authenticated API regression proving same-origin CSRF is enforced before provider dispatch.
 - Keep streaming disabled by default. Production reverse-proxy qualification and deployment enablement remain separate gates. Durable worker/task behavior, dependencies, schema, migrations, package version, tag, and release are unchanged.
 

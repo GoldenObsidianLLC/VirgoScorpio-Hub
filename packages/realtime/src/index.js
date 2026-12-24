@@ -7,6 +7,7 @@ const eventContract = require('./event-contract');
 const redisPresence = require('./redis-presence');
 const redisRealtime = require('./redis-realtime');
 const connectionQuota = require('./connection-quota');
+const { createRedisAIStreamRequestRateLimiter } = require('./request-rate-limit');
 const { createWebSocketGateway } = require('./websocket-gateway');
 const realtimeProtocol = require('./realtime-protocol');
 
@@ -22,6 +23,7 @@ module.exports = {
   ...redisPresence,
   ...redisRealtime,
   ...connectionQuota,
+  createRedisAIStreamRequestRateLimiter,
   ...realtimeProtocol,
   ...eventContract
 };
