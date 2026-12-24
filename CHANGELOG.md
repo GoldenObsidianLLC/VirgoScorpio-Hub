@@ -1,3 +1,11 @@
+### Unreleased — provider-reported AI usage reconciliation
+
+- Capture normalized provider-reported token usage across buffered and streaming AI service calls and durable worker executions. Capture occurs before local output validation so reported usage is retained when generated content later fails validation.
+- Persist per-execution provider/model/profile/protocol, task/request identifiers, attempt, status, latency, and reported token breakdowns in `ai_run_audit`; aggregate provider-reported counts by site/day in `ai_usage_daily`.
+- Keep provider-reported counts separate from estimated token fields. Missing values remain unknown, totals are never synthesized by the persistence layer, and no prompts, outputs, credentials, raw provider responses, prices, or billing amounts are stored.
+- Make durable task/attempt persistence idempotent so duplicate telemetry cannot double-count daily usage. Require migration `0030_ai_provider_usage_reporting.sql` at API readiness and worker startup.
+- Do not change request/input-character budgets, add token budgets, infer spend, change provider retry policy, or enable paid provider calls. No package version bump, tag, or release.
+
 ### Unreleased — consumer-facing AI streaming service and opt-in SSE route
 
 - Specify a provider-neutral, versioned SSE consumer contract with monotonic event sequencing, terminal-state rules, validation-before-success, provisional-output discard behavior, and normalized error envelopes.

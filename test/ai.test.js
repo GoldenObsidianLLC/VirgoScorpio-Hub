@@ -144,8 +144,18 @@ test('AI service emits only normalized opt-in provider usage metadata', async ()
     env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
     audit: event => events.push(event)
   });
-  const result = await ai.assistContent({ text: 'approved test content' });
+  const usageEvents = [];
+  const result = await ai.assistContent({
+    text: 'approved test content',
+    onUsage: event => usageEvents.push(event)
+  });
   assert.equal(result.text, 'measured');
+  assert.deepEqual(usageEvents, [{
+    provider: 'openai-compatible',
+    model: 'pinned-model',
+    protocol: 'openai-chat-completions',
+    usage: { inputTokens: 10, outputTokens: 4, totalTokens: 14, cachedInputTokens: 2, reasoningTokens: 1, toolUseTokens: 0 }
+  }]);
   assert.deepEqual(events[0].usage, { inputTokens: 10, outputTokens: 4, totalTokens: 14, cachedInputTokens: 2, reasoningTokens: 1, toolUseTokens: 0 });
   assert.equal(JSON.stringify(events[0]).includes('must-not-leak'), false);
   assert.equal(ai.providerInfo().capabilities.usage, true);
@@ -205,7 +215,11 @@ test('streamed content assist withholds provider fragments and returns only vali
     audit: event => auditEvents.push(event)
   });
 
-  const response = await ai.assistContentStream({ text: 'source content', actor: 'actor-1' });
+  const usageEvents = [];
+  const response = await ai.assistContentStream({
+    text: 'source content', actor: 'actor-1',
+    onUsage: event => usageEvents.push(event)
+  });
   assert.deepEqual(response, {
     result: { text: 'validated result', status: 'suggestion', saved: false },
     usage: { inputTokens: 12, outputTokens: 5, totalTokens: 17 }
@@ -216,6 +230,13 @@ test('streamed content assist withholds provider fragments and returns only vali
   assert.equal(auditEvents[0].succeeded, true);
   assert.equal(auditEvents[0].dispatched, true);
   assert.equal(auditEvents[0].profileId, 'approved-stream-profile');
+  assert.deepEqual(usageEvents, [{
+    provider: 'openai-compatible',
+    model: 'pinned-stream-model',
+    profileId: 'approved-stream-profile',
+    protocol: 'openai-chat-completions',
+    usage: { inputTokens: 12, outputTokens: 5, totalTokens: 17 }
+  }]);
   assert.equal(JSON.stringify(auditEvents).includes('validated result'), false);
   assert.equal(JSON.stringify(response).includes('discard-me'), false);
 });
@@ -229,17 +250,26 @@ test('streamed content assist fails closed for disabled capability, malformed ou
     code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAMING_UNAVAILABLE', statusCode: 503
   });
 
+  const malformedUsageEvents = [];
   const malformed = createAIService({
     provider: {
-      name: 'openai-compatible', model: 'pinned', capabilities: { streaming: true },
-      async *generateStream() { yield { type: 'text_delta', text: '{"text":' }; }
+      name: 'openai-compatible', model: 'pinned',
+      capabilities: { streaming: true, usage: true }, metadataCapabilities: { usage: true },
+      async *generateStream() {
+        yield { type: 'text_delta', text: '{"text":' };
+        yield { type: 'usage', usage: { inputTokens: 5, outputTokens: 2, totalTokens: 7 } };
+      }
     },
     env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
     audit: silentAudit()
   });
-  await assert.rejects(() => malformed.assistContentStream({ text: 'source' }), {
-    code: 'ERR_VIRGOSCORPIO_HUB_AI_INVALID_JSON'
-  });
+  await assert.rejects(() => malformed.assistContentStream({
+    text: 'source', onUsage: event => malformedUsageEvents.push(event)
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_INVALID_JSON' });
+  assert.deepEqual(malformedUsageEvents, [{
+    provider: 'openai-compatible', model: 'pinned',
+    usage: { inputTokens: 5, outputTokens: 2, totalTokens: 7 }
+  }]);
 
   const overflow = createAIService({
     provider: {
@@ -305,4 +335,43 @@ test('streamed content assist propagates cancellation and finalizes a redacted d
   assert.equal(auditEvents[0].succeeded, false);
   assert.equal(auditEvents[0].dispatched, true);
   assert.equal(JSON.stringify(auditEvents).includes('client disconnected'), false);
+});
+
+test('AI service reports normalized provider usage even when returned content fails validation', async () => {
+  const usageEvents = [];
+  const auditEvents = [];
+  const provider = {
+    name: 'openai-compatible',
+    model: 'pinned-model',
+    profileId: 'primary',
+    protocol: 'openai-responses',
+    capabilities: { usage: true },
+    metadataCapabilities: { usage: true },
+    async generateWithMetadata() {
+      return {
+        text: '{invalid json',
+        usage: { inputTokens: 8, outputTokens: 3, totalTokens: 11, rawResponse: 'must-not-leak' }
+      };
+    }
+  };
+  const ai = createAIService({
+    provider,
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
+    audit: event => auditEvents.push(event)
+  });
+
+  await assert.rejects(() => ai.assistContent({
+    text: 'source text must not be captured',
+    onUsage: event => usageEvents.push(event)
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_INVALID_JSON' });
+  assert.deepEqual(usageEvents, [{
+    provider: 'openai-compatible',
+    model: 'pinned-model',
+    profileId: 'primary',
+    protocol: 'openai-responses',
+    usage: { inputTokens: 8, outputTokens: 3, totalTokens: 11 }
+  }]);
+  assert.deepEqual(auditEvents[0].usage, { inputTokens: 8, outputTokens: 3, totalTokens: 11 });
+  assert.equal(JSON.stringify(usageEvents).includes('source text'), false);
+  assert.equal(JSON.stringify(auditEvents).includes('must-not-leak'), false);
 });

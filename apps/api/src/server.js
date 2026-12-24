@@ -9,9 +9,11 @@ const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-po
 assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { createAIService, CONTENT_OPERATIONS } = require('../../../packages/ai/src/service');
+const { normalizeAIProviderUsageEvent } = require('../../../packages/ai/src/usage');
 const { createAIStreamWriter } = require('../../../packages/ai/src/sse');
 const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
 const { createPostgresPool, createPostgresStore, extractPageText } = require('../../../packages/db/src/postgres-store');
+const { recordAIProviderExecution, assertAIProviderUsageSchemaAvailable } = require('../../../packages/db/src/ai-usage-store');
 const { withTransaction } = require('../../../packages/db/src/transaction');
 const { parseAIContextContentIds, buildAIPageContext, MAX_AI_CONTEXT_CHARS } = require('../../../packages/ai/src/context-assembler');
 const { createAITaskStore } = require('../../../packages/db/src/ai-task-store');
@@ -868,17 +870,60 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
       `INSERT INTO ai_usage_daily(site_id,usage_date,requests,input_chars) VALUES($1,current_date,1,$2)
        ON CONFLICT(site_id,usage_date) DO UPDATE SET requests=ai_usage_daily.requests+1,input_chars=ai_usage_daily.input_chars+EXCLUDED.input_chars,updated_at=now()
        WHERE ai_usage_daily.requests < $3 AND ai_usage_daily.input_chars + EXCLUDED.input_chars <= $4
-       RETURNING requests,input_chars`,
+       RETURNING requests,input_chars,usage_date::text AS usage_date`,
       [siteId, chars, policy.daily_request_limit, Number(policy.daily_input_chars_limit)]
     );
     if (!reserved.rows[0]) throw fail(429, 'ERR_VIRGOSCORPIO_HUB_AI_DAILY_BUDGET_EXCEEDED', 'The site has reached its daily AI request or input-character budget.');
-    return { siteId, policy, provider, model, chars, action, classification, userId: actor.user?.id || null };
+    return {
+      siteId, policy, provider, model, chars, action, classification,
+      userId: actor.user?.id || null,
+      usageDate: reserved.rows[0].usage_date
+    };
   }
-  async function recordAIUsage(context, { status, error, outputChars = 0, elapsedMs = 0, requestId }) {
+  async function recordAIUsage(context, {
+    status, error, outputChars = 0, elapsedMs = 0, requestId,
+    taskId = null, attempt = 1, providerUsage = null
+  }) {
     if (!localPool || !context?.siteId) return;
     try {
-      await localPool.query(`INSERT INTO ai_run_audit(site_id,actor_id,provider,model,action,status,latency_ms,input_chars,output_chars,error_code)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [context.siteId, context.userId, context.provider || ai.providerInfo().provider, context.model || ai.providerInfo().model, context.action, status, Math.max(0, Math.min(2_147_483_647, Math.floor(elapsedMs))), context.chars || 0, Math.max(0, Number(outputChars) || 0), error ? String(error.code || 'ERR_VIRGOSCORPIO_HUB_AI_FAILURE').slice(0,100) : null]);
+      const usageEvent = normalizeAIProviderUsageEvent(providerUsage);
+      const provider = usageEvent?.provider || context.provider || ai.providerInfo().provider;
+      const model = usageEvent?.model || context.model || ai.providerInfo().model;
+      const result = await recordAIProviderExecution(localPool, {
+        siteId: context.siteId,
+        actorId: context.userId,
+        requestId,
+        taskId,
+        attempt,
+        provider,
+        model,
+        profileId: usageEvent?.profileId || context.profileId,
+        protocol: usageEvent?.protocol || context.protocol,
+        action: context.action,
+        status,
+        providerOutcome: status === 'succeeded' || providerUsage ? 'succeeded' : 'unknown',
+        latencyMs: Math.max(0, Math.min(3_600_000, Math.floor(elapsedMs))),
+        inputChars: context.chars || 0,
+        outputChars: Math.max(0, Number(outputChars) || 0),
+        errorCode: error ? String(error.code || 'ERR_VIRGOSCORPIO_HUB_AI_FAILURE').slice(0, 100) : null,
+        usageDate: context.usageDate,
+        usage: usageEvent?.usage || null
+      });
+      if (result.inserted && usageEvent) {
+        structuredLogger.emit('info', 'virgoscorpio_hub.ai.provider_usage_recorded', {
+          component: 'ai',
+          operation: 'provider_usage',
+          provider,
+          model,
+          ...(usageEvent.profileId ? { profileId: usageEvent.profileId } : {}),
+          inputTokens: usageEvent.usage.inputTokens,
+          outputTokens: usageEvent.usage.outputTokens,
+          totalTokens: usageEvent.usage.totalTokens,
+          cachedInputTokens: usageEvent.usage.cachedInputTokens,
+          reasoningTokens: usageEvent.usage.reasoningTokens,
+          toolUseTokens: usageEvent.usage.toolUseTokens
+        });
+      }
     } catch (auditError) {
       structuredLogger.emit('error', 'virgoscorpio_hub.ai.audit_persist_failed', {
         component: 'ai', operation: 'audit_persist',
@@ -892,6 +937,11 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
     let taskStore = null;
     let task = null;
     let taskStatus = 'queued';
+    let providerUsage = null;
+    const onUsage = value => {
+      const normalized = normalizeAIProviderUsageEvent(value);
+      if (normalized) providerUsage = normalized;
+    };
     const providerInfo = ai.providerInfo();
     const cancellationError = cause => Object.assign(
       new Error('AI task was cancelled because the requesting client disconnected.'),
@@ -987,7 +1037,7 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
         });
         taskStatus = 'running';
       }
-      const result = await run(signal);
+      const result = await run(signal, onUsage);
       throwIfCancelled();
       const outputChars = typeof result === 'string' ? result.length : JSON.stringify(result).length;
       let persistedTaskId = task?.id;
@@ -1012,14 +1062,21 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
         }
         taskStatus = 'succeeded';
       }
-      await recordAIUsage(context, { status: 'succeeded', outputChars, elapsedMs: Date.now() - started, requestId });
-      if (identity && context.siteId && actor.user.id) await identity.audit({ siteId: context.siteId, actorId: actor.user.id, action: `ai.${action}`, targetType: 'ai-run', requestId, details: { provider: context.provider, model: context.model, classification: context.classification, inputChars: context.chars, outputChars } });
+      await recordAIUsage(context, {
+        status: 'succeeded', outputChars, elapsedMs: Date.now() - started,
+        requestId, taskId: task?.id, attempt: 1, providerUsage
+      });
+      if (identity && context.siteId && actor.user.id) await identity.audit({ siteId: context.siteId, actorId: actor.user.id, action: `ai.${action}`, targetType: 'ai-run', requestId, details: { provider: providerUsage?.provider || context.provider, model: providerUsage?.model || context.model, classification: context.classification, inputChars: context.chars, outputChars, usageReported: Boolean(providerUsage) } });
       return { result, taskId: persistedTaskId };
     } catch (error) {
       const failure = signal?.aborted && error.code !== 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED'
         ? cancellationError(error)
         : error;
-      if (context) await recordAIUsage(context, { status: failure.statusCode === 403 || failure.statusCode === 429 ? 'blocked' : 'failed', error: failure, elapsedMs: Date.now() - started, requestId });
+      if (context) await recordAIUsage(context, {
+        status: failure.statusCode === 403 || failure.statusCode === 429 ? 'blocked' : 'failed',
+        error: failure, elapsedMs: Date.now() - started, requestId,
+        taskId: task?.id, attempt: 1, providerUsage
+      });
       await persistTaskFailure(failure);
       throw failure;
     }
@@ -1038,7 +1095,7 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
       return await runGovernedAI({
         ...options,
         signal: controller.signal,
-        run: () => options.run(controller.signal)
+        run: (_signal, onUsage) => options.run(controller.signal, onUsage)
       });
     } finally {
       req.removeListener('aborted', abortOnDisconnect);
@@ -2036,11 +2093,12 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
         const { result, taskId } = await runGovernedAIForRequest({
           req, res, actor, siteId, body: context.body, action: 'page_draft',
           inputChars: context.inputChars, requestId,
-          run: signal => ai.generatePageDraft({
+          run: (signal, onUsage) => ai.generatePageDraft({
             prompt: body.prompt,
             siteContext: context.siteContext,
             actor: actor.user.id || 'local-development-token',
-            signal
+            signal,
+            onUsage
           })
         });
         return sendJson(res, 200, { ...result, requestId, taskId, humanReviewRequired: true });
@@ -2120,7 +2178,7 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
           const governed = await runGovernedAIForRequest({
             req, res, actor, siteId, body, action: 'content_assist',
             inputChars: body.text.length, requestId,
-            run: async signal => {
+            run: async (signal, onUsage) => {
               parentSignal = signal;
               let renewed;
               try {
@@ -2156,7 +2214,8 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
                   operation,
                   tone,
                   actor: actor.user.id || 'local-development-token',
-                  signal: serviceSignal
+                  signal: serviceSignal,
+                  onUsage
                 });
               } finally {
                 clearTimeout(timer);
@@ -2227,17 +2286,17 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
 
       if (req.method === 'POST' && url.pathname === '/api/v1/ai/content-assist') {
         const body = await readJson(req, maxBody); const siteId = await ensureSiteCapabilityForAI(actor, url, body, 'ai:use', req);
-        const { result, taskId } = await runGovernedAIForRequest({ req, res, actor, siteId, body, action: 'content_assist', inputChars: String(body.text || '').length, requestId, run: signal => ai.assistContent({ text: body.text, operation: body.operation || 'make-clearer', tone: body.tone || 'clear and professional', actor: actor.user.id || 'local-development-token', signal }) });
+        const { result, taskId } = await runGovernedAIForRequest({ req, res, actor, siteId, body, action: 'content_assist', inputChars: String(body.text || '').length, requestId, run: (signal, onUsage) => ai.assistContent({ text: body.text, operation: body.operation || 'make-clearer', tone: body.tone || 'clear and professional', actor: actor.user.id || 'local-development-token', signal, onUsage }) });
         return sendJson(res, 200, { ...result, requestId, taskId, humanReviewRequired: true });
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/ai/seo') {
         const body = await readJson(req, maxBody); const siteId = await ensureSiteCapabilityForAI(actor, url, body, 'ai:use', req);
-        const { result, taskId } = await runGovernedAIForRequest({ req, res, actor, siteId, body, action: 'seo', inputChars: String(body.title || '').length + String(body.content || '').length, requestId, run: signal => ai.generateSeo({ title: body.title, content: body.content, actor: actor.user.id || 'local-development-token', signal }) });
+        const { result, taskId } = await runGovernedAIForRequest({ req, res, actor, siteId, body, action: 'seo', inputChars: String(body.title || '').length + String(body.content || '').length, requestId, run: (signal, onUsage) => ai.generateSeo({ title: body.title, content: body.content, actor: actor.user.id || 'local-development-token', signal, onUsage }) });
         return sendJson(res, 200, { ...result, requestId, taskId, humanReviewRequired: true });
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/ai/translate') {
         const body = await readJson(req, maxBody); const siteId = await ensureSiteCapabilityForAI(actor, url, body, 'ai:use', req);
-        const { result, taskId } = await runGovernedAIForRequest({ req, res, actor, siteId, body, action: 'translate', inputChars: String(body.text || '').length, requestId, run: signal => ai.translate({ text: body.text, targetLanguage: body.targetLanguage, actor: actor.user.id || 'local-development-token', signal }) });
+        const { result, taskId } = await runGovernedAIForRequest({ req, res, actor, siteId, body, action: 'translate', inputChars: String(body.text || '').length, requestId, run: (signal, onUsage) => ai.translate({ text: body.text, targetLanguage: body.targetLanguage, actor: actor.user.id || 'local-development-token', signal, onUsage }) });
         return sendJson(res, 200, { ...result, requestId, taskId, humanReviewRequired: true });
       }
 
@@ -2955,7 +3014,12 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
   server.virgoScorpioHub = {
     get contentStore() { return store; }, get pool() { return localPool; }, get identityService() { return identity; }, get aiTaskStore() { return aiTaskStore; }, get libraryStore() { return libraryStore; }, get firewall() { return firewall; },
     get realtimeHub() { return realtimeHub; }, get realtimeBridge() { return realtimeBridge; }, get presenceService() { return presence; }, get realtimeConnectionLimiter() { return realtimeConnectionLimiter; }, get realtimeMetrics() { return realtimeMetrics.snapshot(); },
-    ready() { return realtimeBridgeReady; },
+    ready() {
+      return Promise.all([
+        realtimeBridgeReady,
+        localPool ? assertAIProviderUsageSchemaAvailable(localPool) : Promise.resolve(true)
+      ]).then(() => true);
+    },
     get realtimeMode() {
       if (injectedRealtimeHub && injectedPresenceService) return 'injected-adapters';
       if (!realtimeEnabled) return 'disabled';

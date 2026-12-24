@@ -103,7 +103,30 @@ Provider profiles may declare the following opt-in capabilities implemented by t
 
 Usage collection is disabled unless the profile explicitly sets `capabilities.usage=true`. The declaration is accepted only for adapters with a protocol-specific normalizer: OpenAI Chat Completions-compatible, OpenAI Responses, Anthropic Messages, and Gemini Interactions. Gemini Interactions maps `usage.total_input_tokens`, `usage.total_output_tokens`, and `usage.total_tokens`; the mock adapter remains unsupported. Enabling the declaration means the deployment has qualified usage reporting for that exact endpoint/model; it does not guarantee every response includes usage.
 
-When reported, token counts are normalized to `inputTokens`, `outputTokens`, and `totalTokens`. Optional breakdowns are exposed as `cachedInputTokens`, `reasoningTokens`, and `toolUseTokens` only when the provider reports them. Anthropic input counts include its reported cache-creation and cache-read input counts. Missing or malformed counts remain null. Chat Completions, Responses, and Anthropic derive total tokens only when both input and output counts are valid and the sum is safe; Gemini preserves its provider-reported aggregate and leaves it unknown when absent because that total may include additional token categories. Breakdown semantics are protocol-specific: cached input is a subset of input tokens; Chat Completions and Responses reasoning tokens are included in output tokens; Anthropic cache-creation/read counts are included in input tokens. Gemini Interactions reports thought and tool-use tokens as separate aggregate components, and its `total_tokens` may include additional categories. Never add any reported breakdown to `totalTokens` a second time, and never derive Gemini `totalTokens` from only the exposed components. No price, spend, billing amount, or cache discount is inferred. Provider usage is included only in the existing bounded audit event; it is not persisted as a billing ledger or used to drive quotas. Reconcile actual spend with provider invoices/usage APIs before using it for financial controls.
+When reported, token counts are normalized to `inputTokens`, `outputTokens`, and `totalTokens`. Optional breakdowns are exposed as `cachedInputTokens`, `reasoningTokens`, and `toolUseTokens` only when the provider reports them. Anthropic input counts include its reported cache-creation and cache-read input counts. Missing or malformed counts remain null. Chat Completions, Responses, and Anthropic derive total tokens only when both input and output counts are valid and the sum is safe; Gemini preserves its provider-reported aggregate and leaves it unknown when absent because that total may include additional token categories. Breakdown semantics are protocol-specific: cached input is a subset of input tokens; Chat Completions and Responses reasoning tokens are included in output tokens; Anthropic cache-creation/read counts are included in input tokens. Gemini Interactions reports thought and tool-use tokens as separate aggregate components, and its `total_tokens` may include additional categories. Never add any reported breakdown to `totalTokens` a second time, and never derive Gemini `totalTokens` from only the exposed components. No price, spend, billing amount, or cache discount is inferred. The API and durable worker persist provider-reported counts in `ai_run_audit`, alongside the exact provider/model/profile/protocol, task/request identifiers, attempt, status, and latency. The site/day `ai_usage_daily` row aggregates only reported counts and a `usage_reported_calls` counter. These fields are usage telemetry, not a billing ledger or token budget; existing request and input-character limits remain the only enforced daily usage budgets.
+
+The persistence layer never stores prompts, generated content, credentials, provider response bodies, or raw usage objects. It stores only normalized non-negative integer counts; missing values remain null in the per-execution audit and contribute zero to the daily sum without being synthesized. Existing `estimated_input_tokens` and `estimated_output_tokens` columns remain separate from provider-reported counts. A provider usage callback is captured before local output validation so reported usage is retained even when generated content later fails schema validation. Durable queue executions are recorded once per task attempt; duplicate telemetry cannot increment the daily aggregate twice. Migration `0030_ai_provider_usage_reporting.sql` is required before API or worker startup.
+
+Operations can inspect reported usage without reading content:
+```sql
+SELECT usage_date, requests, input_chars,
+       reported_input_tokens, reported_output_tokens, reported_total_tokens,
+       reported_cached_input_tokens, reported_reasoning_tokens,
+       reported_tool_use_tokens, usage_reported_calls
+FROM ai_usage_daily
+WHERE site_id = $1
+ORDER BY usage_date DESC;
+
+SELECT created_at, provider, model, profile_id, protocol, action, status,
+       attempt, usage_reported, reported_input_tokens, reported_output_tokens,
+       reported_total_tokens, reported_cached_input_tokens,
+       reported_reasoning_tokens, reported_tool_use_tokens
+FROM ai_run_audit
+WHERE site_id = $1
+ORDER BY created_at DESC;
+```
+
+Reconcile actual spend with provider invoices/usage APIs before using token counts for financial controls.
 
 Strict JSON Schema mode is independently disabled by default for the OpenAI-compatible adapter; set `capabilities.jsonSchema=true` only after qualifying that exact endpoint/model. The setting is rejected for other adapters, whose structured-output behavior is fixed by their native protocol implementation. Provider acceptance of the JSON Schema request format is not a validation boundary: the Hub still parses and validates every response locally.
 
