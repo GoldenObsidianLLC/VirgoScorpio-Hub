@@ -51,3 +51,65 @@ test('editor saves a draft and displays the returned revision', async ({ page })
   await expect(page.locator('#collaboration-button')).toBeEnabled();
   await expect(page.locator('#collaboration-status')).toContainText('Ready for live draft editing');
 });
+
+
+test('AI Assist accepts only a validated terminal result and requires explicit application', async ({ page }) => {
+  await page.locator('[data-component="widget.text"]').click();
+  await page.locator('#ai-assist-button').click();
+  await expect(page.locator('#ai-assist-dialog')).toBeVisible();
+  await page.locator('#ai-assist-source').fill('A rough sentence for editing.');
+
+  const requestId = 'e2e-ai-stream-success';
+  const events = [
+    { version: 1, requestId, sequence: 0, type: 'stream.started', data: { taskType: 'content_assist', outputMode: 'validated-result' } },
+    { version: 1, requestId, sequence: 1, type: 'stream.completed', data: { result: { text: 'A polished sentence for the page.', saved: false, humanReviewRequired: true }, validation: { valid: true } } }
+  ];
+  await page.route('**/api/v1/ai/content-assist/stream', async route => {
+    const request = route.request();
+    expect(request.method()).toBe('POST');
+    expect(request.postDataJSON()).toMatchObject({
+      siteId,
+      text: 'A rough sentence for editing.',
+      operation: 'make-clearer'
+    });
+    return route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' },
+      body: events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
+    });
+  });
+
+  const before = await page.locator('#canvas-root').innerText();
+  await page.locator('#ai-assist-generate').click();
+  await expect(page.locator('#ai-assist-result')).toHaveValue('A polished sentence for the page.');
+  await expect(page.locator('#ai-assist-apply')).toBeEnabled();
+  await expect(page.locator('#canvas-root')).not.toContainText('A polished sentence for the page.');
+  expect(await page.locator('#canvas-root').innerText()).toBe(before);
+
+  await page.locator('#ai-assist-apply').click();
+  await expect(page.locator('#ai-assist-dialog')).not.toBeVisible();
+  await expect(page.locator('#canvas-root')).toContainText('A polished sentence for the page.');
+  await expect(page.locator('#dirty-status')).toContainText('Unsaved changes');
+});
+
+test('AI Assist discards a failed stream and never enables apply for partial output', async ({ page }) => {
+  await page.locator('[data-component="widget.text"]').click();
+  await page.locator('#ai-assist-button').click();
+  await page.locator('#ai-assist-source').fill('Do not apply partial output.');
+
+  const requestId = 'e2e-ai-stream-failure';
+  const events = [
+    { version: 1, requestId, sequence: 0, type: 'stream.started', data: { taskType: 'content_assist', outputMode: 'validated-result' } },
+    { version: 1, requestId, sequence: 1, type: 'stream.failed', data: { error: { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER', category: 'provider' }, partialOutputDisposition: 'discard' } }
+  ];
+  await page.route('**/api/v1/ai/content-assist/stream', route => route.fulfill({
+    status: 200,
+    headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+    body: events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
+  }));
+
+  await page.locator('#ai-assist-generate').click();
+  await expect(page.locator('#ai-assist-result')).toHaveValue('');
+  await expect(page.locator('#ai-assist-apply')).toBeDisabled();
+  await expect(page.locator('#ai-assist-status')).toContainText('AI assistance could not be completed');
+});

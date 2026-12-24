@@ -608,7 +608,7 @@ test('session cookie writes require CSRF validation, same-origin context, and Ht
     assert.equal(rejected.status, 403);
     assert.equal((await rejected.json()).code, 'ERR_VIRGOSCORPIO_HUB_CSRF');
     const accepted = await fetch(`${base}/api/v1/auth/logout`, { method: 'POST', headers: { cookie: cookieHeader, origin: base, 'x-csrf-token': 'c'.repeat(43) } });
-    assert.equal(accepted.status, 200);
+    assert.equal(accepted.status, 200, await accepted.clone().text());
     const bearerAccepted = await fetch(`${base}/api/v1/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${'s'.repeat(43)}` } });
     assert.equal(bearerAccepted.status, 200, 'valid explicit bearer credentials remain usable without cookie CSRF headers');
   } finally {
@@ -1582,4 +1582,67 @@ test('Studio AI stream consumer is served as a same-origin static asset', async 
     assert.match(script.headers.get('content-type'), /javascript/);
     assert.match(await script.text(), /consumeAIStream/);
   });
+});
+
+
+test('AI streaming session requests enforce same-origin CSRF before provider dispatch', async () => {
+  const siteId = '11111111-1111-4111-8111-111111111111';
+  const sessionToken = 's'.repeat(43);
+  const csrfToken = 'c'.repeat(43);
+  let providerCalls = 0;
+  const identityService = {
+    async authenticate(token) {
+      if (token !== sessionToken) return null;
+      return {
+        sessionId: 'ai-stream-session',
+        user: { id: 'user-ai-stream', email: 'admin@example.test', displayName: 'AI Stream Admin' },
+        memberships: [{
+          siteId, siteSlug: 'ai-stream', siteName: 'AI Stream',
+          role: 'site-owner', roles: ['site-owner'], capabilities: ['*']
+        }]
+      };
+    },
+    async validateCsrf(_token, submitted) { return submitted === csrfToken; },
+    async authorizeSite(userId, requestedSiteId, capability) { return userId === 'user-ai-stream' && requestedSiteId === siteId && capability === 'ai:use'; },
+    async logout() {},
+    async listSites() { return []; }
+  };
+  const aiService = {
+    providerInfo() { return { provider: 'mock', model: 'csrf-e2e', capabilities: { streaming: true } }; },
+    async assistContentStream() {
+      providerCalls += 1;
+      return { result: { text: 'Validated result.', saved: false, humanReviewRequired: true }, usage: null };
+    }
+  };
+  const aiStreamLimiter = {
+    async acquire() { return { async renew() { return true; }, async release() {} }; }
+  };
+
+  await withServer(async base => {
+    const cookie = `vsh_session=${sessionToken}; vsh_csrf=${csrfToken}`;
+    const request = headers => fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: base,
+        'content-type': 'application/json',
+        ...headers
+      },
+      body: JSON.stringify({ siteId, text: 'CSRF guarded request.' })
+    });
+
+    const missingCsrf = await request({});
+    assert.equal(missingCsrf.status, 403);
+    assert.equal((await missingCsrf.json()).code, 'ERR_VIRGOSCORPIO_HUB_CSRF');
+    assert.equal(providerCalls, 0);
+
+    const accepted = await request({ 'x-csrf-token': csrfToken });
+    assert.equal(accepted.status, 200, await accepted.clone().text());
+    assert.match(accepted.headers.get('content-type'), /text\/event-stream/i);
+    const frames = (await accepted.text()).trim().split('\n\n');
+    assert.equal(frames.length, 2);
+    assert.equal(providerCalls, 1);
+  }, {
+    VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true'
+  }, { identityService, aiService, aiStreamLimiter });
 });
