@@ -6,6 +6,7 @@ const { createAnthropicProvider } = require('./providers/anthropic');
 const { createGeminiProvider } = require('./providers/gemini');
 const { createMockProvider } = require('./providers/mock');
 const { boundedInt } = require('./config');
+const { parseAIProviderHealthProbe } = require('./provider-profiles');
 const { isLoopbackHost, assertSafeProviderUrl } = require('./providers/utils');
 
 const ADAPTER_CONTRACT_VERSION = 1;
@@ -237,7 +238,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       ![Object.prototype, null].includes(Object.getPrototypeOf(profile))) {
     throw fail('AI provider profile must be an object.');
   }
-  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities']);
+  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities', 'healthProbe']);
   if (Object.keys(profile).some(key => !allowed.has(key)) ||
       typeof profile.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
       typeof profile.adapter !== 'string' || !Object.hasOwn(ADAPTERS, profile.adapter) ||
@@ -301,6 +302,10 @@ function createAIProviderFromProfile(profile, env = process.env) {
       throw fail('AI provider profile baseUrl must be an HTTP(S) URL without embedded credentials, query, or fragment.');
     }
   }
+  parseAIProviderHealthProbe(profile.healthProbe, {
+    adapter: profile.adapter,
+    baseUrl: profile.baseUrl
+  });
   // Do not inherit a legacy generic credential when a profile intentionally
   // omits a credential reference. Each profile owns its exact secret binding.
   const scopedEnv = { ...env, AI_PROVIDER: profile.adapter, AI_API_KEY: '' };

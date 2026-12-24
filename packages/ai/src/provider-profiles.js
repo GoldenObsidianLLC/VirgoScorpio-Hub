@@ -1,6 +1,11 @@
 'use strict';
 
 const TASK_TYPES = Object.freeze(['page_draft', 'content_assist', 'seo', 'translate']);
+const {
+  AI_PROVIDER_HEALTH_DEFAULT_INTERVAL_MS,
+  AI_PROVIDER_HEALTH_DEFAULT_TIMEOUT_MS,
+  AI_PROVIDER_HEALTH_LIMITS
+} = require('./provider-health');
 const ADAPTER_IDS = new Set([
   'mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini'
 ]);
@@ -42,6 +47,46 @@ function assertKeys(value, allowed, name) {
   }
 }
 
+function parseHealthProbe(value, { adapter, baseUrl }) {
+  if (value === undefined) return null;
+  assertPlainObject(value, 'Provider profile healthProbe');
+  assertKeys(value, new Set(['path', 'intervalMs', 'timeoutMs', 'onUnknown']), 'Provider profile healthProbe');
+  if (adapter !== 'openai-compatible' || typeof baseUrl !== 'string' || !baseUrl) {
+    throw configError('Health probes require an explicit OpenAI-compatible provider endpoint.');
+  }
+  if (typeof value.path !== 'string' || value.path.length > 256 ||
+      !/^\/(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]{0,255})$/.test(value.path) ||
+      value.path.startsWith('//') ||
+      value.path.split('/').some(segment => segment === '.' || segment === '..')) {
+    throw configError('Provider health probe path must be a bounded absolute path on the configured endpoint origin.');
+  }
+  const intervalMs = value.intervalMs === undefined
+    ? AI_PROVIDER_HEALTH_DEFAULT_INTERVAL_MS
+    : value.intervalMs;
+  const timeoutMs = value.timeoutMs === undefined
+    ? AI_PROVIDER_HEALTH_DEFAULT_TIMEOUT_MS
+    : value.timeoutMs;
+  const onUnknown = value.onUnknown === undefined ? 'deny' : value.onUnknown;
+  if (!Number.isSafeInteger(intervalMs) || intervalMs < AI_PROVIDER_HEALTH_LIMITS.minIntervalMs ||
+      intervalMs > AI_PROVIDER_HEALTH_LIMITS.maxIntervalMs) {
+    throw configError('Provider health probe intervalMs must be between 1000 and 300000.');
+  }
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < AI_PROVIDER_HEALTH_LIMITS.minTimeoutMs ||
+      timeoutMs > AI_PROVIDER_HEALTH_LIMITS.maxTimeoutMs ||
+      timeoutMs > intervalMs) {
+    throw configError('Provider health probe timeoutMs must be between 250 and 10000 and no greater than intervalMs.');
+  }
+  if (!['allow', 'deny'].includes(onUnknown)) {
+    throw configError('Provider health probe onUnknown must be allow or deny.');
+  }
+  const endpoint = new URL(value.path, baseUrl);
+  if (endpoint.origin !== new URL(baseUrl).origin || endpoint.search || endpoint.hash ||
+      endpoint.username || endpoint.password) {
+    throw configError('Provider health probe must remain on the exact configured provider origin.');
+  }
+  return Object.freeze({ path: value.path, intervalMs, timeoutMs, onUnknown });
+}
+
 /**
  * Parse deployment-owned provider profiles and ordered task routes.
  *
@@ -60,7 +105,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
   const profiles = new Map();
   for (const raw of rawProfiles) {
     assertPlainObject(raw, 'Provider profile');
-    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities']), 'Provider profile');
+    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities', 'healthProbe']), 'Provider profile');
     if (typeof raw.id !== 'string' || !PROFILE_ID.test(raw.id) || profiles.has(raw.id)) {
       throw configError('Provider profile IDs must be unique lowercase identifiers.');
     }
@@ -126,6 +171,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
     if (raw.authMode === 'api-key' && !raw.credentialEnv) {
       throw configError('The api-key authMode requires a credentialEnv reference.');
     }
+    const healthProbe = parseHealthProbe(raw.healthProbe, { adapter: raw.adapter, baseUrl: raw.baseUrl });
     if (['openai-responses', 'anthropic', 'gemini'].includes(raw.adapter) && !raw.credentialEnv) {
       throw configError('Native provider profiles require an explicit credentialEnv reference.');
     }
@@ -136,6 +182,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       ...(raw.baseUrl !== undefined ? { baseUrl: raw.baseUrl } : {}),
       ...(raw.credentialEnv !== undefined ? { credentialEnv: raw.credentialEnv } : {}),
       ...(raw.adapter === 'openai-compatible' ? { authMode: raw.authMode || 'bearer' } : {}),
+      ...(healthProbe ? { healthProbe } : {}),
       capabilities: Object.freeze({
         usage: raw.capabilities?.usage === true,
         ...(raw.adapter === 'openai-compatible' ? { jsonSchema: raw.capabilities?.jsonSchema === true } : {}),
@@ -175,5 +222,6 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
 
 module.exports = {
   AI_PROVIDER_TASK_TYPES: TASK_TYPES,
-  parseAIProviderDeploymentConfig
+  parseAIProviderDeploymentConfig,
+  parseAIProviderHealthProbe: parseHealthProbe
 };

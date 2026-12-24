@@ -1,0 +1,90 @@
+# AI Provider Health Eligibility
+
+**Status:** Implemented for explicitly configured OpenAI-compatible profiles; disabled for profiles without a probe.
+**Scope:** Pre-dispatch candidate eligibility only. This is not a provider/model availability guarantee or a retry/failover mechanism.
+**Related:** [AI integration guide](../AI-INTEGRATION.md), [provider usage reconciliation](AI-PROVIDER-USAGE-RECONCILIATION.md), roadmap issue #557.
+
+## Interface and responsibility
+
+`createAIProviderHealthMonitor({ fetchImpl, now })` exposes one operation: `evaluate(profile)`. It returns a bounded immutable snapshot containing `state`, `eligible`, `reason`, `checkedAt`, `latencyMs`, and `ageMs`. The module owns request construction, timeout, caching, single-flight coalescing, stale refresh behavior, and result normalization.
+
+`selectHealthEligibleProviderCandidates(profiles, ...)` evaluates the ordered deployment candidates concurrently and preserves their configured order. It removes ineligible profiles before the existing tenant/governance authorizer sees the candidate list. The authorizer remains the sole authority that checks site policy and binds exactly one candidate to the durable execution-start fence.
+
+## Configuration contract
+
+Health probes are optional and are initially supported only for an OpenAI-compatible profile with an explicit `baseUrl`.
+
+```json
+{
+  "id": "approved-gateway",
+  "adapter": "openai-compatible",
+  "model": "deployment-pinned-model",
+  "baseUrl": "https://gateway.example.invalid/v1",
+  "credentialEnv": "GATEWAY_API_KEY",
+  "healthProbe": {
+    "path": "/health",
+    "intervalMs": 30000,
+    "timeoutMs": 2000,
+    "onUnknown": "deny"
+  }
+}
+```
+
+Only these fields are accepted:
+
+| Field | Default | Bounds / meaning |
+|---|---:|---|
+| `path` | required | Absolute same-origin path, max 256 characters; no authority, query, fragment, encoded path, or dot-segment traversal |
+| `intervalMs` | 30,000 | 1,000–300,000 ms; maximum cache age |
+| `timeoutMs` | 2,000 | 250–10,000 ms and no greater than interval |
+| `onUnknown` | `deny` | `deny` or explicit `allow`; applies only to unknown state |
+
+The path is resolved against the profile's exact configured origin. A separate URL, arbitrary method, body, credentials, authorization headers, arbitrary headers, and redirects are not configurable. Custom endpoint origin allowlisting and TLS validation remain mandatory under the existing provider-factory rules.
+
+## Probe transport and privacy
+
+- Send one unauthenticated `GET` with only `Accept: application/json`.
+- Use `cache: no-store`, `redirect: error`, and an abort timeout.
+- Never send provider credentials, task payload, prompt, model request, or generated content.
+- Never read, persist, or log the response body.
+- Never log endpoint URLs, query values, raw network exceptions, headers, or secret references.
+- A 2xx status is healthy; a non-2xx status is unhealthy. Timeouts, transport errors, and invalid responses are unknown.
+- The probe may run before a later site-policy denial because it is intentionally outside the authorization database transaction. It contains no user/task content or credential and is limited to the explicitly configured health path.
+
+A health endpoint can report gateway/process readiness while a particular model is unavailable, rate-limited, misconfigured, or unable to satisfy the requested task. Health is an advisory candidate filter, not a correctness guarantee, provider contract test, or live model benchmark.
+
+## State machine
+
+| State | Meaning | Default eligibility |
+|---|---|---|
+| `unconfigured` | No probe declared; no network request made | Eligible, preserving legacy profile behavior |
+| `healthy` | Probe returned 2xx | Eligible |
+| `unhealthy` | Probe returned non-2xx | Ineligible |
+| `unknown` | Timeout, transport/response error, or failed refresh after prior result expired | Ineligible |
+
+Each worker process keeps its own per-profile cache. Concurrent evaluations of one profile share one in-flight request. A result is fresh only while its age is below `intervalMs`. An expired result is never reused as healthy when refresh fails: the new state becomes `unknown` with reason `stale_probe_failed`. An explicit `onUnknown: "allow"` can admit unknown results, but it never admits a definitive unhealthy result.
+
+No background timer is required; a configured probe is refreshed when a task resolves its candidate list. Up to ten configured candidates are checked concurrently, bounding selection latency by the longest individual timeout rather than the sum of sequential timeouts.
+
+## Dispatch and retry semantics
+
+1. The worker resolves the task's ordered deployment profiles.
+2. Configured health probes run before the authorization transaction and before the execution-start fence.
+3. Unhealthy and default-denied unknown candidates are removed; unconfigured and healthy candidates remain.
+4. The existing authorizer checks site capability, site AI policy, external-content approval, classification, and provider allowlists for the remaining candidates.
+5. The authorizer binds exactly one selected candidate to the durable execution-start fence.
+6. Only then may the handler dispatch to the provider.
+
+If every candidate is ineligible, the worker returns a bounded 503 pre-dispatch error. Existing queue retry/backoff may retry the task later because no provider handler has begun. Once a provider handler begins, the existing ambiguous-outcome rule remains unchanged: no automatic provider retry or fallback. Health checks never trigger a post-dispatch switch.
+
+## Observability
+
+The worker emits a structured `virgoscorpio_hub.ai_worker.provider_health_eligibility` event for configured probes. Approved fields are profile ID, health state/reason, eligibility, cache age, and probe latency. The central structured logger allowlist maps these fields to bounded OTLP attributes. No provider URL, model input, raw error, response body, or credential is logged.
+
+## Limitations and follow-on work
+
+- Initial probes apply only to OpenAI-compatible profiles with an explicit endpoint. Native OpenAI Responses, Anthropic, Gemini, and mock profiles remain `unconfigured`; do not guess vendor health paths or send credentialed health requests.
+- Health state is process-local, not a distributed quorum or cross-worker consensus. Each worker makes its own bounded probe and candidate decision.
+- A healthy probe does not establish model ID validity, model capacity, protocol compatibility, request success, data-processing approval, pricing, usage reporting, or idempotency.
+- The explicit model catalog and provider-operation-specific idempotency remain separate architecture tasks. Do not infer either from health.
+- Exact production gateway/CDN/load-balancer qualification remains a rollout gate.

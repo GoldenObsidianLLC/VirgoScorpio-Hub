@@ -180,3 +180,100 @@ test('AI worker constructs the profile service registry from validated deploymen
   });
   assert.equal(typeof runtime.worker.processOne, 'function');
 });
+
+test('worker filters an unhealthy provider before the execution-start fence and selects the next healthy candidate', async () => {
+  const siteId = '11111111-1111-4111-8111-111111111111';
+  const actorId = '33333333-3333-4333-8333-333333333333';
+  const taskId = '44444444-4444-4444-8444-444444444444';
+  const requestId = '55555555-5555-4555-8555-555555555555';
+  const sitePolicy = {
+    site_id: siteId,
+    enabled: true,
+    allow_external_content: false,
+    allowed_providers: ['openai-compatible', 'mock'],
+    max_data_classification: 'confidential',
+    daily_request_limit: 100,
+    daily_input_chars_limit: 100_000,
+    require_human_review: false
+  };
+  const pool = {
+    async query() { return { rows: [], rowCount: 1 }; },
+    async connect() {
+      return {
+        async query(sql) {
+          if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+            return { rows: [], rowCount: 1 };
+          }
+          if (sql.startsWith('SELECT id FROM sites')) return { rows: [{ id: siteId }] };
+          if (sql.startsWith('SELECT r.capabilities')) return { rows: [{ capabilities: ['ai:use'] }] };
+          if (sql.startsWith('SELECT site_id,enabled')) return { rows: [sitePolicy] };
+          if (sql.startsWith('INSERT INTO ai_run_audit')) return { rows: [{ id: taskId }], rowCount: 1 };
+          return { rows: [], rowCount: 1 };
+        },
+        release() {}
+      };
+    }
+  };
+  const dispatches = [];
+  const healthRequests = [];
+  const queueStore = {
+    async claimBatch() { return []; },
+    async startClaim({ provider, model }) { dispatches.push({ provider, model }); },
+    async markClaimExecuting() { return true; },
+    async renewLease() { return true; },
+    async completeClaim({ result }) { return result; },
+    async failClaim() { return { retried: false }; },
+    async blockClaim() { return { blocked: true }; },
+    async reapAmbiguousLeases() { return 0 }
+  };
+  const runtime = createAIWorkerRuntime({
+    pool,
+    queueStore,
+    controlStore: { async get() { return { paused: false }; } },
+    fetchImpl: async (url, options) => {
+      healthRequests.push({ url, options });
+      return { status: 503 };
+    },
+    env: {
+      VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED: 'true',
+      AI_ALLOWED_PROVIDERS: 'openai-compatible,mock',
+      AI_PROVIDER_PROFILES_JSON: JSON.stringify([
+        {
+          id: 'gateway-primary',
+          adapter: 'openai-compatible',
+          model: 'pinned-gateway-model',
+          baseUrl: 'http://127.0.0.1:1/v1',
+          healthProbe: { path: '/health', intervalMs: 30_000, timeoutMs: 1_000 }
+        },
+        { id: 'mock-local', adapter: 'mock', model: 'mock-v1' }
+      ]),
+      AI_TASK_PROVIDER_ROUTES_JSON: JSON.stringify({
+        content_assist: ['gateway-primary', 'mock-local']
+      })
+    }
+  });
+
+  const outcome = await runtime.worker.processOne({
+    task: {
+      id: taskId,
+      requestId,
+      siteId,
+      actorId,
+      taskType: 'content_assist',
+      inputChars: 5
+    },
+    payload: { text: 'hello', operation: 'proofread', tone: 'clear and professional' },
+    claimToken: 'claim-token',
+    attempt: 1
+  });
+
+  assert.equal(outcome.ok, true);
+  assert.deepEqual(dispatches, [{
+    provider: 'mock',
+    model: 'virgoscorpio_hub-deterministic-mock'
+  }]);
+  assert.equal(healthRequests.length, 1);
+  assert.equal(healthRequests[0].url, 'http://127.0.0.1:1/health');
+  assert.equal(healthRequests[0].options.method, 'GET');
+  assert.equal(healthRequests[0].options.headers.authorization, undefined);
+});

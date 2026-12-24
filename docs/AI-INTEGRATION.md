@@ -20,6 +20,39 @@ For OpenAI-compatible gateways and local model hosts, `OPENAI_COMPATIBLE_AUTH_MO
 
 Compatibility is not inferred from a brand name: each endpoint/model must pass deployment-specific conformance and qualification. The worker supports deployment-owned profiles and ordered task-specific candidate routing through `AI_PROVIDER_PROFILES_JSON` and `AI_TASK_PROVIDER_ROUTES_JSON`. Candidate policy selection occurs before dispatch; after a provider handler begins, ambiguous outcomes are not automatically retried or failed over. Model discovery is not performed at runtime. The deployment pins exact model IDs, endpoint URLs, credentials, and endpoint allowlists.
 
+### Pre-dispatch provider health eligibility
+
+An OpenAI-compatible deployment profile may opt into a non-billable health probe. The probe is an explicit absolute path on the profile's already-approved `baseUrl` origin; it cannot supply a separate URL, query string, fragment, method, request body, credential, or arbitrary header.
+
+```json
+{
+  "id": "approved-gateway",
+  "adapter": "openai-compatible",
+  "model": "deployment-pinned-model",
+  "baseUrl": "https://gateway.example.invalid/v1",
+  "credentialEnv": "GATEWAY_API_KEY",
+  "healthProbe": {
+    "path": "/health",
+    "intervalMs": 30000,
+    "timeoutMs": 2000,
+    "onUnknown": "deny"
+  }
+}
+```
+
+The worker issues only an unauthenticated `GET` with a small `Accept: application/json` header, `redirect: error`, `cache: no-store`, no body, and an abort timeout. It never sends provider credentials or task content, never reads or logs the response body, and never follows redirects. The probe path is constrained to the exact profile origin. The existing endpoint allowlist and TLS rules still apply to the provider profile itself.
+
+Health results are cached per worker/profile and concurrent checks share one in-flight probe. The configured interval is the maximum cache age; an expired result is refreshed before candidate selection. States are:
+
+- `healthy`: a successful 2xx response; eligible.
+- `unhealthy`: a non-2xx HTTP response; ineligible.
+- `unknown`: timeout, transport failure, invalid response, or a failed refresh of stale health; ineligible by default.
+- `unconfigured`: no health probe was configured; no network request is made and existing profile behavior is preserved.
+
+`onUnknown: "allow"` is an explicit deployment override for unknown results only; it never overrides a definitive unhealthy response. A stale healthy result is never reused after its interval expires when refresh fails. Health filtering happens before tenant/governance authorization and before the durable execution-start fence. The authorizer still checks policy and binds exactly one candidate. If a candidate is unhealthy, the worker may consider the next configured candidate before dispatch; after the selected provider handler begins, automatic fallback and retries remain disabled. If no candidate is eligible, the task fails/retries under the existing pre-dispatch queue policy without invoking a provider.
+
+Initial health-probe support is limited to OpenAI-compatible profiles with an explicit `baseUrl`; native provider adapters and mock profiles remain unprobed until an exact non-billable health endpoint contract is qualified. Health events expose only bounded profile ID, state, reason, eligibility, age, and probe latency. Endpoint URLs, credentials, raw errors, prompts, and response bodies are excluded. See [AI provider health eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md).
+
 Use secret management in deployed environments. External-provider calls are blocked by default. Set `AI_ALLOW_EXTERNAL_CONTENT=true` only after reviewing the provider, data-processing terms, and which submitted text may leave your environment. With this gate enabled, prompts and content sent to an external provider are processed by that provider. Never put provider keys in browser JavaScript, CMS page documents, widget properties, logs, MCP prompts, or version-controlled configuration files.
 
 ## Provider endpoint compatibility matrix

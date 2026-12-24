@@ -136,6 +136,12 @@ test('structured OTLP records retain only approved fields and carry trace/span c
       component: 'api',
       operation: 'request',
       outcome: 'rejected',
+      profileId: 'gateway-primary',
+      healthState: 'unknown',
+      healthReason: 'stale_probe_failed',
+      eligible: false,
+      ageMs: 300_000,
+      latencyMs: 2_000,
       method: 'POST',
       route: '/api/v1/sites',
       statusCode: 403,
@@ -160,6 +166,12 @@ test('structured OTLP records retain only approved fields and carry trace/span c
   assert.equal(record.severityNumber, 13);
   assert.equal(record.attributes['event.name'], 'virgoscorpio_hub.test.redacted_event');
   assert.equal(record.attributes['virgoscorpio_hub.component'], 'api');
+  assert.equal(record.attributes['virgoscorpio_hub.profile_id'], 'gateway-primary');
+  assert.equal(record.attributes['virgoscorpio_hub.health.state'], 'unknown');
+  assert.equal(record.attributes['virgoscorpio_hub.health.reason'], 'stale_probe_failed');
+  assert.equal(record.attributes['virgoscorpio_hub.health.eligible'], false);
+  assert.equal(record.attributes['virgoscorpio_hub.health.age_ms'], 300_000);
+  assert.equal(record.attributes['virgoscorpio_hub.health.latency_ms'], 2_000);
   assert.equal(record.attributes['http.request.method'], 'POST');
   assert.equal(record.attributes['http.route'], '/api/v1/sites');
   assert.equal(record.attributes['http.response.status_code'], 403);
