@@ -7,9 +7,9 @@ const {
   AI_PROVIDER_HEALTH_LIMITS
 } = require('./provider-health');
 const ADAPTER_IDS = new Set([
-  'mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini'
+  'mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini', 'cohere'
 ]);
-const USAGE_METADATA_ADAPTERS = new Set(['openai-responses', 'openai-compatible', 'anthropic', 'gemini']);
+const USAGE_METADATA_ADAPTERS = new Set(['openai-responses', 'openai-compatible', 'anthropic', 'gemini', 'cohere']);
 const PROFILE_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const ENV_REFERENCE = /^[A-Z][A-Z0-9_]{0,127}$/;
 const MAX_CONFIG_CHARS = 64_000;
@@ -148,7 +148,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       if (raw.capabilities.streaming !== undefined && typeof raw.capabilities.streaming !== 'boolean') {
         throw configError('Provider profile streaming capability must be a boolean.');
       }
-      if (raw.capabilities.streaming === true && raw.adapter === 'mock') {
+      if (raw.capabilities.streaming === true && ['mock', 'cohere'].includes(raw.adapter)) {
         throw configError('The selected adapter does not support streaming.');
       }
       if (raw.capabilities.jsonSchema !== undefined && typeof raw.capabilities.jsonSchema !== 'boolean') {
@@ -172,7 +172,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       throw configError('The api-key authMode requires a credentialEnv reference.');
     }
     const healthProbe = parseHealthProbe(raw.healthProbe, { adapter: raw.adapter, baseUrl: raw.baseUrl });
-    if (['openai-responses', 'anthropic', 'gemini'].includes(raw.adapter) && !raw.credentialEnv) {
+    if (['openai-responses', 'anthropic', 'gemini', 'cohere'].includes(raw.adapter) && !raw.credentialEnv) {
       throw configError('Native provider profiles require an explicit credentialEnv reference.');
     }
     profiles.set(raw.id, Object.freeze({

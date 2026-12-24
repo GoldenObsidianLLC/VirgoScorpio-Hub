@@ -455,6 +455,14 @@ function makeOutputInstruction(schemaName, schema) {
   return `Return only one JSON object named by this task. Do not use Markdown fences. Output must match the supplied schema (${schemaName}). Do not add keys. Schema: ${JSON.stringify(schema)}`;
 }
 
+function normalizeCohereUsage(meta) {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+  const billed = meta.billed_units;
+  if (!billed || typeof billed !== 'object' || Array.isArray(billed)) return null;
+  // Never substitute meta.tokens or infer absent billable fields/totals.
+  return normalizeTokenUsage(billed.input_tokens, billed.output_tokens, billed.total_tokens, false);
+}
+
 module.exports = {
   assertProviderModel,
   isLoopbackHost,
@@ -471,5 +479,6 @@ module.exports = {
   normalizeResponsesUsage,
   normalizeAnthropicUsage,
   normalizeGeminiInteractionsUsage,
+  normalizeCohereUsage,
   normalizeProviderError
 };

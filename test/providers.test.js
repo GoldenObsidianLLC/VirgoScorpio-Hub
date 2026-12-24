@@ -398,7 +398,7 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
   const adapters = listAIProviderAdapters();
   assert.equal(ADAPTER_CONTRACT_VERSION, 1);
   assert.equal(PROVIDER_OPERATION_SEMANTICS_VERSION, 1);
-  assert.deepEqual(adapters.map(adapter => adapter.id).sort(), ['anthropic', 'gemini', 'mock', 'openai-compatible', 'openai-responses']);
+  assert.deepEqual(adapters.map(adapter => adapter.id).sort(), ['anthropic', 'cohere', 'gemini', 'mock', 'openai-compatible', 'openai-responses']);
   for (const adapter of adapters) {
     assert.equal(adapter.contractVersion, ADAPTER_CONTRACT_VERSION);
     assert.equal(adapter.capabilities.streaming, ['openai-compatible', 'openai-responses', 'anthropic', 'gemini'].includes(adapter.id) ? 'endpoint-dependent' : false);
