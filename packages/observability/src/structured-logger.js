@@ -14,7 +14,8 @@ const SAFE_FIELD_NAMES = new Set([
   'count', 'checked', 'errors', 'unlinked', 'intervalMs',
   'batchSize', 'dispatchBatchSize', 'leaseMs', 'maxAttempts',
   'pollMs', 'attempts', 'terminal', 'processed', 'durationMs', 'pending', 'processing', 'failedLast24h', 'oldestPendingAgeSeconds', 'queueCapacity',
-  'profileId', 'healthState', 'healthReason', 'eligible', 'ageMs', 'latencyMs'
+  'profileId', 'healthState', 'healthReason', 'eligible', 'ageMs', 'latencyMs',
+  'estimatedCostMicros', 'costCurrency', 'pricingVerifiedAt'
 ]);
 const TOKEN_RE = /^[A-Za-z0-9_.:-]{1,120}$/;
 const ROUTE_RE = /^\/[A-Za-z0-9_/:.-]{0,119}$/;
@@ -66,7 +67,10 @@ const OTEL_ATTRIBUTE_NAMES = Object.freeze({
   healthReason: 'virgoscorpio_hub.health.reason',
   eligible: 'virgoscorpio_hub.health.eligible',
   ageMs: 'virgoscorpio_hub.health.age_ms',
-  latencyMs: 'virgoscorpio_hub.health.latency_ms'
+  latencyMs: 'virgoscorpio_hub.health.latency_ms',
+  estimatedCostMicros: 'virgoscorpio_hub.ai.estimated_cost_micros',
+  costCurrency: 'virgoscorpio_hub.ai.cost_currency',
+  pricingVerifiedAt: 'virgoscorpio_hub.ai.pricing_verified_at'
 });
 const SEVERITY_NUMBERS = Object.freeze({
   debug: 5,
@@ -87,6 +91,17 @@ function sanitizeField(name, value) {
   if (name === 'elapsedMs' || name === 'durationMs') {
     return Number.isFinite(value) && value >= 0 && value <= 86_400_000
       ? Math.round(value * 1000) / 1000
+      : undefined;
+  }
+  if (name === 'estimatedCostMicros') {
+    return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  }
+  if (name === 'costCurrency') return typeof value === 'string' && /^[A-Z]{3}$/.test(value) ? value : undefined;
+  if (name === 'pricingVerifiedAt') {
+    if (typeof value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) return undefined;
+    const timestamp = Date.parse(value + 'T00:00:00.000Z');
+    return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value
+      ? value
       : undefined;
   }
   if (NUMERIC_FIELDS.has(name)) {

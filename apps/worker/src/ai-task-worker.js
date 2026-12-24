@@ -11,6 +11,7 @@ const { createAIProviderFromProfile } = require('../../../packages/ai/src/provid
 const { parseAIProviderDeploymentConfig } = require('../../../packages/ai/src/provider-profiles');
 const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
 const { createAIDataProcessingPolicy, parseAIDataProcessingPolicyRequired } = require('../../../packages/ai/src/data-processing-policy');
+const { createAIProviderPricingCatalog, parseAIProviderPricingRequired } = require('../../../packages/ai/src/provider-pricing');
 const {
   createAIProviderHealthMonitor,
   selectHealthEligibleProviderCandidates
@@ -123,6 +124,9 @@ function createAIWorkerRuntime({
   const dataProcessingPolicyRequired = parseAIDataProcessingPolicyRequired(env.AI_DATA_PROCESSING_POLICY_REQUIRED);
   const dataProcessingPolicyConfigured = env.AI_DATA_PROCESSING_POLICY_JSON !== undefined &&
     env.AI_DATA_PROCESSING_POLICY_JSON !== '';
+  const providerPricingRequired = parseAIProviderPricingRequired(env.AI_PROVIDER_PRICING_REQUIRED);
+  const providerPricingConfigured = env.AI_PROVIDER_PRICING_JSON !== undefined &&
+    env.AI_PROVIDER_PRICING_JSON !== '';
   const aiDataProcessingPolicy = dataProcessingPolicyRequired || dataProcessingPolicyConfigured
     ? createAIDataProcessingPolicy({
       rawJson: env.AI_DATA_PROCESSING_POLICY_JSON,
@@ -134,6 +138,19 @@ function createAIWorkerRuntime({
           providerInfo: aiServices.get(profile.id).deploymentInfo()
         }))
         : [{ profileId: 'worker-default', providerInfo: aiService.deploymentInfo() }]
+    })
+    : null;
+  const aiProviderPricingCatalog = providerPricingRequired || providerPricingConfigured
+    ? createAIProviderPricingCatalog({
+      rawJson: env.AI_PROVIDER_PRICING_JSON,
+      required: providerPricingRequired,
+      scope: 'worker',
+      providers: providerConfig
+        ? providerConfig.profiles.map(profile => ({
+          profileId: profile.id,
+          providerInfo: aiServices.get(profile.id).providerInfo()
+        }))
+        : [{ profileId: 'worker-default', providerInfo: aiService.providerInfo() }]
     })
     : null;
   const queueStore = injectedQueueStore || createAITaskQueueStore({
@@ -192,6 +209,13 @@ function createAIWorkerRuntime({
     handler: createAITaskHandler({ aiService, aiServices }),
     onProviderExecution: async event => {
       try {
+        const estimatedCost = event.usage && aiProviderPricingCatalog
+          ? aiProviderPricingCatalog.estimate(event.profileId || 'worker-default', event.usage, {
+            provider: event.provider,
+            model: event.model,
+            protocol: event.protocol
+          })
+          : null;
         const result = await recordAIProviderExecution(pool, {
           siteId: event.siteId,
           actorId: event.actorId,
@@ -200,7 +224,7 @@ function createAIWorkerRuntime({
           attempt: event.attempt,
           provider: event.provider,
           model: event.model,
-          profileId: event.profileId,
+          profileId: event.profileId || (aiProviderPricingCatalog ? 'worker-default' : null),
           protocol: event.protocol,
           action: event.taskType,
           status: event.status,
@@ -209,7 +233,8 @@ function createAIWorkerRuntime({
           inputChars: event.inputChars,
           outputChars: event.outputChars,
           errorCode: event.errorCode,
-          usage: event.usage
+          usage: event.usage,
+          estimatedCost
         });
         if (result.inserted && event.usage) {
           structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.provider_usage', {
@@ -225,7 +250,12 @@ function createAIWorkerRuntime({
             totalTokens: event.usage.totalTokens,
             cachedInputTokens: event.usage.cachedInputTokens,
             reasoningTokens: event.usage.reasoningTokens,
-            toolUseTokens: event.usage.toolUseTokens
+            toolUseTokens: event.usage.toolUseTokens,
+            ...(estimatedCost ? {
+              estimatedCostMicros: estimatedCost.estimatedCostMicros,
+              costCurrency: estimatedCost.currency,
+              pricingVerifiedAt: estimatedCost.pricingVerifiedAt
+            } : {})
           });
         }
       } catch (auditError) {
@@ -260,7 +290,7 @@ function createAIWorkerRuntime({
         ...(event.providerOutcome ? { providerOutcome: event.providerOutcome } : {})
       })
   });
-  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog, aiDataProcessingPolicy });
+  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog, aiDataProcessingPolicy, aiProviderPricingCatalog });
 }
 
 async function main() {

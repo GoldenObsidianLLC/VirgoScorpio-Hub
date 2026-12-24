@@ -142,6 +142,9 @@ test('structured OTLP records retain only approved fields and carry trace/span c
       eligible: false,
       ageMs: 300_000,
       latencyMs: 2_000,
+      estimatedCostMicros: 435_000,
+      costCurrency: 'USD',
+      pricingVerifiedAt: '2026-11-01',
       method: 'POST',
       route: '/api/v1/sites',
       statusCode: 403,
@@ -172,6 +175,9 @@ test('structured OTLP records retain only approved fields and carry trace/span c
   assert.equal(record.attributes['virgoscorpio_hub.health.eligible'], false);
   assert.equal(record.attributes['virgoscorpio_hub.health.age_ms'], 300_000);
   assert.equal(record.attributes['virgoscorpio_hub.health.latency_ms'], 2_000);
+  assert.equal(record.attributes['virgoscorpio_hub.ai.estimated_cost_micros'], 435_000);
+  assert.equal(record.attributes['virgoscorpio_hub.ai.cost_currency'], 'USD');
+  assert.equal(record.attributes['virgoscorpio_hub.ai.pricing_verified_at'], '2026-11-01');
   assert.equal(record.attributes['http.request.method'], 'POST');
   assert.equal(record.attributes['http.route'], '/api/v1/sites');
   assert.equal(record.attributes['http.response.status_code'], 403);

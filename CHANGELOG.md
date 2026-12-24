@@ -1,3 +1,11 @@
+### Unreleased — deployment-owned AI pricing and cost reconciliation
+
+- Add a strict version-1 API/worker pricing catalog with exact profile/provider/model/protocol identity, currency, input/output and optional cached-input rates, HTTPS provenance, verification dates, and bounded freshness.
+- Require explicit decimal-string rates per million tokens; do not bundle, fetch, infer, or guess provider prices. `AI_PROVIDER_PRICING_REQUIRED=true` fails startup when external provider bindings lack current exact pricing evidence.
+- Estimate costs only from complete provider-reported input/output usage and matching deployment-owned rates, using integer arithmetic and conservative micro-unit rounding. Cached input is a subset; reasoning/tool counters are not double-counted.
+- Persist per-execution estimates with exact applied rates, HTTPS source URL and verification date, plus idempotent daily site/date/currency aggregates in migration 0031. Bounded estimate/currency/verification fields are exposed through structured logs and OTLP. Missing, incomplete or mismatched usage/pricing remains unknown rather than zero.
+- Document that estimates are not invoices and do not constitute hard monetary budgets; existing request/input-character quotas remain admission controls until safe worst-case reservation semantics are implemented. No provider prices, calls, spend, retry, production activation, package version bump, tag or release.
+
 ### Unreleased — deployment-owned AI data-processing policy
 
 - Add a strict version-1 shared API/worker data-processing policy catalog bound to exact provider profile, adapter, model, protocol and normalized endpoint base URL.

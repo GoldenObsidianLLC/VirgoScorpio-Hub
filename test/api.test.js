@@ -1875,6 +1875,46 @@ test('default API health probe configuration fails closed for unsupported provid
   }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_HEALTH_CONFIG' });
 });
 
+test('API startup requires fresh exact pricing when provider pricing enforcement is enabled', async () => {
+  const providerInfo = {
+    provider: 'openai-compatible',
+    model: 'vendor/model-v1',
+    protocol: 'openai-chat-completions',
+    mock: false
+  };
+  const aiService = { providerInfo: () => providerInfo };
+
+  await assert.rejects(() => withServer(async () => {}, {
+    AI_PROVIDER: 'openai-compatible',
+    AI_PROVIDER_PRICING_REQUIRED: 'true'
+  }, { aiService }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_PRICING_REQUIRED'
+  });
+
+  const pricingEntry = {
+    scope: 'api',
+    profileId: 'api-default',
+    provider: providerInfo.provider,
+    model: providerInfo.model,
+    protocol: providerInfo.protocol,
+    currency: 'USD',
+    inputPerMillion: '0.150000',
+    outputPerMillion: '0.600000',
+    sourceUrl: 'https://docs.vendor.example/pricing',
+    verifiedAt: new Date().toISOString().slice(0, 10)
+  };
+  await withServer(async base => {
+    const response = await fetch(base + '/health');
+    assert.equal(response.status, 200);
+  }, {
+    AI_PROVIDER: 'openai-compatible',
+    AI_PROVIDER_PRICING_REQUIRED: 'true',
+    AI_PROVIDER_PRICING_JSON: JSON.stringify({
+      version: 1, maxAgeDays: 365, entries: [pricingEntry]
+    })
+  }, { aiService });
+});
+
 test('API startup requires a matching model catalog when external-provider catalog enforcement is enabled', async () => {
   const providerInfo = {
     provider: 'openai-compatible',
