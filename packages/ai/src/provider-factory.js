@@ -8,17 +8,26 @@ const { createMockProvider } = require('./providers/mock');
 const { boundedInt } = require('./config');
 const { parseAIProviderHealthProbe } = require('./provider-profiles');
 const { isLoopbackHost, assertSafeProviderUrl } = require('./providers/utils');
+const {
+  PROVIDER_OPERATION_SEMANTICS_VERSION,
+  createDefaultProviderOperationSemantics,
+  validateProviderOperationSemantics
+} = require('./provider-operation-semantics');
 
 const ADAPTER_CONTRACT_VERSION = 1;
+const EXTERNAL_OPERATION_SEMANTICS = createDefaultProviderOperationSemantics();
+const MOCK_OPERATION_SEMANTICS = createDefaultProviderOperationSemantics({ mock: true });
 
 const ADAPTERS = Object.freeze({
   mock: Object.freeze({
     protocol: 'local-mock',
+    operationSemantics: MOCK_OPERATION_SEMANTICS,
     capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
     create: () => createMockProvider()
   }),
   'openai-responses': Object.freeze({
     protocol: 'openai-responses',
+    operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
     capabilities: Object.freeze({ jsonSchema: 'configured', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAIResponsesProvider({
@@ -33,6 +42,7 @@ const ADAPTERS = Object.freeze({
   }),
   'openai-compatible': Object.freeze({
     protocol: 'openai-chat-completions',
+    operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
     capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAICompatibleProvider({
@@ -48,6 +58,7 @@ const ADAPTERS = Object.freeze({
   }),
   anthropic: Object.freeze({
     protocol: 'anthropic-messages',
+    operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
     capabilities: Object.freeze({ jsonSchema: false, streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createAnthropicProvider({
@@ -61,6 +72,7 @@ const ADAPTERS = Object.freeze({
   }),
   gemini: Object.freeze({
     protocol: 'gemini-interactions',
+    operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
     capabilities: Object.freeze({ jsonSchema: true, streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createGeminiProvider({
@@ -189,6 +201,8 @@ function listAIProviderAdapters() {
     id,
     contractVersion: ADAPTER_CONTRACT_VERSION,
     protocol: adapter.protocol,
+    operationSemanticsVersion: PROVIDER_OPERATION_SEMANTICS_VERSION,
+    operationSemantics: validateProviderOperationSemantics(adapter.operationSemantics),
     capabilities: adapter.capabilities,
     metadataCapabilities: Object.freeze({ usage: adapter.usageMetadata === true })
   }));
@@ -219,6 +233,8 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
     ...instance,
     protocol: adapter.protocol,
     contractVersion: ADAPTER_CONTRACT_VERSION,
+    operationSemanticsVersion: PROVIDER_OPERATION_SEMANTICS_VERSION,
+    operationSemantics: validateProviderOperationSemantics(adapter.operationSemantics),
     capabilities: adapter.capabilities,
     metadataCapabilities: Object.freeze({ usage: adapter.usageMetadata === true })
   });
@@ -356,6 +372,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
 
 module.exports = {
   ADAPTER_CONTRACT_VERSION,
+  PROVIDER_OPERATION_SEMANTICS_VERSION,
   listAIProviderAdapters,
   createAIProviderFromEnv,
   createAIProviderFromProfile

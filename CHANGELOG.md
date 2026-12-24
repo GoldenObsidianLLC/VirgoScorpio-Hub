@@ -1,3 +1,10 @@
+### Unreleased — versioned provider operation semantics
+
+- Expose a separate version-1 operation semantics contract for every registered adapter and through provider status, covering `generate` and `stream` idempotency and definitive non-acceptance claims.
+- Mark all external provider operation guarantees `unverified` and the deterministic mock `not_applicable`; no adapter sends idempotency keys or claims generic HTTP statuses prove non-acceptance.
+- Require exact header/key scope/retention/replay semantics plus HTTPS provenance/date/conformance test for verified idempotency. Require exact HTTP status plus provider-specific error code, meaning, provenance/date/test for definitive non-acceptance.
+- Add fail-closed validators and narrow capability predicates. Preserve one-dispatch/unknown-outcome semantics; no post-dispatch retry/fallback, provider call, dependency, migration, package version bump, tag, or release.
+
 ### Unreleased — deployment-owned AI model catalog
 
 - Add a version-1 deployment-owned model catalog shared by API and worker processes, with separate API/worker scopes and exact profile/provider/model/protocol identity matching.

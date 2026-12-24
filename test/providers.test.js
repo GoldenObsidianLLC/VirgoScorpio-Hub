@@ -365,9 +365,15 @@ test('OpenAI Responses provider forwards caller cancellation into its HTTP reque
 });
 
 test('provider registry exposes versioned, conservative adapter capabilities', () => {
-  const { ADAPTER_CONTRACT_VERSION, listAIProviderAdapters, createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
+  const {
+    ADAPTER_CONTRACT_VERSION,
+    PROVIDER_OPERATION_SEMANTICS_VERSION,
+    listAIProviderAdapters,
+    createAIProviderFromEnv
+  } = require('../packages/ai/src/provider-factory');
   const adapters = listAIProviderAdapters();
   assert.equal(ADAPTER_CONTRACT_VERSION, 1);
+  assert.equal(PROVIDER_OPERATION_SEMANTICS_VERSION, 1);
   assert.deepEqual(adapters.map(adapter => adapter.id).sort(), ['anthropic', 'gemini', 'mock', 'openai-compatible', 'openai-responses']);
   for (const adapter of adapters) {
     assert.equal(adapter.contractVersion, ADAPTER_CONTRACT_VERSION);
@@ -375,15 +381,48 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
     assert.equal(adapter.capabilities.tools, false);
     assert.equal(adapter.capabilities.images, false);
     assert.equal(adapter.capabilities.cancellation, true);
+    assert.equal(adapter.operationSemanticsVersion, PROVIDER_OPERATION_SEMANTICS_VERSION);
+    for (const operation of ['generate', 'stream']) {
+      const expected = adapter.id === 'mock' ? 'not_applicable' : 'unverified';
+      assert.equal(adapter.operationSemantics.operations[operation].idempotency.status, expected);
+      assert.equal(adapter.operationSemantics.operations[operation].definitiveNonAcceptance.status, expected);
+    }
   }
   assert.equal(adapters.find(adapter => adapter.id === 'gemini').metadataCapabilities.usage, true);
   assert.equal(adapters.find(adapter => adapter.id === 'mock').metadataCapabilities.usage, false);
   const provider = createAIProviderFromEnv({ AI_PROVIDER: 'mock', AI_TIMEOUT_MS: '30000' });
   assert.equal(provider.contractVersion, ADAPTER_CONTRACT_VERSION);
+  assert.equal(provider.operationSemanticsVersion, PROVIDER_OPERATION_SEMANTICS_VERSION);
+  assert.equal(provider.operationSemantics.operations.generate.idempotency.status, 'not_applicable');
   assert.equal(provider.name, 'mock');
   assert.throws(() => createAIProviderFromEnv({ AI_PROVIDER: 'unregistered' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_UNKNOWN' });
 });
 
+
+test('unverified provider operations do not emit an idempotency request header', async () => {
+  const originalFetch = global.fetch;
+  let captured;
+  global.fetch = async (url, options) => {
+    captured = { url, options };
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: '{\"text\":\"ok\"}' } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const { createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
+    const provider = createAIProviderFromEnv({
+      AI_PROVIDER: 'openai-compatible',
+      AI_MODEL: 'pinned-model',
+      AI_API_KEY: '',
+      AI_BASE_URL: 'http://127.0.0.1:8000/v1'
+    });
+    assert.equal(provider.operationSemantics.operations.generate.idempotency.status, 'unverified');
+    await provider.generate({ system: 'system', input: 'input', schemaName: 'test_schema', schema });
+    assert.equal(Object.keys(captured.options.headers).some(name => name.toLowerCase() === 'idempotency-key'), false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
 
 test('legacy provider factory requires an exact allowlisted origin for custom remote endpoints', () => {
   const { createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
