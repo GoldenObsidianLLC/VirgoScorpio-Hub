@@ -1,5 +1,14 @@
 # VirgoScorpio Hub — Project Status
 
+## Latest AI architecture implementation checkpoint — 23 December 2026 (PR #581 open)
+
+- **Mainline:** PR #580 merged at `ac4f72c9081b2416d8726179e0452953e23cf879`; the consumer streaming service, Studio flow, authenticated browser coverage, distributed actor/site rate admission, and hardened Nginx reference-proxy qualification are in main.
+- **Candidate:** PR [#581](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/581) is open at `1d10e823bf039cad27316f05deefcf87c4f83ea5`. It adds provider-reported usage capture, normalized persistence, per-site/day aggregates, task-attempt idempotency, migration readiness checks, and architecture/operations documentation. Hosted CI is pending.
+- **Local evidence:** `npm run check` passed 1,640 tests, 0 failures, 3 platform-specific skips. Internal SAST is CLEAN/complete across 888 enumerated paths / 176 JS/MJS files / 2,108,368 bytes / 518,574 AST nodes, with zero findings, parse errors, unsupported files or analysis-limit hits. The new PostgreSQL integration test was skipped locally because no disposable database is configured; hosted CI remains the live migration/database gate.
+- **Usage boundary:** only normalized provider-reported counters are stored. Unknown counts remain unknown; provider totals are not synthesized; estimates remain separate. No prompt/output/raw-response/credential/pricing data, spend inference, token budget, provider calls, retries, fallback or billing ledger is introduced. Migration 0030 is required by API and worker startup.
+- **Next implementation slices:** pre-dispatch configuration/health eligibility with bounded non-billable probes and stale/unknown semantics; explicit deployment-owned model catalog; exact provider-operation idempotency contracts; expanded protocol conformance. Exact production proxy/provider/model qualification remains a separate rollout gate.
+- **Release:** package 0.6.2 remains private/unreleased. No version bump, tag, publication, deployment or production activation.
+
 ## Latest post-PR #540 exact-main checkpoint — 19 December 2026
 
 - **Mainline:** documentation-only PR [#540](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/540) merged at `789230cee4cb124d2fd2f36249356c834ad1315c`. It synchronizes the release-gate report, roadmap, project status, implementation roadmap, SemVer policy and SAST documentation; no application runtime, scanner, dependency, lockfile, schema, migration or package-version change.
