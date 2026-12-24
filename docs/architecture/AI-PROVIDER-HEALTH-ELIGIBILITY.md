@@ -83,6 +83,7 @@ The worker emits a structured `virgoscorpio_hub.ai_worker.provider_health_eligib
 
 ## Limitations and follow-on work
 
+- This increment gates durable worker profile routing. Direct API service calls that use the legacy single-provider `AI_PROVIDER` configuration do not consume profile health probes and remain unqualified; unify direct API and worker dispatch or add an equivalent explicit default-provider probe before claiming global health eligibility.
 - Initial probes apply only to OpenAI-compatible profiles with an explicit endpoint. Native OpenAI Responses, Anthropic, Gemini, and mock profiles remain `unconfigured`; do not guess vendor health paths or send credentialed health requests.
 - Health state is process-local, not a distributed quorum or cross-worker consensus. Each worker makes its own bounded probe and candidate decision.
 - A healthy probe does not establish model ID validity, model capacity, protocol compatibility, request success, data-processing approval, pricing, usage reporting, or idempotency.
