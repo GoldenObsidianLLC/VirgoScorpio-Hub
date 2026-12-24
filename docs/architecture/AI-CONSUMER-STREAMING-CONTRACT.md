@@ -211,7 +211,7 @@ The API route and event writer are implemented behind `VIRGOSCORPIO_HUB_AI_STREA
 
 ## 15. Remaining rollout gates
 
-- Browser consumer unit coverage is implemented for arbitrary UTF-8/CRLF chunk boundaries, envelope/version/request/sequence validation, terminal failures, and incomplete streams. Add an authenticated browser end-to-end test against the Studio UI before rollout.
+- Browser consumer unit coverage is implemented for arbitrary UTF-8/CRLF chunk boundaries, envelope/version/request/sequence validation, terminal failures, and incomplete streams. Studio Playwright coverage now exercises the validated-result UI flow, explicit application, and failed-stream discard using an authenticated-session fixture and a stubbed SSE transport. A route-level session test separately proves same-origin CSRF rejection occurs before provider dispatch and acceptance succeeds with the valid token. These are deterministic contract tests, not a live identity-provider or reverse-proxy qualification.
 - Qualify the exact production reverse proxy/load balancer for buffering, compression, idle timeout, response flushing, and disconnect propagation. Add heartbeat comments only if required by that measured deployment behavior.
 - Confirm the production Redis URL is configured and reachable, and that its site/principal/global concurrency limits match the documented bounded configuration; custom production hosts must inject an equivalent shared limiter.
 - Add/verify distributed ingress rate limiting for the actor/site request budget; the API's current rate counter is process-local and must not be treated as a deployment-wide limit.
