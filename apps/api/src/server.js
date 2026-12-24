@@ -9,6 +9,8 @@ const { assertSupportedNodeRuntime } = require('../../../scripts/node-runtime-po
 assertSupportedNodeRuntime();
 const { loadEnvFile } = require('../../../scripts/load-env');
 const { createAIService, CONTENT_OPERATIONS } = require('../../../packages/ai/src/service');
+const { createAIProviderHealthMonitor } = require('../../../packages/ai/src/provider-health');
+const { parseAIProviderHealthProbe } = require('../../../packages/ai/src/provider-profiles');
 const { normalizeAIProviderUsageEvent } = require('../../../packages/ai/src/usage');
 const { createAIStreamWriter } = require('../../../packages/ai/src/sse');
 const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
@@ -223,7 +225,7 @@ async function writeTaxonomyOutboxEvent(client, { term, status, actorId = null, 
     ]
   );
 }
-function createApiServer({ env = process.env, aiService, aiStreamLimiter: injectedAIStreamLimiter, aiStreamRateLimiter: injectedAIStreamRateLimiter, aiTaskStore: injectedAITaskStore, aiTaskQueueStore: injectedAITaskQueueStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null, onTestInternalError = null } = {}) {
+function createApiServer({ env = process.env, aiService, aiProviderHealthFetch = globalThis.fetch, aiStreamLimiter: injectedAIStreamLimiter, aiStreamRateLimiter: injectedAIStreamRateLimiter, aiTaskStore: injectedAITaskStore, aiTaskQueueStore: injectedAITaskQueueStore, contentStore, pool, identityService, pluginRunner, mediaStore: injectedMediaStore, libraryStore: injectedLibraryStore, libraryOptimizer = null, stripeFetch = fetch, realtimeHub: injectedRealtimeHub, presenceService: injectedPresenceService, realtimeBridge: injectedRealtimeBridge, realtimeMetrics: injectedRealtimeMetrics, realtimeConnectionLimiter: injectedRealtimeConnectionLimiter, publishDocumentOperation: injectedDocumentPublisher, realtimeHeartbeatMs = 15_000, logger = console, otelLogger = null, structuredLogger: suppliedStructuredLogger = null, onTestInternalError = null } = {}) {
   if (onTestInternalError !== null && (env.NODE_ENV !== 'test' || typeof onTestInternalError !== 'function')) {
     throw new TypeError('onTestInternalError is available only as a function in test environments.');
   }
@@ -316,6 +318,63 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
       code: event.errorCode
     })
   });
+  let defaultAIProviderInfo = null;
+  let defaultAIProviderHealthProbe = null;
+  if (env.AI_PROVIDER_HEALTH_PROBE_JSON !== undefined && env.AI_PROVIDER_HEALTH_PROBE_JSON !== '') {
+    defaultAIProviderInfo = ai.providerInfo();
+    const rawHealthProbe = env.AI_PROVIDER_HEALTH_PROBE_JSON;
+    if (typeof rawHealthProbe !== 'string' || Buffer.byteLength(rawHealthProbe, 'utf8') > 4096) {
+      throw fail(500, 'ERR_VIRGOSCORPIO_HUB_AI_HEALTH_CONFIG',
+        'AI_PROVIDER_HEALTH_PROBE_JSON must be a JSON object no larger than 4096 bytes.');
+    }
+    let parsedHealthProbe;
+    try {
+      parsedHealthProbe = JSON.parse(rawHealthProbe);
+    } catch {
+      throw fail(500, 'ERR_VIRGOSCORPIO_HUB_AI_HEALTH_CONFIG',
+        'AI_PROVIDER_HEALTH_PROBE_JSON must contain valid JSON.');
+    }
+    try {
+      defaultAIProviderHealthProbe = parseAIProviderHealthProbe(parsedHealthProbe, {
+        adapter: defaultAIProviderInfo.provider,
+        baseUrl: env.AI_BASE_URL
+      });
+    } catch {
+      throw fail(500, 'ERR_VIRGOSCORPIO_HUB_AI_HEALTH_CONFIG',
+        'AI_PROVIDER_HEALTH_PROBE_JSON is invalid for the configured default AI provider.');
+    }
+  }
+  const defaultAIProviderHealthProfile = defaultAIProviderHealthProbe
+    ? Object.freeze({
+      id: 'api-default',
+      adapter: defaultAIProviderInfo.provider,
+      baseUrl: env.AI_BASE_URL,
+      healthProbe: defaultAIProviderHealthProbe
+    })
+    : null;
+  const defaultAIProviderHealthMonitor = defaultAIProviderHealthProfile
+    ? createAIProviderHealthMonitor({ fetchImpl: aiProviderHealthFetch })
+    : null;
+  async function assertDefaultAIProviderHealthEligible() {
+    if (!defaultAIProviderHealthMonitor) return null;
+    const health = await defaultAIProviderHealthMonitor.evaluate(defaultAIProviderHealthProfile);
+    structuredLogger.emit(health.state === 'healthy' ? 'info' : 'warn',
+      'virgoscorpio_hub.ai.provider_health_eligibility', {
+        component: 'ai',
+        operation: 'provider_health_eligibility',
+        profileId: 'api-default',
+        healthState: health.state,
+        healthReason: health.reason,
+        eligible: health.eligible,
+        ...(Number.isFinite(health.ageMs) ? { ageMs: health.ageMs } : {}),
+        ...(Number.isFinite(health.latencyMs) ? { latencyMs: health.latencyMs } : {})
+      });
+    if (!health.eligible) {
+      throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_UNAVAILABLE',
+        'The configured AI provider is not currently health-eligible.');
+    }
+    return health;
+  }
   const registry = createWidgetRegistry();
   let localPool = pool || null; let store = contentStore || null;
   if (!store && env.DATABASE_URL) { localPool = localPool || createPostgresPool(env); store = createPostgresStore({ pool: localPool }); }
@@ -1027,6 +1086,8 @@ function createApiServer({ env = process.env, aiService, aiStreamLimiter: inject
         }
         context = await reserveAIUsage({ actor, siteId, body, action, inputChars });
       }
+      throwIfCancelled();
+      await assertDefaultAIProviderHealthEligible();
       throwIfCancelled();
       if (task) {
         await taskStore.start({
