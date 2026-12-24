@@ -1,3 +1,11 @@
+### Unreleased — pre-dispatch provider health eligibility
+
+- Add explicit optional health probes for OpenAI-compatible deployment profiles with an explicit approved `baseUrl`. Probes use bounded unauthenticated same-origin GET requests only; no provider credential, task payload, prompt, response body, redirect, or arbitrary header is sent or retained.
+- Cache per-profile health state per worker with single-flight concurrent checks and bounded freshness. Distinguish healthy, unhealthy, unknown, and unconfigured; a failed stale refresh becomes unknown rather than reusing stale healthy state. Unknown is denied by default and may be explicitly allowed per profile.
+- Filter unhealthy/default-denied unknown candidates before tenant/governance authorization and before the durable execution-start fence. Existing authorization still selects and binds exactly one eligible candidate. Only pre-dispatch candidate fallback/retry is possible; post-dispatch retry/failover remains disabled.
+- Emit bounded structured health state/reason/eligibility/age/latency fields through the central logger and OTLP allowlist. Do not log endpoint URLs, raw errors, secrets, prompts, or response bodies.
+- Keep native adapters and mock profiles unprobed until exact non-billable health endpoint contracts are qualified. No dependencies, provider spend, model discovery, package version bump, tag, release, or production enablement.
+
 ### Unreleased — provider-reported AI usage reconciliation
 
 - Capture normalized provider-reported token usage across buffered and streaming AI service calls and durable worker executions. Capture occurs before local output validation so reported usage is retained when generated content later fails validation.

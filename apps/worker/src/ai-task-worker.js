@@ -9,6 +9,10 @@ const { boundedInt } = require('../../../packages/ai/src/config');
 const { createAIService } = require('../../../packages/ai/src/service');
 const { createAIProviderFromProfile } = require('../../../packages/ai/src/provider-factory');
 const { parseAIProviderDeploymentConfig } = require('../../../packages/ai/src/provider-profiles');
+const {
+  createAIProviderHealthMonitor,
+  selectHealthEligibleProviderCandidates
+} = require('../../../packages/ai/src/provider-health');
 const { createAITaskQueueWorker } = require('../../../packages/ai/src/queue-worker');
 const { createAITaskQueueStore } = require('../../../packages/db/src/ai-task-queue');
 const { getAITaskPayloadCipherOptions } = require('../../../packages/security/src/ai-task-keyring');
@@ -61,7 +65,7 @@ async function assertAIWorkerControlSchemaAvailable(controlStore) {
 }
 
 function createAIWorkerRuntime({
-  pool, env = process.env, logger = console,
+  pool, env = process.env, logger = console, fetchImpl = globalThis.fetch,
   queueStore: injectedQueueStore = null,
   controlStore: injectedControlStore = null
 } = {}) {
@@ -120,6 +124,9 @@ function createAIWorkerRuntime({
       'VIRGOSCORPIO_HUB_AI_QUEUE_SNAPSHOT_INTERVAL_MS'),
     alertConfig: getAIQueueAlertConfig(env)
   });
+  const providerHealthMonitor = providerConfig
+    ? createAIProviderHealthMonitor({ fetchImpl })
+    : null;
   const worker = createAITaskQueueWorker({
     queueStore,
     workerId,
@@ -128,10 +135,24 @@ function createAIWorkerRuntime({
     pollMs: boundedInt(env.VIRGOSCORPIO_HUB_AI_WORKER_POLL_MS, 1000, 100, 60_000, 'VIRGOSCORPIO_HUB_AI_WORKER_POLL_MS'),
     resolveProvider: async ({ task }) => {
       if (!providerConfig) return aiService.providerInfo();
-      return providerConfig.getCandidates(task.taskType).map(profile => ({
-        ...aiServices.get(profile.id).providerInfo(),
-        profileId: profile.id
-      }));
+      return selectHealthEligibleProviderCandidates(providerConfig.getCandidates(task.taskType), {
+        healthMonitor: providerHealthMonitor,
+        providerInfo: profile => ({
+          ...aiServices.get(profile.id).providerInfo(),
+          profileId: profile.id
+        }),
+        onDecision: event => {
+          if (event.state === 'unconfigured') return;
+          structuredLogger.emit(event.state === 'healthy' ? 'info' : 'warn',
+            'virgoscorpio_hub.ai_worker.provider_health_eligibility', {
+              component: 'ai', operation: 'provider_health_eligibility',
+              profileId: event.profileId,
+              healthState: event.state, healthReason: event.reason, eligible: event.eligible,
+              ...(Number.isFinite(event.ageMs) ? { ageMs: event.ageMs } : {}),
+              ...(Number.isFinite(event.latencyMs) ? { latencyMs: event.latencyMs } : {})
+            });
+        }
+      });
     },
     authorizeTask: authorizer.authorize,
     shouldPause: async () => (await controlStore.get()).paused,

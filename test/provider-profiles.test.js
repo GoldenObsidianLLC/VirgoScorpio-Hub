@@ -453,3 +453,56 @@ test('streaming is an explicit deployment profile capability for native and comp
   assert.equal(disabled.capabilities.streaming, false);
   assert.equal(disabled.generateStream, undefined);
 });
+
+test('provider health probes are explicit, same-origin, bounded and deny unknown by default', () => {
+  const parsed = config([{
+    ...compatibleProfile,
+    healthProbe: { path: '/health' }
+  }], { page_draft: ['local-inference'] });
+  assert.deepEqual(parsed.getCandidates('page_draft')[0].healthProbe, {
+    path: '/health',
+    intervalMs: 30_000,
+    timeoutMs: 2_000,
+    onUnknown: 'deny'
+  });
+  assert.equal(Object.isFrozen(parsed.getCandidates('page_draft')[0].healthProbe), true);
+
+  for (const healthProbe of [
+    { path: 'https://other.example/health' },
+    { path: '//other.example/health' },
+    { path: '/../health' },
+    { path: '/health?token=secret' },
+    { path: '/health#fragment' },
+    { path: '/health%2f..' },
+    { path: '/health', headers: { authorization: 'secret' } },
+    { path: '/health', intervalMs: 999 },
+    { path: '/health', intervalMs: 300_001 },
+    { path: '/health', timeoutMs: 249 },
+    { path: '/health', intervalMs: 1_000, timeoutMs: 1_001 },
+    { path: '/health', onUnknown: 'maybe' }
+  ]) {
+    assert.throws(() => config([{ ...compatibleProfile, healthProbe }], {}), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
+    });
+  }
+});
+
+test('health probes are rejected for native adapters, mock profiles, and profiles without explicit endpoints', () => {
+  const healthProbe = { path: '/health' };
+  assert.throws(() => config([{ ...mockProfile, healthProbe }], {}), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
+  });
+  assert.throws(() => config([{
+    id: 'anthropic-primary',
+    adapter: 'anthropic',
+    model: 'pinned-model',
+    credentialEnv: 'ANTHROPIC_API_KEY',
+    healthProbe
+  }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => config([{
+    id: 'gateway',
+    adapter: 'openai-compatible',
+    model: 'pinned-model',
+    healthProbe
+  }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+});

@@ -13,7 +13,8 @@ const SAFE_FIELD_NAMES = new Set([
   'code', 'errorType', 'component', 'operation', 'outcome',
   'count', 'checked', 'errors', 'unlinked', 'intervalMs',
   'batchSize', 'dispatchBatchSize', 'leaseMs', 'maxAttempts',
-  'pollMs', 'attempts', 'terminal', 'processed', 'durationMs', 'pending', 'processing', 'failedLast24h', 'oldestPendingAgeSeconds', 'queueCapacity'
+  'pollMs', 'attempts', 'terminal', 'processed', 'durationMs', 'pending', 'processing', 'failedLast24h', 'oldestPendingAgeSeconds', 'queueCapacity',
+  'profileId', 'healthState', 'healthReason', 'eligible', 'ageMs', 'latencyMs'
 ]);
 const TOKEN_RE = /^[A-Za-z0-9_.:-]{1,120}$/;
 const ROUTE_RE = /^\/[A-Za-z0-9_/:.-]{0,119}$/;
@@ -23,7 +24,8 @@ const STATUS_CLASS_RE = /^[1-5]xx$/;
 const NUMERIC_FIELDS = new Set([
   'count', 'checked', 'errors', 'unlinked', 'intervalMs',
   'batchSize', 'dispatchBatchSize', 'leaseMs', 'maxAttempts',
-  'pollMs', 'attempts', 'processed', 'durationMs', 'pending', 'processing', 'failedLast24h', 'oldestPendingAgeSeconds', 'queueCapacity'
+  'pollMs', 'attempts', 'processed', 'durationMs', 'pending', 'processing', 'failedLast24h', 'oldestPendingAgeSeconds', 'queueCapacity',
+  'ageMs', 'latencyMs'
 ]);
 const OTEL_ATTRIBUTE_NAMES = Object.freeze({
   requestId: 'virgoscorpio_hub.request_id',
@@ -58,7 +60,13 @@ const OTEL_ATTRIBUTE_NAMES = Object.freeze({
   processing: 'virgoscorpio_hub.queue.processing',
   failedLast24h: 'virgoscorpio_hub.queue.failed_last_24h',
   oldestPendingAgeSeconds: 'virgoscorpio_hub.queue.oldest_pending_age_seconds',
-  queueCapacity: 'virgoscorpio_hub.queue.capacity'
+  queueCapacity: 'virgoscorpio_hub.queue.capacity',
+  profileId: 'virgoscorpio_hub.profile_id',
+  healthState: 'virgoscorpio_hub.health.state',
+  healthReason: 'virgoscorpio_hub.health.reason',
+  eligible: 'virgoscorpio_hub.health.eligible',
+  ageMs: 'virgoscorpio_hub.health.age_ms',
+  latencyMs: 'virgoscorpio_hub.health.latency_ms'
 });
 const SEVERITY_NUMBERS = Object.freeze({
   debug: 5,
@@ -84,9 +92,10 @@ function sanitizeField(name, value) {
   if (NUMERIC_FIELDS.has(name)) {
     return Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000 ? value : undefined;
   }
-  if (name === 'terminal') return typeof value === 'boolean' ? value : undefined;
+  if (name === 'terminal' || name === 'eligible') return typeof value === 'boolean' ? value : undefined;
   if (name === 'code') return typeof value === 'string' && /^ERR_[A-Z0-9_.-]{1,96}$/.test(value) ? value : 'ERR_VIRGOSCORPIO_HUB_UNKNOWN';
-  if (name === 'errorType' || name === 'component' || name === 'operation' || name === 'outcome') {
+  if (name === 'errorType' || name === 'component' || name === 'operation' || name === 'outcome' ||
+      name === 'profileId' || name === 'healthState' || name === 'healthReason') {
     return typeof value === 'string' && TOKEN_RE.test(value) ? value : undefined;
   }
   return undefined;
