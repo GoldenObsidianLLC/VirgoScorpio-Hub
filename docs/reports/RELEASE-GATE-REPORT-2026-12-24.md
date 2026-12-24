@@ -1,9 +1,10 @@
 # VirgoScorpio Hub 0.6.2 — Release Gate and Roadmap Report
 
-**Checkpoint:** 24 December 2026  
-**Exact-main source revision:** `55fc88f040f5af38da6eefb841b702011513b9ee`  
-**Mainline workflow:** [#51545540237](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51545540237) — all 7 jobs passed  
-**Merged increments:** [PR #593](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/593) (documentation) and [PR #594](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/594) (AI provider transport/conformance)  
+**Checkpoint:** 24 December 2026
+**Exact-main source revision:** `47d65308ad8262d3d117b0bf3d6957c2fd79c864`
+**Mainline workflow:** [#51549427064](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51549427064) — all 7 jobs passed
+**Merged increments:** [PR #593](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/593), [PR #594](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/594), and [PR #595](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/595)
+**Runtime boundary:** PR #595 is documentation/test-only; the last runtime-bearing adapter change is PR #594 at `55fc88f040f5af38da6eefb841b702011513b9ee`.
 **Package:** `0.6.2`, private and unreleased
 
 ## Release decision
@@ -24,7 +25,7 @@ The exact-main CI run is green, but the canonical release-readiness artifact is 
 
 ## Exact-main verification
 
-Workflow [#51545540237](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51545540237) validated source revision `55fc88f040f5af38da6eefb841b702011513b9ee`. All seven jobs completed successfully:
+Workflow [#51549427064](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51549427064) validated exact main revision `47d65308ad8262d3d117b0bf3d6957c2fd79c864`. All seven jobs completed successfully:
 
 - Unit, security, and dependency checks.
 - PostgreSQL and Memgraph integration.
@@ -38,7 +39,7 @@ Workflow [#51545540237](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/ac
 
 | Evidence | Result |
 |---|---:|
-| VirgoScorpio Hub unit/security/artifact tests | **1,788 / 1,788 passed**, 0 failed, 0 skipped |
+| VirgoScorpio Hub unit/security/artifact tests | **1,791 / 1,791 passed**, 0 failed, 0 skipped |
 | Vendored EnginEx tests | **94 / 94 passed**, 0 failed, 0 skipped |
 | Hosted PostgreSQL/Memgraph integration | **298 / 298 passed**, 0 failed, 0 skipped, across 57 serialized files |
 | Browser editor/accessibility Playwright | **11 / 11 passed** |
@@ -56,10 +57,10 @@ The separate service-less integration diagnostic remains partial: 1/77 passed an
 The internal JavaScript SAST artifact is CLEAN and coverage-complete:
 
 - Scanner `0.6.9`; rules `2026-12-18.2`.
-- 921 paths enumerated; 184 JavaScript/MJS files parsed.
+- 922 paths enumerated; 184 JavaScript/MJS files parsed.
 - 2,198,121 source bytes and 550,272 AST nodes visited.
 - Zero findings, parse errors, unsupported files, node-limit hits, or source-limit hits.
-- Three-run elapsed time: 469.66 / 537.56 / 556.88 ms (min / median / max); peak RSS 291,992 KiB.
+- Three-run elapsed time: 342.23 / 345.15 / 368.99 ms (min / median / max); peak RSS 228,300 KiB.
 
 CodeQL completed successfully. SAST is read-only diagnostic evidence, not a field precision/recall claim, approved performance SLO, or independent security review.
 
@@ -116,15 +117,15 @@ Potential compatible endpoints are catalogued in [AI Integration](../AI-INTEGRAT
 
 ## Provider health decision
 
-The follow-up health-qualification change is documentation and test-only; it does not alter provider runtime behavior. Local Windows `npm run check` passed 1,788 tests, with 0 failures and 3 platform-specific skips (1,791 total); the focused provider-profile/health suite passed 36/36. The added loopback-server probe test makes no external network request.
-
 PR #595 completes issue #590 by recording a fail-closed qualification result and regression coverage; it does not add native probes. Official OpenAI, Anthropic, and Gemini model-catalog endpoints require provider credentials and are not health endpoints. None meets the Hub's unauthenticated health-probe contract. Native adapters therefore remain `unconfigured`; no credentials, prompts, or generation requests are sent for health. Existing OpenAI-compatible gateway probes remain opt-in, same-origin, unauthenticated, non-billable, and default-deny for unknown health. See [AI Provider Health Eligibility](../architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md).
+
+The PR #595 exact-head run [#51548477230](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51548477230) and exact-main run #51549427064 both passed 1,791/1,791 tests, 298/298 hosted integration tests, and 11/11 browser smoke tests. Local Windows `npm run check` passed 1,788 tests with zero failures and three platform-specific skips (1,791 total); the focused provider-profile/health suite passed 36/36. The added loopback health test makes no external network request.
 
 ## Roadmap and release blockers
 
 Recommended order:
 
-1. **Provider health qualification (#590) — completed by PR #595.** Native health probes remain disabled because the reviewed catalog endpoints require credentials; no vendor path is guessed and no credentials or prompts are sent.
+1. **Provider health qualification (#590) — complete in PR #595.** Native health probes remain disabled because the reviewed catalog endpoints require credentials; no vendor path is guessed and no credentials or prompts are sent.
 2. **Provider operation semantics and staging reconciliation (#554).** Obtain provider-specific idempotency and definitive non-acceptance evidence; then complete usage/spend reconciliation and operator runbook validation in an approved staging environment. No generic 4xx/5xx interpretation or timeout retry is permitted.
 3. **Human dependency and security review (#23, #25).** Review the exact lockfile/SBOM/CodeQL evidence and obtain an independent security review.
 4. **Tenant, identity, malware, commerce/community, plugin isolation and provider acceptance (#14 and the listed missing gates).** Supply exact-owner evidence rather than inferring acceptance from unit tests.
@@ -137,10 +138,10 @@ Package `0.6.2` remains private/unreleased. `0.7.0` remains the intended next st
 
 ## Artifacts
 
-- [Exact-main CI run #51545540237](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51545540237)
-- Release-readiness artifact: `17751368723`
-- Internal SAST diagnostics artifact: `17751855997`
-- PostgreSQL/Memgraph live evidence artifact: `17751463364`
-- Supply-chain attestations artifact: `17752135826`
+- [Exact-main CI run #51549427064](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51549427064)
+- Release-readiness artifact: `17752188205`
+- Internal SAST diagnostics artifact: `17752399832`
+- PostgreSQL/Memgraph live evidence artifact: `17753590458`
+- Supply-chain attestations artifact: `17753600345`
 
 **Bottom line:** implementation and hosted CI evidence are strong and improving, but the repository remains **NO-GO for production certification** until the 14 missing evidence gates and two partial gates are resolved by their accountable owners.
