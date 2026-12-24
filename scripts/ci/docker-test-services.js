@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const REPOSITORY_ROOT = path.resolve(__dirname, '../..');
 const { spawnSync } = require('node:child_process');
 
 const SERVICES = Object.freeze({
@@ -28,6 +29,27 @@ const SERVICES = Object.freeze({
     containerIdEnv: 'MEMGRAPH_TEST_CONTAINER_ID',
     dockerEnv: Object.freeze([]),
   }),
+  nginx: Object.freeze({
+    image: 'nginx:1.29-alpine',
+    containerName: 'virgoscorpio-hub-nginx-test',
+    containerIdEnv: 'VIRGOSCORPIO_HUB_TEST_NGINX_CONTAINER_ID',
+    imageDigestEnv: 'VIRGOSCORPIO_HUB_TEST_NGINX_IMAGE_DIGEST',
+    dockerEnv: Object.freeze([]),
+    mounts: Object.freeze([Object.freeze({
+      source: 'docker/nginx/ai-stream-proxy.conf',
+      target: '/etc/nginx/conf.d/default.conf',
+    })]),
+    dockerArgs: Object.freeze([
+      '--read-only',
+      '--user', '101:101',
+      '--cap-drop', 'ALL',
+      '--security-opt', 'no-new-privileges:true',
+      '--tmpfs', '/var/run:rw,noexec,nosuid,size=1m,uid=101,gid=101',
+      '--tmpfs', '/var/cache/nginx:rw,noexec,nosuid,size=16m,uid=101,gid=101',
+      '--entrypoint', '/usr/sbin/nginx',
+    ]),
+    command: Object.freeze(['-g', 'daemon off;']),
+  }),
 });
 
 const FULL_CONTAINER_ID = /^[a-f0-9]{64}$/i;
@@ -36,7 +58,7 @@ const delay = milliseconds => new Promise(resolve => setTimeout(resolve, millise
 function parseCommandArgs(argv) {
   const [command, ...serviceNames] = argv;
   if (!['start', 'stop'].includes(command) || !serviceNames.length) {
-    throw new Error('Usage: node scripts/ci/docker-test-services.js <start|stop> <postgres|redis|memgraph> [...]');
+    throw new Error('Usage: node scripts/ci/docker-test-services.js <start|stop> <postgres|redis|memgraph|nginx> [...]');
   }
   if (new Set(serviceNames).size !== serviceNames.length ||
       serviceNames.some(name => !Object.hasOwn(SERVICES, name))) {
@@ -123,8 +145,24 @@ async function startServices(serviceNames) {
         '--name', service.containerName,
         '--network', 'host',
       ];
+      for (const mount of service.mounts || []) {
+        if (typeof mount.source !== 'string' || typeof mount.target !== 'string' || !mount.target.startsWith('/')) {
+          throw new Error('Docker test-service mount configuration is invalid.');
+        }
+        const sourcePath = path.resolve(REPOSITORY_ROOT, mount.source);
+        const relativeSource = path.relative(REPOSITORY_ROOT, sourcePath);
+        if (!relativeSource || relativeSource.startsWith('..') || path.isAbsolute(relativeSource)) {
+          throw new Error('Docker test-service mount source must remain inside the repository.');
+        }
+        const sourceStat = fs.lstatSync(sourcePath);
+        if (!sourceStat.isFile() || sourceStat.isSymbolicLink()) {
+          throw new Error('Docker test-service mount source must be a regular non-symlink file.');
+        }
+        args.push('--mount', 'type=bind,source=' + sourcePath + ',target=' + mount.target + ',readonly');
+      }
+      args.push(...(service.dockerArgs || []));
       for (const entry of service.dockerEnv) args.push('--env', entry);
-      args.push(service.image);
+      args.push(service.image, ...(service.command || []));
 
       const containerId = runDocker(args, { dockerConfig, quiet: true });
       if (!FULL_CONTAINER_ID.test(containerId)) {
@@ -141,6 +179,7 @@ async function startServices(serviceNames) {
       if (!/@sha256:[a-f0-9]{64}$/i.test(digest)) {
         throw new Error('Docker did not return a content digest for ' + service.image + '.');
       }
+      if (service.imageDigestEnv) appendGitHubFile('GITHUB_ENV', service.imageDigestEnv + '=' + digest + '\n');
       if (process.env.GITHUB_STEP_SUMMARY) {
         appendGitHubFile('GITHUB_STEP_SUMMARY', '- ' + serviceName + ': `' + digest + '` (container `' + containerId.slice(0, 12) + '`)\n');
       }
