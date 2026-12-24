@@ -25,7 +25,7 @@ async function withServer(fn, { env = {}, identityService, aiService, pool } = {
       NODE_ENV: 'test',
       VIRGOSCORPIO_HUB_API_TOKEN: 'test-secret-token',
       AI_PROVIDER: 'mock',
-      AI_ALLOWED_PROVIDERS: 'mock,openai-responses,openai-compatible,anthropic,gemini',
+      AI_ALLOWED_PROVIDERS: 'mock,openai-responses,openai-compatible,anthropic,gemini,cohere',
       MAX_REQUEST_BYTES: '16384',
       RATE_LIMIT_MAX_REQUESTS: '100',
       ...env

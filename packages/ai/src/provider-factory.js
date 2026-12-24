@@ -4,6 +4,7 @@ const { createOpenAIResponsesProvider } = require('./providers/openai-responses'
 const { createOpenAICompatibleProvider } = require('./providers/openai-compatible');
 const { createAnthropicProvider } = require('./providers/anthropic');
 const { createGeminiProvider } = require('./providers/gemini');
+const { createCohereProvider } = require('./providers/cohere');
 const { createMockProvider } = require('./providers/mock');
 const { boundedInt } = require('./config');
 const { parseAIProviderHealthProbe } = require('./provider-profiles');
@@ -88,13 +89,27 @@ const ADAPTERS = Object.freeze({
       streaming,
       includeStreamUsage
     })
+  }),
+  cohere: Object.freeze({
+    protocol: 'cohere-chat-v2',
+    operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
+    usageMetadata: true,
+    budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
+    capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
+    create: ({ env, timeoutMs }) => createCohereProvider({
+      apiKey: env.COHERE_API_KEY || env.AI_API_KEY,
+      baseUrl: env.COHERE_BASE_URL || 'https://api.cohere.com/v2',
+      model: env.COHERE_MODEL || env.AI_MODEL,
+      timeoutMs
+    })
   })
 });
 
 const DEFAULT_PROVIDER_ORIGINS = Object.freeze({
   'openai-responses': Object.freeze(['https://api.openai.com']),
   anthropic: Object.freeze(['https://api.anthropic.com']),
-  gemini: Object.freeze(['https://generativelanguage.googleapis.com'])
+  gemini: Object.freeze(['https://generativelanguage.googleapis.com']),
+  cohere: Object.freeze(['https://api.cohere.com'])
 });
 
 function providerEndpointError(code, message) {
@@ -107,6 +122,7 @@ function resolveProviderBaseUrl(provider, env) {
     case 'openai-compatible': return env.AI_BASE_URL;
     case 'anthropic': return env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1';
     case 'gemini': return env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta';
+    case 'cohere': return env.COHERE_BASE_URL || 'https://api.cohere.com/v2';
     default: return undefined;
   }
 }
@@ -165,6 +181,7 @@ function providerHasCredential(provider, env) {
     case 'openai-compatible': return Boolean(env.AI_API_KEY);
     case 'anthropic': return Boolean(env.ANTHROPIC_API_KEY || env.AI_API_KEY);
     case 'gemini': return Boolean(env.GEMINI_API_KEY || env.AI_API_KEY);
+    case 'cohere': return Boolean(env.COHERE_API_KEY || env.AI_API_KEY);
     default: return false;
   }
 }
@@ -306,7 +323,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       (profile.capabilities.streaming !== undefined && typeof profile.capabilities.streaming !== 'boolean'))) {
     throw fail('AI provider profile capabilities may contain only supported boolean declarations.');
   }
-  if (profile.capabilities?.streaming === true && profile.adapter === 'mock') {
+  if (profile.capabilities?.streaming === true && ['mock', 'cohere'].includes(profile.adapter)) {
     throw fail('The selected adapter does not support streaming.');
   }
   if (profile.capabilities?.jsonSchema !== undefined && profile.adapter !== 'openai-compatible') {
@@ -322,7 +339,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       (profile.baseUrl !== undefined || profile.credentialEnv !== undefined)) {
     throw fail('Mock profiles cannot declare a provider endpoint or credential reference.');
   }
-  if (['openai-responses', 'anthropic', 'gemini'].includes(profile.adapter) && !profile.credentialEnv) {
+  if (['openai-responses', 'anthropic', 'gemini', 'cohere'].includes(profile.adapter) && !profile.credentialEnv) {
     throw fail('Native provider profiles require a credential environment reference.');
   }
   const secret = profile.credentialEnv ? env[profile.credentialEnv] : undefined;
@@ -375,6 +392,11 @@ function createAIProviderFromProfile(profile, env = process.env) {
       assign('GEMINI_API_KEY', secret || '');
       assign('GEMINI_MODEL', profile.model);
       assign('GEMINI_BASE_URL', profile.baseUrl);
+      break;
+    case 'cohere':
+      assign('COHERE_API_KEY', secret || '');
+      assign('COHERE_MODEL', profile.model);
+      assign('COHERE_BASE_URL', profile.baseUrl);
       break;
     default:
       throw fail('AI provider profile adapter is not supported.');

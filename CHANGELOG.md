@@ -1,3 +1,9 @@
+### Unreleased - add native Cohere Chat API v2 adapter (issue #596)
+
+- Register a credential-pinned native Cohere Chat v2 adapter and deployment profile using the shared bounded transport, URL allowlisting, timeout/cancellation, response limits, and normalized error handling.
+- Keep the initial adapter text-only and non-streaming; explicitly send stream: false, reject unsupported response content and incomplete finish reasons, and do not send retries or idempotency headers.
+- Normalize only provider-reported meta.billed_units; do not substitute generic meta.tokens or infer missing billable totals. Usage remains an explicit profile opt-in.
+- Add local protocol/profile tests and document the conservative capability boundary. No live provider calls, credentials, spend, dependencies, migrations, package-version bump, release, or production enablement.
 ### Unreleased — qualify native AI provider health endpoints (issue #590)
 
 - Review official model-catalog endpoints for OpenAI Responses, Anthropic Messages, and Gemini Interactions. Each requires provider credentials; none qualifies as an unauthenticated health probe.

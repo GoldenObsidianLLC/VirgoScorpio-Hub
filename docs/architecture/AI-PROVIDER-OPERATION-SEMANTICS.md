@@ -19,6 +19,7 @@ The version-1 operation-semantics contract is attached to every adapter and surf
 | OpenAI-compatible Chat Completions | Unverified | Unverified | Unverified |
 | Anthropic Messages | Unverified | Unverified | Unverified |
 | Gemini Interactions | Unverified | Unverified | Unverified |
+| Cohere Chat v2 | Unverified | Unverified | Not supported by this adapter |
 | Deterministic mock | Not applicable | Not applicable | Not applicable |
 
 No production adapter currently advertises provider idempotency or definitive non-acceptance. The Hub does not send idempotency headers, retry after dispatch, or treat generic 4xx/5xx statuses, timeouts, resets, malformed responses, or connection loss as proof that a provider did not accept a request.
