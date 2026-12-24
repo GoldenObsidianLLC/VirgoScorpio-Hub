@@ -1812,3 +1812,52 @@ test('default API health probe configuration fails closed for unsupported provid
     }
   }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_HEALTH_CONFIG' });
 });
+
+test('API startup requires a matching model catalog when external-provider catalog enforcement is enabled', async () => {
+  const providerInfo = {
+    provider: 'openai-compatible',
+    model: 'vendor/model-v1',
+    protocol: 'openai-chat-completions',
+    mock: false,
+    capabilities: {
+      jsonSchema: 'endpoint-dependent',
+      streaming: 'endpoint-dependent',
+      tools: false,
+      images: false,
+      cancellation: true,
+      usage: false
+    },
+    metadataCapabilities: { usage: true }
+  };
+  const aiService = { providerInfo: () => providerInfo };
+
+  await assert.rejects(() => withServer(async () => {}, {
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL_CATALOG_REQUIRED: 'true'
+  }, { aiService }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_MODEL_CATALOG_REQUIRED'
+  });
+
+  const catalogEntry = {
+    scope: 'api',
+    profileId: 'api-default',
+    provider: providerInfo.provider,
+    model: providerInfo.model,
+    protocol: providerInfo.protocol,
+    verifiedAt: '2026-12-23',
+    sourceUrl: 'https://docs.vendor.example/models/model-v1',
+    capabilities: providerInfo.capabilities,
+    metadataCapabilities: providerInfo.metadataCapabilities,
+    contextWindowTokens: 131072,
+    maxOutputTokens: 8192
+  };
+  const catalogJson = JSON.stringify({ version: 1, entries: [catalogEntry] });
+  await withServer(async base => {
+    const response = await fetch(base + '/health');
+    assert.equal(response.status, 200);
+  }, {
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL_CATALOG_REQUIRED: 'true',
+    AI_MODEL_CATALOG_JSON: catalogJson
+  }, { aiService });
+});

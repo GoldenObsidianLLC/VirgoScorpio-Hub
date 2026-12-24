@@ -9,6 +9,7 @@ const { boundedInt } = require('../../../packages/ai/src/config');
 const { createAIService } = require('../../../packages/ai/src/service');
 const { createAIProviderFromProfile } = require('../../../packages/ai/src/provider-factory');
 const { parseAIProviderDeploymentConfig } = require('../../../packages/ai/src/provider-profiles');
+const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
 const {
   createAIProviderHealthMonitor,
   selectHealthEligibleProviderCandidates
@@ -103,6 +104,21 @@ function createAIWorkerRuntime({
   } else {
     aiService = createAIService({ env });
   }
+  const modelCatalogRequired = parseAIModelCatalogRequired(env.AI_MODEL_CATALOG_REQUIRED);
+  const modelCatalogConfigured = env.AI_MODEL_CATALOG_JSON !== undefined && env.AI_MODEL_CATALOG_JSON !== '';
+  const aiModelCatalog = modelCatalogRequired || modelCatalogConfigured
+    ? createAIModelCatalog({
+      rawJson: env.AI_MODEL_CATALOG_JSON,
+      required: modelCatalogRequired,
+      scope: 'worker',
+      providers: providerConfig
+        ? providerConfig.profiles.map(profile => ({
+          profileId: profile.id,
+          providerInfo: aiServices.get(profile.id).providerInfo()
+        }))
+        : [{ profileId: 'worker-default', providerInfo: aiService.providerInfo() }]
+    })
+    : null;
   const queueStore = injectedQueueStore || createAITaskQueueStore({
     pool,
     ...getAITaskPayloadCipherOptions(env)
@@ -227,7 +243,7 @@ function createAIWorkerRuntime({
         ...(event.providerOutcome ? { providerOutcome: event.providerOutcome } : {})
       })
   });
-  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore });
+  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog });
 }
 
 async function main() {
