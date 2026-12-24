@@ -59,15 +59,76 @@ function parseJson(text, providerName) {
   }
 }
 
+const DEFAULT_MAX_PROVIDER_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_PROVIDER_RESPONSE_BYTES = 16 * 1024 * 1024;
+
+function createProviderTransportError(stream = false) {
+  return Object.assign(
+    new Error(stream ? 'AI provider stream transport failed.' : 'AI provider request transport failed.'),
+    { code: stream ? 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_TRANSPORT' : 'ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT' }
+  );
+}
+
+function createProviderResponseError(message = 'AI provider returned an invalid JSON response.') {
+  return Object.assign(new Error(message), { code: 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID' });
+}
+
+/** Read JSON response bytes with a hard cap before decoding or parsing them. */
+async function readBoundedResponseText(response, maxResponseBytes) {
+  const contentType = response.headers?.get?.('content-type') || '';
+  if (contentType && !/^application\/(?:json|[\w.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
+    try { await response.body?.cancel?.(); } catch { /* best-effort response cleanup */ }
+    throw createProviderResponseError('AI provider returned an unsupported response content type.');
+  }
+
+  const contentLength = response.headers?.get?.('content-length');
+  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > maxResponseBytes) {
+    try { await response.body?.cancel?.(); } catch { /* best-effort response cleanup */ }
+    throw Object.assign(new Error('AI provider response exceeded its size limit.'), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
+    });
+  }
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    throw createProviderResponseError();
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let receivedBytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      if (!chunk.value || !ArrayBuffer.isView(chunk.value)) throw createProviderResponseError();
+      receivedBytes += chunk.value.byteLength;
+      if (receivedBytes > maxResponseBytes) {
+        try { await reader.cancel(); } catch { /* best-effort response cleanup */ }
+        throw Object.assign(new Error('AI provider response exceeded its size limit.'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
+        });
+      }
+      try { text += decoder.decode(chunk.value, { stream: true }); }
+      catch { throw createProviderResponseError('AI provider returned invalid UTF-8 response data.'); }
+    }
+    try { text += decoder.decode(); }
+    catch { throw createProviderResponseError('AI provider returned invalid UTF-8 response data.'); }
+    return text;
+  } finally {
+    try { reader.releaseLock(); } catch { /* best-effort reader cleanup */ }
+  }
+}
+
 /**
  * POST one stateless JSON request to an AI provider.
  *
- * The provider timeout and the caller's cancellation signal are composed into
- * one AbortController. Caller cancellation is distinguished from a provider
- * timeout so task audits can record the correct outcome without exposing
- * provider response bodies or request credentials.
+ * Provider response bodies are bounded before JSON parsing. The provider
+ * timeout and caller cancellation signal share one abort controller, while
+ * transport errors are normalized without retaining provider URLs or bodies.
  */
-async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fetch } = {}) {
+async function postJson(url, headers, body, timeoutMs, {
+  signal, fetchImpl = fetch, maxResponseBytes = DEFAULT_MAX_PROVIDER_RESPONSE_BYTES
+} = {}) {
   assertSafeProviderUrl(url, headers);
   if (signal !== undefined && (
     !signal ||
@@ -80,7 +141,8 @@ async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fet
       statusCode: 500
     });
   }
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || typeof fetchImpl !== 'function') {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || typeof fetchImpl !== 'function' ||
+      !Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1 || maxResponseBytes > MAX_PROVIDER_RESPONSE_BYTES) {
     throw Object.assign(new Error('AI provider request configuration is invalid.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG',
       statusCode: 500
@@ -110,24 +172,29 @@ async function postJson(url, headers, body, timeoutMs, { signal, fetchImpl = fet
       body: JSON.stringify(body),
       signal: controller.signal
     });
+    if (!response || typeof response.ok !== 'boolean') throw createProviderResponseError();
     if (!response.ok) {
+      try { await response.body?.cancel?.(); } catch { /* best-effort response cleanup */ }
       const error = new Error(`AI provider request failed with HTTP ${response.status}.`);
       error.code = 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP';
       error.status = response.status;
       throw error;
     }
-    const result = await response.json();
+    const responseText = await readBoundedResponseText(response, maxResponseBytes);
+    let result;
+    try { result = JSON.parse(responseText); }
+    catch { throw createProviderResponseError(); }
     if (signal?.aborted) throw createAICancellationError(signal.reason);
     return result;
   } catch (error) {
     if (timedOut) {
       const timeout = new Error('AI provider request timed out.');
       timeout.code = 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT';
-      timeout.cause = error;
       throw timeout;
     }
     if (signal?.aborted) throw createAICancellationError(error || signal.reason);
-    throw error;
+    if (typeof error?.code === 'string' && error.code.startsWith('ERR_VIRGOSCORPIO_HUB_AI_')) throw error;
+    throw createProviderTransportError(false);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abortFromCaller);
@@ -272,10 +339,12 @@ async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchIm
   } catch (error) {
     if (timedOut) {
       const timeout = new Error('AI provider request timed out.');
-      timeout.code = 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'; timeout.cause = error; throw timeout;
+      timeout.code = 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT';
+      throw timeout;
     }
     if (signal?.aborted) throw createAICancellationError(error || signal.reason);
-    throw error;
+    if (typeof error?.code === 'string' && error.code.startsWith('ERR_VIRGOSCORPIO_HUB_AI_')) throw error;
+    throw createProviderTransportError(true);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abortFromCaller);
@@ -367,7 +436,7 @@ function normalizeProviderError(error, protocol = 'unknown') {
   else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_NOT_ALLOWED' || code === 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED') category = 'policy';
   else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT' || code === 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' || code === 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA') category = 'validation';
   else if (httpStatus !== null) category = 'http';
-  else if (/^(ECONNRESET|EPIPE|EAI_AGAIN|UND_ERR_[A-Z0-9_]+)$/.test(code)) category = 'transport';
+  else if (['ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT', 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_TRANSPORT'].includes(code) || /^(ECONNRESET|EPIPE|EAI_AGAIN|UND_ERR_[A-Z0-9_]+)$/.test(code)) category = 'transport';
   const safeProtocol = typeof protocol === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(protocol)
     ? protocol : 'unknown';
   return Object.freeze({

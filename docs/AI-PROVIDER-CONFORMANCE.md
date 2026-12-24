@@ -1,0 +1,87 @@
+# AI Provider Protocol Conformance
+
+**Status:** protocol-level conformance documented; external vendor certification remains deployment-specific  
+**Checkpoint:** 24 December 2026  
+**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591)
+
+## Scope and decision
+
+VirgoScorpio Hub is protocol-first, not vendor-list-first. A deployment can use any exact model identifier exposed by a configured provider profile when the endpoint implements one of the tested wire protocols. This avoids maintaining a duplicated adapter for every vendor while preserving explicit endpoint, authentication, model, pricing, usage and capability evidence.
+
+A protocol conformance test is not a certification of every vendor, model, region, gateway, account tier or endpoint version. Operators must qualify the exact production endpoint and model. No live provider credentials or billable calls are used by the conformance suite.
+
+## Implemented adapter matrix
+
+| Adapter / protocol | Request path | Authentication | Enforced output bound | Usage normalization | Streaming |
+|---|---|---|---|---|---|
+| OpenAI Responses | `POST /v1/responses` | Bearer | `max_output_tokens` | Input, output, total, cached-input and reasoning subsets | Opt-in; typed lifecycle events |
+| OpenAI Chat Completions-compatible | `POST /v1/chat/completions` | Bearer or configured API-key header | `max_tokens` | Prompt, completion, total, cached-input and reasoning subsets | Opt-in; SSE and explicit terminal marker |
+| Anthropic Messages | `POST /v1/messages` | `x-api-key` plus `anthropic-version` | `max_tokens` | Uncached input, cache creation/read, output and derived total | Opt-in; message/content-block lifecycle |
+| Gemini Interactions | `POST /v1/interactions` | `x-goog-api-key` | `generation_config.max_output_tokens` | Input, output, total, cached, thought and tool-use subsets | Opt-in; interaction lifecycle |
+
+All external adapters bind the exact configured model identifier into the request. The model catalog is deployment-owned and versioned; it does not discover models dynamically or substitute aliases.
+
+### Compatible endpoint coverage
+
+- **OpenAI Chat Completions-compatible gateways and local runtimes:** supported only when the endpoint honors the tested request, response, usage, output-token and SSE contract. Existing tests exercise common hosted-gateway and local-runtime shapes, including vLLM/Ollama/LM Studio-style compatibility. This is not a blanket certification of every endpoint or model.
+- **OpenAI Responses-compatible endpoints:** supported when the endpoint implements the Responses route, typed events, output-token bound and usage semantics.
+- **Anthropic Messages-compatible endpoints:** supported when the endpoint implements the Messages headers, request body, content blocks, usage and stream lifecycle.
+- **Gemini:** the native adapter targets the Interactions API. The separate `generateContent` API is not claimed by this adapter; it may be used only through a separately qualified compatible endpoint.
+- **Regional or vendor-specific endpoint variants:** path compatibility tests do not imply native cloud-signature authentication support. In particular, AWS-native SigV4 and Bedrock Converse are not claimed by the Anthropic Messages adapter.
+
+Potential compatible endpoints documented in [AI Integration](AI-INTEGRATION.md) include Groq, Together AI, Fireworks AI, DeepSeek, Mistral, OpenRouter, DeepInfra, Hugging Face, MiniMax, Perplexity's OpenAI Responses-compatible route, Azure OpenAI/Foundry v1, API-key-compatible Amazon Bedrock Runtime/Mantle routes and Google's OpenAI-compatible Gemini route. These are candidates only when the exact configured endpoint and model implement the tested protocol; names alone do not establish compatibility. Azure legacy deployment/query paths, Cohere-native APIs, AWS-native SigV4 and Bedrock Converse are not claimed and require separate qualification or a dedicated adapter.
+
+## Shared transport contract
+
+The adapters share one bounded transport implementation:
+
+- Remote credentialed endpoints require HTTPS. Plain HTTP is limited to loopback development endpoints.
+- Redirects are rejected; credentials are never forwarded to a redirect target.
+- JSON response bodies are capped at 2 MiB by default and are byte-counted before decoding/parsing. The internal transport ceiling is 16 MiB.
+- Event streams are byte-bounded, require an event-stream response, use fatal UTF-8 decoding, and reject malformed, oversized, truncated or unterminated streams.
+- Provider timeouts and caller cancellation are distinct outcomes. Raw network errors are converted to safe transport codes without retaining provider URLs, response bodies or credentials.
+- HTTP failures expose only a bounded status/code. Provider error bodies are not copied into diagnostics.
+- Usage is provider-reported. Missing or unsafe token counts remain absent; they are never invented or treated as zero-cost usage.
+- Streaming is opt-in. No automatic retry, implicit idempotency header or post-dispatch provider fallback is performed while idempotency and definitive non-acceptance semantics remain unverified.
+
+Tools, images, audio and video are not part of the bounded text-generation budget contract. They remain disabled for this path rather than being assigned an assumed zero cost.
+
+## Conformance tests
+
+`test/provider-adapter-contract.test.js` uses `test/helpers/provider-adapter-contract.js` to start an ephemeral loopback HTTP server. It makes no external provider calls and stores captured request data only in test memory.
+
+The matrix exercises every external adapter for:
+
+- Exact HTTP method, path, content type, authentication placement, pinned model ID and protocol-specific output-token field.
+- JSON response and normalized token usage, including cached, reasoning and tool-use subsets where the protocol reports them.
+- Streaming request opt-in, fragmented UTF-8 boundaries, text deltas, usage and protocol-specific terminal success/failure.
+- HTTP error normalization, redirect rejection, timeout, caller abort, no retry, and absence of implicit idempotency headers.
+- Safe transport errors with no prompt, response body, credential or raw endpoint leakage.
+
+Shared transport tests cover bounded JSON bodies, malformed JSON, unsupported content types, stream truncation and mid-response disconnects. Existing worker execution tests separately verify that fallback is allowed only before the durable provider-dispatch fence.
+
+## Budget eligibility and deployment checklist
+
+A provider/model is eligible for monetary reservations only when all of the following are true:
+
+1. The exact profile, provider, protocol, model and operation are pinned in deployment-owned configuration.
+2. The endpoint enforces its declared context window and the adapter enforces its output-token ceiling.
+3. Model and pricing evidence is fresh, sourced and currency-consistent.
+4. Provider-reported usage is enabled and normalized for the exact protocol.
+5. The profile is explicitly limited to bounded text generation; tools and image modalities remain disabled.
+6. The endpoint origin, authentication mode, data-processing/retention policy and regional constraints are approved.
+7. The deployment has applied the budget reservation migration and configured per-task and per-site/day ceilings.
+
+A compatible endpoint that cannot prove these properties may still be evaluated outside the budget-enforced path, but it must not be silently treated as budget-safe.
+
+## Adding another provider
+
+Prefer reusing an existing adapter when the provider truly implements the same wire protocol. Add a dedicated adapter only when authentication, route construction, request/response shape, usage, streaming or error semantics materially differ. A new adapter must add:
+
+- A strict, deployment-owned profile/configuration contract and safe endpoint validation.
+- Protocol-specific request/response and usage normalization.
+- Output-bound enforcement and explicit unsupported capability declarations.
+- Local fake-server conformance coverage for success, errors, timeouts, cancellation, streaming and data-leakage boundaries.
+- Documentation updates and regression tests; no live provider spend is required for the protocol gate.
+
+Do not enable retries or post-dispatch failover until provider idempotency and definitive non-acceptance are separately documented and tested.

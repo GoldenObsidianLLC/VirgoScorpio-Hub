@@ -159,6 +159,8 @@ test('structured OTLP records retain only approved fields and carry trace/span c
       requestBody: 'PRIVATE REQUEST BODY',
       authorization: 'Bearer PRIVATE TOKEN',
       prompt: 'PRIVATE PROMPT',
+      providerEndpoint: 'https://provider.example/v1/responses?api_key=PRIVATE ENDPOINT TOKEN',
+      providerResponseBody: 'PRIVATE PROVIDER RESPONSE BODY',
       stack: 'PRIVATE STACK'
     }), true);
   });
@@ -192,7 +194,7 @@ test('structured OTLP records retain only approved fields and carry trace/span c
   assert.equal(record.attributes['virgoscorpio_hub.request_id'], 'request-logs-1234');
   assert.equal(record._spanContext.traceId, traceContext.traceId);
   assert.equal(record._spanContext.spanId, traceContext.spanId);
-  assert.doesNotMatch(JSON.stringify(record), /private-site-id|private@example|PRIVATE MESSAGE|PRIVATE REQUEST BODY|PRIVATE TOKEN|PRIVATE PROMPT|PRIVATE STACK/);
+  assert.doesNotMatch(JSON.stringify(record), /private-site-id|private@example|PRIVATE MESSAGE|PRIVATE REQUEST BODY|PRIVATE TOKEN|PRIVATE PROMPT|PRIVATE ENDPOINT TOKEN|PRIVATE PROVIDER RESPONSE BODY|provider\.example|api_key|PRIVATE STACK/);
   await runtime.shutdown();
 });
 

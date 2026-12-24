@@ -4,6 +4,8 @@
 
 AI is an integrated, optional capability for content creation and operations. It is not required to render pages, access the CMS, or serve published content. The AI service provides a consistent task API across supported providers and returns structured proposals that are validated before they reach the caller.
 
+For the exact protocol request/auth/output/usage contracts, shared transport limits, local fake-server conformance coverage, and explicitly unverified provider semantics, see [AI Provider Protocol Conformance](AI-PROVIDER-CONFORMANCE.md). Protocol compatibility is not a blanket certification of every vendor, region, model or account tier.
+
 ## Provider adapters
 
 | Adapter | Environment | Implementation status | Notes |
