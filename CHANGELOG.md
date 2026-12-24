@@ -1,3 +1,10 @@
+### Unreleased — harden AI provider response transport and protocol conformance (issue #591)
+
+- Bound provider JSON response bodies to 2 MiB by default (16 MiB hard ceiling), counting bytes before decoding/parsing; reject oversized, malformed, invalid-UTF-8, and unsupported-content-type responses.
+- Normalize provider transport failures without retaining raw URLs, response bodies, or low-level network diagnostics; keep timeout and caller cancellation distinct.
+- Add a shared loopback-only fake-provider HTTP harness and protocol conformance coverage for OpenAI Responses, OpenAI-compatible Chat Completions, Anthropic Messages, and Gemini Interactions, including auth, model/output bounds, usage, streaming, timeout, abort, redirects, terminal failures, and no implicit retries/idempotency.
+- No live provider requests, credentials, or spend. No dependency, lockfile, schema, migration, package-version, release, or deployment change.
+
 ### Unreleased — bounded AI provider budget reservations
 
 - Add strict optional API/worker budget policies with exact provider/profile/model/protocol/operation/currency binding, per-task and per-site/UTC-day ceilings, currency-isolated daily ledgers, one committed reservation per durable task, and migration 0032.

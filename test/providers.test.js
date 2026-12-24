@@ -10,13 +10,20 @@ const { postJson } = require('../packages/ai/src/providers/utils');
 
 const schema = { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } };
 
+function jsonResponse(value, status = 200) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' }
+  });
+}
+
 test('OpenAI Responses adapter uses bearer auth and structured output format', async () => {
   let captured;
   const provider = createOpenAIResponsesProvider({
     apiKey: 'secret-key', baseUrl: 'https://example.invalid/v1', model: 'test-model', strictJsonSchema: true,
     fetchImpl: async (url, options) => {
       captured = { url, options, body: JSON.parse(options.body) };
-      return { ok: true, async json() { return { output_text: '{"text":"ok"}' }; } };
+      return jsonResponse({ output_text: '{"text":"ok"}' });
     }
   });
   const output = await provider.generate({ system: 'trusted task rules', input: 'hello', schemaName: 'test_schema', schema, maxOutputTokens: 123 });
@@ -276,10 +283,27 @@ test('all credentialed AI adapters reject remote plaintext HTTP custom endpoints
 test('shared AI transport permits credentialed plaintext HTTP only for loopback', async () => {
   let called = false;
   const result = await postJson('http://127.0.0.1:11434/v1/generate', { 'x-api-key': 'local-only-key' }, { prompt: 'local prompt' }, 1000, {
-    fetchImpl: async (_url, options) => { called = true; assert.equal(options.headers['x-api-key'], 'local-only-key'); return { ok: true, async json() { return { output: 'ok' }; } }; }
+    fetchImpl: async (_url, options) => { called = true; assert.equal(options.headers['x-api-key'], 'local-only-key'); return jsonResponse({ output: 'ok' }); }
   });
   assert.equal(called, true);
   assert.deepEqual(result, { output: 'ok' });
+});
+
+test('shared JSON transport bounds response bytes before parsing and rejects malformed content', async () => {
+  await assert.rejects(postJson(
+    'http://127.0.0.1:11434/v1/generate', {}, {}, 1000,
+    { maxResponseBytes: 64, fetchImpl: async () => jsonResponse({ output: 'x'.repeat(128) }) }
+  ), { code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' });
+
+  await assert.rejects(postJson(
+    'http://127.0.0.1:11434/v1/generate', {}, {}, 1000,
+    { fetchImpl: async () => new Response('{not-json', { headers: { 'content-type': 'application/json' } }) }
+  ), { code: 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID' });
+
+  await assert.rejects(postJson(
+    'http://127.0.0.1:11434/v1/generate', {}, {}, 1000,
+    { fetchImpl: async () => new Response('private response', { headers: { 'content-type': 'text/plain' } }) }
+  ), { code: 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID' });
 });
 
 test('shared AI transport rejects embedded provider URL credentials', async () => {
@@ -543,7 +567,7 @@ test('OpenAI Responses adapter conformance covers additional Responses-compatibl
       model: 'deployment-pinned-model',
       fetchImpl: async (url, options) => {
         captured = { url: String(url), options, body: JSON.parse(options.body) };
-        return { ok: true, async json() { return { output_text: '{"text":"responses-compatible"}' }; } };
+        return jsonResponse({ output_text: '{"text":"responses-compatible"}' });
       }
     });
     const output = await provider.generate({ system: 'Return JSON.', input: 'test', maxOutputTokens: 128 });
@@ -626,11 +650,9 @@ test('Anthropic Messages adapter conformance covers native, compatible, and Bedr
 test('provider usage metadata normalizes protocol-specific token counts without estimating missing fields', async () => {
   const chat = createOpenAICompatibleProvider({
     baseUrl: 'http://127.0.0.1:8000/v1', model: 'pinned', timeoutMs: 1000,
-    fetchImpl: async () => ({
-      ok: true,
-      async json() {
-        return { choices: [{ message: { content: '{"text":"chat"}' } }], usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, prompt_tokens_details: { cached_tokens: 3 }, completion_tokens_details: { reasoning_tokens: 2 } } };
-      }
+    fetchImpl: async () => jsonResponse({
+      choices: [{ message: { content: '{"text":"chat"}' } }],
+      usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19, prompt_tokens_details: { cached_tokens: 3 }, completion_tokens_details: { reasoning_tokens: 2 } }
     })
   });
   const chatResult = await chat.generateWithMetadata({ system: 'system', input: 'input' });
@@ -639,9 +661,9 @@ test('provider usage metadata normalizes protocol-specific token counts without 
 
   const responses = createOpenAIResponsesProvider({
     apiKey: 'test-key', baseUrl: 'https://example.invalid/v1', model: 'pinned',
-    fetchImpl: async () => ({
-      ok: true,
-      async json() { return { output_text: '{"text":"responses"}', usage: { input_tokens: 23, output_tokens: 11, total_tokens: 34, input_tokens_details: { cached_tokens: 5 }, output_tokens_details: { reasoning_tokens: 4 } } }; }
+    fetchImpl: async () => jsonResponse({
+      output_text: '{"text":"responses"}',
+      usage: { input_tokens: 23, output_tokens: 11, total_tokens: 34, input_tokens_details: { cached_tokens: 5 }, output_tokens_details: { reasoning_tokens: 4 } }
     })
   });
   const responsesResult = await responses.generateWithMetadata({ system: 'system', input: 'input' });
@@ -649,9 +671,9 @@ test('provider usage metadata normalizes protocol-specific token counts without 
 
   const anthropic = createAnthropicProvider({
     apiKey: 'test-key', baseUrl: 'https://example.invalid/v1', model: 'pinned',
-    fetchImpl: async () => ({
-      ok: true,
-      async json() { return { content: [{ type: 'text', text: '{"text":"anthropic"}' }], usage: { input_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: 4, output_tokens: 2 } }; }
+    fetchImpl: async () => jsonResponse({
+      content: [{ type: 'text', text: '{"text":"anthropic"}' }],
+      usage: { input_tokens: 5, cache_creation_input_tokens: 3, cache_read_input_tokens: 4, output_tokens: 2 }
     })
   });
   const anthropicResult = await anthropic.generateWithMetadata({ system: 'system', input: 'input' });
