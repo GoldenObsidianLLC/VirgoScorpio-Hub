@@ -118,13 +118,13 @@ Potential compatible endpoints are catalogued in [AI Integration](../AI-INTEGRAT
 
 The follow-up health-qualification change is documentation and test-only; it does not alter provider runtime behavior. Local Windows `npm run check` passed 1,788 tests, with 0 failures and 3 platform-specific skips (1,791 total); the focused provider-profile/health suite passed 36/36. The added loopback-server probe test makes no external network request.
 
-Issue #590 is being closed through explicit qualification and regression tests. Official OpenAI, Anthropic, and Gemini model-catalog endpoints require provider credentials and are not health endpoints. None meets the Hub's unauthenticated health-probe contract. Native adapters therefore remain `unconfigured`; no credentials, prompts, or generation requests are sent for health. Existing OpenAI-compatible gateway probes remain opt-in, same-origin, unauthenticated, non-billable, and default-deny for unknown health. See [AI Provider Health Eligibility](../architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md).
+PR #595 completes issue #590 by recording a fail-closed qualification result and regression coverage; it does not add native probes. Official OpenAI, Anthropic, and Gemini model-catalog endpoints require provider credentials and are not health endpoints. None meets the Hub's unauthenticated health-probe contract. Native adapters therefore remain `unconfigured`; no credentials, prompts, or generation requests are sent for health. Existing OpenAI-compatible gateway probes remain opt-in, same-origin, unauthenticated, non-billable, and default-deny for unknown health. See [AI Provider Health Eligibility](../architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md).
 
 ## Roadmap and release blockers
 
 Recommended order:
 
-1. **Complete provider health qualification (#590).** Keep native health probes disabled unless a documented, unauthenticated, non-billable endpoint is found. The current implementation intentionally does not guess vendor paths or send credentials.
+1. **Provider health qualification (#590) — completed by PR #595.** Native health probes remain disabled because the reviewed catalog endpoints require credentials; no vendor path is guessed and no credentials or prompts are sent.
 2. **Provider operation semantics and staging reconciliation (#554).** Obtain provider-specific idempotency and definitive non-acceptance evidence; then complete usage/spend reconciliation and operator runbook validation in an approved staging environment. No generic 4xx/5xx interpretation or timeout retry is permitted.
 3. **Human dependency and security review (#23, #25).** Review the exact lockfile/SBOM/CodeQL evidence and obtain an independent security review.
 4. **Tenant, identity, malware, commerce/community, plugin isolation and provider acceptance (#14 and the listed missing gates).** Supply exact-owner evidence rather than inferring acceptance from unit tests.

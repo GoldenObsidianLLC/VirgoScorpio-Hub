@@ -1,6 +1,6 @@
 # VirgoScorpio Hub 0.6.2 — release-readiness evidence
 
-## Latest exact-main checkpoint — 24 December 2026 (PR #594 merged)
+## Latest runtime-bearing mainline checkpoint — 24 December 2026 (PR #594 merged)
 
 - **Mainline:** PR [#594](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/594) merged at `55fc88f040f5af38da6eefb841b702011513b9ee`. It hardens bounded AI provider response transport and adds local fake-server protocol conformance for OpenAI Responses, OpenAI-compatible Chat Completions, Anthropic Messages, and Gemini Interactions. PR #593 is also merged. No provider credentials, live provider calls, or spend were used.
 - **Exact-main CI:** push workflow [#51545540237](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51545540237), attempt 1, passed all 7 jobs: unit/security/dependencies, PostgreSQL/Memgraph, browser smoke, CodeQL, internal SAST, signed lockfile/SBOM attestation, and final evidence consolidation.
@@ -11,7 +11,7 @@
 - **Release boundary:** package `0.6.2` remains private/unreleased; `0.7.0` remains the intended next stable version. No version bump, tag, publication, deployment or production promotion.
 - **Full report:** [Release Gate and Roadmap Report — 24 December 2026](reports/RELEASE-GATE-REPORT-2026-12-24.md), including all 14 missing evidence gates, partial-gate detail and next owner actions.
 
-## Latest post-PR #540 exact-main checkpoint — 19 December 2026
+## Previous post-PR #540 exact-main checkpoint — 19 December 2026
 
 - **Mainline:** documentation-only PR [#540](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/540) merged at `789230cee4cb124d2fd2f36249356c834ad1315c`. It synchronizes the release-gate report, roadmap, project status, implementation roadmap, SemVer policy and SAST documentation; no application runtime, scanner, dependency, lockfile, schema, migration or package-version change.
 - **Exact-main CI:** push workflow [#50417908747](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50417908747), attempt 1, completed successfully with all 7 jobs passing, including unit/security/dependency checks, live PostgreSQL/Memgraph, browser smoke, CodeQL, internal SAST, signed lockfile/SBOM attestation and final evidence consolidation. The exact source SHA was `789230cee4cb124d2fd2f36249356c834ad1315c`; the source tree and pinned EnginEx submodule were clean.
