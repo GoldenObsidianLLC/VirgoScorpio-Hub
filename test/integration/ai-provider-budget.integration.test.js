@@ -24,7 +24,14 @@ test('provider budget reservations are atomic, idempotent, currency-partitioned 
     DATABASE_POOL_MAX: '8'
   });
   let siteId;
+  let originalWorkerPaused = null;
   t.after(async () => {
+    if (originalWorkerPaused !== null) {
+      await pool.query(
+        'SELECT * FROM public.set_ai_task_worker_paused($1,$2)',
+        [originalWorkerPaused, 'restore AI provider budget integration test state']
+      ).catch(() => {});
+    }
     if (siteId) await pool.query('DELETE FROM sites WHERE id=$1', [siteId]).catch(() => {});
     await pool.end();
   });
@@ -133,6 +140,15 @@ test('provider budget reservations are atomic, idempotent, currency-partitioned 
   const queueStore = createAITaskQueueStore({
     pool, encryptionKey: Buffer.alloc(32, 7).toString('base64url'), budgetReservationsEnabled: true
   });
+  const workerControl = await pool.query(
+    'SELECT paused FROM public.ai_task_worker_control WHERE control_id=1'
+  );
+  assert.equal(workerControl.rows.length, 1);
+  originalWorkerPaused = workerControl.rows[0].paused;
+  await pool.query(
+    'SELECT * FROM public.set_ai_task_worker_paused($1,$2)',
+    [false, 'enable AI provider budget integration lease recovery test']
+  );
   assert.equal(await queueStore.reapAmbiguousLeases({ limit: 10 }), 1);
   const recovered = await pool.query(
     'SELECT status FROM ai_provider_budget_reservations WHERE task_id=$1 AND attempt=1',
