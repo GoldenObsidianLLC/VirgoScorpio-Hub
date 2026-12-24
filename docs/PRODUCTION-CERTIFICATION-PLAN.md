@@ -88,6 +88,7 @@ Evidence: `artifacts/evidence/plugin-container-isolation.json` and `artifacts/ev
 - Restore from backups into an isolated environment. Verify PostgreSQL, graph projection and every in-scope object-storage component; measure actual RPO/RTO, verify data consistency and permissions, and test crash/restart recovery. Prove documented rollback steps.
 - Complete the independent security assessment across the in-scope threat model, track all findings, fix and retest critical/high findings, and obtain explicit risk acceptance for any remaining material finding from an authorized owner.
 - Review deployment/rollback runbooks, migrations, configuration, secret provisioning/rotation, monitoring/alerting, incident response, data retention/deletion, backup schedule and restore contacts. Conduct a practical release/rollback or incident tabletop.
+- Each external AI API/worker profile has a fresh `AI_PROVIDER_OPERATIONS_POLICY_JSON` entry binding service, on-call, cost and data-owner teams to the exact provider/model/protocol/endpoint, alert route, runbook, incident, rollback, dashboard and alert-delivery evidence. The schema gate is not proof of live staffing or notification delivery.
 - The named operations/release owner signs the approval for the exact release commit and scope only after all required evidence is accepted.
 
 Evidence: `artifacts/evidence/load-backup-restore.json`, `artifacts/evidence/independent-security-review.json`, and `artifacts/evidence/operations-release-approval.json`.

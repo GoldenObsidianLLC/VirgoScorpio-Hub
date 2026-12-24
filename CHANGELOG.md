@@ -1,3 +1,9 @@
+### Unreleased — AI provider operations ownership evidence
+
+- Add a strict version-1 API/worker operations policy binding exact provider profile/model/protocol/endpoint identity to service, on-call, cost and data owner teams, alert route, runbook, incident, rollback, dashboard and alert-delivery evidence.
+- Keep the policy optional by default; `AI_PROVIDER_OPERATIONS_POLICY_REQUIRED=true` fails API/worker startup when external provider bindings lack fresh exact ownership/evidence entries. Team identifiers are slugs; no personal names, emails or credentials are stored.
+- Document that the startup gate validates declarations/freshness only. It does not verify rota coverage, team membership, live alert delivery, dashboard reachability or rehearsed rollback, and does not satisfy the existing production operations/observability release gates.
+
 ### Unreleased — deployment-owned AI pricing and cost reconciliation
 
 - Add a strict version-1 API/worker pricing catalog with exact profile/provider/model/protocol identity, currency, input/output and optional cached-input rates, HTTPS provenance, verification dates, and bounded freshness.

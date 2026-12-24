@@ -152,6 +152,12 @@ A policy-ineligible candidate may be skipped before dispatch. There is no runtim
 
 The provider adapters' `generateStream()` iterators are not a worker or public API contract. The proposed [AI Consumer-Facing Streaming Contract](../architecture/AI-CONSUMER-STREAMING-CONTRACT.md) keeps durable queue execution independent of browser connections: disconnecting a task submitter or status subscriber must not cancel an admitted job, and task cancellation remains governed by the persisted execution-start fence. Workers persist only complete validated results; never persist or publish provider deltas. Direct request streaming, if later implemented, must use a separate authenticated route, abort the provider on disconnect, and treat cancellation after dispatch as an unknown provider outcome with no automatic retry/fallback.
 
+## AI provider ownership and escalation evidence
+
+Before enabling external providers in a deployment, set `AI_PROVIDER_OPERATIONS_POLICY_JSON` and `AI_PROVIDER_OPERATIONS_POLICY_REQUIRED=true` in both API and worker environments. The same versioned document may contain separate `api` and `worker` entries. Each entry must pin the exact profile/provider/model/protocol/endpoint and current team slugs for service owner, on-call, cost owner and data owner; it must also link the alert route, runbook, incident response, rollback procedure, dashboard and a recent alert-delivery test. See [AI provider operations ownership](../architecture/AI-PROVIDER-OPERATIONS-OWNERSHIP.md) and the schema at `config/ai-provider-operations-policy.schema.json`.
+
+The startup validator checks syntax, freshness and exact provider binding only. It does not resolve team slugs, verify rota coverage, test alert delivery, or prove that linked procedures are rehearsed. Retain live alert-delivery, incident and rollback rehearsal results in the release evidence archive. Do not treat a valid policy document as production approval.
+
 ## Remaining deployment acceptance
 
 The reference unit, readiness probe, and optional structured queue alert evaluator do not provide target-specific process supervision approval, notification delivery qualification, provider fallback, backup/restore qualification, or load/soak evidence. Those remain separate #546 operational acceptance gates and must be configured and tested for the target deployment before production enablement.

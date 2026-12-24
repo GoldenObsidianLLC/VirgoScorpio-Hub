@@ -439,6 +439,79 @@ test('worker startup requires current exact pricing for every configured externa
   assert.equal(runtime.aiProviderPricingCatalog.get('gateway-primary').currency, 'USD');
 });
 
+test('worker startup requires fresh operations ownership evidence for each external profile when enabled', () => {
+  const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const { createAIService } = require('../packages/ai/src/service');
+  const profileJson = JSON.stringify([{
+    id: 'gateway-primary',
+    adapter: 'openai-compatible',
+    model: 'pinned-gateway-model',
+    baseUrl: 'http://127.0.0.1:1/v1'
+  }]);
+  const routesJson = JSON.stringify({ content_assist: ['gateway-primary'] });
+  const baseEnv = {
+    VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED: 'true',
+    AI_ALLOWED_PROVIDERS: 'openai-compatible',
+    AI_PROVIDER_PROFILES_JSON: profileJson,
+    AI_TASK_PROVIDER_ROUTES_JSON: routesJson
+  };
+  const parsed = parseAIProviderDeploymentConfig({ profilesJson: profileJson, routesJson });
+  const provider = createAIProviderFromProfile(parsed.profiles[0], baseEnv);
+  const deployment = createAIService({ provider, env: baseEnv }).deploymentInfo();
+  const pool = {
+    async query() { return { rows: [] }; },
+    async connect() { return { async query() { return { rows: [] }; }, release() {} }; }
+  };
+
+  assert.throws(() => createAIWorkerRuntime({
+    pool, env: { ...baseEnv, AI_PROVIDER_OPERATIONS_POLICY_REQUIRED: 'true' }
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OPERATIONS_POLICY_REQUIRED' });
+
+  const entry = {
+    scope: 'worker',
+    profileId: 'gateway-primary',
+    provider: deployment.provider,
+    model: deployment.model,
+    protocol: deployment.protocol,
+    endpointBaseUrl: deployment.endpointBaseUrl,
+    serviceOwnerTeam: 'platform-ai',
+    onCallTeam: 'platform-oncall',
+    costOwnerTeam: 'finops-ai',
+    dataOwnerTeam: 'data-governance',
+    alertRoute: 'ai-provider-alerts',
+    runbookUrl: 'https://ops.example/runbooks/ai-provider',
+    incidentResponseUrl: 'https://ops.example/incidents/ai',
+    rollbackUrl: 'https://ops.example/runbooks/ai-rollback',
+    dashboardUrl: 'https://ops.example/dashboards/ai-provider',
+    alertingEvidenceUrl: 'https://ops.example/evidence/ai-alert-test',
+    verifiedAt: new Date().toISOString().slice(0, 10)
+  };
+  const runtime = createAIWorkerRuntime({
+    pool,
+    env: {
+      ...baseEnv,
+      AI_PROVIDER_OPERATIONS_POLICY_REQUIRED: 'true',
+      AI_PROVIDER_OPERATIONS_POLICY_JSON: JSON.stringify({
+        version: 1, maxAgeDays: 365, entries: [entry]
+      })
+    },
+    queueStore: {
+      async claimBatch() { return []; },
+      async startClaim() { return true; },
+      async markClaimExecuting() { return true; },
+      async renewLease() { return true; },
+      async completeClaim() { return true; },
+      async failClaim() { return { retried: false }; },
+      async blockClaim() { return { blocked: true }; },
+      async reapAmbiguousLeases() { return 0; }
+    },
+    controlStore: { async get() { return { paused: false }; } }
+  });
+  assert.equal(runtime.aiProviderOperationsPolicy.configured, true);
+  assert.equal(runtime.aiProviderOperationsPolicy.get('gateway-primary').serviceOwnerTeam, 'platform-ai');
+});
+
 test('worker accepts one shared catalog entry when its exact profile identity and capabilities match', () => {
   const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
