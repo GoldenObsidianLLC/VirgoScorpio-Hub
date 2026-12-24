@@ -274,6 +274,38 @@ test('catalog document is versioned, bounded and strict JSON', () => {
   }), /no larger than/);
 });
 
+test('optional budget capability is exact, explicit, and does not change legacy capability maps', () => {
+  const providerBinding = {
+    profileId: 'api-default',
+    providerInfo: {
+      ...providerInfo(),
+      budgetCapabilities: { boundedTextGeneration: true }
+    }
+  };
+  const catalogEntry = {
+    ...entry('api', 'api-default'),
+    budgetCapabilities: { boundedTextGeneration: true }
+  };
+  const catalog = createAIModelCatalog({
+    rawJson: json([catalogEntry]),
+    scope: 'api',
+    providers: [providerBinding]
+  });
+  assert.equal(catalog.get('api-default').budgetCapabilities.boundedTextGeneration, true);
+  assert.throws(() => createAIModelCatalog({
+    rawJson: json([{ ...catalogEntry, budgetCapabilities: { boundedTextGeneration: false } }]),
+    scope: 'api',
+    providers: [providerBinding]
+  }), /boundedTextGeneration=true/);
+  assert.throws(() => createAIModelCatalog({
+    rawJson: json([catalogEntry]),
+    scope: 'api',
+    providers: [{ profileId: 'api-default', providerInfo: {
+      ...providerInfo(), budgetCapabilities: { boundedTextGeneration: false }
+    } }]
+  }), /budgetCapabilities must exactly match/);
+});
+
 test('catalog required flag accepts only explicit boolean values', () => {
   assert.equal(parseAIModelCatalogRequired(undefined), false);
   assert.equal(parseAIModelCatalogRequired('false'), false);

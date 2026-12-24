@@ -36,6 +36,7 @@ Every entry contains:
 | `sourceUrl` | HTTPS documentation URL used for verification. It is recorded, never fetched by the application. |
 | `capabilities` | Exact effective capability map reported by the provider service, including boolean values and the supported `configured` / `endpoint-dependent` states. |
 | `metadataCapabilities` | Exact provider-reported metadata capability map. |
+| `budgetCapabilities` | Optional separate budget contract. Budget-enabled entries must declare exactly `{ "boundedTextGeneration": true }`; it must match the adapter's fixed contract and does not alter the general capability map. |
 | `contextWindowTokens` | Optional documented positive integer. |
 | `maxOutputTokens` | Optional documented positive integer; cannot exceed a supplied context window. |
 
@@ -80,6 +81,7 @@ Example shape only; replace every illustrative value with the exact values retur
         "usage": true
       },
       "metadataCapabilities": { "usage": true },
+      "budgetCapabilities": { "boundedTextGeneration": true },
       "contextWindowTokens": 131072,
       "maxOutputTokens": 8192
     }
@@ -93,7 +95,7 @@ The example capability values and limits are illustrative only. Do not copy them
 
 At API startup, the catalog is checked against the effective default provider as `api-default`. At worker startup, it is checked against every configured external profile, or `worker-default` when profile routing is not configured.
 
-Validation compares provider, exact model ID, protocol, all capability keys and values, and metadata capability keys and values. It also rejects duplicate scope/profile identities, unknown fields, invalid HTTPS provenance, invalid verification dates, unsafe/oversized documents, invalid token limits, missing entries, and unused entries in the current scope.
+Validation compares provider, exact model ID, protocol, all capability keys and values, and metadata capability keys and values. If `budgetCapabilities` is present, it must exactly match the provider adapter's separate budget-capability contract. Existing version-1 entries may omit it; budget-enabled profiles cannot. It also rejects duplicate scope/profile identities, unknown fields, invalid HTTPS provenance, invalid verification dates, unsafe/oversized documents, invalid token limits, missing entries, and unused entries in the current scope.
 
 The schema rejects additional properties, including prices, billing rates, cost estimates, and arbitrary metadata. The runtime does not fetch model lists, call provider discovery endpoints, infer missing values, or calculate spend.
 

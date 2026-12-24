@@ -48,6 +48,12 @@
             ]
           }
         },
+        "budgetCapabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["boundedTextGeneration"],
+          "properties": { "boundedTextGeneration": { "const": true } }
+        },
         "metadataCapabilities": {
           "type": "object",
           "maxProperties": 16,

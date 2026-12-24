@@ -107,7 +107,7 @@ function parseSourceUrl(value) {
 function parseCatalogEntry(value) {
   const allowed = [
     'scope', 'profileId', 'provider', 'model', 'protocol', 'verifiedAt',
-    'sourceUrl', 'capabilities', 'metadataCapabilities',
+    'sourceUrl', 'capabilities', 'metadataCapabilities', 'budgetCapabilities',
     'contextWindowTokens', 'maxOutputTokens'
   ];
   const required = [
@@ -139,6 +139,14 @@ function parseCatalogEntry(value) {
       maxEntries: MAX_METADATA_CAPABILITIES
     })
   };
+
+  if (Object.hasOwn(value, 'budgetCapabilities')) {
+    const budgetCapabilities = normalizeCapabilityMap(value.budgetCapabilities, 'budgetCapabilities', { maxEntries: 1 });
+    if (Object.keys(budgetCapabilities).length !== 1 || budgetCapabilities.boundedTextGeneration !== true) {
+      throw configError('budgetCapabilities must explicitly declare boundedTextGeneration=true.');
+    }
+    entry.budgetCapabilities = budgetCapabilities;
+  }
 
   if (Object.hasOwn(value, 'contextWindowTokens')) {
     entry.contextWindowTokens = boundedPositiveInteger(value.contextWindowTokens, 'contextWindowTokens');
@@ -262,6 +270,9 @@ function createAIModelCatalog({
     }
     assertCapabilityMapMatches(entry.capabilities, info.capabilities || {}, 'capabilities', { allowStates: true });
     assertCapabilityMapMatches(entry.metadataCapabilities, info.metadataCapabilities || {}, 'metadataCapabilities');
+    if (Object.hasOwn(entry, 'budgetCapabilities')) {
+      assertCapabilityMapMatches(entry.budgetCapabilities, info.budgetCapabilities || {}, 'budgetCapabilities');
+    }
   }
 
   for (const entry of scopedEntries) {

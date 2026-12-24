@@ -1,3 +1,11 @@
+### Unreleased — bounded AI provider budget reservations
+
+- Add strict optional API/worker budget policies with exact provider/profile/model/protocol/operation/currency binding, per-task and per-site/UTC-day ceilings, currency-isolated daily ledgers, one committed reservation per durable task, and migration 0032.
+- Reserve worst-case text token cost before dispatch using the exact model context window as the provider-enforced input upper bound and adapter-tested configured output ceilings for every supported protocol; bind an explicit text-only adapter contract and task-operation allowlist. Use fresh (30-day) pricing/model evidence, the higher cached/ordinary input rate, and integer micro-unit arithmetic. No tokenizer guess or input-character approximation.
+- Commit worker reservations in the same transaction as the durable execution-start fence; allow budget-denied candidate fallback only before that fence. Add direct API reservation before provider invocation.
+- Reconcile only matching provider-reported usage and exact operation identity; idempotently release unused reservation and transfer actual cost, retain unknown outcomes as reserved/quarantined, quarantine ambiguous worker leases/cancellations, prevent later task-attempt redispatch, and record reservation/per-task/site-day overruns without discarding actual cost.
+- Keep disabled by default. Missing/stale/mismatched pricing, model bounds, usage capability, schema or task identity fails closed. Explicitly document residual invoice risks: provider price changes, taxes, surcharges, non-token fees, hidden modalities and inaccurate provider usage mean this is not an invoice guarantee. No provider calls/spend, FX conversion, dependencies, package version bump, tag, release or production activation.
+
 ### Unreleased — AI provider operations ownership evidence
 
 - Add a strict version-1 API/worker operations policy binding exact provider profile/model/protocol/endpoint identity to service, on-call, cost and data owner teams, alert route, runbook, incident, rollback, dashboard and alert-delivery evidence.

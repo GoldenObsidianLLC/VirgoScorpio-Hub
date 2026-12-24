@@ -145,6 +145,9 @@ test('structured OTLP records retain only approved fields and carry trace/span c
       estimatedCostMicros: 435_000,
       costCurrency: 'USD',
       pricingVerifiedAt: '2026-11-01',
+      reservationOverrun: true,
+      perTaskOverrun: false,
+      dailyOverrun: true,
       method: 'POST',
       route: '/api/v1/sites',
       statusCode: 403,
@@ -178,6 +181,9 @@ test('structured OTLP records retain only approved fields and carry trace/span c
   assert.equal(record.attributes['virgoscorpio_hub.ai.estimated_cost_micros'], 435_000);
   assert.equal(record.attributes['virgoscorpio_hub.ai.cost_currency'], 'USD');
   assert.equal(record.attributes['virgoscorpio_hub.ai.pricing_verified_at'], '2026-11-01');
+  assert.equal(record.attributes['virgoscorpio_hub.ai.budget.reservation_overrun'], true);
+  assert.equal(record.attributes['virgoscorpio_hub.ai.budget.per_task_overrun'], false);
+  assert.equal(record.attributes['virgoscorpio_hub.ai.budget.daily_overrun'], true);
   assert.equal(record.attributes['http.request.method'], 'POST');
   assert.equal(record.attributes['http.route'], '/api/v1/sites');
   assert.equal(record.attributes['http.response.status_code'], 403);

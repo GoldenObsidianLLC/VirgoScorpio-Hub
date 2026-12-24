@@ -74,6 +74,21 @@ test('AI task queue quarantines expired leases after the execution fence as unkn
   assert.equal(await queue.reapAmbiguousLeases({ limit: 7 }), 2);
 });
 
+test('AI task queue quarantines reservations when an execution-fenced lease becomes ambiguous', async () => {
+  const pool = createPool({ query: async (sql, values) => {
+    assert.match(sql, /quarantined AS/);
+    assert.match(sql, /UPDATE ai_provider_budget_reservations/);
+    assert.match(sql, /r\.status='reserved'/);
+    assert.match(sql, /ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN/);
+    assert.deepEqual(values, [4]);
+    return { rows: [], rowCount: 1 };
+  } });
+  const queue = createAITaskQueueStore({
+    pool, encryptionKey, budgetReservationsEnabled: true
+  });
+  assert.equal(await queue.reapAmbiguousLeases({ limit: 4 }), 1);
+});
+
 test('AI task queue enqueue encrypts payload and binds it to one queued task/site', async () => {
   const pool = createPool({
     query: async (sql, values) => {
@@ -342,6 +357,30 @@ test('AI task queue cancellation joins the authorization transaction and aborts 
   assert.equal(pool.calls.length, 0);
   assert.match(statements[0].sql, /actor_id IS NOT DISTINCT FROM \$3::uuid/);
   assert.match(statements[0].sql, /FOR UPDATE OF t,q/);
+});
+
+test('AI task queue quarantines a budget reservation when cancelling after the execution fence', async () => {
+  const statements = [];
+  const queryable = {
+    async query(sql) {
+      statements.push(sql);
+      if (sql.startsWith('SELECT t.status,q.execution_started_at')) {
+        return { rows: [{ status: 'running', execution_started_at: new Date() }] };
+      }
+      if (sql.startsWith('UPDATE ai_tasks')) return { rows: [{ id: taskId }], rowCount: 1 };
+      if (sql.startsWith('UPDATE ai_task_queue')) return { rows: [], rowCount: 1 };
+      if (sql.startsWith('UPDATE ai_provider_budget_reservations')) return { rows: [], rowCount: 1 };
+      throw new Error('Unexpected cancellation SQL: ' + sql);
+    }
+  };
+  const store = createAITaskQueueStore({
+    pool: createPool(), encryptionKey, budgetReservationsEnabled: true
+  });
+  const result = await store.cancelTask({ taskId, siteId, actorId, queryable });
+  assert.equal(result.executionStarted, true);
+  assert.equal(statements.length, 4);
+  assert.match(statements[3], /status='quarantined'/);
+  assert.match(statements[3], /status='reserved'/);
 });
 
 test('AI task queue cancellation is idempotent for terminal tasks and hides actor/site mismatches', async () => {

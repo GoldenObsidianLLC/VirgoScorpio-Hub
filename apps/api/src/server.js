@@ -14,12 +14,14 @@ const { parseAIProviderHealthProbe } = require('../../../packages/ai/src/provide
 const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
 const { createAIDataProcessingPolicy, parseAIDataProcessingPolicyRequired } = require('../../../packages/ai/src/data-processing-policy');
 const { createAIProviderPricingCatalog, parseAIProviderPricingRequired } = require('../../../packages/ai/src/provider-pricing');
+const { createAIProviderBudgetCatalog, parseAIProviderBudgetRequired } = require('../../../packages/ai/src/provider-budget');
 const { createAIProviderOperationsPolicy, parseAIProviderOperationsPolicyRequired } = require('../../../packages/ai/src/provider-operations-policy');
 const { normalizeAIProviderUsageEvent } = require('../../../packages/ai/src/usage');
 const { createAIStreamWriter } = require('../../../packages/ai/src/sse');
 const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
 const { createPostgresPool, createPostgresStore, extractPageText } = require('../../../packages/db/src/postgres-store');
 const { recordAIProviderExecution, assertAIProviderUsageSchemaAvailable } = require('../../../packages/db/src/ai-usage-store');
+const { assertAIProviderBudgetSchemaAvailable, reconcileAIProviderBudgetReservation, reserveAIProviderBudget } = require('../../../packages/db/src/ai-provider-budget-store');
 const { withTransaction } = require('../../../packages/db/src/transaction');
 const { parseAIContextContentIds, buildAIPageContext, MAX_AI_CONTEXT_CHARS } = require('../../../packages/ai/src/context-assembler');
 const { createAITaskStore } = require('../../../packages/db/src/ai-task-store');
@@ -326,9 +328,11 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
   const modelCatalogConfigured = env.AI_MODEL_CATALOG_JSON !== undefined && env.AI_MODEL_CATALOG_JSON !== '';
   const providerPricingRequired = parseAIProviderPricingRequired(env.AI_PROVIDER_PRICING_REQUIRED);
   const providerPricingConfigured = env.AI_PROVIDER_PRICING_JSON !== undefined && env.AI_PROVIDER_PRICING_JSON !== '';
+  const providerBudgetRequired = parseAIProviderBudgetRequired(env.AI_PROVIDER_BUDGET_REQUIRED);
+  const providerBudgetConfigured = env.AI_PROVIDER_BUDGET_JSON !== undefined && env.AI_PROVIDER_BUDGET_JSON !== '';
   const defaultHealthProbeConfigured = env.AI_PROVIDER_HEALTH_PROBE_JSON !== undefined && env.AI_PROVIDER_HEALTH_PROBE_JSON !== '';
   const defaultAIProviderInfo = modelCatalogRequired || modelCatalogConfigured || defaultHealthProbeConfigured ||
-    providerPricingRequired || providerPricingConfigured
+    providerPricingRequired || providerPricingConfigured || providerBudgetRequired || providerBudgetConfigured
     ? ai.providerInfo()
     : null;
   const aiModelCatalog = modelCatalogRequired || modelCatalogConfigured
@@ -361,6 +365,17 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
       required: providerPricingRequired,
       scope: 'api',
       providers: [{ profileId: 'api-default', providerInfo: defaultAIProviderInfo }]
+    })
+    : null;
+  const aiProviderBudgetCatalog = providerBudgetRequired || providerBudgetConfigured
+    ? createAIProviderBudgetCatalog({
+      rawJson: env.AI_PROVIDER_BUDGET_JSON,
+      required: providerBudgetRequired,
+      scope: 'api',
+      providers: [{ profileId: 'api-default', providerInfo: defaultAIProviderInfo }],
+      pricingCatalog: aiProviderPricingCatalog,
+      modelCatalog: aiModelCatalog,
+      maxOutputTokens: boundedInt(env.AI_MAX_OUTPUT_TOKENS, 6_000, 1, 128_000, 'AI_MAX_OUTPUT_TOKENS')
     })
     : null;
   const providerOperationsPolicyRequired = parseAIProviderOperationsPolicyRequired(
@@ -439,9 +454,16 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
   const registry = createWidgetRegistry();
   let localPool = pool || null; let store = contentStore || null;
   if (!store && env.DATABASE_URL) { localPool = localPool || createPostgresPool(env); store = createPostgresStore({ pool: localPool }); }
+  if (aiProviderBudgetCatalog?.configured && (!localPool || typeof localPool.connect !== 'function')) {
+    throw fail(500, 'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_DATABASE_REQUIRED',
+      'AI provider budgets require transactional PostgreSQL and durable AI task records.');
+  }
   const aiTaskStore = injectedAITaskStore || (localPool ? createAITaskStore({ pool: localPool }) : null);
   const aiTaskQueueStore = injectedAITaskQueueStore || (localPool && env.VIRGOSCORPIO_HUB_AI_QUEUE_ENCRYPTION_KEY
-    ? createAITaskQueueStore({ pool: localPool, ...getAITaskPayloadCipherOptions(env) })
+    ? createAITaskQueueStore({
+      pool: localPool, ...getAITaskPayloadCipherOptions(env),
+      budgetReservationsEnabled: providerBudgetRequired || providerBudgetConfigured
+    })
     : null);
   async function getAvailableAITaskStore() {
     if (!aiTaskStore) return null;
@@ -964,7 +986,9 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
   async function getAIRequestGovernance({ siteId, body, queryable = localPool }) {
     if (!siteId || !queryable) {
       if (env.NODE_ENV === 'production') throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_GOVERNANCE_UNAVAILABLE', 'AI governance requires a site-scoped PostgreSQL policy.');
-      return { siteId: null, policy: null, provider: ai.providerInfo().provider, model: ai.providerInfo().model, classification: null };
+      const providerInfo = ai.providerInfo();
+      return { siteId: null, policy: null, provider: providerInfo.provider, model: providerInfo.model,
+        protocol: providerInfo.protocol || null, profileId: 'api-default', classification: null };
     }
     const policy = await getSiteAIPolicy(siteId, queryable);
     const providerInfo = ai.providerInfo();
@@ -976,7 +1000,8 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
       body,
       fail
     });
-    return { siteId, policy, provider: providerInfo.provider, model: providerInfo.model, classification };
+    return { siteId, policy, provider: providerInfo.provider, model: providerInfo.model,
+      protocol: providerInfo.protocol || null, profileId: 'api-default', classification };
   }
   async function reserveAIUsage({ actor, siteId, body, action, inputChars, queryable = localPool, governance = null }) {
     if (!siteId || !queryable) {
@@ -995,7 +1020,8 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
     );
     if (!reserved.rows[0]) throw fail(429, 'ERR_VIRGOSCORPIO_HUB_AI_DAILY_BUDGET_EXCEEDED', 'The site has reached its daily AI request or input-character budget.');
     return {
-      siteId, policy, provider, model, chars, action, classification,
+      siteId, policy, provider, model, protocol: decision.protocol || null,
+      profileId: decision.profileId || 'api-default', chars, action, classification,
       userId: actor.user?.id || null,
       usageDate: reserved.rows[0].usage_date
     };
@@ -1016,27 +1042,48 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
           protocol: usageEvent.protocol || context.protocol
         })
         : null;
-      const result = await recordAIProviderExecution(localPool, {
-        siteId: context.siteId,
-        actorId: context.userId,
-        requestId,
-        taskId,
-        attempt,
-        provider,
-        model,
-        profileId: usageEvent?.profileId || context.profileId || (aiProviderPricingCatalog ? 'api-default' : null),
-        protocol: usageEvent?.protocol || context.protocol,
-        action: context.action,
-        status,
-        providerOutcome: status === 'succeeded' || providerUsage ? 'succeeded' : 'unknown',
-        latencyMs: Math.max(0, Math.min(3_600_000, Math.floor(elapsedMs))),
-        inputChars: context.chars || 0,
-        outputChars: Math.max(0, Number(outputChars) || 0),
-        errorCode: error ? String(error.code || 'ERR_VIRGOSCORPIO_HUB_AI_FAILURE').slice(0, 100) : null,
-        usageDate: context.usageDate,
-        usage: usageEvent?.usage || null,
-        estimatedCost
-      });
+      const dispatchAttempted = context.providerDispatchAttempted === true || Boolean(providerUsage);
+      const result = taskId && dispatchAttempted
+        ? await recordAIProviderExecution(localPool, {
+          siteId: context.siteId,
+          actorId: context.userId,
+          requestId,
+          taskId,
+          attempt,
+          provider,
+          model,
+          profileId: usageEvent?.profileId || context.profileId || (aiProviderPricingCatalog ? 'api-default' : null),
+          protocol: usageEvent?.protocol || context.protocol,
+          action: context.action,
+          status,
+          providerOutcome: status === 'succeeded' || providerUsage ? 'succeeded' : 'unknown',
+          latencyMs: Math.max(0, Math.min(3_600_000, Math.floor(elapsedMs))),
+          inputChars: context.chars || 0,
+          outputChars: Math.max(0, Number(outputChars) || 0),
+          errorCode: error ? String(error.code || 'ERR_VIRGOSCORPIO_HUB_AI_FAILURE').slice(0, 100) : null,
+          usageDate: context.usageDate,
+          usage: usageEvent?.usage || null,
+          estimatedCost
+        })
+        : { inserted: false };
+      if (context.budgetReservation && dispatchAttempted && aiProviderBudgetCatalog?.configured && taskId) {
+        const budgetResult = await reconcileAIProviderBudgetReservation(localPool, {
+          taskId, attempt, operation: context.action,
+          providerOutcome: status === 'succeeded' || providerUsage ? 'succeeded' : 'unknown',
+          estimatedCost
+        });
+        if (budgetResult.overrun || budgetResult.perTaskOverrun || budgetResult.dailyOverrun) {
+          structuredLogger.emit(
+            budgetResult.perTaskOverrun || budgetResult.dailyOverrun ? 'error' : 'warn',
+            'virgoscorpio_hub.ai.provider_budget_overrun', {
+              component: 'ai', operation: 'provider_budget_reconcile',
+              taskId, attempt, profileId: context.profileId || 'api-default',
+              reservationOverrun: Boolean(budgetResult.overrun),
+              perTaskOverrun: Boolean(budgetResult.perTaskOverrun),
+              dailyOverrun: Boolean(budgetResult.dailyOverrun)
+            });
+        }
+      }
       if (result.inserted && usageEvent) {
         structuredLogger.emit('info', 'virgoscorpio_hub.ai.provider_usage_recorded', {
           component: 'ai',
@@ -1172,6 +1219,31 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
         });
         taskStatus = 'running';
       }
+      if (aiProviderBudgetCatalog?.configured && context.provider !== 'mock') {
+        if (!task || !context.siteId || !localPool) {
+          throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_TASK_REQUIRED',
+            'AI provider budgets require a durable site-scoped task before provider dispatch.');
+        }
+        const budget = aiProviderBudgetCatalog.get(context.profileId || 'api-default', context.action);
+        if (!budget) {
+          throw fail(503, 'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_OPERATION_UNSUPPORTED',
+            'The selected external AI provider has no validated monetary budget for this task operation.');
+        }
+        const budgetReservation = await withTransaction(localPool, client => reserveAIProviderBudget(client, {
+          siteId: context.siteId, taskId: task.id, attempt: 1,
+          profileId: budget.profileId, provider: budget.provider, model: budget.model,
+          protocol: budget.protocol, operation: context.action, currency: budget.currency,
+          reservedCostMicros: budget.reservedCostMicros,
+          maxCostPerTaskMicros: budget.maxCostPerTaskMicros,
+          maxCostPerSiteDayMicros: budget.maxCostPerSiteDayMicros
+        }));
+        if (budgetReservation.dispatchAllowed !== true) {
+          throw fail(409, 'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_POST_DISPATCH_RETRY_FORBIDDEN',
+            'A durable AI task reservation already exists; provider redispatch is forbidden.');
+        }
+        context.budgetReservation = true;
+      }
+      context.providerDispatchAttempted = true;
       const result = await run(signal, onUsage);
       throwIfCancelled();
       const outputChars = typeof result === 'string' ? result.length : JSON.stringify(result).length;
@@ -3152,7 +3224,10 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
     ready() {
       return Promise.all([
         realtimeBridgeReady,
-        localPool ? assertAIProviderUsageSchemaAvailable(localPool) : Promise.resolve(true)
+        localPool ? assertAIProviderUsageSchemaAvailable(localPool) : Promise.resolve(true),
+        aiProviderBudgetCatalog?.configured
+          ? assertAIProviderBudgetSchemaAvailable(localPool)
+          : Promise.resolve(true)
       ]).then(() => true);
     },
     get realtimeMode() {

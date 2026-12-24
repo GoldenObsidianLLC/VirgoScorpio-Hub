@@ -216,7 +216,7 @@ function createAITaskQueueWorker({
       try {
         authorization = await authorizeTask({
           task, payload: job.payload, provider: candidates[0].provider,
-          candidates, markClaimExecuting
+          candidates, markClaimExecuting, attempt: job.attempt
         });
         const selectedCandidate = candidates.find(candidate =>
           candidate.provider === authorization?.provider &&

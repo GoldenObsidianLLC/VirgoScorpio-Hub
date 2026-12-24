@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://virgoscorpiohub.example/schemas/ai-provider-budget.schema.json",
+  "title": "VirgoScorpio Hub AI Provider Budget Catalog",
+  "description": "Deployment-owned token-cost reservation limits bound to exact provider profiles.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "entries"],
+  "properties": {
+    "version": { "const": 1 },
+    "entries": {
+      "type": "array",
+      "maxItems": 128,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "microUnits": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,37}$"
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope", "profileId", "provider", "model", "protocol", "operations", "currency",
+        "maxCostPerTaskMicros", "maxCostPerSiteDayMicros"
+      ],
+      "properties": {
+        "scope": { "enum": ["api", "worker"] },
+        "profileId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$" },
+        "provider": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "protocol": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "operations": {
+          "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true,
+          "items": { "enum": ["page_draft", "content_assist", "seo", "translate"] }
+        },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "maxCostPerTaskMicros": { "$ref": "#/$defs/microUnits" },
+        "maxCostPerSiteDayMicros": { "$ref": "#/$defs/microUnits" }
+      }
+    }
+  }
+}

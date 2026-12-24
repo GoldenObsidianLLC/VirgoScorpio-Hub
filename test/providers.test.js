@@ -381,6 +381,7 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
     assert.equal(adapter.capabilities.tools, false);
     assert.equal(adapter.capabilities.images, false);
     assert.equal(adapter.capabilities.cancellation, true);
+    assert.equal(adapter.budgetCapabilities.boundedTextGeneration, adapter.id !== 'mock');
     assert.equal(adapter.operationSemanticsVersion, PROVIDER_OPERATION_SEMANTICS_VERSION);
     for (const operation of ['generate', 'stream']) {
       const expected = adapter.id === 'mock' ? 'not_applicable' : 'unverified';
@@ -398,6 +399,27 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
   assert.throws(() => createAIProviderFromEnv({ AI_PROVIDER: 'unregistered' }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_UNKNOWN' });
 });
 
+
+test('default provider enables provider-reported usage when pricing or budget controls require reconciliation', () => {
+  const { createAIProviderFromEnv } = require('../packages/ai/src/provider-factory');
+  const base = {
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL: 'pinned-model',
+    AI_BASE_URL: 'http://127.0.0.1:8000/v1'
+  };
+  assert.equal(createAIProviderFromEnv(base).capabilities.usage, false);
+  const budgeted = createAIProviderFromEnv({
+    ...base,
+    AI_PROVIDER_BUDGET_JSON: JSON.stringify({ version: 1, entries: [] })
+  });
+  assert.equal(budgeted.capabilities.usage, true);
+  assert.equal(budgeted.metadataCapabilities.usage, true);
+  assert.throws(() => createAIProviderFromEnv({
+    ...base,
+    AI_PROVIDER_USAGE_ENABLED: 'false',
+    AI_PROVIDER_BUDGET_JSON: JSON.stringify({ version: 1, entries: [] })
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_CONFIG' });
+});
 
 test('unverified provider operations do not emit an idempotency request header', async () => {
   const originalFetch = global.fetch;
@@ -524,10 +546,11 @@ test('OpenAI Responses adapter conformance covers additional Responses-compatibl
         return { ok: true, async json() { return { output_text: '{"text":"responses-compatible"}' }; } };
       }
     });
-    const output = await provider.generate({ system: 'Return JSON.', input: 'test' });
+    const output = await provider.generate({ system: 'Return JSON.', input: 'test', maxOutputTokens: 128 });
     assert.equal(output, '{"text":"responses-compatible"}', id);
     assert.equal(captured.url, baseUrl + '/responses', id);
     assert.equal(captured.body.model, 'deployment-pinned-model', id);
+    assert.equal(captured.body.max_output_tokens, 128, id);
     assert.equal(captured.body.store, false, id);
     assert.equal(captured.options.headers.authorization, 'Bearer deployment-key', id);
     assert.equal(captured.options.redirect, 'error', id);

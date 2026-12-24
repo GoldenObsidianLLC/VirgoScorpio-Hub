@@ -12,6 +12,7 @@ const { parseAIProviderDeploymentConfig } = require('../../../packages/ai/src/pr
 const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
 const { createAIDataProcessingPolicy, parseAIDataProcessingPolicyRequired } = require('../../../packages/ai/src/data-processing-policy');
 const { createAIProviderPricingCatalog, parseAIProviderPricingRequired } = require('../../../packages/ai/src/provider-pricing');
+const { createAIProviderBudgetCatalog, parseAIProviderBudgetRequired } = require('../../../packages/ai/src/provider-budget');
 const { createAIProviderOperationsPolicy, parseAIProviderOperationsPolicyRequired } = require('../../../packages/ai/src/provider-operations-policy');
 const {
   createAIProviderHealthMonitor,
@@ -22,6 +23,7 @@ const { createAITaskQueueStore } = require('../../../packages/db/src/ai-task-que
 const { getAITaskPayloadCipherOptions } = require('../../../packages/security/src/ai-task-keyring');
 const { createPostgresPool } = require('../../../packages/db/src/postgres-store');
 const { recordAIProviderExecution, assertAIProviderUsageSchemaAvailable } = require('../../../packages/db/src/ai-usage-store');
+const { assertAIProviderBudgetSchemaAvailable, reconcileAIProviderBudgetReservation, reserveAIProviderBudget } = require('../../../packages/db/src/ai-provider-budget-store');
 const { createAITaskExecutionAuthorizer } = require('./ai-task-execution-authorization');
 const { createAITaskHandler } = require('./ai-task-handler');
 const { initializeTracing } = require('../../../packages/observability/src/tracing');
@@ -141,17 +143,31 @@ function createAIWorkerRuntime({
         : [{ profileId: 'worker-default', providerInfo: aiService.deploymentInfo() }]
     })
     : null;
+  const workerProviderBindings = providerConfig
+    ? providerConfig.profiles.map(profile => ({
+      profileId: profile.id,
+      providerInfo: aiServices.get(profile.id).providerInfo()
+    }))
+    : [{ profileId: 'worker-default', providerInfo: aiService.providerInfo() }];
   const aiProviderPricingCatalog = providerPricingRequired || providerPricingConfigured
     ? createAIProviderPricingCatalog({
       rawJson: env.AI_PROVIDER_PRICING_JSON,
       required: providerPricingRequired,
       scope: 'worker',
-      providers: providerConfig
-        ? providerConfig.profiles.map(profile => ({
-          profileId: profile.id,
-          providerInfo: aiServices.get(profile.id).providerInfo()
-        }))
-        : [{ profileId: 'worker-default', providerInfo: aiService.providerInfo() }]
+      providers: workerProviderBindings
+    })
+    : null;
+  const providerBudgetRequired = parseAIProviderBudgetRequired(env.AI_PROVIDER_BUDGET_REQUIRED);
+  const providerBudgetConfigured = env.AI_PROVIDER_BUDGET_JSON !== undefined && env.AI_PROVIDER_BUDGET_JSON !== '';
+  const aiProviderBudgetCatalog = providerBudgetRequired || providerBudgetConfigured
+    ? createAIProviderBudgetCatalog({
+      rawJson: env.AI_PROVIDER_BUDGET_JSON,
+      required: providerBudgetRequired,
+      scope: 'worker',
+      providers: workerProviderBindings,
+      pricingCatalog: aiProviderPricingCatalog,
+      modelCatalog: aiModelCatalog,
+      maxOutputTokens: boundedInt(env.AI_MAX_OUTPUT_TOKENS, 6_000, 1, 128_000, 'AI_MAX_OUTPUT_TOKENS')
     })
     : null;
   const providerOperationsPolicyRequired = parseAIProviderOperationsPolicyRequired(
@@ -174,13 +190,39 @@ function createAIWorkerRuntime({
     : null;
   const queueStore = injectedQueueStore || createAITaskQueueStore({
     pool,
-    ...getAITaskPayloadCipherOptions(env)
+    ...getAITaskPayloadCipherOptions(env),
+    budgetReservationsEnabled: providerBudgetRequired || providerBudgetConfigured
   });
   const controlStore = injectedControlStore || createAITaskWorkerControlStore({ pool });
   const authorizer = createAITaskExecutionAuthorizer({
     pool,
     globalAllowedProviders,
-    allowExternalContent: env.AI_ALLOW_EXTERNAL_CONTENT === 'true'
+    allowExternalContent: env.AI_ALLOW_EXTERNAL_CONTENT === 'true',
+    reserveBudget: aiProviderBudgetCatalog?.configured
+      ? async ({ queryable, task, candidate, attempt }) => {
+        const budget = aiProviderBudgetCatalog.get(candidate.profileId || 'worker-default', task.taskType);
+        if (!budget) {
+          if (candidate.provider === 'mock') return null;
+          throw Object.assign(new Error('The selected provider has no budget reservation for this task operation.'), {
+            code: 'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_OPERATION_UNSUPPORTED', statusCode: 503
+          });
+        }
+        const reservation = await reserveAIProviderBudget(queryable, {
+          siteId: task.siteId, taskId: task.id, attempt,
+          profileId: budget.profileId, provider: budget.provider, model: budget.model,
+          protocol: budget.protocol, operation: task.taskType, currency: budget.currency,
+          reservedCostMicros: budget.reservedCostMicros,
+          maxCostPerTaskMicros: budget.maxCostPerTaskMicros,
+          maxCostPerSiteDayMicros: budget.maxCostPerSiteDayMicros
+        });
+        if (reservation.dispatchAllowed !== true) {
+          throw Object.assign(new Error('A durable AI task reservation already exists; provider redispatch is forbidden.'), {
+            code: 'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_POST_DISPATCH_RETRY_FORBIDDEN', statusCode: 409
+          });
+        }
+        return reservation;
+      }
+      : null
   });
   const workerId = env.VIRGOSCORPIO_HUB_AI_WORKER_ID || 'vsh-ai-' + randomUUID();
   const structuredLogger = createStructuredLogger({
@@ -255,6 +297,24 @@ function createAIWorkerRuntime({
           usage: event.usage,
           estimatedCost
         });
+        if (aiProviderBudgetCatalog?.configured &&
+            aiProviderBudgetCatalog.get(event.profileId || 'worker-default')) {
+          const budgetResult = await reconcileAIProviderBudgetReservation(pool, {
+            taskId: event.taskId, attempt: event.attempt, operation: event.taskType,
+            providerOutcome: event.providerOutcome, estimatedCost
+          });
+          if (budgetResult.overrun || budgetResult.perTaskOverrun || budgetResult.dailyOverrun) {
+            structuredLogger.emit(
+              budgetResult.perTaskOverrun || budgetResult.dailyOverrun ? 'error' : 'warn',
+              'virgoscorpio_hub.ai_worker.provider_budget_overrun', {
+                component: 'ai', operation: 'provider_budget_reconcile',
+                taskId: event.taskId, attempt: event.attempt, profileId: event.profileId || 'worker-default',
+                reservationOverrun: Boolean(budgetResult.overrun),
+                perTaskOverrun: Boolean(budgetResult.perTaskOverrun),
+                dailyOverrun: Boolean(budgetResult.dailyOverrun)
+              });
+          }
+        }
         if (result.inserted && event.usage) {
           structuredLogger.emit('info', 'virgoscorpio_hub.ai_worker.provider_usage', {
             component: 'ai',
@@ -309,7 +369,7 @@ function createAIWorkerRuntime({
         ...(event.providerOutcome ? { providerOutcome: event.providerOutcome } : {})
       })
   });
-  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog, aiDataProcessingPolicy, aiProviderPricingCatalog, aiProviderOperationsPolicy });
+  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog, aiDataProcessingPolicy, aiProviderPricingCatalog, aiProviderBudgetCatalog, aiProviderOperationsPolicy });
 }
 
 async function main() {
@@ -345,10 +405,12 @@ async function main() {
     pool = createPostgresPool(process.env);
     const queueStore = createAITaskQueueStore({
       pool,
-      ...getAITaskPayloadCipherOptions(process.env)
+      ...getAITaskPayloadCipherOptions(process.env),
+      budgetReservationsEnabled: Boolean(process.env.AI_PROVIDER_BUDGET_JSON)
     });
     await assertAIQueueSchemaAvailable(queueStore);
     await assertAIProviderUsageSchemaAvailable(pool);
+    if (process.env.AI_PROVIDER_BUDGET_JSON) await assertAIProviderBudgetSchemaAvailable(pool);
     const heartbeatStore = createAITaskWorkerHeartbeatStore({ pool });
     await assertAIWorkerHeartbeatSchemaAvailable(heartbeatStore);
     const controlStore = createAITaskWorkerControlStore({ pool });
