@@ -124,7 +124,7 @@ test('provider budget reservations are atomic, idempotent, currency-partitioned 
   assert.equal(timezoneReservations[0].usageDate, timezoneReservations[1].usageDate);
 
   await reserve(bySuffix(6), 200, 'CAD');
-  await pool.query("UPDATE ai_tasks SET status='running' WHERE id=$1", [bySuffix(6)]);
+  await pool.query("UPDATE ai_tasks SET status='running',started_at=now() WHERE id=$1", [bySuffix(6)]);
   await pool.query(
     "INSERT INTO ai_task_queue (task_id,payload_nonce,payload_ciphertext,payload_tag,attempts,locked_by,claim_token,lease_expires_at,execution_started_at) " +
     "VALUES ($1,decode(repeat('00',12),'hex'),decode('01','hex'),decode(repeat('00',16),'hex'),1,'budget-recovery-worker',$2,now()-interval '1 minute',now()-interval '2 minutes')",
