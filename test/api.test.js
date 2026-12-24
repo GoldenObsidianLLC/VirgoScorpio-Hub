@@ -1718,3 +1718,97 @@ test('production AI streaming requires a distributed actor/site request-rate ada
     aiStreamLimiter: concurrencyLimiter
   }), /injected distributed aiStreamRateLimiter/);
 });
+
+test('direct API provider health is checked before the durable task start fence and provider dispatch', async () => {
+  let providerCalls = 0;
+  let healthCalls = 0;
+  let taskStarts = 0;
+  const taskFinishes = [];
+  const logs = [];
+  const aiService = {
+    providerInfo() {
+      return {
+        provider: 'openai-compatible',
+        model: 'api-pinned-model',
+        protocol: 'openai-chat-completions',
+        capabilities: { jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false },
+        metadataCapabilities: { usage: false }
+      };
+    },
+    async generatePageDraft() {
+      providerCalls += 1;
+      return { status: 'draft-proposal', document: { type: 'page', title: 'Never dispatched' } };
+    }
+  };
+  const aiTaskStore = {
+    async isAvailable() { return true; },
+    async create() { return { id: '66666666-6666-4666-8666-666666666666' }; },
+    async start() { taskStarts += 1; },
+    async finish(input) { taskFinishes.push(input); }
+  };
+  const logger = {
+    info: line => logs.push(JSON.parse(line)),
+    warn: line => logs.push(JSON.parse(line)),
+    error: line => logs.push(JSON.parse(line))
+  };
+
+  await withServer(async base => {
+    const response = await fetch(base + '/api/v1/ai/page-draft', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: 'Create a landing page.' })
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(payload.code, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_UNAVAILABLE');
+  }, {
+    AI_PROVIDER: 'openai-compatible',
+    AI_BASE_URL: 'http://127.0.0.1:1/v1',
+    AI_PROVIDER_HEALTH_PROBE_JSON: JSON.stringify({ path: '/health', intervalMs: 30_000, timeoutMs: 1_000 }),
+    VIRGOSCORPIO_HUB_DEFAULT_SITE_ID: '11111111-1111-4111-8111-111111111111'
+  }, {
+    aiService,
+    aiTaskStore,
+    aiProviderHealthFetch: async (url, options) => {
+      healthCalls += 1;
+      assert.equal(url, 'http://127.0.0.1:1/health');
+      assert.equal(options.method, 'GET');
+      assert.equal(options.body, undefined);
+      assert.deepEqual(options.headers, { accept: 'application/json' });
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.referrerPolicy, 'no-referrer');
+      assert.equal(options.redirect, 'error');
+      return { status: 503 };
+    },
+    logger
+  });
+
+  assert.equal(healthCalls, 1);
+  assert.equal(providerCalls, 0);
+  assert.equal(taskStarts, 0);
+  assert.equal(taskFinishes.length, 1);
+  assert.equal(taskFinishes[0].status, 'failed');
+  const healthLog = logs.find(record => record.event === 'virgoscorpio_hub.ai.provider_health_eligibility');
+  assert.equal(healthLog.profileId, 'api-default');
+  assert.equal(healthLog.healthState, 'unhealthy');
+  assert.equal(healthLog.healthReason, 'http_status');
+  assert.equal(healthLog.eligible, false);
+});
+
+test('default API health probe configuration fails closed for unsupported providers and malformed JSON', () => {
+  assert.throws(() => createApiServer({
+    env: {
+      NODE_ENV: 'test',
+      AI_PROVIDER: 'mock',
+      AI_PROVIDER_HEALTH_PROBE_JSON: JSON.stringify({ path: '/health' })
+    }
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_HEALTH_CONFIG' });
+
+  assert.throws(() => createApiServer({
+    env: {
+      NODE_ENV: 'test',
+      AI_PROVIDER: 'mock',
+      AI_PROVIDER_HEALTH_PROBE_JSON: '{invalid'
+    }
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_HEALTH_CONFIG' });
+});

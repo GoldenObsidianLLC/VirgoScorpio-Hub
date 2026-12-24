@@ -1,3 +1,11 @@
+### Unreleased — direct API default-provider health eligibility
+
+- Apply the shared bounded provider health monitor to direct API calls that use the legacy single-provider `AI_PROVIDER` configuration. Configure it with `AI_PROVIDER_HEALTH_PROBE_JSON` and an explicit `AI_BASE_URL`; only the OpenAI-compatible adapter is supported.
+- Validate health configuration at API startup and fail closed for malformed JSON, unsupported adapters, or missing explicit endpoints. Keep the same unauthenticated same-origin GET, timeout, cache, stale/unknown policy, no-credentials/no-referrer, no-redirect, and response-body discard semantics as worker profile probes.
+- Run the probe after site policy/quota admission but before the durable task is marked running and before the provider handler is invoked. Return a bounded 503 when unhealthy or default-denied unknown; the single-provider API path has no candidate fallback.
+- Emit bounded API health eligibility events through the same structured logger/OTLP allowlist. Add regression coverage for no-dispatch behavior, task-start fencing, transport privacy, and fail-closed startup configuration.
+- No migration, dependency, provider spend, automatic retry/failover, package version bump, tag, release, or production enablement.
+
 ### Unreleased — pre-dispatch provider health eligibility
 
 - Add explicit optional health probes for OpenAI-compatible deployment profiles with an explicit approved `baseUrl`. Probes use bounded unauthenticated same-origin GET requests only; no provider credential, task payload, prompt, response body, redirect, or arbitrary header is sent or retained.
