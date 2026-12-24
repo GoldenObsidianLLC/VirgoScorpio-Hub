@@ -153,3 +153,99 @@ test('Redis quota adapter fails closed when its backing store is unavailable', a
   );
   await limiter.close();
 });
+
+
+class FakeRedisAIStreamRateLimitClient {
+  constructor() {
+    this.isOpen = false;
+    this.entries = new Map();
+    this.evalCalls = 0;
+    this.now = 1_000;
+  }
+
+  async connect() { this.isOpen = true; }
+  async quit() { this.isOpen = false; }
+  destroy() { this.isOpen = false; }
+
+  async eval(script, { keys, arguments: args }) {
+    this.evalCalls += 1;
+    if (!script.includes('VSH_AI_STREAM_RATE_LIMIT_CONSUME')) {
+      throw new Error('Unexpected Redis AI stream rate-limit script.');
+    }
+    const key = keys[0];
+    const windowMs = Number(args[0]);
+    let entry = this.entries.get(key);
+    if (entry && entry.expiresAt <= this.now) {
+      this.entries.delete(key);
+      entry = null;
+    }
+    if (!entry) {
+      entry = { count: 0, expiresAt: this.now + windowMs };
+      this.entries.set(key, entry);
+    }
+    entry.count += 1;
+    return [entry.count, entry.expiresAt - this.now];
+  }
+}
+
+test('Redis AI stream request limiter shares an atomic actor/site window across instances', async () => {
+  const { createRedisAIStreamRequestRateLimiter } = require('../packages/realtime/src/request-rate-limit');
+  const { createRealtimeMetrics } = require('../packages/observability/src/metrics');
+  const client = new FakeRedisAIStreamRateLimitClient();
+  const metrics = createRealtimeMetrics();
+  const options = {
+    url: 'redis://127.0.0.1:6379',
+    maxRequests: 2,
+    windowMs: 60_000,
+    createClient: () => client,
+    metrics
+  };
+  const firstInstance = await createRedisAIStreamRequestRateLimiter(options);
+  const secondInstance = await createRedisAIStreamRequestRateLimiter(options);
+  const scope = { siteId: 'Site-A', principalId: 'user-private-a' };
+
+  assert.deepEqual(await firstInstance.consume(scope), {
+    allowed: true, remaining: 1, retryAfterSeconds: 0
+  });
+  assert.deepEqual(await secondInstance.consume(scope), {
+    allowed: true, remaining: 0, retryAfterSeconds: 0
+  });
+  const rejected = await firstInstance.consume(scope);
+  assert.equal(rejected.allowed, false);
+  assert.equal(rejected.remaining, 0);
+  assert.equal(rejected.retryAfterSeconds, 60);
+  assert.equal((await firstInstance.consume({ siteId: SITE_B, principalId: 'user-private-a' })).allowed, true);
+  assert.equal((await firstInstance.consume({ siteId: 'site-a', principalId: 'user-private-a' })).allowed, true, 'site identifiers retain exact scope semantics');
+  assert.ok([...client.entries.keys()].every(key => !key.includes(SITE_A) && !key.includes('user-private-a')));
+  assert.equal(metrics.snapshot().counters.ai_stream_rate_limit_requests_total, 5);
+  assert.equal(metrics.snapshot().counters.ai_stream_rate_limit_rejections_total, 1);
+
+  client.now += 60_001;
+  assert.equal((await secondInstance.consume(scope)).allowed, true);
+  await Promise.all([firstInstance.close(), secondInstance.close()]);
+  assert.equal(client.isOpen, false);
+});
+
+test('Redis AI stream request limiter fails closed on store errors and validates configuration', async () => {
+  const { createRedisAIStreamRequestRateLimiter } = require('../packages/realtime/src/request-rate-limit');
+  const client = new FakeRedisAIStreamRateLimitClient();
+  const limiter = await createRedisAIStreamRequestRateLimiter({
+    url: 'redis://127.0.0.1:6379',
+    createClient: () => client
+  });
+  client.eval = async () => { throw Object.assign(new Error('Redis unavailable'), { code: 'ECONNRESET' }); };
+  await assert.rejects(
+    limiter.consume({ siteId: SITE_A, principalId: 'user-a' }),
+    error => error.statusCode === 503 && error.code === 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_RATE_LIMIT_UNAVAILABLE'
+  );
+  await limiter.close();
+
+  await assert.rejects(
+    createRedisAIStreamRequestRateLimiter({ url: 'http://127.0.0.1:6379' }),
+    /redis:\/\/ or rediss:\/\//
+  );
+  await assert.rejects(
+    createRedisAIStreamRequestRateLimiter({ url: 'redis://127.0.0.1:6379', maxRequests: 0 }),
+    /maxRequests/
+  );
+});

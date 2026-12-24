@@ -164,6 +164,7 @@ async function main() {
     fs.readdirSync(integrationDir)
       .filter(file => file.endsWith('.test.js'))
       .filter(file => file !== 'redis-outage-recovery.integration.test.js' || runDisposableRedisOutageTest)
+      .filter(file => file !== 'ai-stream-request-rate-limit.integration.test.js' || Boolean(redisUrl))
       .map(file => path.join('test', 'integration', file))
   );
   if (!files.length) throw new Error('No integration test files were found.');

@@ -1646,3 +1646,75 @@ test('AI streaming session requests enforce same-origin CSRF before provider dis
     VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true'
   }, { identityService, aiService, aiStreamLimiter });
 });
+
+
+test('consumer AI stream route fails closed when distributed request admission is unavailable', async () => {
+  let providerCalls = 0;
+  let leaseAcquires = 0;
+  let limiterCalls = 0;
+  const aiService = {
+    providerInfo() {
+      return { provider: 'mock', model: 'rate-admission-failure', capabilities: { streaming: true } };
+    },
+    async assistContentStream() {
+      providerCalls += 1;
+      return { result: { text: 'must not dispatch' } };
+    }
+  };
+  const aiStreamLimiter = {
+    async acquire() {
+      leaseAcquires += 1;
+      return { async renew() { return true; }, async release() {} };
+    }
+  };
+  const aiStreamRateLimiter = {
+    async consume(scope) {
+      limiterCalls += 1;
+      assert.deepEqual(scope, { siteId: 'local', principalId: 'local-developer' });
+      throw Object.assign(new Error('rate limiter unavailable'), {
+        statusCode: 503,
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_RATE_LIMIT_UNAVAILABLE'
+      });
+    }
+  };
+
+  await withServer(async base => {
+    const response = await fetch(base + '/api/v1/ai/content-assist/stream', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer test-secret-token',
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({ text: 'No provider dispatch when request admission is unavailable.' })
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_RATE_LIMIT_UNAVAILABLE');
+    assert.equal(limiterCalls, 1);
+    assert.equal(leaseAcquires, 0);
+    assert.equal(providerCalls, 0);
+  }, {
+    VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true'
+  }, { aiService, aiStreamLimiter, aiStreamRateLimiter });
+});
+
+
+test('production AI streaming requires a distributed actor/site request-rate adapter', () => {
+  const concurrencyLimiter = {
+    async acquire() {
+      return { async renew() { return true; }, async release() {} };
+    }
+  };
+  assert.throws(() => createApiServer({
+    env: {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://localhost/virgoscorpio_hub_test',
+      SESSION_COOKIE_SECURE: 'true',
+      REQUIRE_VERIFIED_EMAIL: 'true',
+      VIRGOSCORPIO_HUB_MFA_ENCRYPTION_KEY: 'a'.repeat(43),
+      AI_PROVIDER: 'mock',
+      VIRGOSCORPIO_HUB_ALLOW_MOCK_AI_IN_PRODUCTION: 'true',
+      VIRGOSCORPIO_HUB_AI_STREAMING_ENABLED: 'true'
+    },
+    aiStreamLimiter: concurrencyLimiter
+  }), /injected distributed aiStreamRateLimiter/);
+});

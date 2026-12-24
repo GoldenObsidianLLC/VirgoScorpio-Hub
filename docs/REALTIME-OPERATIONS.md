@@ -132,6 +132,9 @@ The test suite compares these exact catalog entries with the fixed registry in p
 | connection_quota_renewals_total | Shared connection-quota leases renewed. |
 | connection_quota_expirations_total | Connection-quota leases expired. |
 | connection_quota_store_errors_total | Connection-quota store errors. |
+| ai_stream_rate_limit_requests_total | Distributed AI streaming actor/site request admissions evaluated. |
+| ai_stream_rate_limit_rejections_total | Distributed AI streaming actor/site request budget rejections. |
+| ai_stream_rate_limit_store_errors_total | Distributed AI streaming request limiter store errors. |
 | websocket_connections_opened_total | WebSocket connections opened. |
 | websocket_connections_closed_total | WebSocket connections closed. |
 | websocket_messages_received_total | WebSocket messages received. |
