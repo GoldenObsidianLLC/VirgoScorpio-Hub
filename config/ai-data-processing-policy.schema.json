@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://virgoscorpiohub.example/schemas/ai-data-processing-policy-v1.json",
+  "title": "VirgoScorpio Hub AI data-processing policy",
+  "description": "Deployment-owned provider data-processing and region declarations. Values require verified provider documentation and are enforced against exact API/worker provider bindings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "policy", "entries"],
+  "properties": {
+    "version": { "const": 1 },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowedProcessingRegions", "allowedStorageRegions", "maxRetentionDays", "allowTrainingUse"],
+      "properties": {
+        "allowedProcessingRegions": { "$ref": "#/$defs/regions", "minItems": 1 },
+        "allowedStorageRegions": { "$ref": "#/$defs/regions", "minItems": 0 },
+        "maxRetentionDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
+        "allowTrainingUse": { "type": "boolean" }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 128,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "regions": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope", "profileId", "provider", "model", "protocol", "endpointBaseUrl",
+        "processingRegions", "storageRegions", "retentionDays", "trainingUse",
+        "sourceUrl", "verifiedAt"
+      ],
+      "properties": {
+        "scope": { "enum": ["api", "worker"] },
+        "profileId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$" },
+        "provider": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\s](?:[^\\u0000-\\u001f\\u007f-\\u009f]{0,198}[^\\s])?$"
+        },
+        "protocol": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "endpointBaseUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048,
+          "pattern": "^https?://[^/?#@]+/[^?#]*$"
+        },
+        "processingRegions": { "$ref": "#/$defs/regions", "minItems": 1 },
+        "storageRegions": { "$ref": "#/$defs/regions", "minItems": 0 },
+        "retentionDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
+        "trainingUse": { "type": "boolean" },
+        "sourceUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048,
+          "pattern": "^https://[^/?#@]+(?:/[^?#]*)?$"
+        },
+        "verifiedAt": { "type": "string", "format": "date" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "scope": { "const": "api" } } },
+          "then": { "properties": { "profileId": { "const": "api-default" } } }
+        },
+        {
+          "if": { "properties": { "retentionDays": { "minimum": 1 } } },
+          "then": { "properties": { "storageRegions": { "minItems": 1 } } }
+        }
+      ]
+    }
+  }
+}

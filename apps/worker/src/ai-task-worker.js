@@ -10,6 +10,7 @@ const { createAIService } = require('../../../packages/ai/src/service');
 const { createAIProviderFromProfile } = require('../../../packages/ai/src/provider-factory');
 const { parseAIProviderDeploymentConfig } = require('../../../packages/ai/src/provider-profiles');
 const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
+const { createAIDataProcessingPolicy, parseAIDataProcessingPolicyRequired } = require('../../../packages/ai/src/data-processing-policy');
 const {
   createAIProviderHealthMonitor,
   selectHealthEligibleProviderCandidates
@@ -117,6 +118,22 @@ function createAIWorkerRuntime({
           providerInfo: aiServices.get(profile.id).providerInfo()
         }))
         : [{ profileId: 'worker-default', providerInfo: aiService.providerInfo() }]
+    })
+    : null;
+  const dataProcessingPolicyRequired = parseAIDataProcessingPolicyRequired(env.AI_DATA_PROCESSING_POLICY_REQUIRED);
+  const dataProcessingPolicyConfigured = env.AI_DATA_PROCESSING_POLICY_JSON !== undefined &&
+    env.AI_DATA_PROCESSING_POLICY_JSON !== '';
+  const aiDataProcessingPolicy = dataProcessingPolicyRequired || dataProcessingPolicyConfigured
+    ? createAIDataProcessingPolicy({
+      rawJson: env.AI_DATA_PROCESSING_POLICY_JSON,
+      required: dataProcessingPolicyRequired,
+      scope: 'worker',
+      providers: providerConfig
+        ? providerConfig.profiles.map(profile => ({
+          profileId: profile.id,
+          providerInfo: aiServices.get(profile.id).deploymentInfo()
+        }))
+        : [{ profileId: 'worker-default', providerInfo: aiService.deploymentInfo() }]
     })
     : null;
   const queueStore = injectedQueueStore || createAITaskQueueStore({
@@ -243,7 +260,7 @@ function createAIWorkerRuntime({
         ...(event.providerOutcome ? { providerOutcome: event.providerOutcome } : {})
       })
   });
-  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog });
+  return Object.freeze({ worker, structuredLogger, queueMonitor, controlStore, aiModelCatalog, aiDataProcessingPolicy });
 }
 
 async function main() {

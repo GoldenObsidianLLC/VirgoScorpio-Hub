@@ -540,3 +540,13 @@ The catalog uses `scope: "api"` with `profileId: "api-default"` for the API's le
 Runtime validation requires exact agreement with the effective provider service. Missing, stale, duplicate, or mismatched entries fail startup; mock providers are exempt. The catalog schema is [ai-model-catalog.schema.json](../config/ai-model-catalog.schema.json), and the design/operational contract is documented in [AI-MODEL-CATALOG.md](architecture/AI-MODEL-CATALOG.md).
 
 The catalog is metadata only: it does not discover models, alter routing, send provider requests, enforce token limits, estimate spend, or accept pricing fields. Unknown limits must be omitted, not guessed.
+
+## Deployment-owned data-processing and region policy
+
+The API and worker can require a version-1 deployment-owned policy through `AI_DATA_PROCESSING_POLICY_JSON`; set `AI_DATA_PROCESSING_POLICY_REQUIRED=true` to fail startup when any external provider in the current process scope lacks an exact matching entry. One JSON document may contain separate `api` and `worker` entries. Mock-only processes remain compatible without external-provider entries.
+
+The policy declares deployment allowlists for processing regions and storage regions, a maximum provider retention duration, and whether provider training use is allowed. Each entry pins the exact profile ID, adapter/provider, model, protocol, normalized endpoint base URL, processing/storage regions, retention days, training-use boolean, HTTPS documentation URL, and verification date. API startup validates the default provider; worker startup validates every configured external profile. If a document is supplied, it is strictly validated even when the required flag is false.
+
+Remote provider endpoints must use HTTPS; HTTP is accepted only for loopback development endpoints. Full endpoint base URLs are available only through the internal `deploymentInfo()` method used for startup validation and are excluded from public provider status, health responses and structured logs. Missing, stale, duplicate, unused, mismatched, out-of-allowlist or over-retention entries fail startup.
+
+This is a deployment-owned evidence gate, not independent certification. The Hub does not fetch provider documents, inspect network routes, discover actual data centers, alter provider retention/training settings, or infer region from an endpoint name. Do not invent region, retention or training values; if provider terms are unknown, keep external traffic disabled and do not enable the required policy until current evidence is verified. The strict schema is [ai-data-processing-policy.schema.json](../config/ai-data-processing-policy.schema.json); see [AI-DATA-PROCESSING-POLICY.md](architecture/AI-DATA-PROCESSING-POLICY.md).

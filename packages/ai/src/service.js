@@ -147,6 +147,7 @@ function createAIService({ provider: suppliedProvider, env = process.env, audit 
   }
 
   return Object.freeze({
+    deploymentInfo() { return { provider: provider.name, model: provider.model, ...(provider.protocol ? { protocol: provider.protocol } : {}), ...(provider.profileId ? { profileId: provider.profileId } : {}), ...(provider.endpointBaseUrl ? { endpointBaseUrl: provider.endpointBaseUrl } : {}), mock: provider.name === 'mock' }; },
     providerInfo() { return { provider: provider.name, model: provider.model, ...(provider.protocol ? { protocol: provider.protocol } : {}), ...(provider.operationSemanticsVersion ? { operationSemanticsVersion: provider.operationSemanticsVersion } : {}), ...(provider.operationSemantics ? { operationSemantics: provider.operationSemantics } : {}), capabilities: provider.capabilities || {}, metadataCapabilities: provider.metadataCapabilities || {}, mock: provider.name === 'mock', publishToolsEnabled: false }; },
     async generatePageDraft({ prompt, siteContext = '', actor, signal, onUsage } = {}) {
       if (typeof prompt !== 'string' || prompt.trim().length === 0 || prompt.length > 12_000) throw Object.assign(new Error('prompt must be a non-empty string no longer than 12000 characters.'), { statusCode: 400, code: 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT' });
