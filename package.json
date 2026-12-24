@@ -44,6 +44,7 @@
     "observability:deployment:validate": "node scripts/validate-observability-deployment.js",
     "public-assets:validate": "node scripts/validate-public-asset-delivery.js",
     "test:integration:live": "node scripts/test-integration-live.js",
+    "test:integration:ai-stream-proxy": "node scripts/test-ai-stream-proxy.js",
     "test:integration:memgraph-outage": "node scripts/test-memgraph-outage.js",
     "test:e2e:install": "playwright install chromium",
     "test:graph:rebuild": "node scripts/test-graph-rebuild.js",
