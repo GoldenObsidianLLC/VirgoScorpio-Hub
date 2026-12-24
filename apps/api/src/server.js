@@ -13,6 +13,7 @@ const { createAIProviderHealthMonitor } = require('../../../packages/ai/src/prov
 const { parseAIProviderHealthProbe } = require('../../../packages/ai/src/provider-profiles');
 const { createAIModelCatalog, parseAIModelCatalogRequired } = require('../../../packages/ai/src/model-catalog');
 const { createAIDataProcessingPolicy, parseAIDataProcessingPolicyRequired } = require('../../../packages/ai/src/data-processing-policy');
+const { createAIProviderPricingCatalog, parseAIProviderPricingRequired } = require('../../../packages/ai/src/provider-pricing');
 const { normalizeAIProviderUsageEvent } = require('../../../packages/ai/src/usage');
 const { createAIStreamWriter } = require('../../../packages/ai/src/sse');
 const { assertAIRequestAllowed, AI_PROVIDERS, DATA_CLASSIFICATION_RANK } = require('../../../packages/ai/src/governance');
@@ -322,8 +323,11 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
   });
   const modelCatalogRequired = parseAIModelCatalogRequired(env.AI_MODEL_CATALOG_REQUIRED);
   const modelCatalogConfigured = env.AI_MODEL_CATALOG_JSON !== undefined && env.AI_MODEL_CATALOG_JSON !== '';
+  const providerPricingRequired = parseAIProviderPricingRequired(env.AI_PROVIDER_PRICING_REQUIRED);
+  const providerPricingConfigured = env.AI_PROVIDER_PRICING_JSON !== undefined && env.AI_PROVIDER_PRICING_JSON !== '';
   const defaultHealthProbeConfigured = env.AI_PROVIDER_HEALTH_PROBE_JSON !== undefined && env.AI_PROVIDER_HEALTH_PROBE_JSON !== '';
-  const defaultAIProviderInfo = modelCatalogRequired || modelCatalogConfigured || defaultHealthProbeConfigured
+  const defaultAIProviderInfo = modelCatalogRequired || modelCatalogConfigured || defaultHealthProbeConfigured ||
+    providerPricingRequired || providerPricingConfigured
     ? ai.providerInfo()
     : null;
   const aiModelCatalog = modelCatalogRequired || modelCatalogConfigured
@@ -348,6 +352,14 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
       required: dataProcessingPolicyRequired,
       scope: 'api',
       providers: [{ profileId: 'api-default', providerInfo: ai.deploymentInfo() }]
+    })
+    : null;
+  const aiProviderPricingCatalog = providerPricingRequired || providerPricingConfigured
+    ? createAIProviderPricingCatalog({
+      rawJson: env.AI_PROVIDER_PRICING_JSON,
+      required: providerPricingRequired,
+      scope: 'api',
+      providers: [{ profileId: 'api-default', providerInfo: defaultAIProviderInfo }]
     })
     : null;
   let defaultAIProviderHealthProbe = null;
@@ -978,6 +990,13 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
       const usageEvent = normalizeAIProviderUsageEvent(providerUsage);
       const provider = usageEvent?.provider || context.provider || ai.providerInfo().provider;
       const model = usageEvent?.model || context.model || ai.providerInfo().model;
+      const estimatedCost = usageEvent && aiProviderPricingCatalog
+        ? aiProviderPricingCatalog.estimate(usageEvent.profileId || context.profileId || 'api-default', usageEvent.usage, {
+          provider: usageEvent.provider,
+          model: usageEvent.model,
+          protocol: usageEvent.protocol || context.protocol
+        })
+        : null;
       const result = await recordAIProviderExecution(localPool, {
         siteId: context.siteId,
         actorId: context.userId,
@@ -986,7 +1005,7 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
         attempt,
         provider,
         model,
-        profileId: usageEvent?.profileId || context.profileId,
+        profileId: usageEvent?.profileId || context.profileId || (aiProviderPricingCatalog ? 'api-default' : null),
         protocol: usageEvent?.protocol || context.protocol,
         action: context.action,
         status,
@@ -996,7 +1015,8 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
         outputChars: Math.max(0, Number(outputChars) || 0),
         errorCode: error ? String(error.code || 'ERR_VIRGOSCORPIO_HUB_AI_FAILURE').slice(0, 100) : null,
         usageDate: context.usageDate,
-        usage: usageEvent?.usage || null
+        usage: usageEvent?.usage || null,
+        estimatedCost
       });
       if (result.inserted && usageEvent) {
         structuredLogger.emit('info', 'virgoscorpio_hub.ai.provider_usage_recorded', {
@@ -1010,7 +1030,12 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
           totalTokens: usageEvent.usage.totalTokens,
           cachedInputTokens: usageEvent.usage.cachedInputTokens,
           reasoningTokens: usageEvent.usage.reasoningTokens,
-          toolUseTokens: usageEvent.usage.toolUseTokens
+          toolUseTokens: usageEvent.usage.toolUseTokens,
+          ...(estimatedCost ? {
+            estimatedCostMicros: estimatedCost.estimatedCostMicros,
+            costCurrency: estimatedCost.currency,
+            pricingVerifiedAt: estimatedCost.pricingVerifiedAt
+          } : {})
         });
       }
     } catch (auditError) {

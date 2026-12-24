@@ -24,6 +24,7 @@ function queryable({ insertRows = [{ id: 'audit-row-1' }], taskDate = '2026-12-2
       if (sql.includes('SELECT created_at::date::text')) return { rows: taskDate ? [{ usage_date: taskDate }] : [] };
       if (sql.includes('INSERT INTO ai_run_audit')) return { rows: insertRows };
       if (sql.includes('INSERT INTO ai_usage_daily')) return { rows: [] };
+      if (sql.includes('INSERT INTO ai_usage_cost_daily')) return { rows: [] };
       throw new Error('Unexpected SQL in AI usage-store test: ' + sql);
     }
   };
@@ -72,10 +73,33 @@ test('provider execution persistence stores bounded reported usage and aggregate
   assert.equal(db.calls[1].values[12], 2);
   assert.equal(db.calls[1].values[13], 'succeeded');
   assert.equal(db.calls[1].values[16], true);
-  assert.deepEqual(db.calls[1].values.slice(17), [90, 40, 130, 12, 8, 0]);
+  assert.deepEqual(db.calls[1].values.slice(17), [90, 40, 130, 12, 8, 0, null, null, null, null, null, null, null, null]);
   assert.match(db.calls[2].sql, /ON CONFLICT \(site_id, usage_date\) DO UPDATE/);
   assert.deepEqual(db.calls[2].values, [SITE_ID, '2026-12-24', 90, 40, 130, 12, 8, 0]);
   assert.equal(JSON.stringify(db.calls).includes('must-not-be-stored'), false);
+});
+
+test('deployment-priced estimates persist per execution and aggregate by site, day, and currency', async () => {
+  const db = queryable();
+  const result = await recordAIProviderExecution(db, {
+    ...event,
+    estimatedCost: {
+      estimatedCostMicros: 435000,
+      currency: 'USD',
+      pricingVerifiedAt: '2026-12-24',
+      pricingProfileId: 'primary-prod',
+      pricingSourceUrl: 'https://provider.example/pricing',
+      inputRateMicros: 150000,
+      outputRateMicros: 600000,
+      cachedInputRateMicros: 150000
+    }
+  });
+  assert.equal(result.estimatedCostRecorded, true);
+  assert.equal(db.calls.length, 4);
+  assert.deepEqual(db.calls[1].values.slice(23), [435000, 'USD', 'primary-prod', '2026-12-24', 'https://provider.example/pricing', 150000, 600000, 150000]);
+  assert.match(db.calls[3].sql, /INSERT INTO ai_usage_cost_daily/);
+  assert.match(db.calls[3].sql, /ON CONFLICT \(site_id, usage_date, currency\) DO UPDATE/);
+  assert.deepEqual(db.calls[3].values, [SITE_ID, '2026-12-24', 'USD', 435000]);
 });
 
 test('provider execution persistence is idempotent for the same durable task attempt', async () => {
@@ -94,7 +118,7 @@ test('provider execution without reported usage never invents token counts or da
   assert.equal(db.calls.length, 1);
   assert.equal(db.calls[0].values[13], 'unknown');
   assert.equal(db.calls[0].values[16], false);
-  assert.deepEqual(db.calls[0].values.slice(17), [null, null, null, null, null, null]);
+  assert.deepEqual(db.calls[0].values.slice(17), [null, null, null, null, null, null, null, null, null, null, null, null, null, null]);
 });
 
 test('reported usage rejects invalid counts without deriving a total', async () => {
@@ -136,16 +160,17 @@ test('provider usage schema readiness requires all additive audit and daily aggr
     async query(sql, values) {
       calls += 1;
       assert.match(sql, /information_schema\.columns/);
-      assert.equal(values[0].length, 13);
+      assert.equal(values[0].length, 21);
       assert.equal(values[1].length, 7);
-      return { rows: [{ audit_columns: '13', daily_columns: '7', task_attempt_index: true }] };
+      assert.equal(values[2].length, 5);
+      return { rows: [{ audit_columns: '21', daily_columns: '7', cost_daily_columns: '5', task_attempt_index: true, cost_daily_table: true }] };
     }
   });
   assert.equal(ready, true);
   assert.equal(calls, 1);
 
   await assert.rejects(() => assertAIProviderUsageSchemaAvailable({
-    async query() { return { rows: [{ audit_columns: '11', daily_columns: '7', task_attempt_index: true }] }; }
+    async query() { return { rows: [{ audit_columns: '21', daily_columns: '7', cost_daily_columns: '4', task_attempt_index: true, cost_daily_table: true }] }; }
   }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_SCHEMA_NOT_READY' });
 });
 
@@ -161,4 +186,37 @@ test('provider usage migration is additive, constrained, and idempotent', () => 
   assert.match(sql, /ON ai_run_audit\(task_id, attempt\)\s+WHERE task_id IS NOT NULL/);
   assert.doesNotMatch(sql, /\bDROP\s+(?:TABLE|COLUMN|INDEX)\b/i);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS/g);
+});
+test('provider cost migration is additive, constrained, and currency-partitioned', () => {
+  const sql = readFileSync(path.join(__dirname, '../database/migrations/0031_ai_provider_cost_reconciliation.sql'), 'utf8');
+  assert.ok(sql.includes('ADD COLUMN IF NOT EXISTS estimated_cost_micros numeric(38,0)'));
+  assert.match(sql, /cost_currency char\(3\)/);
+  assert.match(sql, /pricing_verified_at date/);
+  assert.match(sql, /pricing_source_url text/);
+  assert.ok(sql.includes('pricing_input_rate_micros numeric(38,0)'));
+  assert.ok(sql.includes('pricing_output_rate_micros numeric(38,0)'));
+  assert.ok(sql.includes('pricing_cached_input_rate_micros numeric(38,0)'));
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS ai_usage_cost_daily/);
+  assert.match(sql, /PRIMARY KEY \(site_id, usage_date, currency\)/);
+  assert.ok(sql.includes('estimated_cost_micros numeric(38,0) NOT NULL DEFAULT 0 CHECK (estimated_cost_micros >= 0)'));
+  assert.doesNotMatch(sql, /\bDROP\s+(?:TABLE|COLUMN|INDEX)\b/i);
+});
+
+
+test('provider cost metadata must bind to the persisted provider profile', async () => {
+  const db = queryable();
+  await assert.rejects(recordAIProviderExecution(db, {
+    ...event,
+    estimatedCost: {
+      estimatedCostMicros: 100,
+      currency: 'USD',
+      pricingVerifiedAt: '2026-12-24',
+      pricingProfileId: 'different-profile',
+      pricingSourceUrl: 'https://provider.example/pricing',
+      inputRateMicros: 150000,
+      outputRateMicros: 600000,
+      cachedInputRateMicros: 150000
+    }
+  }), /pricing profile must match/);
+  assert.equal(db.calls.length, 0);
 });

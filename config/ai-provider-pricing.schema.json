@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VirgoScorpio Hub deployment-owned AI provider pricing",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "maxAgeDays", "entries"],
+  "properties": {
+    "version": { "const": 1 },
+    "maxAgeDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+    "entries": {
+      "type": "array",
+      "maxItems": 128,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope", "profileId", "provider", "model", "protocol", "currency",
+        "inputPerMillion", "outputPerMillion", "sourceUrl", "verifiedAt"
+      ],
+      "properties": {
+        "scope": { "enum": ["api", "worker"] },
+        "profileId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$" },
+        "provider": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "protocol": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{0,63}$" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "inputPerMillion": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,8})(?:[.][0-9]{1,6})?$" },
+        "outputPerMillion": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,8})(?:[.][0-9]{1,6})?$" },
+        "cachedInputPerMillion": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,8})(?:[.][0-9]{1,6})?$" },
+        "sourceUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
+        "verifiedAt": { "type": "string", "format": "date" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "scope": { "const": "api" } } },
+          "then": { "properties": { "profileId": { "const": "api-default" } } }
+        }
+      ]
+    }
+  }
+}

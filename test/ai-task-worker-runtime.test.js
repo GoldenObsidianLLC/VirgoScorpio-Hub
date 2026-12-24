@@ -373,6 +373,72 @@ test('worker startup requires a matching model catalog for configured external p
   });
 });
 
+test('worker startup requires current exact pricing for every configured external profile when enabled', () => {
+  const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const { createAIService } = require('../packages/ai/src/service');
+  const profileJson = JSON.stringify([{
+    id: 'gateway-primary',
+    adapter: 'openai-compatible',
+    model: 'pinned-gateway-model',
+    baseUrl: 'http://127.0.0.1:1/v1'
+  }]);
+  const routesJson = JSON.stringify({ content_assist: ['gateway-primary'] });
+  const baseEnv = {
+    VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED: 'true',
+    AI_ALLOWED_PROVIDERS: 'openai-compatible',
+    AI_PROVIDER_PROFILES_JSON: profileJson,
+    AI_TASK_PROVIDER_ROUTES_JSON: routesJson
+  };
+  const parsed = parseAIProviderDeploymentConfig({ profilesJson: profileJson, routesJson });
+  const provider = createAIProviderFromProfile(parsed.profiles[0], baseEnv);
+  const info = createAIService({ provider, env: baseEnv }).providerInfo();
+  const pool = {
+    async query() { return { rows: [] }; },
+    async connect() { return { async query() { return { rows: [] }; }, release() {} }; }
+  };
+
+  assert.throws(() => createAIWorkerRuntime({
+    pool, env: { ...baseEnv, AI_PROVIDER_PRICING_REQUIRED: 'true' }
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_PRICING_REQUIRED' });
+
+  const pricingEntry = {
+    scope: 'worker',
+    profileId: 'gateway-primary',
+    provider: info.provider,
+    model: info.model,
+    protocol: info.protocol,
+    currency: 'USD',
+    inputPerMillion: '0.150000',
+    outputPerMillion: '0.600000',
+    sourceUrl: 'https://docs.vendor.example/pricing',
+    verifiedAt: new Date().toISOString().slice(0, 10)
+  };
+  const runtime = createAIWorkerRuntime({
+    pool,
+    env: {
+      ...baseEnv,
+      AI_PROVIDER_PRICING_REQUIRED: 'true',
+      AI_PROVIDER_PRICING_JSON: JSON.stringify({
+        version: 1, maxAgeDays: 365, entries: [pricingEntry]
+      })
+    },
+    queueStore: {
+      async claimBatch() { return []; },
+      async startClaim() { return true; },
+      async markClaimExecuting() { return true; },
+      async renewLease() { return true; },
+      async completeClaim() { return true; },
+      async failClaim() { return { retried: false }; },
+      async blockClaim() { return { blocked: true }; },
+      async reapAmbiguousLeases() { return 0; }
+    },
+    controlStore: { async get() { return { paused: false }; } }
+  });
+  assert.equal(runtime.aiProviderPricingCatalog.configured, true);
+  assert.equal(runtime.aiProviderPricingCatalog.get('gateway-primary').currency, 'USD');
+});
+
 test('worker accepts one shared catalog entry when its exact profile identity and capabilities match', () => {
   const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');

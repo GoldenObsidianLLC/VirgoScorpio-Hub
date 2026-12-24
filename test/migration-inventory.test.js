@@ -11,15 +11,16 @@ const {
   describeMigrationInventory,
 } = require('../scripts/migration-inventory');
 
-test('migration inventory discovers the complete repository sequence, including migration 0030', () => {
+test('migration inventory discovers the complete repository sequence, including migration 0031', () => {
   const inventory = inspectMigrationDirectory(path.join(__dirname, '..', 'database', 'migrations'));
 
   assert.equal(inventory.valid, true);
-  assert.ok(inventory.highestVersion >= 30);
+  assert.ok(inventory.highestVersion >= 31);
   assert.ok(inventory.migrationFiles.includes('0022_password_reset_request_queue.sql'));
   assert.ok(inventory.migrationFiles.includes('0028_ai_task_worker_heartbeats.sql'));
   assert.ok(inventory.migrationFiles.includes('0029_ai_task_worker_control.sql'));
   assert.ok(inventory.migrationFiles.includes('0030_ai_provider_usage_reporting.sql'));
+  assert.ok(inventory.migrationFiles.includes('0031_ai_provider_cost_reconciliation.sql'));
   assert.equal(inventory.migrationFiles.length, inventory.highestVersion);
   assert.equal(
     describeMigrationInventory(inventory),
