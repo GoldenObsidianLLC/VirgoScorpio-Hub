@@ -1962,6 +1962,32 @@ test('API startup enforces exact deployment operations ownership evidence when r
   }, { aiService });
 });
 
+test('API refuses required provider budget enforcement without an explicit budget catalog', async () => {
+  const providerInfo = {
+    provider: 'openai-compatible',
+    model: 'vendor/model-v1',
+    protocol: 'openai-chat-completions',
+    mock: false,
+    capabilities: {
+      jsonSchema: 'endpoint-dependent',
+      streaming: 'endpoint-dependent',
+      tools: false,
+      images: false,
+      cancellation: true,
+      usage: true
+    },
+    budgetCapabilities: { boundedTextGeneration: true },
+    metadataCapabilities: { usage: true }
+  };
+  const aiService = { providerInfo: () => providerInfo };
+  await assert.rejects(() => withServer(async () => {}, {
+    AI_PROVIDER: 'openai-compatible',
+    AI_PROVIDER_BUDGET_REQUIRED: 'true'
+  }, { aiService }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_BUDGET_REQUIRED'
+  });
+});
+
 test('API startup requires a matching model catalog when external-provider catalog enforcement is enabled', async () => {
   const providerInfo = {
     provider: 'openai-compatible',

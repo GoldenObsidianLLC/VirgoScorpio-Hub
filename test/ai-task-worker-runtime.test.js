@@ -98,6 +98,104 @@ test('AI execution authorization selects the first policy-eligible candidate and
   assert.equal(statements.at(-1).sql, 'COMMIT');
 });
 
+test('AI budget reservations happen before the durable execution fence and allow only pre-fence budget fallback', async () => {
+  const { createAITaskExecutionAuthorizer } = require('../apps/worker/src/ai-task-execution-authorization');
+  const client = {
+    async query(sql, values) {
+      if (sql.startsWith('SELECT id FROM sites')) return { rows: [{ id: values[0] }] };
+      if (sql.startsWith('SELECT r.capabilities')) return { rows: [{ capabilities: ['ai:use'] }] };
+      if (sql.startsWith('SELECT site_id,enabled')) return { rows: [{
+        site_id: '11111111-1111-4111-8111-111111111111',
+        enabled: true, allow_external_content: true,
+        allowed_providers: ['openai-compatible', 'mock'],
+        max_data_classification: 'confidential', require_human_review: false
+      }] };
+      return { rows: [], rowCount: 1 };
+    },
+    release() {}
+  };
+  const order = [];
+  const authorizer = createAITaskExecutionAuthorizer({
+    pool: { async connect() { return client; } },
+    globalAllowedProviders: new Set(['openai-compatible', 'mock']),
+    allowExternalContent: true,
+    reserveBudget: async ({ queryable, candidate, attempt }) => {
+      assert.equal(queryable, client);
+      assert.equal(attempt, 3);
+      order.push('reserve:' + candidate.profileId);
+      if (candidate.profileId === 'external-primary') {
+        throw Object.assign(new Error('Budget exhausted.'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_BUDGET_EXCEEDED', statusCode: 429
+        });
+      }
+    }
+  });
+  const authorization = await authorizer.authorize({
+    task: {
+      siteId: '11111111-1111-4111-8111-111111111111',
+      actorId: '33333333-3333-4333-8333-333333333333'
+    },
+    payload: { prompt: 'private prompt' },
+    attempt: 3,
+    candidates: [
+      { provider: 'openai-compatible', model: 'external-v1', profileId: 'external-primary' },
+      { provider: 'mock', model: 'mock-v1', profileId: 'local-safe' }
+    ],
+    markClaimExecuting: async (_queryable, candidate) => {
+      order.push('fence:' + candidate.profileId);
+      return true;
+    }
+  });
+  assert.equal(authorization.profileId, 'local-safe');
+  assert.deepEqual(order, [
+    'reserve:external-primary',
+    'reserve:local-safe',
+    'fence:local-safe'
+  ]);
+});
+
+test('all budget-denied candidates fail before the execution fence', async () => {
+  const { createAITaskExecutionAuthorizer } = require('../apps/worker/src/ai-task-execution-authorization');
+  const client = {
+    async query(sql, values) {
+      if (sql.startsWith('SELECT id FROM sites')) return { rows: [{ id: values[0] }] };
+      if (sql.startsWith('SELECT r.capabilities')) return { rows: [{ capabilities: ['ai:use'] }] };
+      if (sql.startsWith('SELECT site_id,enabled')) return { rows: [{
+        site_id: '11111111-1111-4111-8111-111111111111',
+        enabled: true, allow_external_content: true,
+        allowed_providers: ['openai-compatible'],
+        max_data_classification: 'confidential', require_human_review: false
+      }] };
+      return { rows: [], rowCount: 1 };
+    },
+    release() {}
+  };
+  let fenceCalls = 0;
+  const authorizer = createAITaskExecutionAuthorizer({
+    pool: { async connect() { return client; } },
+    globalAllowedProviders: new Set(['openai-compatible']),
+    allowExternalContent: true,
+    reserveBudget: async () => {
+      throw Object.assign(new Error('Budget exhausted.'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_BUDGET_EXCEEDED', statusCode: 429
+      });
+    }
+  });
+  await assert.rejects(() => authorizer.authorize({
+    task: {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      siteId: '11111111-1111-4111-8111-111111111111',
+      actorId: '33333333-3333-4333-8333-333333333333',
+      taskType: 'content_assist'
+    },
+    payload: { prompt: 'private prompt' },
+    attempt: 2,
+    candidates: [{ provider: 'openai-compatible', model: 'external-v1', profileId: 'external-primary' }],
+    markClaimExecuting: async () => { fenceCalls += 1; return true; }
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_BUDGET_EXCEEDED' });
+  assert.equal(fenceCalls, 0);
+});
+
 test('AI task handler dispatches only through the profile selected by execution authorization', async () => {
   const { createAITaskHandler } = require('../apps/worker/src/ai-task-handler');
   const calls = [];

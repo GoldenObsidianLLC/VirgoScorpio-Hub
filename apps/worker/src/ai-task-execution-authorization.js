@@ -12,7 +12,8 @@ function executionError(statusCode, code, message) {
 function createAITaskExecutionAuthorizer({
   pool,
   globalAllowedProviders,
-  allowExternalContent = false
+  allowExternalContent = false,
+  reserveBudget = null
 } = {}) {
   if (!pool || typeof pool.connect !== 'function') {
     throw new TypeError('A PostgreSQL pool with connect() is required.');
@@ -21,7 +22,7 @@ function createAITaskExecutionAuthorizer({
     ? new Set(globalAllowedProviders)
     : new Set(Array.isArray(globalAllowedProviders) ? globalAllowedProviders : []);
 
-  async function authorize({ task, payload, provider, candidates, markClaimExecuting } = {}) {
+  async function authorize({ task, payload, provider, candidates, markClaimExecuting, attempt = 1 } = {}) {
     if (!task || typeof task !== 'object' ||
         typeof task.siteId !== 'string' || !UUID_RE.test(task.siteId) ||
         typeof task.actorId !== 'string' || !UUID_RE.test(task.actorId)) {
@@ -90,6 +91,17 @@ function createAITaskExecutionAuthorizer({
           throw error;
         }
 
+        if (typeof reserveBudget === 'function') {
+          try {
+            await reserveBudget({ queryable: client, task, payload, candidate, attempt, decision });
+          } catch (budgetError) {
+            if (budgetError?.code === 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_BUDGET_EXCEEDED') {
+              lastCandidateDenial = budgetError;
+              continue;
+            }
+            throw budgetError;
+          }
+        }
         if (!(await markClaimExecuting(client, candidate))) {
           throw executionError(409, 'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST',
             'The AI task was cancelled or its execution lease was lost before provider dispatch.');

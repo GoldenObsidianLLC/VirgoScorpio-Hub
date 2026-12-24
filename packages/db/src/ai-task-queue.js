@@ -39,7 +39,7 @@ function leaseLost() {
     'ERR_VIRGOSCORPIO_HUB_AI_QUEUE_LEASE_LOST', 409);
 }
 
-function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decryptionKeys, legacyKeyId, maxPayloadBytes } = {}) {
+function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decryptionKeys, legacyKeyId, maxPayloadBytes, budgetReservationsEnabled = false } = {}) {
   if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
     throw new TypeError('A PostgreSQL pool with query() and connect() is required.');
   }
@@ -567,6 +567,13 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
           'locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,last_error_code=$2,updated_at=now() WHERE task_id=$1',
           [id, 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED']
         );
+        if (executionStarted && budgetReservationsEnabled) {
+          await client.query(
+            "UPDATE ai_provider_budget_reservations SET status='quarantined',updated_at=now() " +
+            "WHERE task_id=$1 AND status='reserved'",
+            [id]
+          );
+        }
         return {
           taskId: id, status: 'cancelled', cancelled: true,
           executionStarted, abortRequested: current.status === 'running' && executionStarted
@@ -594,7 +601,12 @@ function createAITaskQueueStore({ pool, encryptionKey, encryptionKeyId, decrypti
         " UPDATE ai_tasks t SET status='failed',error_code='ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN',",
         ' completed_at=now(),updated_at=now(),task_version=t.task_version+1',
         " FROM expired e WHERE t.id=e.task_id AND t.status='running' RETURNING t.id",
-        ')',
+        ...(budgetReservationsEnabled ? [
+          '), quarantined AS (',
+          " UPDATE ai_provider_budget_reservations r SET status='quarantined',updated_at=now()",
+          " FROM failed f WHERE r.task_id=f.id AND r.status='reserved' RETURNING r.task_id",
+          ')'
+        ] : [')']),
         'UPDATE ai_task_queue q SET payload_nonce=NULL,payload_ciphertext=NULL,payload_tag=NULL,payload_key_id=NULL,',
         ' locked_by=NULL,claim_token=NULL,lease_expires_at=NULL,',
         " last_error_code='ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN',updated_at=now()",

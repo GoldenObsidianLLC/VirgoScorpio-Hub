@@ -22,6 +22,7 @@ const ADAPTERS = Object.freeze({
   mock: Object.freeze({
     protocol: 'local-mock',
     operationSemantics: MOCK_OPERATION_SEMANTICS,
+    budgetCapabilities: Object.freeze({ boundedTextGeneration: false }),
     capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
     create: () => createMockProvider()
   }),
@@ -29,6 +30,7 @@ const ADAPTERS = Object.freeze({
     protocol: 'openai-responses',
     operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
+    budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
     capabilities: Object.freeze({ jsonSchema: 'configured', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAIResponsesProvider({
       apiKey: env.OPENAI_API_KEY || env.AI_API_KEY,
@@ -44,6 +46,7 @@ const ADAPTERS = Object.freeze({
     protocol: 'openai-chat-completions',
     operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
+    budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
     capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAICompatibleProvider({
       apiKey: env.AI_API_KEY,
@@ -60,6 +63,7 @@ const ADAPTERS = Object.freeze({
     protocol: 'anthropic-messages',
     operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
+    budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
     capabilities: Object.freeze({ jsonSchema: false, streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createAnthropicProvider({
       apiKey: env.ANTHROPIC_API_KEY || env.AI_API_KEY,
@@ -74,6 +78,7 @@ const ADAPTERS = Object.freeze({
     protocol: 'gemini-interactions',
     operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
+    budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
     capabilities: Object.freeze({ jsonSchema: true, streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createGeminiProvider({
       apiKey: env.GEMINI_API_KEY || env.AI_API_KEY,
@@ -204,6 +209,7 @@ function listAIProviderAdapters() {
     operationSemanticsVersion: PROVIDER_OPERATION_SEMANTICS_VERSION,
     operationSemantics: validateProviderOperationSemantics(adapter.operationSemantics),
     capabilities: adapter.capabilities,
+    budgetCapabilities: adapter.budgetCapabilities,
     metadataCapabilities: Object.freeze({ usage: adapter.usageMetadata === true })
   }));
 }
@@ -217,6 +223,20 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
     });
   }
   const timeoutMs = boundedInt(env.AI_TIMEOUT_MS, 30_000, 1_000, 180_000, 'AI_TIMEOUT_MS');
+  if (env.AI_PROVIDER_USAGE_ENABLED !== undefined &&
+      !['true', 'false'].includes(env.AI_PROVIDER_USAGE_ENABLED)) {
+    throw providerEndpointError('ERR_VIRGOSCORPIO_HUB_AI_USAGE_CONFIG',
+      'AI_PROVIDER_USAGE_ENABLED must be true or false.');
+  }
+  const usageRequiredByCatalog = env.AI_PROVIDER_PRICING_REQUIRED === 'true' ||
+    Boolean(env.AI_PROVIDER_PRICING_JSON) || env.AI_PROVIDER_BUDGET_REQUIRED === 'true' ||
+    Boolean(env.AI_PROVIDER_BUDGET_JSON);
+  if (env.AI_PROVIDER_USAGE_ENABLED === 'false' && usageRequiredByCatalog) {
+    throw providerEndpointError('ERR_VIRGOSCORPIO_HUB_AI_USAGE_CONFIG',
+      'Provider-reported usage cannot be disabled while pricing or budget catalogs are configured.');
+  }
+  const usageEnabled = adapter.usageMetadata === true &&
+    (env.AI_PROVIDER_USAGE_ENABLED === 'true' || usageRequiredByCatalog);
   const baseUrl = provider === 'mock' ? undefined : resolveProviderBaseUrl(provider, env);
   if (provider !== 'mock') assertProviderEndpointAllowed(provider, baseUrl, env);
   const endpointBaseUrl = baseUrl ? new URL(baseUrl).toString() : null;
@@ -238,7 +258,8 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
     contractVersion: ADAPTER_CONTRACT_VERSION,
     operationSemanticsVersion: PROVIDER_OPERATION_SEMANTICS_VERSION,
     operationSemantics: validateProviderOperationSemantics(adapter.operationSemantics),
-    capabilities: adapter.capabilities,
+    capabilities: Object.freeze({ ...adapter.capabilities, usage: usageEnabled }),
+    budgetCapabilities: adapter.budgetCapabilities,
     metadataCapabilities: Object.freeze({ usage: adapter.usageMetadata === true })
   });
 }

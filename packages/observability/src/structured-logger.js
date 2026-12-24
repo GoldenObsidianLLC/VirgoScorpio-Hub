@@ -15,7 +15,8 @@ const SAFE_FIELD_NAMES = new Set([
   'batchSize', 'dispatchBatchSize', 'leaseMs', 'maxAttempts',
   'pollMs', 'attempts', 'terminal', 'processed', 'durationMs', 'pending', 'processing', 'failedLast24h', 'oldestPendingAgeSeconds', 'queueCapacity',
   'profileId', 'healthState', 'healthReason', 'eligible', 'ageMs', 'latencyMs',
-  'estimatedCostMicros', 'costCurrency', 'pricingVerifiedAt'
+  'estimatedCostMicros', 'costCurrency', 'pricingVerifiedAt',
+  'reservationOverrun', 'perTaskOverrun', 'dailyOverrun'
 ]);
 const TOKEN_RE = /^[A-Za-z0-9_.:-]{1,120}$/;
 const ROUTE_RE = /^\/[A-Za-z0-9_/:.-]{0,119}$/;
@@ -70,7 +71,10 @@ const OTEL_ATTRIBUTE_NAMES = Object.freeze({
   latencyMs: 'virgoscorpio_hub.health.latency_ms',
   estimatedCostMicros: 'virgoscorpio_hub.ai.estimated_cost_micros',
   costCurrency: 'virgoscorpio_hub.ai.cost_currency',
-  pricingVerifiedAt: 'virgoscorpio_hub.ai.pricing_verified_at'
+  pricingVerifiedAt: 'virgoscorpio_hub.ai.pricing_verified_at',
+  reservationOverrun: 'virgoscorpio_hub.ai.budget.reservation_overrun',
+  perTaskOverrun: 'virgoscorpio_hub.ai.budget.per_task_overrun',
+  dailyOverrun: 'virgoscorpio_hub.ai.budget.daily_overrun'
 });
 const SEVERITY_NUMBERS = Object.freeze({
   debug: 5,
@@ -107,7 +111,8 @@ function sanitizeField(name, value) {
   if (NUMERIC_FIELDS.has(name)) {
     return Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000 ? value : undefined;
   }
-  if (name === 'terminal' || name === 'eligible') return typeof value === 'boolean' ? value : undefined;
+  if (name === 'terminal' || name === 'eligible' || name === 'reservationOverrun' ||
+      name === 'perTaskOverrun' || name === 'dailyOverrun') return typeof value === 'boolean' ? value : undefined;
   if (name === 'code') return typeof value === 'string' && /^ERR_[A-Z0-9_.-]{1,96}$/.test(value) ? value : 'ERR_VIRGOSCORPIO_HUB_UNKNOWN';
   if (name === 'errorType' || name === 'component' || name === 'operation' || name === 'outcome' ||
       name === 'profileId' || name === 'healthState' || name === 'healthReason') {
