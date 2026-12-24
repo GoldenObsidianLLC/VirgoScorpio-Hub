@@ -1,4 +1,11 @@
-### Unreleased — harden AI provider response transport and protocol conformance (issue #591)
+### Unreleased — qualify native AI provider health endpoints (issue #590)
+
+- Review official model-catalog endpoints for OpenAI Responses, Anthropic Messages, and Gemini Interactions. Each requires provider credentials; none qualifies as an unauthenticated health probe.
+- Keep native provider health unconfigured. Do not send credentials, prompts, or billable generation requests for health; preserve default-deny unknown health and the existing explicit gateway-only probe contract.
+- Extend regression coverage for native adapter probe rejection, TLS/redirect failures, malformed status, oversized-body cancellation without reading, timeout, stale refresh, and single-flight behavior.
+- No live provider calls, credentials, spend, dependencies, migrations, or package-version change.
+
+### Unreleased — harden AI provider response transport and protocol conformance (issue #591, PR #594 merged)
 
 - Bound provider JSON response bodies to 2 MiB by default (16 MiB hard ceiling), counting bytes before decoding/parsing; reject oversized, malformed, invalid-UTF-8, and unsupported-content-type responses.
 - Normalize provider transport failures without retaining raw URLs, response bodies, or low-level network diagnostics; keep timeout and caller cancellation distinct.

@@ -114,6 +114,60 @@ test('probe errors produce unknown state and obey the explicit deny or allow pol
   assert.equal(allow.eligible, true);
 });
 
+test('TLS and redirect transport failures remain unknown and never expose request details', async () => {
+  for (const failure of [
+    new TypeError('TLS certificate validation failed for private endpoint'),
+    new TypeError('redirect rejected for private endpoint')
+  ]) {
+    let options;
+    const result = await createAIProviderHealthMonitor({
+      async fetchImpl(_url, requestOptions) {
+        options = requestOptions;
+        throw failure;
+      }
+    }).evaluate(profile());
+
+    assert.equal(result.state, 'unknown');
+    assert.equal(result.eligible, false);
+    assert.equal(result.reason, 'probe_error');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    assert.deepEqual(options.headers, { accept: 'application/json' });
+    assert.doesNotMatch(JSON.stringify(result), /private endpoint|TLS certificate/i);
+  }
+});
+
+test('malformed health responses fail closed and oversized response bodies are cancelled without reading', async () => {
+  let cancellations = 0;
+  let bodyReadAttempts = 0;
+  const monitor = createAIProviderHealthMonitor({
+    async fetchImpl(_url) {
+      return {
+        status: 200,
+        headers: { get: name => name === 'content-length' ? String(8 * 1024 * 1024) : null },
+        body: {
+          cancel() { cancellations += 1; return Promise.resolve(); },
+          getReader() { bodyReadAttempts += 1; throw new Error('health body must never be read'); }
+        }
+      };
+    }
+  });
+  const result = await monitor.evaluate(profile());
+  assert.equal(result.state, 'healthy');
+  assert.equal(result.eligible, true);
+  assert.equal(cancellations, 1);
+  assert.equal(bodyReadAttempts, 0);
+
+  const malformed = await createAIProviderHealthMonitor({
+    async fetchImpl() { return { status: '200', body: { cancel() { cancellations += 1; } } }; }
+  }).evaluate(profile({ id: 'gateway-malformed-health-response' }));
+  assert.equal(malformed.state, 'unknown');
+  assert.equal(malformed.eligible, false);
+  assert.equal(malformed.reason, 'invalid_response');
+  assert.equal(cancellations, 2);
+});
+
 test('probe timeout is bounded and never promotes an unknown endpoint to healthy', async () => {
   const monitor = createAIProviderHealthMonitor({
     fetchImpl(_url, options) {
