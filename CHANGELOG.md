@@ -1,3 +1,8 @@
+### Unreleased - preflight Cohere Structured Outputs schemas before dispatch (issue #557)
+
+- Add a Cohere-only local compatibility preflight for opted-in deployment profiles; reject known unsupported schema features before a provider request can be sent.
+- Require an object root and at least one required field per object schema, validate documented format/regex restrictions, and prohibit remote schema references.
+- Verify all Hub-owned AI task schemas against the documented subset using deterministic unit tests. This is a compatibility preflight, not a full JSON Schema validator or live-provider certification.
 ### Unreleased - add opt-in Cohere Chat v2 JSON Schema output (issue #557)
 
 - Allow Cohere deployment profiles to explicitly enable the Chat v2 Structured Outputs JSON Schema request field; default remains disabled, with tools, images, and streaming still unsupported.

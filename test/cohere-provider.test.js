@@ -147,6 +147,64 @@ test('Cohere profile remains conservative when a schema is supplied without opt-
   }
 });
 
+test('Cohere Structured Outputs rejects unsupported schemas before provider dispatch', async () => {
+  const originalFetch = global.fetch;
+  let calls = 0;
+  global.fetch = async () => {
+    calls += 1;
+    return response(completePayload());
+  };
+  try {
+    const provider = createAIProviderFromProfile({
+      id: 'cohere-structured',
+      adapter: 'cohere',
+      model: 'command-a-plus-05-2026',
+      credentialEnv: 'COHERE_DEPLOYMENT_KEY',
+      capabilities: { jsonSchema: true, streaming: false }
+    }, { COHERE_DEPLOYMENT_KEY: 'profile-secret' });
+    await assert.rejects(provider.generate({
+      system: 'Return JSON.',
+      input: 'Create a non-negative year.',
+      schemaName: 'example',
+      schema: {
+        type: 'object',
+        properties: { year: { type: 'integer', minimum: 0 } },
+        required: ['year']
+      }
+    }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA' });
+    assert.equal(calls, 0, 'unsupported schema must fail before any provider request');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('Cohere default-off profile does not apply provider-specific schema preflight', async () => {
+  const originalFetch = global.fetch;
+  let captured;
+  global.fetch = async (url, options) => {
+    captured = { url: String(url), body: JSON.parse(options.body) };
+    return response(completePayload());
+  };
+  try {
+    const provider = createAIProviderFromProfile({
+      id: 'cohere-default',
+      adapter: 'cohere',
+      model: 'command-a-plus-05-2026',
+      credentialEnv: 'COHERE_DEPLOYMENT_KEY',
+      capabilities: { jsonSchema: false, streaming: false }
+    }, { COHERE_DEPLOYMENT_KEY: 'profile-secret' });
+    await provider.generate({
+      system: 'Return only the requested JSON.',
+      input: 'Create an example.',
+      schemaName: 'example',
+      schema: { type: 'object', properties: { year: { type: 'integer', minimum: 0 } }, required: ['year'] }
+    });
+    assert.equal(captured.body.response_format, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Cohere registers as a credential-pinned profile with usage opt-in and no streaming', () => {
   const profile = {
     id: 'cohere-primary',
