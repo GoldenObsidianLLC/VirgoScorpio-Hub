@@ -18,6 +18,7 @@ A protocol conformance test is not a certification of every vendor, model, regio
 | OpenAI Chat Completions-compatible | `POST /v1/chat/completions` | Bearer or configured API-key header | `max_tokens` | Prompt, completion, total, cached-input and reasoning subsets | Opt-in; SSE and explicit terminal marker |
 | Anthropic Messages | `POST /v1/messages` | `x-api-key` plus `anthropic-version` | `max_tokens` | Uncached input, cache creation/read, output and derived total | Opt-in; message/content-block lifecycle |
 | Gemini Interactions | `POST /v1/interactions` | `x-goog-api-key` | `generation_config.max_output_tokens` | Input, output, total, cached, thought and tool-use subsets | Opt-in; interaction lifecycle |
+| Cohere Chat v2 | `POST /v2/chat` | Bearer | `max_tokens` | `meta.billed_units` only; missing billable values remain unknown | Not supported |
 
 All external adapters bind the exact configured model identifier into the request. The model catalog is deployment-owned and versioned; it does not discover models dynamically or substitute aliases.
 
@@ -29,7 +30,7 @@ All external adapters bind the exact configured model identifier into the reques
 - **Gemini:** the native adapter targets the Interactions API. The separate `generateContent` API is not claimed by this adapter; it may be used only through a separately qualified compatible endpoint.
 - **Regional or vendor-specific endpoint variants:** path compatibility tests do not imply native cloud-signature authentication support. In particular, AWS-native SigV4 and Bedrock Converse are not claimed by the Anthropic Messages adapter.
 
-Potential compatible endpoints documented in [AI Integration](AI-INTEGRATION.md) include Groq, Together AI, Fireworks AI, DeepSeek, Mistral, OpenRouter, DeepInfra, Hugging Face, MiniMax, Perplexity's OpenAI Responses-compatible route, Azure OpenAI/Foundry v1, API-key-compatible Amazon Bedrock Runtime/Mantle routes and Google's OpenAI-compatible Gemini route. These are candidates only when the exact configured endpoint and model implement the tested protocol; names alone do not establish compatibility. Azure legacy deployment/query paths, Cohere-native APIs, AWS-native SigV4 and Bedrock Converse are not claimed and require separate qualification or a dedicated adapter.
+Potential compatible endpoints documented in [AI Integration](AI-INTEGRATION.md) include Groq, Together AI, Fireworks AI, DeepSeek, Mistral, OpenRouter, DeepInfra, Hugging Face, MiniMax, Perplexity's OpenAI Responses-compatible route, Azure OpenAI/Foundry v1, API-key-compatible Amazon Bedrock Runtime/Mantle routes and Google's OpenAI-compatible Gemini route. These are candidates only when the exact configured endpoint and model implement the tested protocol; names alone do not establish compatibility. The native Cohere Chat API v2 adapter is implemented with a separate buffered text-only contract; Cohere endpoints and capabilities beyond that exact API remain unqualified. Azure legacy deployment/query paths, AWS-native SigV4 and Bedrock Converse are not claimed and require separate qualification or a dedicated adapter.
 
 Native provider health is a separate pre-dispatch concern. The reviewed OpenAI, Anthropic, and Gemini model-catalog endpoints require credentials and are not health checks; no native health probe is configured. See [AI Provider Health Eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md) for the official endpoint references and the fail-closed owner decision.
 
@@ -50,9 +51,9 @@ Tools, images, audio and video are not part of the bounded text-generation budge
 
 ## Conformance tests
 
-`test/provider-adapter-contract.test.js` uses `test/helpers/provider-adapter-contract.js` to start an ephemeral loopback HTTP server. It makes no external provider calls and stores captured request data only in test memory.
+`test/provider-adapter-contract.test.js` uses `test/helpers/provider-adapter-contract.js` to start an ephemeral loopback HTTP server for the four adapters with shared streaming contracts. The Cohere Chat v2 adapter has separate deterministic request/profile/usage tests in `test/cohere-provider.test.js`; neither suite makes external provider calls.
 
-The matrix exercises every external adapter for:
+The shared fake-server matrix exercises the four adapters with common streaming contracts for:
 
 - Exact HTTP method, path, content type, authentication placement, pinned model ID and protocol-specific output-token field.
 - JSON response and normalized token usage, including cached, reasoning and tool-use subsets where the protocol reports them.
