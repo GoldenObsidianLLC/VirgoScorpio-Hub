@@ -154,8 +154,8 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       if (raw.capabilities.jsonSchema !== undefined && typeof raw.capabilities.jsonSchema !== 'boolean') {
         throw configError('Provider profile JSON Schema capability must be a boolean.');
       }
-      if (raw.capabilities.jsonSchema !== undefined && raw.adapter !== 'openai-compatible') {
-        throw configError('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible adapter.');
+      if (raw.capabilities.jsonSchema !== undefined && !['openai-compatible', 'cohere'].includes(raw.adapter)) {
+        throw configError('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible and Cohere Chat v2 adapters.');
       }
     }
     if (raw.credentialEnv !== undefined &&
@@ -185,7 +185,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       ...(healthProbe ? { healthProbe } : {}),
       capabilities: Object.freeze({
         usage: raw.capabilities?.usage === true,
-        ...(raw.adapter === 'openai-compatible' ? { jsonSchema: raw.capabilities?.jsonSchema === true } : {}),
+        ...(['openai-compatible', 'cohere'].includes(raw.adapter) ? { jsonSchema: raw.capabilities?.jsonSchema === true } : {}),
         streaming: raw.capabilities?.streaming === true
       })
     }));

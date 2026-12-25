@@ -2,15 +2,16 @@
 const { postJson, trimBaseUrl, makeOutputInstruction, assertProviderModel, normalizeCohereUsage } = require('./utils');
 function cohereError(message, code) { return Object.assign(new Error(message), { code }); }
 /** Bounded, buffered, text-only Cohere Chat API v2 adapter. */
-function createCohereProvider({ apiKey, baseUrl = 'https://api.cohere.com/v2', model, timeoutMs = 30000, fetchImpl } = {}) {
+function createCohereProvider({ apiKey, baseUrl = 'https://api.cohere.com/v2', model, timeoutMs = 30000, structuredOutputs = false, fetchImpl } = {}) {
   model = assertProviderModel(model, 'COHERE_MODEL');
+  if (typeof structuredOutputs !== 'boolean') throw cohereError('Cohere JSON Schema mode must be an explicit boolean.', 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG');
   if (!apiKey) throw cohereError('COHERE_API_KEY is required for cohere.', 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED');
   const headers = { authorization: 'Bearer ' + apiKey };
   function buildBody({ system, input, schemaName, schema, maxOutputTokens = 6000 } = {}) {
     if (typeof system !== 'string' || typeof input !== 'string') throw cohereError('Cohere requires system and user text.', 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_INVALID');
     if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 100000) throw cohereError('Cohere output limit is invalid.', 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG');
     const systemContent = schema ? system + '\n\n' + makeOutputInstruction(schemaName, schema) : system + '\n\nReturn only the requested result.';
-    return { model, stream: false, max_tokens: maxOutputTokens, messages: [{ role: 'system', content: systemContent }, { role: 'user', content: input }] };
+    return { model, stream: false, max_tokens: maxOutputTokens, ...(structuredOutputs && schema ? { response_format: { type: 'json_object', schema } } : {}), messages: [{ role: 'system', content: systemContent }, { role: 'user', content: input }] };
   }
   async function generateWithMetadata(args = {}) {
     const result = await postJson(trimBaseUrl(baseUrl) + '/chat', headers, buildBody(args), timeoutMs, { signal: args.signal, fetchImpl });
@@ -33,7 +34,7 @@ function createCohereProvider({ apiKey, baseUrl = 'https://api.cohere.com/v2', m
   }
   return Object.freeze({
     name: 'cohere', model,
-    capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
+    capabilities: Object.freeze({ jsonSchema: structuredOutputs, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
     async generate(args) { return (await generateWithMetadata(args)).text; },
     generateWithMetadata
   });

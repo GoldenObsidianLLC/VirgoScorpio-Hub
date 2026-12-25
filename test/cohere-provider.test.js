@@ -50,7 +50,48 @@ test('Cohere Chat v2 pins route, model, bearer auth, output bound and non-stream
   assert.equal(result.usage.totalTokens, null);
   assert.equal(provider.capabilities.streaming, false);
   assert.equal(provider.capabilities.jsonSchema, false);
+  assert.equal(captured.body.response_format, undefined);
 });
+test('Cohere Chat v2 JSON Schema mode is explicit, profile-scoped, and text-only', async () => {
+  const originalFetch = global.fetch;
+  const schema = {
+    type: 'object',
+    properties: { title: { type: 'string' }, year: { type: 'integer' } },
+    required: ['title', 'year'],
+    additionalProperties: false
+  };
+  let captured;
+  global.fetch = async (url, options) => {
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return response(completePayload({ message: { role: 'assistant', content: [{ type: 'text', text: '{"title":"Example","year":2026}' }] } }));
+  };
+  try {
+    const provider = createAIProviderFromProfile({
+      id: 'cohere-structured',
+      adapter: 'cohere',
+      model: 'command-a-plus-05-2026',
+      credentialEnv: 'COHERE_DEPLOYMENT_KEY',
+      capabilities: { jsonSchema: true, streaming: false }
+    }, { COHERE_DEPLOYMENT_KEY: 'profile-secret' });
+    assert.equal(provider.capabilities.jsonSchema, true);
+    assert.equal(provider.capabilities.streaming, false);
+    assert.equal(provider.capabilities.tools, false);
+    assert.equal(provider.capabilities.images, false);
+    assert.equal(await provider.generate({
+      system: 'Return the requested JSON.',
+      input: 'Create an example.',
+      schemaName: 'example',
+      schema
+    }), '{"title":"Example","year":2026}');
+    assert.equal(captured.url, 'https://api.cohere.com/v2/chat');
+    assert.equal(captured.options.headers.authorization, 'Bearer profile-secret');
+    assert.deepEqual(captured.body.response_format, { type: 'json_object', schema });
+    assert.equal(captured.body.stream, false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Cohere usage consumes billed_units only and never infers missing billable values', () => {
   assert.equal(normalizeCohereUsage({ tokens: { input_tokens: 215, output_tokens: 12 } }), null);
   const partial = normalizeCohereUsage({
@@ -77,6 +118,35 @@ test('Cohere rejects truncated, unsupported and malformed assistant responses', 
     await assert.rejects(provider.generate({ system: 'rules', input: 'hello' }), { code });
   }
 });
+test('Cohere profile remains conservative when a schema is supplied without opt-in', async () => {
+  const originalFetch = global.fetch;
+  let captured;
+  global.fetch = async (url, options) => {
+    captured = { url: String(url), body: JSON.parse(options.body) };
+    return response(completePayload());
+  };
+  try {
+    const provider = createAIProviderFromProfile({
+      id: 'cohere-default',
+      adapter: 'cohere',
+      model: 'command-a-plus-05-2026',
+      credentialEnv: 'COHERE_DEPLOYMENT_KEY',
+      capabilities: { jsonSchema: false, streaming: false }
+    }, { COHERE_DEPLOYMENT_KEY: 'profile-secret' });
+    assert.equal(provider.capabilities.jsonSchema, false);
+    await provider.generate({
+      system: 'Return only the requested JSON.',
+      input: 'Create an example.',
+      schemaName: 'example',
+      schema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] }
+    });
+    assert.equal(captured.url, 'https://api.cohere.com/v2/chat');
+    assert.equal(captured.body.response_format, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Cohere registers as a credential-pinned profile with usage opt-in and no streaming', () => {
   const profile = {
     id: 'cohere-primary',
@@ -84,7 +154,7 @@ test('Cohere registers as a credential-pinned profile with usage opt-in and no s
     model: 'deployment-pinned-cohere-model',
     baseUrl: 'https://api.cohere.com/v2',
     credentialEnv: 'COHERE_DEPLOYMENT_KEY',
-    capabilities: { usage: true, streaming: false }
+    capabilities: { usage: true, jsonSchema: false, streaming: false }
   };
   const provider = createAIProviderFromProfile(profile, { COHERE_DEPLOYMENT_KEY: 'profile-secret' });
   assert.equal(provider.name, 'cohere');

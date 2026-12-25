@@ -1,8 +1,8 @@
 # AI Provider Protocol Conformance
 
 **Status:** protocol-level conformance documented; external vendor certification remains deployment-specific  
-**Checkpoint:** 24 December 2026  
-**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591)
+**Checkpoint:** 25 December 2026
+**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591), [#600](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/600)
 
 ## Scope and decision
 
@@ -32,9 +32,11 @@ All external adapters bind the exact configured model identifier into the reques
 
 The shared Chat Completions URL-composition fixtures in `test/providers.test.js` include the global and U.S. Together origins plus LM Studio's local endpoint at `http://localhost:1234/v1`. These fixtures verify the Hub's request construction against documented endpoint shapes only; they do not call those endpoints, certify an account/model, or validate regional processing or data handling.
 
-Potential compatible endpoints documented in [AI Integration](AI-INTEGRATION.md) include Groq, Together AI, Fireworks AI, DeepSeek, Mistral, OpenRouter, DeepInfra, Hugging Face, MiniMax, Perplexity's OpenAI Responses-compatible route, Azure OpenAI/Foundry v1, API-key-compatible Amazon Bedrock Runtime/Mantle routes and Google's OpenAI-compatible Gemini route. These are candidates only when the exact configured endpoint and model implement the tested protocol; names alone do not establish compatibility. The native Cohere Chat API v2 adapter is implemented with a separate buffered text-only contract; Cohere endpoints and capabilities beyond that exact API remain unqualified. Azure legacy deployment/query paths, AWS-native SigV4 and Bedrock Converse are not claimed and require separate qualification or a dedicated adapter.
+Potential compatible endpoints documented in [AI Integration](AI-INTEGRATION.md) include Groq, Together AI, Fireworks AI, DeepSeek, Mistral, OpenRouter, DeepInfra, Hugging Face, MiniMax, Perplexity's OpenAI Responses-compatible route, Azure OpenAI/Foundry v1, API-key-compatible Amazon Bedrock Runtime/Mantle routes and Google's OpenAI-compatible Gemini route. These are candidates only when the exact configured endpoint and model implement the tested protocol; names alone do not establish compatibility. The native Cohere Chat API v2 adapter has a separate buffered text-only contract and an explicit profile-only JSON Schema mode; Cohere endpoints and model/schema combinations beyond the documented Structured Outputs subset remain unqualified. Azure legacy deployment/query paths, AWS-native SigV4 and Bedrock Converse are not claimed and require separate qualification or a dedicated adapter.
 
-Native provider health is a separate pre-dispatch concern. The reviewed OpenAI, Anthropic, and Gemini model-catalog endpoints require credentials and are not health checks; no native health probe is configured. See [AI Provider Health Eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md) for the official endpoint references and the fail-closed owner decision.
+Cohere Chat v2 Structured Outputs is enabled only by `capabilities.jsonSchema: true` on a Cohere deployment profile; the default is false. The adapter sends `response_format: { type: "json_object", schema }` only when a schema is supplied. Cohere requires an object at the schema root and at least one required property in every object; it documents unsupported composition, numeric bounds, array/string length bounds, selected regular-expression tokens and `uniqueItems`, with only date-time, uuid, date and time formats supported. The feature is not full JSON Schema compatibility and is not combined with tools or documents. Tests verify exact request construction using a local fake response; they do not certify live model behavior. See [Cohere Structured Outputs](https://docs.cohere.com/v2/docs/structured-outputs) and the [Chat API reference](https://docs.cohere.com/v2/reference/chat).
+
+The reviewed OpenAI, Anthropic, and Gemini model-catalog endpoints require credentials and are not health checks; no native health probe is configured. See [AI Provider Health Eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md) for the official endpoint references and the fail-closed owner decision.
 
 ## Shared transport contract
 

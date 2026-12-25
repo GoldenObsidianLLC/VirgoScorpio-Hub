@@ -1,3 +1,9 @@
+### Unreleased - add opt-in Cohere Chat v2 JSON Schema output (issue #557)
+
+- Allow Cohere deployment profiles to explicitly enable the Chat v2 Structured Outputs JSON Schema request field; default remains disabled, with tools, images, and streaming still unsupported.
+- Forward caller schemas only through Cohere's documented `response_format: { type: "json_object", schema }` field when the profile opts in; keep deployment-pinned model selection and existing local response/domain validation.
+- Add local fake-fetch and profile-parser regressions for enabled/disabled declarations and request construction. Cohere's supported model families and partial JSON Schema feature set are documented; no full JSON Schema claim is made.
+- No live provider call, credential, spend, dependency, migration, package-version bump, release, or production enablement.
 ### Unreleased - qualify regional and local compatible endpoint fixtures (issue #557)
 
 - Extend the shared OpenAI-compatible Chat Completions URL/request fixture matrix with Together AI's documented U.S. geo-specific origin and LM Studio's documented local /v1 server endpoint.

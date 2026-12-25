@@ -87,6 +87,35 @@ test('deployment profiles reject unsafe endpoint syntax and embedded credentials
   }
 });
 
+test('deployment profile parser permits Cohere JSON Schema only as an explicit capability', () => {
+  const parsed = config([{
+    id: 'cohere-structured',
+    adapter: 'cohere',
+    model: 'command-a-plus-05-2026',
+    credentialEnv: 'COHERE_API_KEY',
+    capabilities: { jsonSchema: true }
+  }], { page_draft: ['cohere-structured'] });
+  assert.deepEqual(parsed.getCandidates('page_draft')[0].capabilities, {
+    usage: false, jsonSchema: true, streaming: false
+  });
+  const conservative = config([{
+    id: 'cohere-default',
+    adapter: 'cohere',
+    model: 'command-a-plus-05-2026',
+    credentialEnv: 'COHERE_API_KEY'
+  }], { page_draft: ['cohere-default'] });
+  assert.deepEqual(conservative.getCandidates('page_draft')[0].capabilities, {
+    usage: false, jsonSchema: false, streaming: false
+  });
+  assert.throws(() => config([{
+    id: 'cohere-invalid',
+    adapter: 'cohere',
+    model: 'command-a-plus-05-2026',
+    credentialEnv: 'COHERE_API_KEY',
+    capabilities: { jsonSchema: 'true' }
+  }], { page_draft: ['cohere-invalid'] }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+});
+
 test('deployment routes reject unknown task types, missing profiles, duplicates, and excessive candidates', () => {
   assert.throws(() => config([mockProfile], { arbitrary_task: ['mock-local'] }),
     { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
