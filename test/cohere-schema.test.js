@@ -97,7 +97,10 @@ test('Cohere preflight rejects every explicitly unsupported schema keyword at ne
     ['maxItems', 10],
     ['minLength', 1],
     ['maxLength', 20],
-    ['uniqueItems', true]
+    ['uniqueItems', true],
+    ['dependencies', { value: ['other'] }],
+    ['dependentRequired', { value: ['other'] }],
+    ['propertyNames', { pattern: '^[a-z]+$' }]
   ];
 
   for (const [keyword, value] of cases) {
@@ -167,6 +170,80 @@ test('Cohere preflight rejects remote references before provider dispatch', () =
   assert.throws(() => assertCohereStructuredOutputSchema(schema), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA'
   });
+});
+
+test('Cohere preflight rejects additionalProperties schemas that rely on unenforced object constraints', () => {
+  const invalid = [
+    {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: {
+        type: 'object',
+        properties: { value: { type: 'string' } },
+        required: ['value']
+      }
+    },
+    {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: { anyOf: [{ type: 'string' }, { type: 'null' }] }
+    },
+    {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: { $ref: '#/$defs/value' },
+      $defs: { value: { type: 'string' } }
+    },
+    {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { value: { type: 'string' } },
+          required: ['value']
+        }
+      }
+    }
+  ];
+
+  for (const schema of invalid) {
+    assert.throws(() => assertCohereStructuredOutputSchema(schema), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA'
+    });
+  }
+});
+
+test('Cohere preflight accepts boolean and straightforward scalar/array additionalProperties schemas', () => {
+  const schemas = [
+    {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: false
+    },
+    {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: { type: 'string' }
+    },
+    {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: { type: 'array', items: { type: 'string' } }
+    }
+  ];
+
+  for (const schema of schemas) {
+    assert.equal(assertCohereStructuredOutputSchema(schema), schema);
+  }
 });
 
 test('Cohere preflight rejects cyclic schema object graphs safely', () => {

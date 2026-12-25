@@ -1,3 +1,8 @@
+### Unreleased - guard Cohere additionalProperties schema limitations (issue #557)
+
+- Reject dependencies, dependentRequired and propertyNames from Cohere Structured Outputs schemas because they are not listed in the supported feature matrix.
+- Reject schema-valued additionalProperties when it relies on object required fields, nested object schemas, anyOf, or references that Cohere does not enforce in that context.
+- Preserve boolean and straightforward scalar/array additionalProperties schemas; add deterministic tests for both rejected and accepted forms.
 ### Unreleased - preflight Cohere Structured Outputs schemas before dispatch (issue #557)
 
 - Add a Cohere-only local compatibility preflight for opted-in deployment profiles; reject known unsupported schema features before a provider request can be sent.
