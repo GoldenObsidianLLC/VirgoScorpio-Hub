@@ -169,6 +169,44 @@ test('OpenAI-compatible API-key auth uses only the configured api-key header', a
   }
 });
 
+test('OpenAI-compatible default request stays within the bounded common shape and does not configure gateway routing', async () => {
+  const server = await startFakeProviderServer(({ res }) => sendJson(res, {
+    choices: [{ message: { content: TEXT } }]
+  }));
+  try {
+    const provider = createOpenAICompatibleProvider({
+      apiKey: 'compatible-shape-test-secret',
+      baseUrl: server.baseUrl,
+      model: MODEL,
+      timeoutMs: 1_000
+    });
+    const result = await provider.generateWithMetadata({
+      system: SYSTEM,
+      input: INPUT,
+      maxOutputTokens: 321
+    });
+    const request = server.requests[0];
+    assert.equal(result.text, TEXT);
+    assert.equal(server.requests.length, 1);
+    assert.deepEqual(Object.keys(request.body).sort(), [
+      'max_tokens', 'messages', 'model', 'temperature'
+    ]);
+    assert.deepEqual(request.body.messages, [
+      { role: 'system', content: SYSTEM },
+      { role: 'user', content: INPUT }
+    ]);
+    assert.equal(request.body.max_tokens, 321);
+    assert.equal(request.body.provider, undefined);
+    assert.equal(request.body.logprobs, undefined);
+    assert.equal(request.body.logit_bias, undefined);
+    assert.equal(request.body.top_logprobs, undefined);
+    assert.equal(request.body.n, undefined);
+    assert.equal(request.headers.authorization, 'Bearer compatible-shape-test-secret');
+    assert.equal(JSON.stringify(request.body).includes('compatible-shape-test-secret'), false);
+  } finally {
+    await server.close();
+  }
+});
 for (const adapter of ADAPTERS) {
   test(`${adapter.id} uses its exact HTTP, auth, model and output-limit contract`, async () => {
     const server = await startFakeProviderServer(({ res }) => sendJson(res, adapter.response));

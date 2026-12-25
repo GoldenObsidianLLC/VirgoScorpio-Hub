@@ -15,6 +15,7 @@ For the exact protocol request/auth/output/usage contracts, shared transport lim
 | OpenAI Chat Completions protocol | `AI_PROVIDER=openai-compatible`, `AI_BASE_URL`, `AI_MODEL`, optional `AI_API_KEY` | Implemented | Broad gateway/local-server path; output is validated locally |
 | Anthropic Messages protocol | `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Implemented | JSON is requested in instructions, then parsed/validated locally |
 | Google Gemini Interactions | `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Implemented, request contract unit-tested | Uses Interactions endpoint, schema-based JSON output, and `store:false`; opt-in usage normalizes reported input/output/total tokens; domain validation remains authoritative |
+| Cohere Chat API v2 | `AI_PROVIDER=cohere`, `COHERE_API_KEY`, `COHERE_MODEL` | Implemented | Native Chat v2 adapter; buffered text only; usage is explicit profile opt-in and reads `meta.billed_units` only. |
 
 Every external provider requires an explicit deployment-pinned model identifier. The repository deliberately has no moving default model aliases: provider model catalogs, availability, and names change, so an absent model setting fails startup rather than silently selecting an unverified model. Profile-based configuration already requires an explicit model. The legacy environment path follows the same rule.
 
@@ -73,12 +74,12 @@ The following endpoints are documented by their vendors for the corresponding pr
 
 | Provider/service | Base URL | Notes |
 |---|---|---|
-| Groq | `https://api.groq.com/openai/v1` | Mostly compatible; unsupported request fields vary. |
-| Together AI | `https://api.together.ai/v1` | OpenAI client integration documented by Together. |
+| Groq | `https://api.groq.com/openai/v1` | Groq describes compatibility as “mostly” compatible. Its documented unsupported Text Completions fields are not sent by the Hub default Chat Completions request; qualify exact models and Chat parameters independently. |
+| Together AI | `https://api.together.ai/v1` | OpenAI-compatible client endpoint. The U.S. geo-specific endpoint `https://us-api.together.ai/v1` keeps inference processing in the U.S. for supported models; it is a separate origin and does not cover storage, logs, or network routing. |
 | Fireworks AI | `https://api.fireworks.ai/inference/v1` | OpenAI-compatible inference endpoint. |
 | DeepSeek | `https://api.deepseek.com` | Pin a current model ID; provider aliases and model availability can change. |
 | Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible route is explicitly documented as public preview; native Mistral API is a different wire protocol. |
-| OpenRouter | `https://openrouter.ai/api/v1` | Gateway to many upstream models/providers; upstream routing, fallback, and data terms must be reviewed. |
+| OpenRouter | `https://openrouter.ai/api/v1` | Gateway to many upstream models/providers. Upstream provider fallback is enabled by default unless explicitly disabled; the Hub adapter does not expose OpenRouter routing controls, so one Hub dispatch does not imply one upstream-provider execution. |
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | Chat Completions and Responses routes are documented. |
 | Hugging Face Inference Providers | `https://router.huggingface.co/v1` | Router across inference providers; provider routing and retention depend on deployment/account settings. |
 | MiniMax | `https://api.minimax.io/v1` | Supports Chat Completions; US endpoint `https://api-us.minimax.io/v1` is a separate origin and requires its own approval. |
@@ -98,7 +99,7 @@ The following endpoints are documented by their vendors for the corresponding pr
 | DeepSeek | `https://api.deepseek.com` | Chat Completions, Responses, and Anthropic Messages formats are documented; qualify each route separately. |
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | Stateless Responses API documented for supported chat models. |
 | MiniMax | `https://api.minimax.io/v1` | Responses format is documented alongside Chat Completions. |
-| Perplexity Agent API | `https://api.perplexity.ai/v1` | Accepts the OpenAI Responses route as a compatibility alias; Perplexity's canonical Agent route differs. |
+| Perplexity Agent API | `https://api.perplexity.ai/v1` | Separate Responses-compatible candidate, not Chat Completions. `POST /v1/responses` aliases canonical `POST /v1/agent`; request defaults and tool-approval semantics differ. |
 | Azure OpenAI / Foundry | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; use the deployment name as `model`; not every deployment supports Responses. |
 
 ### Anthropic Messages-compatible endpoints
@@ -111,8 +112,15 @@ The following endpoints are documented by their vendors for the corresponding pr
 | Amazon Bedrock Runtime | `https://bedrock-runtime.{region}.amazonaws.com/anthropic/v1` | Regional API-key route; this adapter does not implement AWS SigV4 signing. |
 | Amazon Bedrock Mantle | `https://bedrock-mantle.{region}.api.aws/anthropic/v1` | Regional API-key route; this adapter does not implement AWS SigV4 signing. |
 
-Official protocol references: [Gemini API OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai), [Groq OpenAI compatibility](https://console.groq.com/docs/openai), [Groq Responses API](https://console.groq.com/docs/responses-api), [Together quickstart](https://docs.together.ai/docs/quickstart), [Fireworks OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility), [Mistral Chat Completions](https://docs.mistral.ai/inference/conversations/chat-completion), [OpenRouter quickstart](https://openrouter.ai/docs/quickstart), [DeepSeek Chat Completions and Responses](https://api-docs.deepseek.com/guides/responses_api/), [DeepInfra Chat Completions](https://docs.deepinfra.com/chat/overview) and [Responses API](https://docs.deepinfra.com/apis/responses), [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers/index), [MiniMax OpenAI SDK](https://platform.minimax.io/docs/api-reference/text-openai-api), [Perplexity OpenAI compatibility](https://docs.perplexity.ai/docs/agent-api/openai-compatibility), [Azure OpenAI v1 endpoints](https://learn.microsoft.com/azure/ai-foundry/model-inference/concepts/endpoints), [Amazon Bedrock endpoint compatibility](https://docs.aws.amazon.com/bedrock/latest/userguide/endpoints.html), and [Amazon Bedrock Anthropic Messages API](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-messages-api.html).
+Official protocol references: [Gemini API OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai), [Groq OpenAI compatibility](https://console.groq.com/docs/openai), [Groq Responses API](https://console.groq.com/docs/responses-api), [Together quickstart](https://docs.together.ai/docs/quickstart), [Together geo-specific inference](https://docs.together.ai/docs/serverless/geo-specific-inference), [Fireworks OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility), [Mistral Chat Completions](https://docs.mistral.ai/inference/conversations/chat-completion), [OpenRouter quickstart](https://openrouter.ai/docs/quickstart), [OpenRouter provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), [DeepSeek Chat Completions and Responses](https://api-docs.deepseek.com/guides/responses_api/), [DeepInfra Chat Completions](https://docs.deepinfra.com/chat/overview) and [Responses API](https://docs.deepinfra.com/apis/responses), [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers/index), [MiniMax OpenAI SDK](https://platform.minimax.io/docs/api-reference/text-openai-api), [Perplexity OpenAI compatibility](https://docs.perplexity.ai/docs/agent-api/openai-compatibility), [Azure OpenAI v1 endpoints](https://learn.microsoft.com/azure/ai-foundry/model-inference/concepts/endpoints), [Amazon Bedrock endpoint compatibility](https://docs.aws.amazon.com/bedrock/latest/userguide/endpoints.html), and [Amazon Bedrock Anthropic Messages API](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-messages-api.html).
 
+### Endpoint-specific compatibility caveats (reviewed 2026-12-24)
+
+- **Groq:** its documentation calls OpenAI compatibility “mostly” compatible and lists unsupported fields for Text Completions. The Hub default Chat Completions body does not send those listed fields, but that does not certify every Groq Chat model or parameter combination.
+- **Together AI:** the U.S. geo-specific endpoint is a separate origin and Together documents U.S. inference processing for supported models only. The stated scope excludes storage, logs, and network routing; use exact-origin allowlisting and review those separate data-handling terms before enabling it.
+- **Mistral:** the OpenAI-compatible Chat Completions endpoint is documented as public preview. Treat behavior, supported parameters and errors as changeable; keep it experimental until exact model/endpoint qualification is recorded.
+- **OpenRouter:** upstream routing can try backup providers, and `provider.allow_fallbacks` defaults to `true` unless disabled. The Hub compatible adapter does not send OpenRouter's `provider` routing object. Do not use this endpoint where a single upstream provider or Hub-enforced provider ordering is required; one Hub dispatch counts only the gateway request.
+- **Perplexity Agent API:** this is a Responses-compatible path, not Chat Completions. Perplexity accepts `/v1/responses` as an alias for `/v1/agent`, but documents request and tool-approval differences. Do not infer MCP approval semantics or enable tool behavior the Hub adapter does not implement.
 ### Qualification and routing rules
 
 - These tables describe wire-protocol entry points only. The conformance tests use mocked responses; they do not call vendors, verify credentials, enumerate live models, measure latency, or certify every endpoint/model pair.
@@ -325,26 +333,11 @@ They return text. The AI service parses the JSON, validates and normalizes the d
 
 ### Provider and model coverage
 
-The native adapters cover OpenAI Responses, Anthropic Messages, and Google Gemini Interactions. For broad coverage without a separate client per vendor, use the generic OpenAI-compatible Chat Completions adapter with endpoints that implement the request/response shape this repository actually sends.
+The provider endpoint inventory and sources are maintained once in the [Provider endpoint compatibility matrix](#provider-endpoint-compatibility-matrix) above. This section intentionally does not repeat vendor URL tables.
 
-Examples documented by the respective providers:
+The native adapter registry covers OpenAI Responses, OpenAI-compatible Chat Completions, Anthropic Messages, Gemini Interactions, and Cohere Chat API v2. The generic compatible adapter uses the bounded Chat Completions request shape; optional JSON schema and SSE behavior remain explicit profile capabilities. Cohere Chat v2 remains text-only and buffered. No adapter infers upstream routing, provider idempotency, data residency, retention, or billing guarantees from protocol compatibility.
 
-| Provider/service | Base URL | Notes |
-| --- | --- | --- |
-| Groq | `https://api.groq.com/openai/v1` | Mostly OpenAI-compatible; feature support varies. |
-| Together AI | `https://api.together.ai/v1` | OpenAI client integration documented by Together. |
-| Fireworks AI | `https://api.fireworks.ai/inference/v1` | OpenAI client integration documented by Fireworks. |
-| DeepSeek | `https://api.deepseek.com` | Official docs describe OpenAI-compatible and Anthropic-compatible formats. |
-| Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible endpoint is public preview; native Mistral API is distinct. |
-| OpenRouter | `https://openrouter.ai/api/v1` | Aggregates models from multiple upstream providers; assess upstream routing and data terms. |
-| vLLM | Operator-owned, commonly `http://127.0.0.1:8000/v1` | Self-hosted; qualify the served model and server flags. |
-| Ollama | Operator-owned, commonly `http://127.0.0.1:11434/v1` | Local inference; qualify the served model and compatibility behavior. |
-
-This is an onboarding shortlist, not an approved/verified model catalog. Model IDs, availability, pricing, context limits, regional processing, retention, and optional capabilities change independently of protocol compatibility. Pin exact deployment-approved model IDs. Do not infer capabilities from vendor or model names, dynamically scrape catalogs at runtime, or let user prompts select the provider, model, or endpoint.
-
-The compatibility adapter uses Chat Completions, `max_tokens`, a fixed temperature, and JSON-object response mode (or explicitly configured strict-schema mode). Profile-qualified deployments may opt into an adapter-level Server-Sent Events iterator; the existing AI service remains buffered. Tools, image input, provider idempotency, and region/retention guarantees are not exposed. An endpoint may reject or reinterpret optional parameters. Mocked conformance tests check URL composition, request/response shape, authentication, redirect rejection, and the opt-in SSE parser/transport contract; they do not certify a live provider or endpoint-specific streaming compatibility. Qualify each endpoint/model pair with deployment-owned tests before enabling it.
-
-Provider references: [Gemini API OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai), [Groq OpenAI compatibility](https://console.groq.com/docs/openai), [Together AI quickstart](https://docs.together.ai/docs/quickstart), [Fireworks OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility), [DeepSeek API format](https://api-docs.deepseek.com/), [Mistral OpenAI compatibility](https://docs.mistral.ai/inference/conversations/chat-completion), and [OpenRouter quickstart](https://openrouter.ai/docs/quickstart). For self-hosted runtimes, see [vLLM's OpenAI-compatible server](https://docs.vllm.ai/).
+Exact endpoint/model qualification and documented limitations are described in [AI Provider Protocol Conformance](AI-PROVIDER-CONFORMANCE.md). Mocked tests do not certify live vendor credentials, account settings, regional processing, or model availability.
 
 ## MCP integration
 

@@ -1,3 +1,10 @@
+### Unreleased - qualify compatible provider endpoint boundaries (issue #557)
+
+- Keep the AI integration guide as the single provider endpoint inventory, remove the older duplicate URL table, and clarify that vendor documentation is not exact endpoint/model conformance evidence.
+- Record Cohere Chat v2's implemented request/usage boundary and add endpoint-specific notes for Groq, Together AI, Mistral, OpenRouter, and Perplexity.
+- Add fake-server regression coverage proving the default OpenAI-compatible Chat Completions request remains limited to the bounded common shape and does not silently configure gateway routing or unsupported request fields.
+- Synchronize protocol-conformance and roadmap documentation. No live provider call, credential, spend, dependency, migration, package-version bump, release, or production enablement.
+
 ### Unreleased - add native Cohere Chat API v2 adapter (issue #596)
 
 - Register a credential-pinned native Cohere Chat v2 adapter and deployment profile using the shared bounded transport, URL allowlisting, timeout/cancellation, response limits, and normalized error handling.
