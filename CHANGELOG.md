@@ -1,3 +1,10 @@
+### Unreleased - qualify regional and local compatible endpoint fixtures (issue #557)
+
+- Extend the shared OpenAI-compatible Chat Completions URL/request fixture matrix with Together AI's documented U.S. geo-specific origin and LM Studio's documented local /v1 server endpoint.
+- Assert local endpoint fixtures do not receive a deployment bearer credential when no credential is configured.
+- Add LM Studio to the canonical AI integration endpoint inventory and clarify that endpoint-shape fixtures do not certify live models, accounts, or regional data handling.
+- No provider-specific adapter, live provider request, credential, spend, dependency, migration, package-version bump, release, or production enablement.
+
 ### Unreleased - qualify compatible provider endpoint boundaries (issue #557)
 
 - Keep the AI integration guide as the single provider endpoint inventory, remove the older duplicate URL table, and clarify that vendor documentation is not exact endpoint/model conformance evidence.

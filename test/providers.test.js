@@ -494,6 +494,7 @@ test('OpenAI-compatible adapter conformance covers common hosted gateways and lo
   const cases = [
     ['groq', 'https://api.groq.com/openai/v1'],
     ['together', 'https://api.together.ai/v1'],
+    ['together-us', 'https://us-api.together.ai/v1'],
     ['fireworks', 'https://api.fireworks.ai/inference/v1'],
     ['deepseek', 'https://api.deepseek.com'],
     ['mistral-preview', 'https://api.mistral.ai/openai/v1'],
@@ -506,7 +507,8 @@ test('OpenAI-compatible adapter conformance covers common hosted gateways and lo
     ['bedrock-mantle', 'https://bedrock-mantle.us-east-1.api.aws/v1'],
     ['gemini-openai-compatible', 'https://generativelanguage.googleapis.com/v1beta/openai'],
     ['vllm-local', 'http://127.0.0.1:8000/v1'],
-    ['ollama-local', 'http://127.0.0.1:11434/v1']
+    ['ollama-local', 'http://127.0.0.1:11434/v1'],
+    ['lm-studio-local', 'http://localhost:1234/v1']
   ];
   const calls = [];
   global.fetch = async (url, options) => {
@@ -544,6 +546,8 @@ test('OpenAI-compatible adapter conformance covers common hosted gateways and lo
     assert.equal(calls[index].options.redirect, 'error', id);
     if (!id.endsWith('-local')) {
       assert.equal(calls[index].options.headers.authorization, 'Bearer deployment-key', id);
+    } else {
+      assert.equal(calls[index].options.headers.authorization, undefined, id);
     }
   }
 });
