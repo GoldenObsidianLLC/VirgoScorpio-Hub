@@ -1,3 +1,9 @@
+### Unreleased - qualify Cohere const values before structured-output dispatch
+
+- Reject object, array, non-finite and non-JSON runtime values for the Cohere Structured Outputs const keyword; accept only strings, finite numbers, booleans and null.
+- Keep the check Cohere-only and active only through the existing profile opt-in; add deterministic accepted/rejected schema regressions.
+- No provider calls, credentials, spend, dependencies, migrations, package-version bump, release or production enablement.
+
 ### Unreleased - guard Cohere additionalProperties schema limitations (issue #557)
 
 - Reject dependencies, dependentRequired and propertyNames from Cohere Structured Outputs schemas because they are not listed in the supported feature matrix.

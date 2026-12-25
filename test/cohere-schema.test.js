@@ -139,6 +139,28 @@ test('Cohere preflight rejects unsupported formats and regular-expression tokens
   }
 });
 
+test('Cohere preflight accepts only Cohere-supported primitive const values', () => {
+  for (const value of ['text', 0, 1.5, true, false, null]) {
+    const schema = {
+      type: 'object',
+      properties: { value: { const: value } },
+      required: ['value']
+    };
+    assert.equal(assertCohereStructuredOutputSchema(schema), schema);
+  }
+
+  for (const value of [{ nested: 'value' }, ['value'], undefined, NaN, Infinity, -Infinity, 1n, Symbol('value')]) {
+    const schema = {
+      type: 'object',
+      properties: { value: { const: value } },
+      required: ['value']
+    };
+    assert.throws(() => assertCohereStructuredOutputSchema(schema), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA'
+    });
+  }
+});
+
 test('Cohere preflight accepts anyOf and local references without dereferencing them', () => {
   const schema = {
     type: 'object',

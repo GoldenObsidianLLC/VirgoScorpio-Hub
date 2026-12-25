@@ -23,6 +23,13 @@ function hasOwn(value, key) {
   return Object.prototype.hasOwnProperty.call(value, key);
 }
 
+function isSupportedConstValue(value) {
+  return value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value));
+}
+
 function validateSchemaNode(node, ancestors, withinAdditionalProperties = false) {
   if (!isRecord(node)) throw schemaError('Cohere Structured Outputs requires object-shaped JSON Schema nodes.');
   if (withinAdditionalProperties &&
@@ -52,6 +59,10 @@ function validateSchemaNode(node, ancestors, withinAdditionalProperties = false)
         (!Array.isArray(node.required) || node.required.length === 0 ||
          node.required.some(name => typeof name !== 'string' || name.length === 0))) {
       throw schemaError('Every object in a Cohere Structured Outputs schema must declare at least one required field.');
+    }
+
+    if (hasOwn(node, 'const') && !isSupportedConstValue(node.const)) {
+      throw schemaError('Cohere Structured Outputs supports const only for string, number, boolean, and null values.');
     }
 
     if (node.format !== undefined && !SUPPORTED_FORMATS.has(node.format)) {
