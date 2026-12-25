@@ -24,11 +24,13 @@ All external adapters bind the exact configured model identifier into the reques
 
 ### Compatible endpoint coverage
 
-- **OpenAI Chat Completions-compatible gateways and local runtimes:** supported only when the endpoint honors the tested request, response, usage, output-token and SSE contract. Existing tests exercise common hosted-gateway and local-runtime shapes, including vLLM/Ollama/LM Studio-style compatibility. This is not a blanket certification of every endpoint or model.
+- **OpenAI Chat Completions-compatible gateways and local runtimes:** supported only when the endpoint honors the tested request, response, usage, output-token and SSE contract. Existing tests exercise common hosted-gateway and local-runtime shapes, including vLLM, Ollama, and LM Studio; the URL-composition matrix also covers Together AI's separate U.S. geo-specific origin. This is not a blanket certification of every endpoint or model.
 - **OpenAI Responses-compatible endpoints:** supported when the endpoint implements the Responses route, typed events, output-token bound and usage semantics.
 - **Anthropic Messages-compatible endpoints:** supported when the endpoint implements the Messages headers, request body, content blocks, usage and stream lifecycle.
 - **Gemini:** the native adapter targets the Interactions API. The separate `generateContent` API is not claimed by this adapter; it may be used only through a separately qualified compatible endpoint.
 - **Regional or vendor-specific endpoint variants:** path compatibility tests do not imply native cloud-signature authentication support. In particular, AWS-native SigV4 and Bedrock Converse are not claimed by the Anthropic Messages adapter.
+
+The shared Chat Completions URL-composition fixtures in `test/providers.test.js` include the global and U.S. Together origins plus LM Studio's local endpoint at `http://localhost:1234/v1`. These fixtures verify the Hub's request construction against documented endpoint shapes only; they do not call those endpoints, certify an account/model, or validate regional processing or data handling.
 
 Potential compatible endpoints documented in [AI Integration](AI-INTEGRATION.md) include Groq, Together AI, Fireworks AI, DeepSeek, Mistral, OpenRouter, DeepInfra, Hugging Face, MiniMax, Perplexity's OpenAI Responses-compatible route, Azure OpenAI/Foundry v1, API-key-compatible Amazon Bedrock Runtime/Mantle routes and Google's OpenAI-compatible Gemini route. These are candidates only when the exact configured endpoint and model implement the tested protocol; names alone do not establish compatibility. The native Cohere Chat API v2 adapter is implemented with a separate buffered text-only contract; Cohere endpoints and capabilities beyond that exact API remain unqualified. Azure legacy deployment/query paths, AWS-native SigV4 and Bedrock Converse are not claimed and require separate qualification or a dedicated adapter.
 
