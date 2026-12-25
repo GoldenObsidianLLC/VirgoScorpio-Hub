@@ -1,5 +1,6 @@
 'use strict';
 const { postJson, trimBaseUrl, makeOutputInstruction, assertProviderModel, normalizeCohereUsage } = require('./utils');
+const { assertCohereStructuredOutputSchema } = require('./cohere-schema');
 function cohereError(message, code) { return Object.assign(new Error(message), { code }); }
 /** Bounded, buffered, text-only Cohere Chat API v2 adapter. */
 function createCohereProvider({ apiKey, baseUrl = 'https://api.cohere.com/v2', model, timeoutMs = 30000, structuredOutputs = false, fetchImpl } = {}) {
@@ -10,6 +11,7 @@ function createCohereProvider({ apiKey, baseUrl = 'https://api.cohere.com/v2', m
   function buildBody({ system, input, schemaName, schema, maxOutputTokens = 6000 } = {}) {
     if (typeof system !== 'string' || typeof input !== 'string') throw cohereError('Cohere requires system and user text.', 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_INVALID');
     if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 100000) throw cohereError('Cohere output limit is invalid.', 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG');
+    if (structuredOutputs && schema) assertCohereStructuredOutputSchema(schema);
     const systemContent = schema ? system + '\n\n' + makeOutputInstruction(schemaName, schema) : system + '\n\nReturn only the requested result.';
     return { model, stream: false, max_tokens: maxOutputTokens, ...(structuredOutputs && schema ? { response_format: { type: 'json_object', schema } } : {}), messages: [{ role: 'system', content: systemContent }, { role: 'user', content: input }] };
   }
