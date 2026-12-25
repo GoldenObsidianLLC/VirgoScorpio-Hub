@@ -23,10 +23,10 @@ function hasOwn(value, key) {
 }
 
 function validateSchemaNode(node, ancestors) {
+  if (!isRecord(node)) throw schemaError('Cohere Structured Outputs requires object-shaped JSON Schema nodes.');
   if (node.$ref !== undefined && (typeof node.$ref !== 'string' || !node.$ref.startsWith('#'))) {
     throw schemaError('Cohere Structured Outputs permits only local JSON Schema references.');
   }
-  if (!isRecord(node)) throw schemaError('Cohere Structured Outputs requires object-shaped JSON Schema nodes.');
   if (ancestors.has(node)) throw schemaError('Cohere Structured Outputs does not accept cyclic schema objects.');
 
   ancestors.add(node);

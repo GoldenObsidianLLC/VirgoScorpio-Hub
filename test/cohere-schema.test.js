@@ -34,6 +34,20 @@ test('Cohere preflight requires a top-level object schema', () => {
   }
 });
 
+test('Cohere preflight rejects malformed nested schema nodes with a typed validation error', () => {
+  const schemas = [
+    { type: 'object', properties: { value: null }, required: ['value'] },
+    { type: 'object', properties: { value: 42 }, required: ['value'] },
+    { type: 'object', properties: { value: { anyOf: [null] } }, required: ['value'] },
+    { type: 'object', properties: { value: { items: null } }, required: ['value'] }
+  ];
+  for (const schema of schemas) {
+    assert.throws(() => assertCohereStructuredOutputSchema(schema), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA'
+    });
+  }
+});
+
 test('Cohere preflight requires at least one required field in every object schema', () => {
   const schemas = [
     { type: 'object', properties: { name: { type: 'string' } } },
