@@ -1,3 +1,8 @@
+### Unreleased - qualify Mistral strict JSON Schema request construction (issue #557)
+
+- Add a deterministic fake-fetch regression for the Mistral OpenAI-compatible Chat Completions route using the documented named, strict JSON Schema response format.
+- Reuse the existing OpenAI-compatible adapter and require the deployment profile's explicit JSON Schema capability opt-in; do not add vendor-specific runtime behavior.
+- Treat Mistral's compatibility route as public preview and the test as request-shape evidence only, not live endpoint/model certification. No live provider call, credential, spend, dependency, migration, package-version bump, release, or production enablement.
 ### Unreleased - qualify Cohere const values before structured-output dispatch
 
 - Reject object, array, non-finite and non-JSON runtime values for the Cohere Structured Outputs const keyword; accept only strings, finite numbers, booleans and null.
