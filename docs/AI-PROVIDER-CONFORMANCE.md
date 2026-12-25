@@ -2,7 +2,7 @@
 
 **Status:** protocol-level conformance documented; external vendor certification remains deployment-specific  
 **Checkpoint:** 25 December 2026
-**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591), [#600](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/600), [#601](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/601)
+**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591), [#600](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/600), [#601](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/601), [#602](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/602)
 
 ## Scope and decision
 
@@ -36,6 +36,7 @@ Potential compatible endpoints documented in [AI Integration](AI-INTEGRATION.md)
 
 Cohere Chat v2 Structured Outputs is enabled only by `capabilities.jsonSchema: true` on a Cohere deployment profile; the default is false. The adapter sends `response_format: { type: "json_object", schema }` only when a schema is supplied. Cohere requires an object at the schema root and at least one required property in every object; it documents unsupported composition, numeric bounds, array/string length bounds, selected regular-expression tokens and `uniqueItems`, with only date-time, uuid, date and time formats supported. The feature is not full JSON Schema compatibility and is not combined with tools or documents. Tests verify exact request construction using a local fake response; they do not certify live model behavior. The opted-in adapter also rejects known Cohere subset incompatibilities before network dispatch and allows only local fragment references. Its preflight traverses nested properties, array items, anyOf branches and definition containers but does not resolve references or perform full JSON Schema validation. Unit tests exercise the Hub-owned task schemas and prove incompatible input is rejected before fetch; they do not certify acceptance or enforcement by a live Cohere model/account. See [Cohere Structured Outputs](https://docs.cohere.com/v2/docs/structured-outputs) and the [Chat API reference](https://docs.cohere.com/v2/reference/chat).
 
+Cohere documents a further limitation: additionalProperties does not enforce required, dependencies, propertyNames, anyOf, allOf, or oneOf inside the additionalProperties value schema. The preflight consequently permits boolean additionalProperties and straightforward scalar/array value schemas, but rejects object schemas (including nested array items), anyOf and references within that context. It also rejects dependencies, dependentRequired and propertyNames rather than implying unsupported validation. Other adapters and Cohere default-off profiles remain unchanged.
 The reviewed OpenAI, Anthropic, and Gemini model-catalog endpoints require credentials and are not health checks; no native health probe is configured. See [AI Provider Health Eligibility](architecture/AI-PROVIDER-HEALTH-ELIGIBILITY.md) for the official endpoint references and the fail-closed owner decision.
 
 ## Shared transport contract

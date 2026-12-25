@@ -5,7 +5,8 @@ const UNSUPPORTED_KEYWORDS = Object.freeze([
   'maximum', 'minimum',
   'minItems', 'maxItems',
   'minLength', 'maxLength',
-  'uniqueItems'
+  'uniqueItems',
+  'dependencies', 'dependentRequired', 'propertyNames'
 ]);
 const SUPPORTED_FORMATS = new Set(['date-time', 'uuid', 'date', 'time']);
 const DEFINITION_KEYWORDS = Object.freeze(['$defs', '$def', 'definitions']);
@@ -22,8 +23,12 @@ function hasOwn(value, key) {
   return Object.prototype.hasOwnProperty.call(value, key);
 }
 
-function validateSchemaNode(node, ancestors) {
+function validateSchemaNode(node, ancestors, withinAdditionalProperties = false) {
   if (!isRecord(node)) throw schemaError('Cohere Structured Outputs requires object-shaped JSON Schema nodes.');
+  if (withinAdditionalProperties &&
+      (hasOwn(node, 'required') || hasOwn(node, 'anyOf') || hasOwn(node, '$ref'))) {
+    throw schemaError('Cohere Structured Outputs does not enforce required, anyOf, or references inside additionalProperties schemas.');
+  }
   if (node.$ref !== undefined && (typeof node.$ref !== 'string' || !node.$ref.startsWith('#'))) {
     throw schemaError('Cohere Structured Outputs permits only local JSON Schema references.');
   }
@@ -40,6 +45,9 @@ function validateSchemaNode(node, ancestors) {
     const objectSchema = node.type === 'object' ||
       (Array.isArray(node.type) && node.type.includes('object')) ||
       hasOwn(node, 'properties');
+    if (withinAdditionalProperties && objectSchema) {
+      throw schemaError('Cohere Structured Outputs does not enforce object required fields inside additionalProperties schemas.');
+    }
     if (objectSchema &&
         (!Array.isArray(node.required) || node.required.length === 0 ||
          node.required.some(name => typeof name !== 'string' || name.length === 0))) {
@@ -60,14 +68,14 @@ function validateSchemaNode(node, ancestors) {
 
     if (node.properties !== undefined) {
       if (!isRecord(node.properties)) throw schemaError('JSON Schema properties must be an object.');
-      for (const child of Object.values(node.properties)) validateSchemaNode(child, ancestors);
+      for (const child of Object.values(node.properties)) validateSchemaNode(child, ancestors, withinAdditionalProperties);
     }
 
     if (node.items !== undefined) {
       if (Array.isArray(node.items)) {
-        for (const child of node.items) validateSchemaNode(child, ancestors);
+        for (const child of node.items) validateSchemaNode(child, ancestors, withinAdditionalProperties);
       } else if (isRecord(node.items)) {
-        validateSchemaNode(node.items, ancestors);
+        validateSchemaNode(node.items, ancestors, withinAdditionalProperties);
       } else if (typeof node.items !== 'boolean') {
         throw schemaError('JSON Schema items must be a schema object, schema array, or boolean.');
       }
@@ -77,18 +85,18 @@ function validateSchemaNode(node, ancestors) {
       if (!Array.isArray(node.anyOf) || node.anyOf.length === 0) {
         throw schemaError('JSON Schema anyOf must contain at least one schema.');
       }
-      for (const child of node.anyOf) validateSchemaNode(child, ancestors);
+      for (const child of node.anyOf) validateSchemaNode(child, ancestors, withinAdditionalProperties);
     }
 
     for (const keyword of DEFINITION_KEYWORDS) {
       if (node[keyword] !== undefined) {
         if (!isRecord(node[keyword])) throw schemaError('JSON Schema definitions must be an object.');
-        for (const child of Object.values(node[keyword])) validateSchemaNode(child, ancestors);
+        for (const child of Object.values(node[keyword])) validateSchemaNode(child, ancestors, withinAdditionalProperties);
       }
     }
 
     if (isRecord(node.additionalProperties)) {
-      validateSchemaNode(node.additionalProperties, ancestors);
+      validateSchemaNode(node.additionalProperties, ancestors, true);
     } else if (node.additionalProperties !== undefined && typeof node.additionalProperties !== 'boolean') {
       throw schemaError('JSON Schema additionalProperties must be a schema object or boolean.');
     }
