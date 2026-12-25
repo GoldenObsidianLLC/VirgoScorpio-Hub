@@ -95,12 +95,13 @@ const ADAPTERS = Object.freeze({
     operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
     budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
-    capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
-    create: ({ env, timeoutMs }) => createCohereProvider({
+    capabilities: Object.freeze({ jsonSchema: true, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
+    create: ({ env, timeoutMs, jsonSchema = false }) => createCohereProvider({
       apiKey: env.COHERE_API_KEY || env.AI_API_KEY,
       baseUrl: env.COHERE_BASE_URL || 'https://api.cohere.com/v2',
       model: env.COHERE_MODEL || env.AI_MODEL,
-      timeoutMs
+      timeoutMs,
+      structuredOutputs: jsonSchema
     })
   })
 });
@@ -260,7 +261,8 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
   const instance = adapter.create({
     env, timeoutMs,
     streaming: adapterOptions?.streaming === true,
-    includeStreamUsage: adapterOptions?.includeStreamUsage === true
+    includeStreamUsage: adapterOptions?.includeStreamUsage === true,
+    jsonSchema: provider === 'cohere' && adapterOptions?.jsonSchema === true
   });
   if (!instance || typeof instance.generate !== 'function' ||
       typeof instance.name !== 'string' || typeof instance.model !== 'string') {
@@ -326,8 +328,8 @@ function createAIProviderFromProfile(profile, env = process.env) {
   if (profile.capabilities?.streaming === true && ['mock', 'cohere'].includes(profile.adapter)) {
     throw fail('The selected adapter does not support streaming.');
   }
-  if (profile.capabilities?.jsonSchema !== undefined && profile.adapter !== 'openai-compatible') {
-    throw fail('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible adapter.');
+  if (profile.capabilities?.jsonSchema !== undefined && !['openai-compatible', 'cohere'].includes(profile.adapter)) {
+    throw fail('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible and Cohere Chat v2 adapters.');
   }
   if (profile.capabilities?.usage === true && ADAPTERS[profile.adapter].usageMetadata !== true) {
     throw fail('The selected adapter does not expose a supported usage metadata normalizer.');
@@ -403,11 +405,12 @@ function createAIProviderFromProfile(profile, env = process.env) {
   }
   const provider = createAIProviderFromEnv(scopedEnv, {
     streaming: profile.capabilities?.streaming === true,
-    includeStreamUsage: profile.capabilities?.streaming === true && profile.capabilities?.usage === true
+    includeStreamUsage: profile.capabilities?.streaming === true && profile.capabilities?.usage === true,
+    jsonSchema: profile.adapter === 'cohere' && profile.capabilities?.jsonSchema === true
   });
   const usageEnabled = profile.capabilities?.usage === true;
   const capabilities = { ...provider.capabilities, usage: usageEnabled };
-  if (profile.adapter === 'openai-compatible') capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
+  if (['openai-compatible', 'cohere'].includes(profile.adapter)) capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
   capabilities.streaming = profile.capabilities?.streaming === true;
   return Object.freeze({
     ...provider,
