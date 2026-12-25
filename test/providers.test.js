@@ -54,6 +54,43 @@ test('OpenAI-compatible adapter uses configured base URL and JSON output mode', 
 });
 
 
+test('Mistral OpenAI-compatible Chat Completions emits the documented strict JSON Schema request shape', async () => {
+  let captured;
+  const provider = createOpenAICompatibleProvider({
+    baseUrl: 'https://api.mistral.ai/openai/v1/',
+    model: 'mistral-small-latest',
+    apiKey: 'mistral-test-key',
+    useStrictJsonSchema: true,
+    fetchImpl: async (url, options) => {
+      captured = { url: String(url), options, body: JSON.parse(options.body) };
+      return jsonResponse({
+        choices: [{
+          message: { role: 'assistant', content: '{"text":"mistral"}' },
+          finish_reason: 'stop'
+        }]
+      });
+    }
+  });
+
+  const output = await provider.generate({
+    system: 'Return the requested JSON.',
+    input: 'Create a short example.',
+    schemaName: 'mistral_result',
+    schema
+  });
+
+  assert.equal(output, '{"text":"mistral"}');
+  assert.equal(captured.url, 'https://api.mistral.ai/openai/v1/chat/completions');
+  assert.equal(captured.options.method, 'POST');
+  assert.equal(captured.options.redirect, 'error');
+  assert.equal(captured.options.headers.authorization, 'Bearer mistral-test-key');
+  assert.equal(captured.options.headers['idempotency-key'], undefined);
+  assert.equal(captured.body.model, 'mistral-small-latest');
+  assert.deepEqual(captured.body.response_format, {
+    type: 'json_schema',
+    json_schema: { name: 'mistral_result', strict: true, schema }
+  });
+});
 test('OpenAI-compatible adapter supports the explicit API-key header mode', async () => {
   let captured;
   const provider = createOpenAICompatibleProvider({
