@@ -1,4 +1,14 @@
-## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #638 merged; DeepInfra stateless Responses profile)
+## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
+
+- **Mainline:** PR [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641) merged as `12fa3a5afb72ff28290dbffe522f67d6ce879ba9`; issue [#640](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/640) is closed as completed.
+- **Adapter/profile:** uses native `openai-responses` for Perplexity's Responses compatibility alias at `https://api.perplexity.ai/v1`; model is pinned to `openai/gpt-6.2-sol`; only declared `PERPLEXITY_API_KEY` is used.
+- **Capabilities:** Bearer auth and `store:false`; explicit provider-reported token usage; no streaming, tools, MCP approval fields, or server-side conversation state. Perplexity's MCP approval default differs from OpenAI, so MCP remains disabled.
+- **Cost/production boundary:** vendor cost metadata is not consumed as billing evidence. No live request, external credential, model/account acceptance, MCP invocation, provider usage/spend, or billing reconciliation. Package 0.6.2 remains private/unreleased; intended 0.7.0 remains gated.
+- **Exact-head validation:** PR workflow [#52012618047](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52012618047) and push workflow [#52012504369](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52012504369) passed all substantive jobs and candidate evidence consolidation. PR SAST passed; event-policy push SAST and PR/push attestation skips are recorded.
+- **Exact-main validation:** workflow [#52013438688](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52013438688) passed **7/7 jobs**, including unit/security/dependency, PostgreSQL/Memgraph/Redis outage and recovery, browser/accessibility, CodeQL, internal SAST, signed lockfile/SBOM provenance and attestation verification, and revision-bound evidence consolidation.
+- **Remaining issues:** parent #557 tracks broader endpoint/capability qualification; authorized-staging usage reconciliation and operator failure runbook remain under #554.
+
+## Previous mainline provider qualification checkpoint — 26 December 2026 (PR #638 merged; DeepInfra stateless Responses profile)
 
 - **Mainline:** PR [#638](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/638) merged as `72d34401191f69af548c0c996a0a99be33630a49`; issue [#637](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/637) is closed as completed.
 - **Adapter/profile:** reuses native `openai-responses`; pins DeepInfra endpoint/model and requires `DEEPINFRA_API_KEY`. The selected secret is sent only as Bearer auth; unrelated OpenAI/global keys are not inherited.
