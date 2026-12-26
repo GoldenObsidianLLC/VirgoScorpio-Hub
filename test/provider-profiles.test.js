@@ -679,6 +679,75 @@ test('DeepSeek Chat Completions profile uses JSON-object mode only and binds the
   }
 });
 
+test('vLLM credentialed loopback profile binds its declared Bearer secret only', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  let fetchCalls = 0;
+  let captured;
+
+  global.fetch = async (url, options) => {
+    fetchCalls += 1;
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      id: 'chatcmpl-vllm-local',
+      object: 'chat.completion',
+      model: 'Qwen/Qwen2.5-1.5B-Instruct',
+      choices: [{
+        index: 0,
+        message: { role: 'assistant', content: 'local vLLM response' },
+        finish_reason: 'stop'
+      }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const provider = createAIProviderFromProfile({
+      id: 'vllm-local-authenticated',
+      adapter: 'openai-compatible',
+      model: 'Qwen/Qwen2.5-1.5B-Instruct',
+      baseUrl: 'http://127.0.0.1:8000/v1',
+      credentialEnv: 'VLLM_API_KEY'
+    }, {
+      VLLM_API_KEY: 'vllm-profile-secret',
+      AI_API_KEY: 'unrelated-global-secret',
+      OPENAI_COMPATIBLE_AUTH_MODE: 'api-key',
+      OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA: 'true',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://unrelated-remote.example'
+    });
+
+    assert.equal(provider.profileId, 'vllm-local-authenticated');
+    assert.equal(provider.protocol, 'openai-chat-completions');
+    assert.equal(provider.model, 'Qwen/Qwen2.5-1.5B-Instruct');
+    assert.equal(provider.apiKey, 'vllm-profile-secret');
+    assert.equal(provider.capabilities.jsonSchema, false);
+    assert.equal(provider.capabilities.streaming, false);
+    assert.equal(provider.capabilities.usage, false);
+
+    assert.equal(await provider.generate({
+      system: 'Return a short text response.',
+      input: 'Say hello from the local vLLM server.'
+    }), 'local vLLM response');
+
+    assert.equal(fetchCalls, 1);
+    assert.equal(captured.url, 'http://127.0.0.1:8000/v1/chat/completions');
+    assert.equal(captured.url.includes('vllm-profile-secret'), false);
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer vllm-profile-secret');
+    assert.equal(captured.options.headers['api-key'], undefined);
+    assert.equal(captured.options.headers['x-api-key'], undefined);
+    assert.equal(captured.body.model, 'Qwen/Qwen2.5-1.5B-Instruct');
+    assert.equal(captured.body.response_format, undefined);
+    assert.equal(captured.body.stream, undefined);
+    assert.equal(captured.body.tools, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Ollama local loopback profile uses the generic adapter without inheriting credentials', async () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const originalFetch = global.fetch;
