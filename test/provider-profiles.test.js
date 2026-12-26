@@ -679,6 +679,65 @@ test('DeepSeek Chat Completions profile uses JSON-object mode only and binds the
   }
 });
 
+
+test('LM Studio loopback profile never inherits or sends unrelated provider credentials', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  let fetchCalls = 0;
+  let captured;
+
+  global.fetch = async (url, options) => {
+    fetchCalls += 1;
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      choices: [{
+        message: { role: 'assistant', content: 'local-only response' },
+        finish_reason: 'stop'
+      }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const profile = {
+      id: 'lm-studio-local',
+      adapter: 'openai-compatible',
+      model: 'lmstudio-community/qwen2.5-7b-instruct',
+      baseUrl: 'http://localhost:1234/v1'
+    };
+    const provider = createAIProviderFromProfile(profile, {
+      AI_API_KEY: 'unrelated-remote-provider-secret',
+      OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA: 'true',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://unrelated-remote.example'
+    });
+
+    assert.equal(provider.profileId, 'lm-studio-local');
+    assert.equal(provider.model, 'lmstudio-community/qwen2.5-7b-instruct');
+    assert.equal(provider.capabilities.jsonSchema, false);
+    assert.equal(provider.apiKey, undefined);
+    assert.equal(await provider.generate({
+      system: 'Return a short text response.',
+      input: 'Say hello from the local model.'
+    }), 'local-only response');
+
+    assert.equal(fetchCalls, 1);
+    assert.equal(captured.url, 'http://localhost:1234/v1/chat/completions');
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, undefined);
+    assert.equal(captured.options.headers['api-key'], undefined);
+    assert.equal(captured.options.headers['x-api-key'], undefined);
+    assert.equal(captured.body.model, 'lmstudio-community/qwen2.5-7b-instruct');
+    assert.equal(captured.body.response_format, undefined);
+    assert.equal(captured.body.stream, undefined);
+    assert.equal(captured.body.tools, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('streaming is an explicit deployment profile capability for native and compatible protocols and never inferred', () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const defaults = config([compatibleProfile], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];

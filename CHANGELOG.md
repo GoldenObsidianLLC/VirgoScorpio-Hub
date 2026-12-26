@@ -1,3 +1,8 @@
+### Unreleased — qualify credentialless LM Studio loopback profile request behavior (issue #620)
+
+- Add a fake-fetch profile regression for the documented LM Studio `http://localhost:1234/v1` Chat Completions route; prove an unrelated legacy `AI_API_KEY` is not inherited or sent in Authorization/API-key headers, loopback is accepted without a custom remote-origin entry, and default strict-schema capability remains off.
+- Update AI Integration and Provider Conformance documentation. No live local server/model call, runtime adapter change, credential, provider spend, retry/fallback behavior, dependency, migration, package-version bump, release or deployment.
+
 ### Unreleased — qualify DeepSeek Chat Completions JSON-object-only profile behavior (issue #617)
 
 - Add a profile-factory fake-fetch regression for the DeepSeek Chat Completions endpoint, deployment-pinned API model ID `deepseek-v4-pro`, explicit credential reference, exact-origin allowlist, and JSON-object-only request format when a local schema is supplied.
