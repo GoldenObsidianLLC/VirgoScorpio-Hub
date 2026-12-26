@@ -33,11 +33,14 @@ function buildChatCompletionBody({ model, system, input, schemaName, schema, max
   }
   return body;
 }
-function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs = 30_000, useStrictJsonSchema = false, authMode = 'bearer', streaming = false, includeStreamUsage = false, fetchImpl } = {}) {
+function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs = 30_000, useStrictJsonSchema = false, authMode = 'bearer', streaming = false, includeStreamUsage = false, jsonSchemaStreaming = false, fetchImpl } = {}) {
   if (!baseUrl) throw Object.assign(new Error('AI_BASE_URL is required for openai-compatible.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
   model = assertProviderModel(model, 'AI_MODEL');
-  if (typeof streaming !== 'boolean' || typeof includeStreamUsage !== 'boolean' || (includeStreamUsage && !streaming)) {
-    throw Object.assign(new Error('OpenAI-compatible streaming options must be explicit booleans and usage requires streaming.'), {
+  if (typeof streaming !== 'boolean' || typeof includeStreamUsage !== 'boolean' ||
+      typeof useStrictJsonSchema !== 'boolean' || typeof jsonSchemaStreaming !== 'boolean' ||
+      (includeStreamUsage && !streaming) ||
+      (jsonSchemaStreaming && (!streaming || !useStrictJsonSchema))) {
+    throw Object.assign(new Error('OpenAI-compatible streaming options must be explicit booleans; usage requires streaming and jsonSchemaStreaming requires strict JSON Schema streaming.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', statusCode: 500
     });
   }
@@ -57,12 +60,17 @@ function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs
     return Object.freeze({ text, usage: normalizeChatCompletionUsage(result.usage) });
   }
   const provider = {
-    name: 'openai-compatible', model,
+    name: 'openai-compatible', model, strictJsonSchema: useStrictJsonSchema,
     async generate(input) { return (await generateWithMetadata(input)).text; },
     generateWithMetadata
   };
   if (streaming) {
     provider.generateStream = async function* generateStream({ system, input, schemaName, schema, maxOutputTokens = 6000, signal } = {}) {
+      if (schema && useStrictJsonSchema && !jsonSchemaStreaming) {
+        throw Object.assign(new Error('Strict JSON Schema streaming is not qualified for this provider endpoint and model.'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_JSON_SCHEMA_STREAMING_UNAVAILABLE', statusCode: 503
+        });
+      }
       const body = buildChatCompletionBody({ model, system, input, schemaName, schema, maxOutputTokens, useStrictJsonSchema, stream: true, includeStreamUsage });
       let outputChars = 0;
       for await (const event of postEventStream(`${trimBaseUrl(baseUrl)}/chat/completions`, headers, body, timeoutMs, { signal, fetchImpl })) {

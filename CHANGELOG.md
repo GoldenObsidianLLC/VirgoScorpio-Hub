@@ -1,3 +1,7 @@
+- Add a default-false `jsonSchemaStreaming` capability for OpenAI-compatible deployment profiles; strict JSON Schema + streaming requires a separate exact endpoint/model opt-in.
+- Reject unqualified schema-bearing streaming requests before the provider dispatch fence and defensively before adapter fetch; preserve buffered strict-schema and ordinary JSON-object streaming behavior.
+- Extend provider profile, model-catalog and service regressions and update AI integration/conformance/model-catalog guidance. No live provider call, external credential, spend, dependency, migration, package-version bump, release or production enablement.
+
 ### Unreleased - qualify Groq strict Structured Outputs profile (issue #557)
 
 - Add deterministic profile-factory fake-fetch coverage for Groq's OpenAI-compatible Chat Completions route using the currently documented strict-capable model `openai/gpt-oss-20b`.

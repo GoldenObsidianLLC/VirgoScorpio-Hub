@@ -138,7 +138,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
     }
     if (raw.capabilities !== undefined) {
       assertPlainObject(raw.capabilities, 'Provider profile capabilities');
-      assertKeys(raw.capabilities, new Set(['usage', 'jsonSchema', 'streaming']), 'Provider profile capabilities');
+      assertKeys(raw.capabilities, new Set(['usage', 'jsonSchema', 'streaming', 'jsonSchemaStreaming']), 'Provider profile capabilities');
       if (raw.capabilities.usage !== undefined && typeof raw.capabilities.usage !== 'boolean') {
         throw configError('Provider profile usage capability must be a boolean.');
       }
@@ -148,6 +148,9 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       if (raw.capabilities.streaming !== undefined && typeof raw.capabilities.streaming !== 'boolean') {
         throw configError('Provider profile streaming capability must be a boolean.');
       }
+      if (raw.capabilities.jsonSchemaStreaming !== undefined && typeof raw.capabilities.jsonSchemaStreaming !== 'boolean') {
+        throw configError('Provider profile jsonSchemaStreaming capability must be a boolean.');
+      }
       if (raw.capabilities.streaming === true && ['mock', 'cohere'].includes(raw.adapter)) {
         throw configError('The selected adapter does not support streaming.');
       }
@@ -156,6 +159,13 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       }
       if (raw.capabilities.jsonSchema !== undefined && !['openai-compatible', 'cohere'].includes(raw.adapter)) {
         throw configError('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible and Cohere Chat v2 adapters.');
+      }
+      if (raw.capabilities.jsonSchemaStreaming !== undefined && raw.adapter !== 'openai-compatible') {
+        throw configError('Profile-controlled jsonSchemaStreaming is supported only by the OpenAI-compatible adapter.');
+      }
+      if (raw.capabilities.jsonSchemaStreaming === true &&
+          (raw.capabilities.jsonSchema !== true || raw.capabilities.streaming !== true)) {
+        throw configError('jsonSchemaStreaming requires both jsonSchema and streaming to be explicitly enabled.');
       }
     }
     if (raw.credentialEnv !== undefined &&
@@ -186,6 +196,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       capabilities: Object.freeze({
         usage: raw.capabilities?.usage === true,
         ...(['openai-compatible', 'cohere'].includes(raw.adapter) ? { jsonSchema: raw.capabilities?.jsonSchema === true } : {}),
+        ...(raw.adapter === 'openai-compatible' ? { jsonSchemaStreaming: raw.capabilities?.jsonSchemaStreaming === true } : {}),
         streaming: raw.capabilities?.streaming === true
       })
     }));

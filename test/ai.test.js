@@ -262,6 +262,35 @@ test('streamed content assist withholds provider fragments and returns only vali
   assert.equal(JSON.stringify(response).includes('discard-me'), false);
 });
 
+
+test('strict JSON Schema streaming without an explicit combination capability fails before dispatch', async () => {
+  const auditEvents = [];
+  let providerCalls = 0;
+  const provider = {
+    name: 'openai-compatible',
+    model: 'groq-pinned-model',
+    strictJsonSchema: true,
+    capabilities: { jsonSchema: true, streaming: true, jsonSchemaStreaming: false },
+    async *generateStream() {
+      providerCalls += 1;
+      yield { type: 'text_delta', text: '{"text":"should not dispatch"}' };
+    }
+  };
+  const ai = createAIService({
+    provider,
+    env: { AI_ALLOWED_PROVIDERS: 'openai-compatible', AI_ALLOW_EXTERNAL_CONTENT: 'true' },
+    audit: event => auditEvents.push(event)
+  });
+  await assert.rejects(() => ai.assistContentStream({ text: 'source content' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_JSON_SCHEMA_STREAMING_UNAVAILABLE',
+    statusCode: 503
+  });
+  assert.equal(providerCalls, 0);
+  assert.equal(auditEvents.length, 1);
+  assert.equal(auditEvents[0].succeeded, false);
+  assert.equal(auditEvents[0].dispatched, false);
+});
+
 test('streamed content assist fails closed for disabled capability, malformed output, and output overflow', async () => {
   const disabled = createAIService({
     provider: { name: 'mock', model: 'mock-v1', async generate() { throw new Error('must not use buffered fallback'); } },

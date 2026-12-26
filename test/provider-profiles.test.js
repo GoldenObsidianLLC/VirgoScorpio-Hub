@@ -563,6 +563,84 @@ test('streaming is an explicit deployment profile capability for native and comp
   assert.equal(disabled.generateStream, undefined);
 });
 
+
+test('strict JSON Schema streaming is a separately declared endpoint/model capability', async () => {
+  const independentlyEnabled = config([{
+    ...compatibleProfile,
+    capabilities: { jsonSchema: true, streaming: true }
+  }], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
+  assert.equal(independentlyEnabled.capabilities.jsonSchema, true);
+  assert.equal(independentlyEnabled.capabilities.streaming, true);
+  assert.equal(independentlyEnabled.capabilities.jsonSchemaStreaming, false);
+
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const unqualifiedProvider = createAIProviderFromProfile(independentlyEnabled, {});
+  assert.equal(unqualifiedProvider.strictJsonSchema, true);
+  assert.equal(unqualifiedProvider.capabilities.jsonSchemaStreaming, false);
+
+  const qualified = config([{
+    ...compatibleProfile,
+    capabilities: { jsonSchema: true, streaming: true, jsonSchemaStreaming: true }
+  }], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
+  assert.equal(qualified.capabilities.jsonSchemaStreaming, true);
+  const qualifiedProvider = createAIProviderFromProfile(qualified, {});
+  assert.equal(qualifiedProvider.capabilities.jsonSchemaStreaming, true);
+
+  for (const capabilities of [
+    { jsonSchemaStreaming: true },
+    { jsonSchemaStreaming: true, jsonSchema: true },
+    { jsonSchemaStreaming: true, streaming: true }
+  ]) {
+    assert.throws(() => config([{
+      ...compatibleProfile, capabilities
+    }], { page_draft: ['local-inference'] }), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
+    });
+  }
+  assert.throws(() => config([{
+    ...mockProfile,
+    capabilities: { jsonSchemaStreaming: false }
+  }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+
+  let fetchCalls = 0;
+  let capturedBody;
+  const originalFetch = global.fetch;
+  global.fetch = async (_url, options) => {
+    fetchCalls += 1;
+    capturedBody = JSON.parse(options.body);
+    return new Response('data: [DONE]\\n\\n', {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8' }
+    });
+  };
+  try {
+    const schema = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['text'],
+      properties: { text: { type: 'string' } }
+    };
+    await assert.rejects(async () => {
+      for await (const _event of unqualifiedProvider.generateStream({
+        system: 'Return JSON.', input: 'Create an example.', schemaName: 'result', schema
+      })) { /* consume */ }
+    }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_JSON_SCHEMA_STREAMING_UNAVAILABLE' });
+    assert.equal(fetchCalls, 0);
+
+    for await (const _event of qualifiedProvider.generateStream({
+      system: 'Return JSON.', input: 'Create an example.', schemaName: 'result', schema
+    })) { /* consume */ }
+    assert.equal(fetchCalls, 1);
+    assert.equal(capturedBody.stream, true);
+    assert.deepEqual(capturedBody.response_format, {
+      type: 'json_schema',
+      json_schema: { name: 'result', strict: true, schema }
+    });
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('provider health probes are explicit, same-origin, bounded and deny unknown by default', () => {
   const parsed = config([{
     ...compatibleProfile,

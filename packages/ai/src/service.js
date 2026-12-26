@@ -107,6 +107,12 @@ function createAIService({ provider: suppliedProvider, env = process.env, audit 
         const error = new Error('External AI processing is disabled.');
         error.code = 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED'; error.statusCode = 403; throw error;
       }
+      if (schema && provider.name === 'openai-compatible' && provider.strictJsonSchema === true &&
+          provider.capabilities?.jsonSchemaStreaming !== true) {
+        throw Object.assign(new Error('Strict JSON Schema streaming is not qualified for the selected AI provider profile.'), {
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_JSON_SCHEMA_STREAMING_UNAVAILABLE', statusCode: 503
+        });
+      }
       const effectiveSystem = schema ? system + '\n\n' + makeOutputInstruction(schemaName, schema) : system;
       const streamRequest = { system: effectiveSystem, input, schemaName, schema, maxOutputTokens, signal };
       const usageEnabled = provider.capabilities?.usage === true && provider.metadataCapabilities?.usage === true;
