@@ -721,7 +721,7 @@ test('vLLM credentialed loopback profile binds its declared Bearer secret only',
     assert.equal(provider.profileId, 'vllm-local-authenticated');
     assert.equal(provider.protocol, 'openai-chat-completions');
     assert.equal(provider.model, 'Qwen/Qwen2.5-1.5B-Instruct');
-    assert.equal(provider.apiKey, 'vllm-profile-secret');
+    assert.equal(provider.apiKey, undefined); // Profile factories must not expose credential material.
     assert.equal(provider.capabilities.jsonSchema, false);
     assert.equal(provider.capabilities.streaming, false);
     assert.equal(provider.capabilities.usage, false);
