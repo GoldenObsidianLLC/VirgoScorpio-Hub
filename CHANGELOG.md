@@ -1,3 +1,9 @@
+### Unreleased — qualify DeepInfra stateless Responses deployment profile (issue #637)
+
+- Add a profile-level fake-fetch regression for the existing native `openai-responses` adapter using DeepInfra's documented `https://api.deepinfra.com/v1/openai/responses` route and pinned example model `deepseek-ai/DeepSeek-V4.1-Flash-1017`.
+- Verify explicit `DEEPINFRA_API_KEY` binding, Bearer-only authentication, generic credential isolation, `store: false`, stateless request shape (no `previous_response_id`, `conversation`, or `background`), and opt-in provider-reported usage normalization.
+- Document DeepInfra's stateless Responses semantics without implying zero retention for provider logs/telemetry. No live provider request, account/model acceptance, spend, dependency, migration, runtime adapter change, package-version bump, release, or deployment.
+
 ### Unreleased — add profile-scoped Gemini GenerateContent Express Mode adapter (issue #628)
 
 - Add a distinct `gemini-generate-content` adapter for projectless Gemini Express Mode API keys using the fixed global `aiplatform.googleapis.com/v1` base URL and `POST /publishers/google/models/{model}:generateContent`.
