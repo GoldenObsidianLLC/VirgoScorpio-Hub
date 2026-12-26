@@ -572,6 +572,127 @@ test('DeepInfra stateless Responses profile binds only its declared token and re
   }
 });
 
+test('Perplexity Agent API Responses alias profile binds its token and keeps MCP tools disabled', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const profile = {
+    id: 'perplexity-agent-responses',
+    adapter: 'openai-responses',
+    model: 'openai/gpt-6.2-sol',
+    baseUrl: 'https://api.perplexity.ai/v1',
+    credentialEnv: 'PERPLEXITY_API_KEY',
+    capabilities: { usage: true }
+  };
+  const allowlist = 'https://api.perplexity.ai';
+  let fetchCalls = 0;
+  let captured;
+
+  assert.throws(() => createAIProviderFromProfile({
+    ...profile,
+    credentialEnv: undefined
+  }, {
+    PERPLEXITY_API_KEY: 'must-not-replace-declared-reference',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+
+  assert.throws(() => createAIProviderFromProfile(profile, {
+    OPENAI_API_KEY: 'unrelated-openai-secret',
+    AI_API_KEY: 'unrelated-global-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+
+  global.fetch = async (url, options) => {
+    fetchCalls += 1;
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      id: 'resp-perplexity-profile',
+      object: 'response',
+      status: 'completed',
+      model: 'openai/gpt-6.2-sol',
+      output_text: '{"text":"perplexity-responses-alias"}',
+      usage: {
+        input_tokens: 21,
+        input_tokens_details: { cached_tokens: 5 },
+        output_tokens: 8,
+        output_tokens_details: { reasoning_tokens: 3 },
+        total_tokens: 29,
+        cost: { currency: 'USD', total_cost: 0.00042 }
+      },
+      store: false
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const provider = createAIProviderFromProfile(profile, {
+      PERPLEXITY_API_KEY: 'perplexity-profile-secret',
+      OPENAI_API_KEY: 'unrelated-openai-secret',
+      AI_API_KEY: 'unrelated-global-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+    });
+
+    assert.equal(provider.profileId, 'perplexity-agent-responses');
+    assert.equal(provider.protocol, 'openai-responses');
+    assert.equal(provider.model, 'openai/gpt-6.2-sol');
+    assert.equal(provider.apiKey, undefined);
+    assert.equal(provider.capabilities.usage, true);
+    assert.equal(provider.metadataCapabilities.usage, true);
+    assert.equal(provider.capabilities.streaming, false);
+    assert.equal(typeof provider.generateStream, 'undefined');
+
+    const result = await provider.generateWithMetadata({
+      system: 'Answer with one concise text result.',
+      input: 'Return a short confirmation.',
+      maxOutputTokens: 144
+    });
+
+    assert.equal(result.text, '{"text":"perplexity-responses-alias"}');
+    assert.deepEqual(result.usage, {
+      inputTokens: 21,
+      outputTokens: 8,
+      totalTokens: 29,
+      cachedInputTokens: 5,
+      reasoningTokens: 3
+    });
+    assert.equal(Object.hasOwn(result, 'cost'), false);
+    assert.equal(fetchCalls, 1);
+    assert.equal(captured.url, 'https://api.perplexity.ai/v1/responses');
+    assert.equal(captured.url.includes('perplexity-profile-secret'), false);
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer perplexity-profile-secret');
+    assert.equal(captured.options.headers['api-key'], undefined);
+    assert.equal(captured.options.headers['x-api-key'], undefined);
+    assert.equal(captured.options.body.includes('perplexity-profile-secret'), false);
+
+    assert.equal(captured.body.model, 'openai/gpt-6.2-sol');
+    assert.equal(captured.body.store, false);
+    assert.equal(captured.body.max_output_tokens, 144);
+    assert.deepEqual(captured.body.input, [
+      {
+        role: 'system',
+        content: [{ type: 'input_text', text: 'Answer with one concise text result.' }]
+      },
+      {
+        role: 'user',
+        content: [{ type: 'input_text', text: 'Return a short confirmation.' }]
+      }
+    ]);
+    assert.deepEqual(captured.body.text, { format: { type: 'text' } });
+    for (const disabledField of [
+      'tools', 'tool_choice', 'require_approval', 'stream',
+      'previous_response_id', 'conversation', 'background'
+    ]) {
+      assert.equal(captured.body[disabledField], undefined, disabledField);
+    }
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+
 test('Groq strict Structured Outputs is gated by the deployment profile and exact endpoint allowlist', async () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const originalFetch = global.fetch;
