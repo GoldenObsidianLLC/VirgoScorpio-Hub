@@ -1,3 +1,9 @@
+### Unreleased — qualify Cohere Chat v2 HTTP failure semantics (issue #612)
+
+- Add loopback fake-server coverage for Cohere Chat v2 HTTP 429 and 5xx normalization, including a `Retry-After` response header.
+- Assert exactly one request per failed invocation, no replay/retry, no implicit idempotency header and no provider body, prompt, credential or endpoint leakage.
+- Update provider conformance documentation. No runtime retry/fallback behavior changes, external requests, provider spend, dependency, migration, package-version bump, release or deployment.
+
 - Add a default-false `jsonSchemaStreaming` capability for OpenAI-compatible deployment profiles; strict JSON Schema + streaming requires a separate exact endpoint/model opt-in.
 - Reject unqualified schema-bearing streaming requests before the provider dispatch fence and defensively before adapter fetch; preserve buffered strict-schema and ordinary JSON-object streaming behavior.
 - Extend provider profile, model-catalog and service regressions and update AI integration/conformance/model-catalog guidance. No live provider call, external credential, spend, dependency, migration, package-version bump, release or production enablement.
