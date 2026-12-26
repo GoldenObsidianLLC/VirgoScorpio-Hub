@@ -1,3 +1,10 @@
+### Unreleased — add profile-scoped Gemini GenerateContent Express Mode adapter (issue #628)
+
+- Add a distinct `gemini-generate-content` adapter for projectless Gemini Express Mode API keys using the fixed global `aiplatform.googleapis.com/v1` base URL and `POST /publishers/google/models/{model}:generateContent`.
+- Add deployment-profile and direct environment configuration with distinct key/model/base-URL variables; only the explicit Express Mode API key is sent in `x-goog-api-key`. The existing Gemini Interactions adapter remains unchanged and is never selected as a fallback.
+- Reuse bounded shared JSON transport, timeout/cancellation, redirect rejection, response caps, sanitized errors, single-dispatch behavior, text-only candidate validation, and provider-reported usage normalization.
+- Add fake-fetch/profile/direct-environment tests for the request/credential contract, candidate/finish-reason handling, usage metadata, unsupported non-text parts, endpoint/configuration rejection, and one-dispatch HTTP failures. No live Google request, account/model acceptance, provider spend, dependency, migration, package-version bump, release, or deployment.
+
 ### Unreleased — add profile-scoped Amazon Bedrock Runtime Converse adapter (issue #623)
 
 - Add the native `bedrock-converse` adapter using the regional Bedrock Runtime Converse route, an exact deployment-pinned model ID/ARN, an exact-origin allowlisted HTTPS endpoint, and a deployment-injected Bearer API key.

@@ -1,4 +1,13 @@
-## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #624 merged; Amazon Bedrock Converse)
+## Latest mainline provider qualification checkpoint — 26 December 2026 (issue #628: Gemini GenerateContent Express Mode candidate)
+
+- **Mainline:** `0a882edf002e9344c2d631d55b5c0c4cd4718c9b`, after PR #627 merged the Bedrock direct-environment fake-fetch regression. The previous mainline workflow completed successfully.
+- **Next provider slice:** issue [#628](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/628) has a one-commit candidate branch for a separate projectless Gemini Express Mode `generateContent` adapter, retaining the existing Interactions path unchanged.
+- **Security/capability boundaries:** fixed global HTTPS `aiplatform.googleapis.com/v1` endpoint, deployment-pinned model, direct/profile credential separation, `x-goog-api-key` only, buffered text-only, provider-reported usage only, no JSON Schema/streaming/tools/multimodal/grounding/OAuth/ADC, and no retries/idempotency/failover.
+- **CI status:** no exact-head PR or push result exists yet. The source-backed fake-fetch and profile tests are present on the candidate branch, but this is not a completed qualification until CI passes.
+- **Release posture:** no live Google request, credentials, provider usage, spend, package-version/SemVer, dependency, migration, release, production enablement, or deployment change is included. Package 0.6.2 remains private/unreleased; intended 0.7.0 remains gated.
+- **Remaining issues:** umbrella [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub) remains open for the wider provider/endpoint/capability matrix. Retry/failover and authorized-staging usage reconciliation/runbook work remain under [#554](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/554).
+
+## Previous mainline provider qualification checkpoint — 26 December 2026 (PR #624 merged; Amazon Bedrock Converse)
 
 - **Mainline:** PR [#624](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/624) merged by squash as `37299cf01815f1ece4f3a179e039a39e1c76b2b2`.
 - **Implementation issue:** [#623](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/623) is closed as completed. The merged change registers a native `bedrock-converse` adapter through deployment profiles and the direct environment path. It requires an exact regional Bedrock Runtime HTTPS origin, a pinned model ID/ARN, and a deployment-injected API key; request auth is Bearer only.

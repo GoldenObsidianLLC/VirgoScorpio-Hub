@@ -1,4 +1,14 @@
-## Latest AI architecture checkpoint — 26 December 2026 (PR #624 merged; profile-scoped Amazon Bedrock Converse)
+## Latest AI architecture checkpoint — 26 December 2026 (issue #628: Gemini GenerateContent Express Mode candidate)
+
+- **Mainline baseline:** `0a882edf002e9344c2d631d55b5c0c4cd4718c9b`; this includes the separately qualified Bedrock direct-environment regression from PR #627.
+- **Adapter boundary:** the candidate adds `gemini-generate-content` as a distinct native adapter for projectless Express Mode keys. It does not replace or transparently fall back from `gemini` (Interactions). It targets only `https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent` and `x-goog-api-key`.
+- **Configuration and secret isolation:** direct mode requires `GEMINI_GENERATE_CONTENT_API_KEY`, `GEMINI_GENERATE_CONTENT_BASE_URL`, and `GEMINI_GENERATE_CONTENT_MODEL`; profile mode requires an explicit model, exact Express Mode base URL, and `credentialEnv`. Neither mode inherits `GEMINI_API_KEY` or generic `AI_API_KEY`.
+- **Request/response contract:** normalized system and user text map to `systemInstruction` and `contents`; the task output bound maps to `generationConfig.maxOutputTokens`. The first increment accepts a completed single text candidate and provider-reported `usageMetadata` only. Missing totals stay unknown; blocked, truncated, unsupported, or ambiguous responses fail closed.
+- **Capability boundary:** no provider-side JSON Schema, streaming, function/tool calling, multimodal input/output, grounding, OAuth/ADC, project/location Vertex routes, retries, idempotency, failover, or key refresh. Task schemas remain local instructions plus Hub-side validation.
+- **Verification status:** fake-fetch tests cover profile/direct factory construction, key isolation, request and route mapping, usage normalization, unsupported response variants, endpoint restrictions, timeout/cancellation, bounded transport and one-dispatch failures. Exact-head hosted CI is pending; no live provider call, spend or account/model verification has occurred.
+- **Source and operations:** Google documents Interactions as preferred for standard project-bound use and `generateContent` for projectless Express Mode keys. Current model availability, quota and Express Mode terms are Google-controlled and must be checked by the operator. The global endpoint does not establish residency. No dependency, migration, package version, release, production-enable or deployment change is part of this slice.
+
+## Previous AI architecture checkpoint — 26 December 2026 (PR #624 merged; profile-scoped Amazon Bedrock Converse)
 
 - **Mainline merge:** PR [#624](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/624) merged by squash as `37299cf01815f1ece4f3a179e039a39e1c76b2b2`; mainline now points to that commit.
 - **Adapter boundary:** a dedicated `bedrock-converse` adapter implements native Bedrock Runtime `POST /model/{modelId}/converse`. It is not an Anthropic Messages or OpenAI Chat Completions shim. The adapter validates a regional HTTPS `bedrock-runtime` origin and binds the configured model ID/ARN into one route segment.

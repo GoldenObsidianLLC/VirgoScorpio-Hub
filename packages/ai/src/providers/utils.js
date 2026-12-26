@@ -461,6 +461,21 @@ function normalizeBedrockUsage(usage) {
   return normalizeTokenUsage(usage.inputTokens, usage.outputTokens, usage.totalTokens, false);
 }
 
+function normalizeGeminiGenerateContentUsage(usage) {
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
+  return normalizeTokenUsage(
+    usage.promptTokenCount,
+    usage.candidatesTokenCount,
+    usage.totalTokenCount,
+    false,
+    {
+      cachedInputTokens: usage.cachedContentTokenCount,
+      reasoningTokens: usage.thoughtsTokenCount,
+      toolUseTokens: usage.toolUsePromptTokenCount
+    }
+  );
+}
+
 function normalizeCohereUsage(meta) {
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
   const billed = meta.billed_units;
@@ -485,6 +500,7 @@ module.exports = {
   normalizeResponsesUsage,
   normalizeAnthropicUsage,
   normalizeGeminiInteractionsUsage,
+  normalizeGeminiGenerateContentUsage,
   normalizeCohereUsage,
   normalizeBedrockUsage,
   normalizeProviderError
