@@ -161,6 +161,8 @@ The following endpoints are documented by their vendors for the corresponding pr
 
 ### OpenAI Responses-compatible endpoints
 
+Perplexity's Agent API accepts the OpenAI Responses compatibility alias `POST /v1/responses` at `https://api.perplexity.ai/v1`; its canonical route is `POST /v1/agent`. The profile regression in `test/provider-profiles.test.js` binds only `PERPLEXITY_API_KEY`, pins `openai/gpt-6.2-sol`, and checks the alias route, Bearer auth, `store: false`, bounded output, and opt-in provider-reported Responses token usage. Perplexity's Responses compatibility is not identical to OpenAI: for MCP tools, omitted/null `require_approval` defaults to `never` rather than OpenAI's approval default. The Hub profile therefore leaves tools/MCP entirely disabled, does not send approval controls, and makes no tool/MCP compatibility claim. Provider-specific cost metadata is not normalized as billing; deployment pricing and authoritative usage reconciliation remain separate. The fixture is fake-fetch only, not a live account/model or tool invocation. See [Perplexity Agent API OpenAI compatibility](https://docs.perplexity.ai/docs/agent-api/openai-compatibility) and [Agent API quickstart](https://docs.perplexity.ai/docs/agent-api/quickstart).
+
 DeepInfra's Responses API is documented as stateless: it accepts `store: false`, reports `store: false` on returned response objects, and its response-ID GET/DELETE endpoints return 404. DeepInfra rejects `previous_response_id`, `conversation`, and `background`; the Hub sends the full current system/user input on each request and does not configure server-side conversations. The profile regression in `test/provider-profiles.test.js` binds `DEEPINFRA_API_KEY` explicitly and verifies the exact `https://api.deepinfra.com/v1/openai/responses` route, Bearer header, `store: false`, stateless request fields, and opt-in provider-reported usage normalization. Streaming, tools, and JSON Schema remain disabled in this profile. This proves Hub-side request/profile behavior only; it is not a live endpoint, account/model, or broader retention audit. A stateless Responses API contract does not establish zero retention for provider infrastructure logs, telemetry, abuse monitoring, or unrelated service features.
 
 | Provider/service | Base URL | Notes |
@@ -170,7 +172,7 @@ DeepInfra's Responses API is documented as stateless: it accepts `store: false`,
 | DeepSeek | `https://api.deepseek.com` | A Responses-compatible route is documented, but strict JSON Schema is unqualified: the API reference lists `json_schema` while the Responses guide says non-`text` `text.format` values return HTTP 400. Keep Responses JSON Schema disabled pending vendor clarification. |
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | Stateless Responses API documented for supported chat models. |
 | MiniMax | `https://api.minimax.io/v1` | Responses format is documented alongside Chat Completions. |
-| Perplexity Agent API | `https://api.perplexity.ai/v1` | Separate Responses-compatible candidate, not Chat Completions. `POST /v1/responses` aliases canonical `POST /v1/agent`; request defaults and tool-approval semantics differ. |
+| Perplexity Agent API | `https://api.perplexity.ai/v1` | Profile-qualified only for buffered text via the OpenAI Responses `POST /v1/responses` compatibility alias to canonical `POST /v1/agent`. Uses Bearer `PERPLEXITY_API_KEY`; MCP/tool approval defaults differ from OpenAI, so tools remain disabled. |
 | Azure OpenAI / Foundry | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; use the deployment name as `model`; not every deployment supports Responses. |
 
 ### Anthropic Messages-compatible endpoints
@@ -481,6 +483,8 @@ These contracts are provider-owned and may evolve. Verify current request schema
 - [DeepInfra Responses API](https://docs.deepinfra.com/apis/responses)
 - [DeepInfra Quickstart](https://docs.deepinfra.com/quickstart)
 - [DeepInfra Chat Completions](https://docs.deepinfra.com/chat/overview)
+- [Perplexity Agent API OpenAI compatibility](https://docs.perplexity.ai/docs/agent-api/openai-compatibility)
+- [Perplexity Agent API quickstart](https://docs.perplexity.ai/docs/agent-api/quickstart)
 - [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
 - [MCP TypeScript SDK v2](https://ts.sdk.modelcontextprotocol.io/v2/)
 - [OWASP LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)

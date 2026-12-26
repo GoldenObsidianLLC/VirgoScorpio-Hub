@@ -1,3 +1,10 @@
+### Unreleased — qualify Perplexity Agent API Responses alias profile (issue #640)
+
+- Add a profile-level fake-fetch regression using the existing native `openai-responses` adapter at Perplexity's documented `/v1/responses` compatibility alias, with pinned model `openai/gpt-6.2-sol` and explicit `PERPLEXITY_API_KEY` binding.
+- Verify Bearer-only authentication, generic credential isolation, one buffered request, `store:false`, output limits, and opt-in provider-reported Responses token normalization.
+- Keep tools/MCP and streaming disabled. Document Perplexity's MCP approval-default difference from OpenAI; do not infer MCP compatibility or treat optional vendor cost metadata as a billing source.
+- No live Perplexity request, model/account acceptance, MCP invocation, provider usage/spend, dependency, migration, runtime adapter change, package-version bump, release, or deployment.
+
 ### Unreleased — qualify DeepInfra stateless Responses deployment profile (issue #637)
 
 - Add a profile-level fake-fetch regression for the existing native `openai-responses` adapter using DeepInfra's documented `https://api.deepinfra.com/v1/openai/responses` route and pinned example model `deepseek-ai/DeepSeek-V4.1-Flash-1017`.
