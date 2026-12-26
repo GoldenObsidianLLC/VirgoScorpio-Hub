@@ -161,8 +161,6 @@ The following endpoints are documented by their vendors for the corresponding pr
 
 ### OpenAI Responses-compatible endpoints
 
-### OpenAI Responses-compatible endpoints
-
 DeepInfra's Responses API is documented as stateless: it accepts `store: false`, reports `store: false` on returned response objects, and its response-ID GET/DELETE endpoints return 404. DeepInfra rejects `previous_response_id`, `conversation`, and `background`; the Hub sends the full current system/user input on each request and does not configure server-side conversations. The profile regression in `test/provider-profiles.test.js` binds `DEEPINFRA_API_KEY` explicitly and verifies the exact `https://api.deepinfra.com/v1/openai/responses` route, Bearer header, `store: false`, stateless request fields, and opt-in provider-reported usage normalization. Streaming, tools, and JSON Schema remain disabled in this profile. This proves Hub-side request/profile behavior only; it is not a live endpoint, account/model, or broader retention audit. A stateless Responses API contract does not establish zero retention for provider infrastructure logs, telemetry, abuse monitoring, or unrelated service features.
 
 | Provider/service | Base URL | Notes |
