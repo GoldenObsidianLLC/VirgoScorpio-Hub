@@ -1,4 +1,14 @@
-## Latest AI architecture checkpoint — 26 December 2026 (PR #635 merged; credentialed vLLM loopback profile)
+## Latest AI architecture checkpoint — 26 December 2026 (PR #638 merged; DeepInfra stateless Responses profile)
+
+- **Mainline merge:** PR [#638](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/638) merged by squash as `72d34401191f69af548c0c996a0a99be33630a49`; issue #637 closed.
+- **No new adapter:** the existing `openai-responses` adapter is reused for DeepInfra's documented `https://api.deepinfra.com/v1/openai/responses` endpoint.
+- **Profile contract:** model `deepseek-ai/DeepSeek-V4.1-Flash-1017`; required `credentialEnv: "DEEPINFRA_API_KEY"`; exact-origin allowlist; Bearer auth only; no fallback to unrelated OpenAI/generic keys.
+- **Stateless behavior:** buffered request sends `store: false` and full system/user input; no `previous_response_id`, `conversation`, `background`, tools, or streaming. Provider usage is opt-in and normalized from reported Responses fields only.
+- **Privacy boundary:** stateless response objects do not establish zero retention for provider logs, telemetry, abuse monitoring, or unrelated DeepInfra services. The project does not claim broader data-retention certification.
+- **Validation:** exact-head PR/push workflows [#52000222188](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52000222188) and [#52000218204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52000218204) passed substantive jobs and evidence consolidation. Exact-main workflow [#52001010875](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52001010875) passed **7/7 jobs**, including signed lockfile/SBOM attestation and full PostgreSQL/Memgraph/Redis recovery.
+- **Operational limit:** fake-fetch only; no live API, account/model acceptance, external credential, provider usage/spend, or retention audit. No runtime, dependency, migration, SemVer, release, production-enable, or deployment change.
+
+## Previous AI architecture checkpoint — 26 December 2026 (PR #635 merged; credentialed vLLM loopback profile)
 
 - **Mainline merge:** PR [#635](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/635) merged by squash as `7a8efead2b35d51aec4bde1f280f760992f79609`; issue #634 closed.
 - **No new adapter:** the existing `openai-compatible` / `openai-chat-completions` adapter is reused for the vLLM local server at `http://127.0.0.1:8000/v1`.
