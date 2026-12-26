@@ -607,7 +607,6 @@ test('Mistral profile binds the versioned Ministral model and strict JSON Schema
   }
 });
 
-
 test('DeepSeek Chat Completions profile uses JSON-object mode only and binds the exact deployment endpoint', async () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const originalFetch = global.fetch;
