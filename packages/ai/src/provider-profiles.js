@@ -117,6 +117,10 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
         /[\r\n\u0000-\u001f]/.test(raw.model)) {
       throw configError('Provider profile model must be an explicit, bounded identifier.');
     }
+    if (raw.adapter === 'gemini-generate-content' &&
+        !/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(raw.model)) {
+      throw configError('Gemini GenerateContent model must be a simple publisher model identifier.');
+    }
     if (['openai-compatible', 'bedrock-converse', 'gemini-generate-content'].includes(raw.adapter) && (typeof raw.baseUrl !== 'string' || !raw.baseUrl)) {
       throw configError('OpenAI-compatible profiles require an explicit baseUrl.');
     }

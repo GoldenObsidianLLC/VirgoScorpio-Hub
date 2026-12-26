@@ -203,10 +203,10 @@ test('Gemini GenerateContent rejects missing or unsafe direct endpoint configura
   }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
   assert.throws(() => createAIProviderFromEnv({
     ...base, GEMINI_GENERATE_CONTENT_BASE_URL: 'http://aiplatform.googleapis.com/v1'
-  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_INVALID' });
   assert.throws(() => createAIProviderFromEnv({
     ...base, GEMINI_GENERATE_CONTENT_BASE_URL: 'https://aiplatform.googleapis.com/v1?key=secret'
-  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_INVALID' });
 });
 
 test('Gemini GenerateContent profiles fail closed for unsupported endpoints, missing credentials and capabilities', () => {
