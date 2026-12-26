@@ -148,7 +148,7 @@ The following endpoints are documented by their vendors for the corresponding pr
 | DeepSeek | `https://api.deepseek.com` | The fake-fetch profile pins Chat Completions API model ID `deepseek-v4-pro` (currently mapped to `DeepSeek-V4-Pro-0813` in the vendor model table). Chat Completions documents `text` and `json_object` response formats only; no `json_schema`. Keep `capabilities.jsonSchema: false` and qualify the exact model mapping before deployment. |
 | Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible route is explicitly public preview. The conformance fixture pins GA model `ministral-8b-2512`; native Mistral `/v1` is a different wire protocol. |
 | OpenRouter | `https://openrouter.ai/api/v1` | Gateway to many upstream models/providers. Upstream provider fallback is enabled by default unless explicitly disabled; the Hub adapter does not expose OpenRouter routing controls, so one Hub dispatch does not imply one upstream-provider execution. |
-| DeepInfra | `https://api.deepinfra.com/v1/openai` | Chat Completions and Responses routes are documented. |
+| DeepInfra | `https://api.deepinfra.com/v1/openai` | Chat Completions and stateless Responses API are documented; use a pinned model and the declared Bearer token. The Responses endpoint accepts `store: false`, reports provider usage, and rejects server-state fields such as `previous_response_id`, `conversation`, and `background`. |
 | Hugging Face Inference Providers | `https://router.huggingface.co/v1` | Router across inference providers; provider routing and retention depend on deployment/account settings. |
 | MiniMax | `https://api.minimax.io/v1` | Supports Chat Completions; US endpoint `https://api-us.minimax.io/v1` is a separate origin and requires its own approval. |
 | Azure OpenAI | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; the `model` field is the Azure deployment name. |
@@ -160,6 +160,10 @@ The following endpoints are documented by their vendors for the corresponding pr
 | LM Studio | `http://localhost:1234/v1` (default local server) | Documents OpenAI-compatible `POST /v1/chat/completions`; basic examples do not send an API-key header. Use a credential-free loopback profile (`credentialEnv` omitted); pin the loaded model identifier and qualify the local server configuration. |
 
 ### OpenAI Responses-compatible endpoints
+
+### OpenAI Responses-compatible endpoints
+
+DeepInfra's Responses API is documented as stateless: it accepts `store: false`, reports `store: false` on returned response objects, and its response-ID GET/DELETE endpoints return 404. DeepInfra rejects `previous_response_id`, `conversation`, and `background`; the Hub sends the full current system/user input on each request and does not configure server-side conversations. The profile regression in `test/provider-profiles.test.js` binds `DEEPINFRA_API_KEY` explicitly and verifies the exact `https://api.deepinfra.com/v1/openai/responses` route, Bearer header, `store: false`, stateless request fields, and opt-in provider-reported usage normalization. Streaming, tools, and JSON Schema remain disabled in this profile. This proves Hub-side request/profile behavior only; it is not a live endpoint, account/model, or broader retention audit. A stateless Responses API contract does not establish zero retention for provider infrastructure logs, telemetry, abuse monitoring, or unrelated service features.
 
 | Provider/service | Base URL | Notes |
 |---|---|---|
@@ -476,6 +480,9 @@ Do not use a language model as the only evaluator for security boundaries. Deter
 These contracts are provider-owned and may evolve. Verify current request schemas and model availability when upgrading an adapter:
 
 - [OpenAI Responses API overview](https://developers.openai.com/api/reference/responses/overview)
+- [DeepInfra Responses API](https://docs.deepinfra.com/apis/responses)
+- [DeepInfra Quickstart](https://docs.deepinfra.com/quickstart)
+- [DeepInfra Chat Completions](https://docs.deepinfra.com/chat/overview)
 - [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
 - [MCP TypeScript SDK v2](https://ts.sdk.modelcontextprotocol.io/v2/)
 - [OWASP LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)

@@ -456,6 +456,122 @@ test('profile factory enables reported usage only after explicit deployment decl
   }, {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
 });
 
+test('DeepInfra stateless Responses profile binds only its declared token and reports usage', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const profile = {
+    id: 'deepinfra-responses-primary',
+    adapter: 'openai-responses',
+    model: 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
+    baseUrl: 'https://api.deepinfra.com/v1/openai',
+    credentialEnv: 'DEEPINFRA_API_KEY',
+    capabilities: { usage: true }
+  };
+  const allowlist = 'https://api.deepinfra.com';
+  let fetchCalls = 0;
+  let captured;
+
+  assert.throws(() => createAIProviderFromProfile({
+    ...profile,
+    credentialEnv: undefined
+  }, {
+    DEEPINFRA_API_KEY: 'must-not-replace-declared-reference',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+
+  assert.throws(() => createAIProviderFromProfile(profile, {
+    OPENAI_API_KEY: 'unrelated-openai-secret',
+    AI_API_KEY: 'unrelated-global-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+
+  global.fetch = async (url, options) => {
+    fetchCalls += 1;
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      id: 'resp-deepinfra-stateless',
+      object: 'response',
+      status: 'completed',
+      model: 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
+      output_text: '{"text":"deepinfra-stateless"}',
+      usage: {
+        input_tokens: 18,
+        input_tokens_details: { cached_tokens: 4 },
+        output_tokens: 7,
+        output_tokens_details: { reasoning_tokens: 2 },
+        total_tokens: 25
+      },
+      store: false
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const provider = createAIProviderFromProfile(profile, {
+      DEEPINFRA_API_KEY: 'deepinfra-profile-secret',
+      OPENAI_API_KEY: 'unrelated-openai-secret',
+      AI_API_KEY: 'unrelated-global-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+    });
+
+    assert.equal(provider.profileId, 'deepinfra-responses-primary');
+    assert.equal(provider.protocol, 'openai-responses');
+    assert.equal(provider.model, 'deepseek-ai/DeepSeek-V4.1-Flash-1017');
+    assert.equal(provider.apiKey, undefined);
+    assert.equal(provider.capabilities.usage, true);
+    assert.equal(provider.metadataCapabilities.usage, true);
+    assert.equal(provider.capabilities.streaming, false);
+
+    const result = await provider.generateWithMetadata({
+      system: 'Keep the response self-contained and concise.',
+      input: 'Return a short confirmation.',
+      maxOutputTokens: 128
+    });
+
+    assert.equal(result.text, '{"text":"deepinfra-stateless"}');
+    assert.deepEqual(result.usage, {
+      inputTokens: 18,
+      outputTokens: 7,
+      totalTokens: 25,
+      cachedInputTokens: 4,
+      reasoningTokens: 2
+    });
+    assert.equal(fetchCalls, 1);
+    assert.equal(captured.url, 'https://api.deepinfra.com/v1/openai/responses');
+    assert.equal(captured.url.includes('deepinfra-profile-secret'), false);
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer deepinfra-profile-secret');
+    assert.equal(captured.options.headers['api-key'], undefined);
+    assert.equal(captured.options.headers['x-api-key'], undefined);
+    assert.equal(captured.options.body.includes('deepinfra-profile-secret'), false);
+
+    assert.equal(captured.body.model, 'deepseek-ai/DeepSeek-V4.1-Flash-1017');
+    assert.equal(captured.body.store, false);
+    assert.equal(captured.body.max_output_tokens, 128);
+    assert.deepEqual(captured.body.input, [
+      {
+        role: 'system',
+        content: [{ type: 'input_text', text: 'Keep the response self-contained and concise.' }]
+      },
+      {
+        role: 'user',
+        content: [{ type: 'input_text', text: 'Return a short confirmation.' }]
+      }
+    ]);
+    assert.deepEqual(captured.body.text, { format: { type: 'text' } });
+    for (const unsupportedField of [
+      'previous_response_id', 'conversation', 'background', 'tools', 'stream', 'reasoning', 'include'
+    ]) {
+      assert.equal(captured.body[unsupportedField], undefined, unsupportedField);
+    }
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Groq strict Structured Outputs is gated by the deployment profile and exact endpoint allowlist', async () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const originalFetch = global.fetch;
