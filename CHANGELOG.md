@@ -1,3 +1,9 @@
+### Unreleased — pin Mistral Structured Outputs conformance to Ministral 3 (8B) (issue #614)
+
+- Replace the floating `mistral-small-latest` identifier in the strict JSON Schema request-shape fixture with versioned GA model ID `ministral-8b-2512`.
+- Add a profile-factory fake-fetch regression for exact-origin allowlisting, explicit Mistral credential reference, model pinning, strict JSON Schema opt-in and named request construction.
+- Align AI Integration and Provider Conformance with the official model card and Structured Outputs documentation while retaining the public-preview endpoint caveat. No live provider calls, external credentials, usage/spend, runtime behavior, dependency, migration, package-version bump, release or deployment.
+
 ### Unreleased — qualify Cohere Chat v2 HTTP failure semantics (issue #612)
 
 - Add loopback fake-server coverage for Cohere Chat v2 HTTP 429 and 5xx normalization, including a `Retry-After` response header.
