@@ -6,6 +6,7 @@
 - **CI status:** no exact-head PR or push result exists yet. The source-backed fake-fetch and profile tests are present on the candidate branch, but this is not a completed qualification until CI passes.
 - **Release posture:** no live Google request, credentials, provider usage, spend, package-version/SemVer, dependency, migration, release, production enablement, or deployment change is included. Package 0.6.2 remains private/unreleased; intended 0.7.0 remains gated.
 - **Remaining issues:** umbrella [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub) remains open for the wider provider/endpoint/capability matrix. Retry/failover and authorized-staging usage reconciliation/runbook work remain under [#554](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/554).
+
 ## Previous mainline provider qualification checkpoint — 26 December 2026 (PR #624 merged; Amazon Bedrock Converse)
 
 - **Mainline:** PR [#624](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/624) merged by squash as `37299cf01815f1ece4f3a179e039a39e1c76b2b2`.
