@@ -1,4 +1,13 @@
-## Latest AI architecture checkpoint — 26 December 2026 (PR #629 merged; native Gemini GenerateContent Express Mode adapter)
+## Latest AI architecture checkpoint — 26 December 2026 (PR #632 merged; Ollama loopback profile qualification)
+
+- **Mainline merge:** PR [#632](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/632) merged by squash as `76c18e0cdd9c7fc02287847ae4fe09d7bd1b4542`; issue #631 closed.
+- **No new adapter:** the existing `openai-compatible` / `openai-chat-completions` adapter is reused for Ollama local `http://localhost:11434/v1`.
+- **Profile contract:** deployment-pinned model fixture `gemma4:e2b`; omit `credentialEnv` for the local server. The profile factory suppresses unrelated generic API keys. Fake-fetch proves no authorization/API-key headers and an exact single buffered Chat Completions request.
+- **Capabilities/usage:** JSON Schema, streaming, and tools stay disabled. Usage is enabled explicitly for the fixture and normalized only from provider-reported Chat Completions token fields; it is not inferred for other profiles or presented as billing.
+- **Validation:** PR/push exact-head workflows [#51991834351](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51991834351) and [#51991816799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51991816799) passed substantive checks and evidence consolidation; the PR unit suite was **1,847/1,847, 0 failures, 0 skips**. Exact-main workflow [#51992667749](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51992667749) passed **7/7 jobs**, including signed lockfile/SBOM attestations and full PostgreSQL/Memgraph/Redis recovery.
+- **Operational limit:** no local Ollama service/model, real API request, credential, or provider spend was exercised. No runtime/dependency/migration/SemVer/release/production-enable/deployment change.
+
+## Previous AI architecture checkpoint — 26 December 2026 (PR #629 merged; native Gemini GenerateContent Express Mode adapter)
 
 - **Mainline merge:** PR [#629](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/629) merged by squash as `3884abce95e0f875e64846ed9745502b155355ba`.
 - **Distinct adapter:** `gemini-generate-content` is a native Express Mode `generateContent` adapter for projectless keys, not an Interactions shim. The existing `gemini` Interactions adapter remains intact and is never silently substituted.
