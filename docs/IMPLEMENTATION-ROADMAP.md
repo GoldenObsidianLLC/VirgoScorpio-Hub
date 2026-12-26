@@ -1,4 +1,14 @@
-## Latest AI architecture checkpoint — 26 December 2026 (PR #632 merged; Ollama loopback profile qualification)
+## Latest AI architecture checkpoint — 26 December 2026 (PR #635 merged; credentialed vLLM loopback profile)
+
+- **Mainline merge:** PR [#635](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/635) merged by squash as `7a8efead2b35d51aec4bde1f280f760992f79609`; issue #634 closed.
+- **No new adapter:** the existing `openai-compatible` / `openai-chat-completions` adapter is reused for the vLLM local server at `http://127.0.0.1:8000/v1`.
+- **Profile/security contract:** model ID is explicit; `credentialEnv: "VLLM_API_KEY"` binds the secret; it is not copied onto the returned provider object or into the URL. The request uses only `Authorization: Bearer`. A global `AI_API_KEY` and legacy API-key auth mode do not override the profile.
+- **Capabilities:** JSON Schema, streaming, tools, and usage remain disabled. The fixture verifies one buffered Chat Completions request, redirect rejection, and absence of alternate API-key headers.
+- **Infrastructure caveat:** vLLM's own API key only applies to selected route prefixes and does not protect every route (notably `/invocations`). A deployment must separately restrict network/route access; the Hub regression does not prove or provide that boundary.
+- **Validation:** exact-head PR/push workflows [#51995754768](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51995754768) and [#51995747662](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51995747662) passed substantive checks and evidence consolidation. Exact-main workflow [#51996642257](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51996642257) passed **7/7 jobs**, including signed lockfile/SBOM attestations and full PostgreSQL/Memgraph/Redis recovery.
+- **Operational limit:** fake-fetch only; no live vLLM process/model, local request, provider credential/spend, or network-security certification. No runtime, dependency, migration, SemVer, release, production-enable, or deployment change.
+
+## Previous AI architecture checkpoint — 26 December 2026 (PR #632 merged; Ollama loopback profile qualification)
 
 - **Mainline merge:** PR [#632](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/632) merged by squash as `76c18e0cdd9c7fc02287847ae4fe09d7bd1b4542`; issue #631 closed.
 - **No new adapter:** the existing `openai-compatible` / `openai-chat-completions` adapter is reused for Ollama local `http://localhost:11434/v1`.

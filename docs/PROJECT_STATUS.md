@@ -1,4 +1,15 @@
-## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #632 merged; Ollama local loopback profile)
+## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #635 merged; credentialed vLLM local profile)
+
+- **Mainline:** PR [#635](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/635) merged as `7a8efead2b35d51aec4bde1f280f760992f79609`; issue [#634](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/634) is closed as completed.
+- **Adapter:** uses the generic OpenAI-compatible Chat Completions adapter for vLLM local inference; no vLLM-specific adapter added.
+- **Credentials/capabilities:** profile binds only `VLLM_API_KEY`, does not expose it on the returned provider object, and sends it only as Bearer auth. JSON Schema, streaming, tools, and usage remain off.
+- **Security warning:** vLLM documents that API-key auth protects selected route prefixes but not all routes, notably `/invocations`. A deployment still needs network isolation and explicit route restriction/reverse proxy; the Hub did not configure or certify that.
+- **Exact-head validation:** PR workflow [#51995754768](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51995754768) and push workflow [#51995747662](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51995747662) passed substantive checks and evidence consolidation. PR SAST passed; event-policy push SAST and PR/push attestation skips are recorded.
+- **Exact-main validation:** workflow [#51996642257](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51996642257) passed **7/7 jobs**, including unit/security/dependency, PostgreSQL/Memgraph/Redis outage and recovery, browser/accessibility, CodeQL, internal SAST, signed lockfile/SBOM provenance and attestation verification, and revision-bound evidence consolidation.
+- **Qualification/release:** fake-fetch only; no live model/server/request, external credential, provider spend, model-quality or infrastructure-security certification. Package 0.6.2 remains private/unreleased and intended 0.7.0 remains gated. No runtime, dependency, migration, package-version, release, production enablement, or deployment change.
+- **Remaining issues:** parent #557 tracks broader endpoint/capability qualification; authorized-staging usage reconciliation and operator failure runbook remain under #554.
+
+## Previous mainline provider qualification checkpoint — 26 December 2026 (PR #632 merged; Ollama local loopback profile)
 
 - **Mainline:** PR [#632](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/632) merged as `76c18e0cdd9c7fc02287847ae4fe09d7bd1b4542`; issue [#631](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/631) is closed as completed.
 - **Adapter:** uses the existing OpenAI-compatible Chat Completions adapter for Ollama local `http://localhost:11434/v1`; no vendor-specific adapter was added.
