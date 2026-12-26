@@ -1,3 +1,8 @@
+### Unreleased — qualify DeepSeek Chat Completions JSON-object-only profile behavior (issue #617)
+
+- Add a profile-factory fake-fetch regression for the DeepSeek Chat Completions endpoint, deployment-pinned API model ID `deepseek-v4-pro`, explicit credential reference, exact-origin allowlist, and JSON-object-only request format when a local schema is supplied.
+- Keep `capabilities.jsonSchema` false for this profile; document DeepSeek's Chat Completions JSON-format boundary and the unresolved Responses API JSON Schema documentation conflict. No live provider calls, external credentials, usage/spend, runtime behavior, retry/fallback changes, dependency, migration, package-version bump, release or deployment.
+
 ### Unreleased — pin Mistral Structured Outputs conformance to Ministral 3 (8B) (issue #614)
 
 - Replace the floating `mistral-small-latest` identifier in the strict JSON Schema request-shape fixture with versioned GA model ID `ministral-8b-2512`.
