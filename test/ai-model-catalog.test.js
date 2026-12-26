@@ -57,7 +57,6 @@ function json(entries) {
   return JSON.stringify({ version: 1, entries });
 }
 
-
 test('model catalog binds strict JSON Schema streaming as an independent exact capability', () => {
   const capabilities = {
     ...providerInfo().capabilities,

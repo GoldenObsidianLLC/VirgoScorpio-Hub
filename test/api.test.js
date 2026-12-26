@@ -1971,6 +1971,7 @@ test('API refuses required provider budget enforcement without an explicit budge
     capabilities: {
       jsonSchema: 'endpoint-dependent',
       streaming: 'endpoint-dependent',
+      jsonSchemaStreaming: false,
       tools: false,
       images: false,
       cancellation: true,
@@ -1997,6 +1998,7 @@ test('API startup requires a matching model catalog when external-provider catal
     capabilities: {
       jsonSchema: 'endpoint-dependent',
       streaming: 'endpoint-dependent',
+      jsonSchemaStreaming: false,
       tools: false,
       images: false,
       cancellation: true,

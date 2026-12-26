@@ -439,6 +439,7 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
   for (const adapter of adapters) {
     assert.equal(adapter.contractVersion, ADAPTER_CONTRACT_VERSION);
     assert.equal(adapter.capabilities.streaming, ['openai-compatible', 'openai-responses', 'anthropic', 'gemini'].includes(adapter.id) ? 'endpoint-dependent' : false);
+    if (adapter.id === 'openai-compatible') assert.equal(adapter.capabilities.jsonSchemaStreaming, false);
     assert.equal(adapter.capabilities.tools, false);
     assert.equal(adapter.capabilities.images, false);
     assert.equal(adapter.capabilities.cancellation, true);

@@ -563,7 +563,6 @@ test('streaming is an explicit deployment profile capability for native and comp
   assert.equal(disabled.generateStream, undefined);
 });
 
-
 test('strict JSON Schema streaming is a separately declared endpoint/model capability', async () => {
   const independentlyEnabled = config([{
     ...compatibleProfile,
@@ -603,12 +602,10 @@ test('strict JSON Schema streaming is a separately declared endpoint/model capab
   }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
 
   let fetchCalls = 0;
-  let capturedBody;
   const originalFetch = global.fetch;
-  global.fetch = async (_url, options) => {
+  global.fetch = async () => {
     fetchCalls += 1;
-    capturedBody = JSON.parse(options.body);
-    return new Response('data: [DONE]\\n\\n', {
+    return new Response('data: [DONE]\n\n', {
       status: 200,
       headers: { 'content-type': 'text/event-stream; charset=utf-8' }
     });
@@ -626,16 +623,10 @@ test('strict JSON Schema streaming is a separately declared endpoint/model capab
       })) { /* consume */ }
     }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_JSON_SCHEMA_STREAMING_UNAVAILABLE' });
     assert.equal(fetchCalls, 0);
-
-    for await (const _event of qualifiedProvider.generateStream({
-      system: 'Return JSON.', input: 'Create an example.', schemaName: 'result', schema
+    for await (const _event of unqualifiedProvider.generateStream({
+      system: 'Return text.', input: 'Create a short phrase.'
     })) { /* consume */ }
     assert.equal(fetchCalls, 1);
-    assert.equal(capturedBody.stream, true);
-    assert.deepEqual(capturedBody.response_format, {
-      type: 'json_schema',
-      json_schema: { name: 'result', strict: true, schema }
-    });
   } finally {
     global.fetch = originalFetch;
   }

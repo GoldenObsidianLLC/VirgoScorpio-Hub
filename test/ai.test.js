@@ -219,6 +219,7 @@ test('streamed content assist withholds provider fragments and returns only vali
   const provider = {
     name: 'openai-compatible',
     model: 'pinned-stream-model',
+    strictJsonSchema: false,
     profileId: 'approved-stream-profile',
     protocol: 'openai-chat-completions',
     capabilities: { streaming: true, usage: true },
@@ -261,7 +262,6 @@ test('streamed content assist withholds provider fragments and returns only vali
   assert.equal(JSON.stringify(auditEvents).includes('validated result'), false);
   assert.equal(JSON.stringify(response).includes('discard-me'), false);
 });
-
 
 test('strict JSON Schema streaming without an explicit combination capability fails before dispatch', async () => {
   const auditEvents = [];
