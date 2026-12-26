@@ -4,6 +4,7 @@ const { createOpenAIResponsesProvider } = require('./providers/openai-responses'
 const { createOpenAICompatibleProvider } = require('./providers/openai-compatible');
 const { createAnthropicProvider } = require('./providers/anthropic');
 const { createGeminiProvider } = require('./providers/gemini');
+const { createGeminiGenerateContentProvider } = require('./providers/gemini-generate-content');
 const { createCohereProvider } = require('./providers/cohere');
 const { createBedrockConverseProvider } = require('./providers/bedrock-converse');
 const { createMockProvider } = require('./providers/mock');
@@ -118,6 +119,27 @@ const ADAPTERS = Object.freeze({
       model: env.BEDROCK_MODEL,
       timeoutMs
     })
+  }),
+  'gemini-generate-content': Object.freeze({
+    protocol: 'gemini-generate-content',
+    operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
+    usageMetadata: true,
+    budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
+    capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
+    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => {
+      if (streaming || includeStreamUsage) {
+        throw providerEndpointError(
+          'ERR_VIRGOSCORPIO_HUB_AI_CONFIG',
+          'Gemini GenerateContent streaming is not supported by this adapter.'
+        );
+      }
+      return createGeminiGenerateContentProvider({
+        apiKey: env.GEMINI_GENERATE_CONTENT_API_KEY,
+        baseUrl: env.GEMINI_GENERATE_CONTENT_BASE_URL,
+        model: env.GEMINI_GENERATE_CONTENT_MODEL,
+        timeoutMs
+      });
+    }
   })
 });
 
@@ -125,7 +147,8 @@ const DEFAULT_PROVIDER_ORIGINS = Object.freeze({
   'openai-responses': Object.freeze(['https://api.openai.com']),
   anthropic: Object.freeze(['https://api.anthropic.com']),
   gemini: Object.freeze(['https://generativelanguage.googleapis.com']),
-  cohere: Object.freeze(['https://api.cohere.com'])
+  cohere: Object.freeze(['https://api.cohere.com']),
+  'gemini-generate-content': Object.freeze(['https://aiplatform.googleapis.com'])
 });
 
 function providerEndpointError(code, message) {
@@ -140,6 +163,7 @@ function resolveProviderBaseUrl(provider, env) {
     case 'gemini': return env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta';
     case 'cohere': return env.COHERE_BASE_URL || 'https://api.cohere.com/v2';
     case 'bedrock-converse': return env.BEDROCK_BASE_URL;
+    case 'gemini-generate-content': return env.GEMINI_GENERATE_CONTENT_BASE_URL;
     default: return undefined;
   }
 }
@@ -200,6 +224,7 @@ function providerHasCredential(provider, env) {
     case 'gemini': return Boolean(env.GEMINI_API_KEY || env.AI_API_KEY);
     case 'cohere': return Boolean(env.COHERE_API_KEY || env.AI_API_KEY);
     case 'bedrock-converse': return Boolean(env.BEDROCK_API_KEY);
+    case 'gemini-generate-content': return Boolean(env.GEMINI_GENERATE_CONTENT_API_KEY);
     default: return false;
   }
 }
@@ -345,7 +370,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       (profile.capabilities.jsonSchemaStreaming !== undefined && typeof profile.capabilities.jsonSchemaStreaming !== 'boolean'))) {
     throw fail('AI provider profile capabilities may contain only supported boolean declarations.');
   }
-  if (profile.capabilities?.streaming === true && ['mock', 'cohere', 'bedrock-converse'].includes(profile.adapter)) {
+  if (profile.capabilities?.streaming === true && ['mock', 'cohere', 'bedrock-converse', 'gemini-generate-content'].includes(profile.adapter)) {
     throw fail('The selected adapter does not support streaming.');
   }
   if (profile.capabilities?.jsonSchema !== undefined && !['openai-compatible', 'cohere'].includes(profile.adapter)) {
@@ -367,11 +392,14 @@ function createAIProviderFromProfile(profile, env = process.env) {
   if (profile.adapter === 'bedrock-converse' && (typeof profile.baseUrl !== 'string' || !profile.baseUrl)) {
     throw fail('Bedrock Converse profiles require an explicit regional Runtime baseUrl.');
   }
+  if (profile.adapter === 'gemini-generate-content' && (typeof profile.baseUrl !== 'string' || !profile.baseUrl)) {
+    throw fail('Gemini GenerateContent profiles require the explicit Express Mode baseUrl.');
+  }
   if (profile.adapter === 'mock' &&
       (profile.baseUrl !== undefined || profile.credentialEnv !== undefined)) {
     throw fail('Mock profiles cannot declare a provider endpoint or credential reference.');
   }
-  if (['openai-responses', 'anthropic', 'gemini', 'cohere', 'bedrock-converse'].includes(profile.adapter) && !profile.credentialEnv) {
+  if (['openai-responses', 'anthropic', 'gemini', 'cohere', 'bedrock-converse', 'gemini-generate-content'].includes(profile.adapter) && !profile.credentialEnv) {
     throw fail('Native provider profiles require a credential environment reference.');
   }
   const secret = profile.credentialEnv ? env[profile.credentialEnv] : undefined;
@@ -389,6 +417,11 @@ function createAIProviderFromProfile(profile, env = process.env) {
     if (!['https:', 'http:'].includes(endpoint.protocol) || !endpoint.hostname ||
         endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
       throw fail('AI provider profile baseUrl must be an HTTP(S) URL without embedded credentials, query, or fragment.');
+    }
+    if (profile.adapter === 'gemini-generate-content' &&
+        (endpoint.protocol !== 'https:' || endpoint.hostname.toLowerCase() !== 'aiplatform.googleapis.com' ||
+          endpoint.port || !['/v1', '/v1/'].includes(endpoint.pathname))) {
+      throw fail('Gemini GenerateContent baseUrl must be the Express Mode HTTPS endpoint aiplatform.googleapis.com/v1.');
     }
   }
   parseAIProviderHealthProbe(profile.healthProbe, {
@@ -434,6 +467,11 @@ function createAIProviderFromProfile(profile, env = process.env) {
       assign('BEDROCK_API_KEY', secret || '');
       assign('BEDROCK_MODEL', profile.model);
       assign('BEDROCK_BASE_URL', profile.baseUrl);
+      break;
+    case 'gemini-generate-content':
+      assign('GEMINI_GENERATE_CONTENT_API_KEY', secret || '');
+      assign('GEMINI_GENERATE_CONTENT_MODEL', profile.model);
+      assign('GEMINI_GENERATE_CONTENT_BASE_URL', profile.baseUrl);
       break;
     default:
       throw fail('AI provider profile adapter is not supported.');

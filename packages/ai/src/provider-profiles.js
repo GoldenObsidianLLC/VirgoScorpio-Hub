@@ -7,9 +7,9 @@ const {
   AI_PROVIDER_HEALTH_LIMITS
 } = require('./provider-health');
 const ADAPTER_IDS = new Set([
-  'mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini', 'cohere', 'bedrock-converse'
+  'mock', 'openai-responses', 'openai-compatible', 'anthropic', 'gemini', 'cohere', 'bedrock-converse', 'gemini-generate-content'
 ]);
-const USAGE_METADATA_ADAPTERS = new Set(['openai-responses', 'openai-compatible', 'anthropic', 'gemini', 'cohere', 'bedrock-converse']);
+const USAGE_METADATA_ADAPTERS = new Set(['openai-responses', 'openai-compatible', 'anthropic', 'gemini', 'cohere', 'bedrock-converse', 'gemini-generate-content']);
 const PROFILE_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const ENV_REFERENCE = /^[A-Z][A-Z0-9_]{0,127}$/;
 const MAX_CONFIG_CHARS = 64_000;
@@ -117,7 +117,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
         /[\r\n\u0000-\u001f]/.test(raw.model)) {
       throw configError('Provider profile model must be an explicit, bounded identifier.');
     }
-    if (['openai-compatible', 'bedrock-converse'].includes(raw.adapter) && (typeof raw.baseUrl !== 'string' || !raw.baseUrl)) {
+    if (['openai-compatible', 'bedrock-converse', 'gemini-generate-content'].includes(raw.adapter) && (typeof raw.baseUrl !== 'string' || !raw.baseUrl)) {
       throw configError('OpenAI-compatible profiles require an explicit baseUrl.');
     }
     if (raw.adapter === 'mock' &&
@@ -135,6 +135,11 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       if (!['https:', 'http:'].includes(endpoint.protocol) || !endpoint.hostname ||
           endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
         throw configError('Provider profile baseUrl must be an HTTP(S) URL without embedded credentials, query, or fragment.');
+      }
+      if (raw.adapter === 'gemini-generate-content' &&
+          (endpoint.protocol !== 'https:' || endpoint.hostname.toLowerCase() !== 'aiplatform.googleapis.com' ||
+            endpoint.port || !['/v1', '/v1/'].includes(endpoint.pathname))) {
+        throw configError('Gemini GenerateContent baseUrl must be the Express Mode HTTPS endpoint aiplatform.googleapis.com/v1.');
       }
       if (raw.adapter === 'bedrock-converse' &&
           (endpoint.protocol !== 'https:' ||
@@ -158,7 +163,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       if (raw.capabilities.jsonSchemaStreaming !== undefined && typeof raw.capabilities.jsonSchemaStreaming !== 'boolean') {
         throw configError('Provider profile jsonSchemaStreaming capability must be a boolean.');
       }
-      if (raw.capabilities.streaming === true && ['mock', 'cohere', 'bedrock-converse'].includes(raw.adapter)) {
+      if (raw.capabilities.streaming === true && ['mock', 'cohere', 'bedrock-converse', 'gemini-generate-content'].includes(raw.adapter)) {
         throw configError('The selected adapter does not support streaming.');
       }
       if (raw.capabilities.jsonSchema !== undefined && typeof raw.capabilities.jsonSchema !== 'boolean') {
@@ -189,7 +194,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       throw configError('The api-key authMode requires a credentialEnv reference.');
     }
     const healthProbe = parseHealthProbe(raw.healthProbe, { adapter: raw.adapter, baseUrl: raw.baseUrl });
-    if (['openai-responses', 'anthropic', 'gemini', 'cohere', 'bedrock-converse'].includes(raw.adapter) && !raw.credentialEnv) {
+    if (['openai-responses', 'anthropic', 'gemini', 'cohere', 'bedrock-converse', 'gemini-generate-content'].includes(raw.adapter) && !raw.credentialEnv) {
       throw configError('Native provider profiles require an explicit credentialEnv reference.');
     }
     profiles.set(raw.id, Object.freeze({

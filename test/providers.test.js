@@ -435,7 +435,7 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
   const adapters = listAIProviderAdapters();
   assert.equal(ADAPTER_CONTRACT_VERSION, 1);
   assert.equal(PROVIDER_OPERATION_SEMANTICS_VERSION, 1);
-  assert.deepEqual(adapters.map(adapter => adapter.id).sort(), ['anthropic', 'bedrock-converse', 'cohere', 'gemini', 'mock', 'openai-compatible', 'openai-responses']);
+  assert.deepEqual(adapters.map(adapter => adapter.id).sort(), ['anthropic', 'bedrock-converse', 'cohere', 'gemini', 'gemini-generate-content', 'mock', 'openai-compatible', 'openai-responses']);
   for (const adapter of adapters) {
     assert.equal(adapter.contractVersion, ADAPTER_CONTRACT_VERSION);
     assert.equal(adapter.capabilities.streaming, ['openai-compatible', 'openai-responses', 'anthropic', 'gemini'].includes(adapter.id) ? 'endpoint-dependent' : false);
@@ -452,6 +452,7 @@ test('provider registry exposes versioned, conservative adapter capabilities', (
     }
   }
   assert.equal(adapters.find(adapter => adapter.id === 'gemini').metadataCapabilities.usage, true);
+  assert.equal(adapters.find(adapter => adapter.id === 'gemini-generate-content').metadataCapabilities.usage, true);
   assert.equal(adapters.find(adapter => adapter.id === 'bedrock-converse').metadataCapabilities.usage, true);
   assert.equal(adapters.find(adapter => adapter.id === 'mock').metadataCapabilities.usage, false);
   const provider = createAIProviderFromEnv({ AI_PROVIDER: 'mock', AI_TIMEOUT_MS: '30000' });
