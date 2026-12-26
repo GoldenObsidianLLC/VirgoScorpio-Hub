@@ -456,6 +456,86 @@ test('profile factory enables reported usage only after explicit deployment decl
   }, {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
 });
 
+test('Groq strict Structured Outputs is gated by the deployment profile and exact endpoint allowlist', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['text'],
+    properties: { text: { type: 'string' } }
+  };
+  let captured;
+
+  global.fetch = async (url, options) => {
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      choices: [{
+        message: { role: 'assistant', content: '{"text":"groq"}' },
+        finish_reason: 'stop'
+      }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const env = {
+      GROQ_API_KEY: 'groq-test-key',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://api.groq.com'
+    };
+    const strictProfile = {
+      id: 'groq-strict',
+      adapter: 'openai-compatible',
+      model: 'openai/gpt-oss-20b',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      credentialEnv: 'GROQ_API_KEY',
+      capabilities: { jsonSchema: true }
+    };
+
+    assert.throws(() => createAIProviderFromProfile(strictProfile, {
+      GROQ_API_KEY: env.GROQ_API_KEY
+    }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+
+    const strictProvider = createAIProviderFromProfile(strictProfile, env);
+    assert.equal(strictProvider.profileId, 'groq-strict');
+    assert.equal(strictProvider.capabilities.jsonSchema, true);
+    assert.equal(await strictProvider.generate({
+      system: 'Return the requested JSON.',
+      input: 'Create a short example.',
+      schemaName: 'groq_result',
+      schema
+    }), '{"text":"groq"}');
+    assert.equal(captured.url, 'https://api.groq.com/openai/v1/chat/completions');
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer groq-test-key');
+    assert.equal(captured.options.headers['idempotency-key'], undefined);
+    assert.equal(captured.body.model, 'openai/gpt-oss-20b');
+    assert.deepEqual(captured.body.response_format, {
+      type: 'json_schema',
+      json_schema: { name: 'groq_result', strict: true, schema }
+    });
+    assert.equal(captured.body.stream, undefined);
+    assert.equal(captured.body.tools, undefined);
+
+    const defaultProfile = { ...strictProfile, id: 'groq-default', capabilities: undefined };
+    const defaultProvider = createAIProviderFromProfile(defaultProfile, env);
+    assert.equal(defaultProvider.profileId, 'groq-default');
+    assert.equal(defaultProvider.capabilities.jsonSchema, false);
+    await defaultProvider.generate({
+      system: 'Return the requested JSON.',
+      input: 'Create a short example.',
+      schemaName: 'groq_result',
+      schema
+    });
+    assert.deepEqual(captured.body.response_format, { type: 'json_object' });
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('streaming is an explicit deployment profile capability for native and compatible protocols and never inferred', () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const defaults = config([compatibleProfile], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];

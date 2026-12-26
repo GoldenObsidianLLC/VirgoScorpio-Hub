@@ -1,3 +1,9 @@
+### Unreleased - qualify Groq strict Structured Outputs profile (issue #557)
+
+- Add deterministic profile-factory fake-fetch coverage for Groq's OpenAI-compatible Chat Completions route using the currently documented strict-capable model `openai/gpt-oss-20b`.
+- Verify explicit `capabilities.jsonSchema: true` opt-in, exact-origin allowlisting, strict JSON Schema request construction and default-off JSON-object behavior.
+- Document Groq's model-specific strict-mode requirements and its current streaming/tool-use limitation. No live provider call, credential, spend, runtime behavior change, dependency, migration, package-version bump, release or production enablement.
+
 ### Unreleased - qualify Mistral strict JSON Schema request construction (issue #557)
 
 - Add a deterministic fake-fetch regression for the Mistral OpenAI-compatible Chat Completions route using the documented named, strict JSON Schema response format.
