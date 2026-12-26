@@ -679,6 +679,85 @@ test('DeepSeek Chat Completions profile uses JSON-object mode only and binds the
   }
 });
 
+test('Ollama local loopback profile uses the generic adapter without inheriting credentials', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  let fetchCalls = 0;
+  let captured;
+
+  global.fetch = async (url, options) => {
+    fetchCalls += 1;
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      id: 'chatcmpl-ollama-local',
+      object: 'chat.completion',
+      model: 'gemma4:e2b',
+      choices: [{
+        index: 0,
+        message: { role: 'assistant', content: 'local Ollama response' },
+        finish_reason: 'stop'
+      }],
+      usage: {
+        prompt_tokens: 12,
+        completion_tokens: 4,
+        total_tokens: 16
+      }
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const profile = {
+      id: 'ollama-local',
+      adapter: 'openai-compatible',
+      model: 'gemma4:e2b',
+      baseUrl: 'http://localhost:11434/v1',
+      capabilities: { usage: true }
+    };
+    const provider = createAIProviderFromProfile(profile, {
+      AI_API_KEY: 'unrelated-remote-provider-secret',
+      OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA: 'true',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://unrelated-remote.example'
+    });
+
+    assert.equal(provider.profileId, 'ollama-local');
+    assert.equal(provider.protocol, 'openai-chat-completions');
+    assert.equal(provider.model, 'gemma4:e2b');
+    assert.equal(provider.apiKey, undefined);
+    assert.equal(provider.capabilities.jsonSchema, false);
+    assert.equal(provider.capabilities.streaming, false);
+    assert.equal(provider.capabilities.usage, true);
+    assert.equal(provider.metadataCapabilities.usage, true);
+
+    const result = await provider.generateWithMetadata({
+      system: 'Return a short text response.',
+      input: 'Say hello from the local model.'
+    });
+    assert.equal(result.text, 'local Ollama response');
+    assert.deepEqual(result.usage, {
+      inputTokens: 12,
+      outputTokens: 4,
+      totalTokens: 16
+    });
+
+    assert.equal(fetchCalls, 1);
+    assert.equal(captured.url, 'http://localhost:11434/v1/chat/completions');
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, undefined);
+    assert.equal(captured.options.headers['api-key'], undefined);
+    assert.equal(captured.options.headers['x-api-key'], undefined);
+    assert.equal(captured.body.model, 'gemma4:e2b');
+    assert.equal(captured.body.response_format, undefined);
+    assert.equal(captured.body.stream, undefined);
+    assert.equal(captured.body.tools, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('LM Studio loopback profile never inherits or sends unrelated provider credentials', async () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const originalFetch = global.fetch;
