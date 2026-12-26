@@ -73,14 +73,14 @@ Tools, images, audio and video are not part of the bounded text-generation budge
 
 ## Conformance tests
 
-`test/provider-adapter-contract.test.js` uses `test/helpers/provider-adapter-contract.js` to start an ephemeral loopback HTTP server for the four adapters with shared streaming contracts. The Cohere Chat v2 adapter has separate deterministic request/profile/usage and HTTP-failure tests in `test/cohere-provider.test.js`; its 429/5xx matrix verifies sanitized error normalization, one-request/no-retry behavior and no implicit idempotency header (including a `Retry-After` response). Neither suite makes external provider calls.
+`test/provider-adapter-contract.test.js` uses `test/helpers/provider-adapter-contract.js` to start an ephemeral loopback HTTP server for the four adapters with shared streaming contracts. Its HTTP 429 fixture includes `Retry-After: 30` for OpenAI Responses, OpenAI-compatible Chat Completions, Anthropic Messages, and Gemini Interactions; each test asserts one request, no idempotency header, and normalized metadata limited to protocol/category/code/status with no retry hint. The Cohere Chat v2 adapter has separate deterministic request/profile/usage and HTTP-failure tests in `test/cohere-provider.test.js`; its existing 429/5xx matrix retains `Retry-After` coverage and one-request/no-retry behavior. Bedrock Converse and Gemini GenerateContent separately include a positive 429 `Retry-After` fixture and assert single dispatch without exposing replay guidance. None of these tests makes external provider calls.
 
 The shared fake-server matrix exercises the four adapters with common streaming contracts for:
 
 - Exact HTTP method, path, content type, authentication placement, pinned model ID and protocol-specific output-token field.
 - JSON response and normalized token usage, including cached, reasoning and tool-use subsets where the protocol reports them.
 - Streaming request opt-in, fragmented UTF-8 boundaries, text deltas, usage and protocol-specific terminal success/failure.
-- HTTP error normalization, redirect rejection, timeout, caller abort, no retry, and absence of implicit idempotency headers.
+- HTTP error normalization, redirect rejection, timeout, caller abort, no retry, and absence of implicit idempotency headers. A positive `Retry-After` on HTTP 429 is deliberately ignored as automatic replay authorization and is not exposed in normalized provider error metadata.
 - Safe transport errors with no prompt, response body, credential or raw endpoint leakage.
 
 Shared transport tests cover bounded JSON bodies, malformed JSON, unsupported content types, stream truncation and mid-response disconnects. Existing worker execution tests separately verify that fallback is allowed only before the durable provider-dispatch fence.

@@ -258,14 +258,17 @@ for (const adapter of ADAPTERS) {
     }
   });
 
-  test(`${adapter.id} normalizes provider HTTP failures without retries or sensitive details`, async () => {
+  test(`${adapter.id} ignores Retry-After on provider HTTP 429 without exposing retry metadata`, async () => {
     const server = await startFakeProviderServer(({ res }) =>
-      sendJson(res, { error: 'private provider response body' }, 429));
+      sendJson(res, { error: 'private provider response body' }, 429, { 'retry-after': '30' }));
     try {
       const provider = adapter.create(server.baseUrl);
       await assert.rejects(provider.generateWithMetadata({ system: SYSTEM, input: INPUT }), error => {
         assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP');
         assert.equal(error.status, 429);
+        assert.equal(error.retryAfter, undefined);
+        assert.equal(error.retryAfterSeconds, undefined);
+        assert.equal(error.retryAfterMs, undefined);
         assert.doesNotMatch(error.message, /private|secret|prompt|127\.0\.0\.1/i);
         const normalized = normalizeProviderError(error, adapter.protocol);
         assert.deepEqual(normalized, {
@@ -274,6 +277,8 @@ for (const adapter of ADAPTERS) {
           code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
           httpStatus: 429
         });
+        assert.equal(Object.hasOwn(normalized, 'retryAfter'), false);
+        assert.equal(Object.hasOwn(normalized, 'retryAfterSeconds'), false);
         assert.doesNotMatch(JSON.stringify(normalized), /private|secret|prompt|127\.0\.0\.1/i);
         return true;
       });
