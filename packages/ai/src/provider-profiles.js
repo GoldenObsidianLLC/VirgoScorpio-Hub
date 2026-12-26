@@ -135,6 +135,12 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
           endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
         throw configError('Provider profile baseUrl must be an HTTP(S) URL without embedded credentials, query, or fragment.');
       }
+      if (raw.adapter === 'bedrock-converse' &&
+          (endpoint.protocol !== 'https:' ||
+            !/^bedrock-runtime(?:-fips)?\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?$/.test(endpoint.hostname.toLowerCase()) ||
+            endpoint.port || !['', '/'].includes(endpoint.pathname))) {
+        throw configError('Bedrock Converse baseUrl must be an HTTPS regional bedrock-runtime endpoint origin.');
+      }
     }
     if (raw.capabilities !== undefined) {
       assertPlainObject(raw.capabilities, 'Provider profile capabilities');

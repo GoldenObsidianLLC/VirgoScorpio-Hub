@@ -1,0 +1,272 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createBedrockConverseProvider } = require('../packages/ai/src/providers/bedrock-converse');
+const { normalizeBedrockUsage } = require('../packages/ai/src/providers/utils');
+const { createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
+const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
+
+const BASE_URL = 'https://bedrock-runtime.us-east-1.amazonaws.com';
+const MODEL_ID = 'us.anthropic.claude-sonnet-4-6';
+
+function response(payload, status = 200, headers = {}) {
+  return new Response(typeof payload === 'string' ? payload : JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers }
+  });
+}
+
+function successfulPayload(overrides = {}) {
+  return {
+    output: { message: { role: 'assistant', content: [{ text: 'Bedrock response' }] } },
+    stopReason: 'end_turn',
+    usage: { inputTokens: 19, outputTokens: 11, totalTokens: 30 },
+    ...overrides
+  };
+}
+
+function profile(model = MODEL_ID, overrides = {}) {
+  return {
+    id: 'bedrock-primary',
+    adapter: 'bedrock-converse',
+    model,
+    baseUrl: BASE_URL,
+    credentialEnv: 'AWS_BEARER_TOKEN_BEDROCK',
+    capabilities: { usage: true, streaming: false },
+    ...overrides
+  };
+}
+
+function environment(extra = {}) {
+  return {
+    AWS_BEARER_TOKEN_BEDROCK: 'test-bedrock-api-key',
+    AI_API_KEY: 'unrelated-legacy-secret',
+    OPENAI_API_KEY: 'unrelated-openai-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_URL,
+    ...extra
+  };
+}
+
+function parseProfile(value) {
+  return parseAIProviderDeploymentConfig({
+    profilesJson: JSON.stringify([value]),
+    routesJson: JSON.stringify({ page_draft: [value.id] })
+  });
+}
+
+async function withFetch(fetchImpl, callback) {
+  const originalFetch = global.fetch;
+  global.fetch = fetchImpl;
+  try { return await callback(); }
+  finally { global.fetch = originalFetch; }
+}
+
+test('Bedrock Converse is registered and requires an explicit deployment profile', () => {
+  const adapter = listAIProviderAdapters().find(item => item.id === 'bedrock-converse');
+  assert.ok(adapter);
+  assert.equal(adapter.protocol, 'amazon-bedrock-converse');
+  assert.equal(adapter.capabilities.streaming, false);
+  assert.equal(adapter.capabilities.jsonSchema, false);
+  assert.equal(adapter.capabilities.tools, false);
+  assert.equal(adapter.capabilities.images, false);
+  const selected = parseProfile(profile()).getCandidates('page_draft')[0];
+  assert.equal(selected.adapter, 'bedrock-converse');
+  assert.equal(selected.model, MODEL_ID);
+  assert.equal(selected.credentialEnv, 'AWS_BEARER_TOKEN_BEDROCK');
+  assert.deepEqual(selected.capabilities, { usage: true, streaming: false });
+  assert.equal(JSON.stringify(selected).includes('test-bedrock-api-key'), false);
+});
+
+test('Bedrock Converse maps request fields to one Bearer-authenticated request', async () => {
+  let captured;
+  await withFetch(async (url, options) => {
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return response(successfulPayload());
+  }, async () => {
+    const provider = createAIProviderFromProfile(profile(), environment());
+    const result = await provider.generateWithMetadata({
+      system: 'Follow the system policy.',
+      input: 'Summarize the request.',
+      maxOutputTokens: 321
+    });
+    assert.equal(captured.url, BASE_URL + '/model/' + MODEL_ID + '/converse');
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer test-bedrock-api-key');
+    assert.equal(captured.options.headers['api-key'], undefined);
+    assert.equal(captured.options.headers['x-api-key'], undefined);
+    assert.equal(captured.options.headers['idempotency-key'], undefined);
+    assert.deepEqual(captured.body, {
+      messages: [{ role: 'user', content: [{ text: 'Summarize the request.' }] }],
+      system: [{ text: 'Follow the system policy.\n\nReturn only the requested result.' }],
+      inferenceConfig: { maxTokens: 321 }
+    });
+    assert.equal(result.text, 'Bedrock response');
+    assert.deepEqual(result.usage, { inputTokens: 19, outputTokens: 11, totalTokens: 30 });
+    assert.equal(provider.capabilities.usage, true);
+    assert.equal(provider.capabilities.streaming, false);
+  });
+});
+
+test('Bedrock ARN identifiers are encoded as one route segment and schemas remain local instructions', async () => {
+  const modelArn = 'arn:aws:bedrock:us-east-1:123456789012:inference-profile/my-profile';
+  let captured;
+  await withFetch(async (url, options) => {
+    captured = { url: String(url), body: JSON.parse(options.body) };
+    return response(successfulPayload());
+  }, async () => {
+    const provider = createAIProviderFromProfile(profile(modelArn), environment());
+    await provider.generate({
+      system: 'Return a structured answer.',
+      input: 'Create a summary.',
+      schemaName: 'summary_result',
+      schema: {
+        type: 'object',
+        properties: { summary: { type: 'string' } },
+        required: ['summary'],
+        additionalProperties: false
+      }
+    });
+    assert.equal(captured.url, BASE_URL + '/model/' + encodeURIComponent(modelArn) + '/converse');
+    assert.match(captured.body.system[0].text, /summary_result/);
+    assert.match(captured.body.system[0].text, /additionalProperties/);
+    assert.equal(captured.body.outputConfig, undefined);
+    assert.equal(captured.body.toolConfig, undefined);
+    assert.equal(captured.body.messages[0].content[0].text, 'Create a summary.');
+  });
+});
+
+test('Bedrock usage never infers provider values that were not returned', () => {
+  assert.equal(normalizeBedrockUsage(undefined), null);
+  assert.equal(normalizeBedrockUsage({}), null);
+  assert.deepEqual(normalizeBedrockUsage({ inputTokens: 19, outputTokens: 11 }), {
+    inputTokens: 19, outputTokens: 11, totalTokens: null
+  });
+  assert.deepEqual(normalizeBedrockUsage({
+    inputTokens: -1, outputTokens: 11, totalTokens: 30
+  }), {
+    inputTokens: null, outputTokens: 11, totalTokens: 30
+  });
+});
+
+test('Bedrock rejects incomplete, truncated, tool, guardrail and non-text responses', async () => {
+  const cases = [
+    [successfulPayload({ stopReason: 'max_tokens' }), 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'],
+    [successfulPayload({ stopReason: 'tool_use' }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INCOMPLETE'],
+    [successfulPayload({ stopReason: 'guardrail_intervened' }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INCOMPLETE'],
+    [successfulPayload({ stopReason: undefined }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INCOMPLETE'],
+    [successfulPayload({ output: { message: { role: 'user', content: [{ text: 'bad' }] } } }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID'],
+    [successfulPayload({ output: { message: { role: 'assistant', content: [{ toolUse: { name: 'tool' } }] } } }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_UNSUPPORTED'],
+    [successfulPayload({ output: { message: { role: 'assistant', content: [] } } }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID']
+  ];
+  for (const [payload, code] of cases) {
+    const provider = createBedrockConverseProvider({
+      apiKey: 'test-key', baseUrl: BASE_URL, model: MODEL_ID,
+      fetchImpl: async () => response(payload)
+    });
+    await assert.rejects(provider.generate({ system: 'rules', input: 'hello' }), { code });
+  }
+});
+
+test('Bedrock provider HTTP failures remain single-dispatch and redact provider bodies', async () => {
+  for (const status of [429, 503]) {
+    let calls = 0;
+    let requestOptions;
+    const provider = createBedrockConverseProvider({
+      apiKey: 'private-bedrock-key', baseUrl: BASE_URL, model: MODEL_ID,
+      fetchImpl: async (_url, options) => {
+        calls += 1;
+        requestOptions = options;
+        return new Response('private-provider-response-body', {
+          status, headers: { 'content-type': 'text/plain' }
+        });
+      }
+    });
+    await assert.rejects(provider.generate({ system: 'rules', input: 'hello' }), error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP');
+      assert.equal(error.status, status);
+      assert.equal(error.message.includes('private-provider-response-body'), false);
+      assert.equal(error.message.includes('private-bedrock-key'), false);
+      return true;
+    });
+    assert.equal(calls, 1);
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(requestOptions.redirect, 'error');
+  }
+});
+
+test('Bedrock rejects missing credentials, unapproved endpoints and unsupported capabilities', () => {
+  assert.throws(() => createAIProviderFromProfile({ ...profile(), credentialEnv: undefined }, environment()),
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => createAIProviderFromProfile(profile(), {
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_URL
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => createAIProviderFromProfile(profile(), {
+    ...environment(), AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://other.example.invalid'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+  assert.throws(() => createAIProviderFromProfile(profile(), environment({
+    AWS_BEARER_TOKEN_BEDROCK: undefined
+  })), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => createAIProviderFromProfile(profile(MODEL_ID, {
+    baseUrl: 'https://gateway.example.invalid/v1'
+  }), environment({
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://gateway.example.invalid'
+  })), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
+  assert.throws(() => parseProfile(profile(MODEL_ID, { capabilities: { streaming: true } })),
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => parseProfile(profile(MODEL_ID, { capabilities: { jsonSchema: true } })),
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => parseProfile(profile(MODEL_ID, { authMode: 'api-key' })),
+    { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => parseProfile(profile(MODEL_ID, {
+    baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com/custom'
+  })), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => parseProfile(profile(MODEL_ID, {
+    baseUrl: 'http://bedrock-runtime.us-east-1.amazonaws.com'
+  })), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+});
+
+test('Bedrock timeout and caller cancellation use the shared bounded transport', async () => {
+  const timed = createBedrockConverseProvider({
+    apiKey: 'test-key', baseUrl: BASE_URL, model: MODEL_ID, timeoutMs: 10,
+    fetchImpl: (_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    })
+  });
+  await assert.rejects(timed.generate({ system: 'rules', input: 'hello' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'
+  });
+
+  const controller = new AbortController();
+  controller.abort();
+  let calls = 0;
+  const cancelled = createBedrockConverseProvider({
+    apiKey: 'test-key', baseUrl: BASE_URL, model: MODEL_ID,
+    fetchImpl: async () => { calls += 1; return response(successfulPayload()); }
+  });
+  await assert.rejects(cancelled.generate({
+    system: 'rules', input: 'hello', signal: controller.signal
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED' });
+  assert.equal(calls, 0);
+});
+
+test('Bedrock bounded transport rejects oversized and malformed provider responses', async () => {
+  const oversized = createBedrockConverseProvider({
+    apiKey: 'test-key', baseUrl: BASE_URL, model: MODEL_ID,
+    fetchImpl: async () => response('', 200, {
+      'content-length': String(2 * 1024 * 1024 + 1)
+    })
+  });
+  await assert.rejects(oversized.generate({ system: 'rules', input: 'hello' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
+  });
+
+  const malformed = createBedrockConverseProvider({
+    apiKey: 'test-key', baseUrl: BASE_URL, model: MODEL_ID,
+    fetchImpl: async () => response('{not-json')
+  });
+  await assert.rejects(malformed.generate({ system: 'rules', input: 'hello' }), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID'
+  });
+});

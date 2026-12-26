@@ -3,8 +3,8 @@
 function trimBaseUrl(value) { return String(value || '').replace(/\/+$/, ''); }
 
 /** Require a deployment-pinned model identifier; never guess a moving catalog entry. */
-function assertProviderModel(model, settingName = 'AI model') {
-  if (typeof model !== 'string' || model.length < 1 || model.length > 200 ||
+function assertProviderModel(model, settingName = 'AI model', maxLength = 200) {
+  if (typeof model !== 'string' || model.length < 1 || model.length > maxLength ||
       model.trim() !== model || /[\r\n\u0000-\u001f]/.test(model)) {
     throw Object.assign(new Error(settingName + ' must be an explicit, bounded model identifier.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED',
@@ -455,6 +455,12 @@ function makeOutputInstruction(schemaName, schema) {
   return `Return only one JSON object named by this task. Do not use Markdown fences. Output must match the supplied schema (${schemaName}). Do not add keys. Schema: ${JSON.stringify(schema)}`;
 }
 
+function normalizeBedrockUsage(usage) {
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null;
+  // Preserve absent totals as unknown; never infer provider-reported usage.
+  return normalizeTokenUsage(usage.inputTokens, usage.outputTokens, usage.totalTokens, false);
+}
+
 function normalizeCohereUsage(meta) {
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
   const billed = meta.billed_units;
@@ -480,5 +486,6 @@ module.exports = {
   normalizeAnthropicUsage,
   normalizeGeminiInteractionsUsage,
   normalizeCohereUsage,
+  normalizeBedrockUsage,
   normalizeProviderError
 };
