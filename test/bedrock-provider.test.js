@@ -285,13 +285,20 @@ test('Bedrock provider HTTP failures remain single-dispatch and redact provider 
         calls += 1;
         requestOptions = options;
         return new Response('private-provider-response-body', {
-          status, headers: { 'content-type': 'text/plain' }
+          status,
+          headers: {
+            'content-type': 'text/plain',
+            ...(status === 429 ? { 'retry-after': '30' } : {})
+          }
         });
       }
     });
     await assert.rejects(provider.generate({ system: 'rules', input: 'hello' }), error => {
       assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP');
       assert.equal(error.status, status);
+      assert.equal(error.retryAfter, undefined);
+      assert.equal(error.retryAfterSeconds, undefined);
+      assert.equal(error.retryAfterMs, undefined);
       assert.equal(error.message.includes('private-provider-response-body'), false);
       assert.equal(error.message.includes('private-bedrock-key'), false);
       return true;
