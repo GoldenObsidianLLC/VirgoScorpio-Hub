@@ -16,10 +16,35 @@ For the exact protocol request/auth/output/usage contracts, shared transport lim
 | Anthropic Messages protocol | `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Implemented | JSON is requested in instructions, then parsed/validated locally |
 | Google Gemini Interactions | `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Implemented, request contract unit-tested | Uses Interactions endpoint, schema-based JSON output, and `store:false`; opt-in usage normalizes reported input/output/total tokens; domain validation remains authoritative |
 | Cohere Chat API v2 | `AI_PROVIDER=cohere`, `COHERE_API_KEY`, `COHERE_MODEL` | Implemented | Native Chat v2 adapter; buffered text only; profile opt-in for Cohere Structured Outputs (JSON Schema); usage is a separate profile opt-in and reads `meta.billed_units` only. |
+| Amazon Bedrock Runtime Converse | `AI_PROVIDER=bedrock-converse` with `BEDROCK_API_KEY`, `BEDROCK_BASE_URL`, `BEDROCK_MODEL`, or a deployment profile with `credentialEnv` | Implemented; fake-fetch conformance | Native Converse route; Bedrock API-key Bearer authentication only; buffered text-only; profile opt-in for reported usage; no SigV4, IAM credential discovery, or ConverseStream. |
 
 Every external provider requires an explicit deployment-pinned model identifier. The repository deliberately has no moving default model aliases: provider model catalogs, availability, and names change, so an absent model setting fails startup rather than silently selecting an unverified model. Profile-based configuration already requires an explicit model. The legacy environment path follows the same rule.
 
 For OpenAI-compatible gateways and local model hosts, `OPENAI_COMPATIBLE_AUTH_MODE` defaults to `bearer`; the only supported modes are `bearer` and `api-key`. Profile-based deployments use top-level `authMode`, which is authoritative over the legacy environment setting. `api-key` sends the configured credential only in the `api-key` header; arbitrary header names or prefixes are not configurable. Use it only for endpoints whose documentation specifies that header, including Azure OpenAI/Foundry v1. The legacy `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` setting defaults to `false` because support varies by endpoint. Profile-based deployments use `capabilities.jsonSchema`, which is authoritative and defaults to `false` regardless of the legacy environment value. For Cohere Chat v2, this profile flag separately opts the exact pinned model into Cohere Structured Outputs (JSON Schema); keep it false until the model and every supplied task schema are checked against Cohere's supported subset. Enable strict mode only after verifying the selected server/model supports strict JSON Schema. The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. Use the generic Chat Completions adapter for endpoints that implement its request/response shape; use the Responses adapter only for endpoints that implement the Responses wire contract.
+
+### Amazon Bedrock Runtime Converse (profile-scoped)
+
+The dedicated `bedrock-converse` adapter targets the native Amazon Bedrock Runtime Converse operation at `POST /model/{modelId}/converse`. Configure an exact regional `bedrock-runtime` HTTPS base URL (for example, `https://bedrock-runtime.us-east-1.amazonaws.com`), an operator-pinned model ID or supported ARN/inference-profile identifier, and a Bedrock API key. A deployment profile uses a `credentialEnv` reference; the profile factory resolves only that named secret into the Bedrock adapter and does not inherit `AI_API_KEY` or another provider credential. The optional legacy single-provider path uses `BEDROCK_API_KEY`, `BEDROCK_BASE_URL`, and `BEDROCK_MODEL` directly. The request uses only `Authorization: Bearer <api-key>`; it does not implement AWS SigV4, IAM role discovery, or token refresh. The regional origin must be present in `AI_PROVIDER_ENDPOINT_ALLOWLIST` as one exact origin; wildcard and domain-suffix entries are not accepted. The adapter rejects non-Bedrock Runtime hostnames, custom URL paths, non-HTTPS endpoints, and non-default ports.
+
+A profile can look like this (the value of `AWS_BEARER_TOKEN_BEDROCK` is injected by the deployment secret manager and is never placed in the JSON profile):
+
+```json
+{
+  "id": "bedrock-primary",
+  "adapter": "bedrock-converse",
+  "model": "us.anthropic.claude-sonnet-4-6",
+  "baseUrl": "https://bedrock-runtime.us-east-1.amazonaws.com",
+  "credentialEnv": "AWS_BEARER_TOKEN_BEDROCK",
+  "capabilities": {
+    "usage": true,
+    "streaming": false
+  }
+}
+```
+
+Only text messages and text response blocks are supported. Output-token limits are sent through Converse `inferenceConfig.maxTokens`; when the Hub supplies a task schema, it is included as local system instructions and remains subject to Hub parsing and domain validation. Provider-side JSON Schema, tools, images, streaming/`ConverseStream`, guardrail configuration, and additional model-specific request fields are not enabled. Input/output/total token counts are normalized only when reported; an absent total is never inferred. HTTP failures and ambiguous outcomes are not retried or replayed.
+
+AWS short-term Bedrock API keys are region-specific and expire with the issuing console session or within 12 hours. This first adapter increment does not call AWS's token generator or refresh credentials automatically. Operators must rotate the referenced secret and restart/recreate worker processes according to their deployment procedure. Bedrock API-key authentication still requires the associated IAM principal to have `bedrock:InvokeModel` permission. The fake-fetch suite proves Hub request/profile construction and credential isolation only; it does not certify model availability, IAM policy, live provider behavior, regional processing, data retention, account access, or production suitability. Bedrock Converse is available through `bedrock-runtime`, not `bedrock-mantle`.
 
 OpenAI-compatible profiles also treat strict JSON Schema streaming as a separate endpoint/model capability: `capabilities.jsonSchemaStreaming` defaults to `false`, and enabling `jsonSchema` plus `streaming` separately does not qualify their combination. A schema-bearing streaming request is rejected before provider dispatch unless the exact profile explicitly opts into `jsonSchemaStreaming: true`; this does not disable buffered strict JSON Schema or streaming in the default JSON-object mode. Keep this flag false for Groq because its Structured Outputs documentation excludes streaming. The model catalog records the effective combination flag so the exact profile/model binding remains reviewable.
 

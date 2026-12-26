@@ -1,4 +1,12 @@
-## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #621 merged)
+## Latest mainline provider qualification checkpoint — 26 December 2026 (issue #623: Amazon Bedrock Converse adapter candidate)
+
+- **Mainline baseline:** `b45085cf0fe9c90a7814d30c0255afc2d53b25be`, after the documentation-only merge of PR #622.
+- **Next provider slice:** issue [#623](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/623) adds a dedicated native Bedrock Runtime Converse adapter through deployment-scoped profiles. It uses an exact regional HTTPS endpoint, a pinned model ID/ARN, exact-origin allowlisting, and only a deployment-injected Bedrock API-key Bearer token.
+- **Security boundary:** no AWS SigV4, IAM credential discovery, role assumption, automatic key refresh, arbitrary headers, streaming, tools, images, provider JSON Schema, retry, or failover. The Hub continues to own local response parsing and task/domain validation.
+- **Validation boundary:** the implementation is intended for fake-fetch and hosted CI qualification only. It does not make live provider calls, incur spend, certify model/account/IAM access, or alter production readiness.
+- **Release posture:** package 0.6.2 remains private/unreleased; intended 0.7.0 remains gated by independent tenant/security, dependency, operational, alerting, load/restore and release-owner evidence. The detailed 24 December release-gate report remains authoritative.
+
+## Previous mainline provider qualification checkpoint — 26 December 2026 (PR #621 merged)
 
 - **Mainline:** PR [#621](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/621) merged as `026612f4e461cdf98161f927ab578c584134eb1b`. It adds a credential-free LM Studio loopback profile fake-fetch regression for `http://localhost:1234/v1`; the outgoing Chat Completions request is verified to carry no Authorization or API-key header even when an unrelated legacy `AI_API_KEY` exists in process environment.
 - **Security boundary:** the regression also verifies default-off strict JSON Schema and absence of streaming, tools and response-format fields. It is a Hub-side fake-fetch check only, not live local-server or installed-model qualification. Credentialless HTTP remains limited to loopback; non-loopback custom endpoints still require exact-origin allowlisting, and credentialed remote endpoints must use HTTPS.

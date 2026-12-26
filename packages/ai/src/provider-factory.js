@@ -5,6 +5,7 @@ const { createOpenAICompatibleProvider } = require('./providers/openai-compatibl
 const { createAnthropicProvider } = require('./providers/anthropic');
 const { createGeminiProvider } = require('./providers/gemini');
 const { createCohereProvider } = require('./providers/cohere');
+const { createBedrockConverseProvider } = require('./providers/bedrock-converse');
 const { createMockProvider } = require('./providers/mock');
 const { boundedInt } = require('./config');
 const { parseAIProviderHealthProbe } = require('./provider-profiles');
@@ -104,6 +105,19 @@ const ADAPTERS = Object.freeze({
       timeoutMs,
       structuredOutputs: jsonSchema
     })
+  }),
+  'bedrock-converse': Object.freeze({
+    protocol: 'amazon-bedrock-converse',
+    operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
+    usageMetadata: true,
+    budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
+    capabilities: Object.freeze({ jsonSchema: false, streaming: false, tools: false, images: false, cancellation: true, usage: false }),
+    create: ({ env, timeoutMs }) => createBedrockConverseProvider({
+      apiKey: env.BEDROCK_API_KEY,
+      baseUrl: env.BEDROCK_BASE_URL,
+      model: env.BEDROCK_MODEL,
+      timeoutMs
+    })
   })
 });
 
@@ -125,6 +139,7 @@ function resolveProviderBaseUrl(provider, env) {
     case 'anthropic': return env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1';
     case 'gemini': return env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta';
     case 'cohere': return env.COHERE_BASE_URL || 'https://api.cohere.com/v2';
+    case 'bedrock-converse': return env.BEDROCK_BASE_URL;
     default: return undefined;
   }
 }
@@ -184,6 +199,7 @@ function providerHasCredential(provider, env) {
     case 'anthropic': return Boolean(env.ANTHROPIC_API_KEY || env.AI_API_KEY);
     case 'gemini': return Boolean(env.GEMINI_API_KEY || env.AI_API_KEY);
     case 'cohere': return Boolean(env.COHERE_API_KEY || env.AI_API_KEY);
+    case 'bedrock-converse': return Boolean(env.BEDROCK_API_KEY);
     default: return false;
   }
 }
@@ -299,11 +315,12 @@ function createAIProviderFromProfile(profile, env = process.env) {
       ![Object.prototype, null].includes(Object.getPrototypeOf(profile))) {
     throw fail('AI provider profile must be an object.');
   }
+  const maxModelLength = profile?.adapter === 'bedrock-converse' ? 2048 : 200;
   const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities', 'healthProbe']);
   if (Object.keys(profile).some(key => !allowed.has(key)) ||
       typeof profile.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
       typeof profile.adapter !== 'string' || !Object.hasOwn(ADAPTERS, profile.adapter) ||
-      typeof profile.model !== 'string' || profile.model.length < 1 || profile.model.length > 200 ||
+      typeof profile.model !== 'string' || profile.model.length < 1 || profile.model.length > maxModelLength ||
       /[\r\n\u0000-\u001f]/.test(profile.model) ||
       (profile.credentialEnv !== undefined &&
         (typeof profile.credentialEnv !== 'string' || profile.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' ||
@@ -328,7 +345,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       (profile.capabilities.jsonSchemaStreaming !== undefined && typeof profile.capabilities.jsonSchemaStreaming !== 'boolean'))) {
     throw fail('AI provider profile capabilities may contain only supported boolean declarations.');
   }
-  if (profile.capabilities?.streaming === true && ['mock', 'cohere'].includes(profile.adapter)) {
+  if (profile.capabilities?.streaming === true && ['mock', 'cohere', 'bedrock-converse'].includes(profile.adapter)) {
     throw fail('The selected adapter does not support streaming.');
   }
   if (profile.capabilities?.jsonSchema !== undefined && !['openai-compatible', 'cohere'].includes(profile.adapter)) {
@@ -347,11 +364,14 @@ function createAIProviderFromProfile(profile, env = process.env) {
   if (!env || typeof env !== 'object' || Array.isArray(env)) {
     throw fail('AI provider profile environment must be an object.');
   }
+  if (profile.adapter === 'bedrock-converse' && (typeof profile.baseUrl !== 'string' || !profile.baseUrl)) {
+    throw fail('Bedrock Converse profiles require an explicit regional Runtime baseUrl.');
+  }
   if (profile.adapter === 'mock' &&
       (profile.baseUrl !== undefined || profile.credentialEnv !== undefined)) {
     throw fail('Mock profiles cannot declare a provider endpoint or credential reference.');
   }
-  if (['openai-responses', 'anthropic', 'gemini', 'cohere'].includes(profile.adapter) && !profile.credentialEnv) {
+  if (['openai-responses', 'anthropic', 'gemini', 'cohere', 'bedrock-converse'].includes(profile.adapter) && !profile.credentialEnv) {
     throw fail('Native provider profiles require a credential environment reference.');
   }
   const secret = profile.credentialEnv ? env[profile.credentialEnv] : undefined;
@@ -409,6 +429,11 @@ function createAIProviderFromProfile(profile, env = process.env) {
       assign('COHERE_API_KEY', secret || '');
       assign('COHERE_MODEL', profile.model);
       assign('COHERE_BASE_URL', profile.baseUrl);
+      break;
+    case 'bedrock-converse':
+      assign('BEDROCK_API_KEY', secret || '');
+      assign('BEDROCK_MODEL', profile.model);
+      assign('BEDROCK_BASE_URL', profile.baseUrl);
       break;
     default:
       throw fail('AI provider profile adapter is not supported.');

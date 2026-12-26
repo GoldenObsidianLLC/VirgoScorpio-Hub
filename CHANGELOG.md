@@ -1,3 +1,9 @@
+### Unreleased — add profile-scoped Amazon Bedrock Runtime Converse adapter (issue #623)
+
+- Add the native `bedrock-converse` adapter using the regional Bedrock Runtime Converse route, an exact deployment-pinned model ID/ARN, an exact-origin allowlisted HTTPS endpoint, and a deployment-injected Bearer API key.
+- Reuse bounded shared JSON transport, cancellation/timeout, redirect rejection, sanitized errors, text-only response extraction, and provider-reported usage normalization without inferred totals.
+- Add fake-fetch and profile tests for route/model binding, credential isolation, unsupported payloads, endpoint restrictions, response limits, and one-dispatch/no-retry behavior. No live AWS request, SigV4/IAM integration, credential refresh, provider spend, streaming, tools, images, provider JSON Schema, dependency, migration, package-version bump, release, or deployment.
+
 ### Unreleased — qualify credentialless LM Studio loopback profile request behavior (issue #620)
 
 - Add a fake-fetch profile regression for the documented LM Studio `http://localhost:1234/v1` Chat Completions route; prove an unrelated legacy `AI_API_KEY` is not inherited or sent in Authorization/API-key headers, loopback is accepted without a custom remote-origin entry, and default strict-schema capability remains off.
