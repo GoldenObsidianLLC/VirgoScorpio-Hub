@@ -1,4 +1,13 @@
-## Latest AI architecture checkpoint — 26 December 2026 (PR #638 merged; DeepInfra stateless Responses profile)
+## Latest AI architecture checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
+
+- **Mainline merge:** PR [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641) merged by squash as `12fa3a5afb72ff28290dbffe522f67d6ce879ba9`; issue #640 closed.
+- **No new adapter:** the existing `openai-responses` adapter handles Perplexity's `POST /v1/responses` compatibility alias at `https://api.perplexity.ai/v1`; the canonical Agent API path remains `/v1/agent`.
+- **Profile contract:** model `openai/gpt-6.2-sol`; required `credentialEnv: "PERPLEXITY_API_KEY"`; exact-origin allowlist; Bearer auth only; no fallback to unrelated OpenAI/generic keys.
+- **Capability/privacy boundary:** buffered text request sends `store: false`; streaming, tools, MCP approval controls, and stateful conversation fields remain disabled. Because Perplexity defaults omitted/null MCP `require_approval` to `never`, this profile is not MCP/tool-qualified. Optional vendor cost metadata is not a billing source.
+- **Validation:** exact-head PR/push workflows [#52012618047](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52012618047) and [#52012504369](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52012504369) passed substantive checks and evidence consolidation. Exact-main workflow [#52013438688](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52013438688) passed **7/7 jobs**, including signed lockfile/SBOM attestation and full PostgreSQL/Memgraph/Redis recovery.
+- **Operational limit:** fake-fetch only; no live API, account/model acceptance, external credential, MCP call, provider usage/spend, or cost reconciliation. No runtime, dependency, migration, SemVer, release, production-enable, or deployment change.
+
+## Previous AI architecture checkpoint — 26 December 2026 (PR #638 merged; DeepInfra stateless Responses profile)
 
 - **Mainline merge:** PR [#638](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/638) merged by squash as `72d34401191f69af548c0c996a0a99be33630a49`; issue #637 closed.
 - **No new adapter:** the existing `openai-responses` adapter is reused for DeepInfra's documented `https://api.deepinfra.com/v1/openai/responses` endpoint.
