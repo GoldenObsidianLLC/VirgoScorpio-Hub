@@ -188,6 +188,37 @@ test('AI queue worker does not retry provider failures after handler dispatch, e
   assert.equal(failure.fail.errorCode, 'ERR_PROVIDER_BUSY');
 });
 
+test('AI queue worker does not replay a dispatched 429 even with a Retry-After hint', async () => {
+  const store = queueStore();
+  let handlerCalls = 0;
+  const worker = createAITaskQueueWorker({
+    queueStore: store,
+    workerId: 'worker-test',
+    leaseMs: 300,
+    resolveProvider: async () => ({ provider: 'mock', model: 'mock-v1' }),
+    authorizeTask: async ({ task: currentTask, provider, markClaimExecuting }) => ({
+      siteId: currentTask.siteId, actorId: currentTask.actorId, provider,
+      executionStarted: await markClaimExecuting()
+    }),
+    handler: async () => {
+      handlerCalls += 1;
+      throw Object.assign(new Error('provider rate limited after dispatch'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
+        statusCode: 429,
+        retryAfterSeconds: 30
+      });
+    }
+  });
+
+  const batch = await worker.runOnce();
+  assert.equal(handlerCalls, 1);
+  assert.equal(batch.outcomes[0].retried, false);
+  const failures = store.calls.filter(call => call.fail);
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].fail.retryable, false);
+  assert.equal(failures[0].fail.errorCode, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP');
+});
+
 test('AI queue worker still retries transient failures before provider handler dispatch', async () => {
   const store = queueStore();
   const worker = createAITaskQueueWorker({

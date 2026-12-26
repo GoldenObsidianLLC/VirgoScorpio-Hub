@@ -102,6 +102,7 @@ The worker now applies a conservative dispatch boundary:
 
 - Transient failures before the provider handler is entered may use the bounded queue retry path; no provider request has been dispatched.
 - Once the provider handler is entered, caught failures are terminal for automatic retry, regardless of HTTP 429/4xx/5xx, timeout, connection reset, malformed output, or other transient-looking error codes.
+- A provider `Retry-After` response header is not a retry authorization or proof of definitive non-acceptance. It never overrides the post-dispatch fence; even a 429 with a positive delay remains terminal for automatic replay. Reconcile provider usage and task/result state before an operator-approved replacement attempt.
 - A provider handler success followed by result-persistence failure is also not retried automatically. Reconcile provider usage and task/result state before any manual replay.
 - The database execution-start fence persists across lease expiry. A task whose lease expires after that fence is excluded from normal claims and moved to terminal failed with error code ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_OUTCOME_UNKNOWN; encrypted input is cleared. This avoids automatic re-dispatch after a worker crash at or after the fence.
 - The ambiguous-lease reaper runs before normal claims and uses the same shared transaction advisory pause lock. It does not cancel live claims and does not bypass operator pause.

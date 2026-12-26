@@ -1,3 +1,10 @@
+### Unreleased — prove Retry-After cannot authorize post-dispatch AI replay (issue #643)
+
+- Extend fake-provider HTTP 429 cases with a positive `Retry-After` header across the four shared protocol adapters plus Bedrock and Gemini GenerateContent; assert one request, no retry hint exposed, and no idempotency header.
+- Add a queue-worker execution-fence regression for a dispatched 429 carrying a positive retry-after hint; provider handler runs exactly once and the durable task outcome is not retryable.
+- Clarify that `Retry-After` is informational only after dispatch and cannot establish definitive non-acceptance. Pre-dispatch retry behavior remains unchanged.
+- No runtime retry/failover/idempotency behavior change, live provider request, credential, provider spend, dependency, migration, package-version bump, release, or deployment.
+
 ### Unreleased — qualify Perplexity Agent API Responses alias profile (issue #640)
 
 - Add a profile-level fake-fetch regression using the existing native `openai-responses` adapter at Perplexity's documented `/v1/responses` compatibility alias, with pinned model `openai/gpt-6.2-sol` and explicit `PERPLEXITY_API_KEY` binding.
