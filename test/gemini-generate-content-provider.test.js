@@ -23,7 +23,7 @@ function successfulPayload(overrides = {}) {
     candidates: [{
       content: { role: 'model', parts: [
         { text: 'Gemini response' },
-        { text: 'private thought content', thought: true }
+        { text: 'private thought content', thought: true, thoughtSignature: 'private-thought-signature' }
       ] },
       finishReason: 'STOP'
     }],
@@ -126,6 +126,7 @@ test('Gemini GenerateContent profile maps only the declared key to one Express M
     });
     assert.equal(result.text, 'Gemini response');
     assert.equal(result.text.includes('private thought content'), false);
+    assert.equal(result.text.includes('private-thought-signature'), false);
     assert.deepEqual(result.usage, {
       inputTokens: 12, outputTokens: 21, totalTokens: 33,
       cachedInputTokens: 2, reasoningTokens: 4, toolUseTokens: 0

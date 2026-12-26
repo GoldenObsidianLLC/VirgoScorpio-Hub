@@ -76,8 +76,10 @@ function extractGenerateContentText(result) {
   const output = [];
   for (const part of candidateContent.parts) {
     if (!part || typeof part !== 'object' || Array.isArray(part) ||
-        Object.keys(part).some(key => !['text', 'thought'].includes(key)) ||
-        typeof part.text !== 'string' || (part.thought !== undefined && typeof part.thought !== 'boolean')) {
+        Object.keys(part).some(key => !['text', 'thought', 'thoughtSignature'].includes(key)) ||
+        typeof part.text !== 'string' ||
+        (part.thought !== undefined && typeof part.thought !== 'boolean') ||
+        (part.thoughtSignature !== undefined && typeof part.thoughtSignature !== 'string')) {
       throw geminiError('Gemini GenerateContent returned an unsupported non-text content part.', 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_UNSUPPORTED', 502);
     }
     if (part.thought !== true) output.push(part.text);
