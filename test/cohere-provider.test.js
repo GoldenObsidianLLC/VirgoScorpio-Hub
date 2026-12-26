@@ -2,7 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createCohereProvider } = require('../packages/ai/src/providers/cohere');
-const { normalizeCohereUsage } = require('../packages/ai/src/providers/utils');
+const { normalizeCohereUsage, normalizeProviderError } = require('../packages/ai/src/providers/utils');
+const { startFakeProviderServer, sendJson } = require('./helpers/provider-adapter-contract');
 const { createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
 function response(payload, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json' } });
@@ -202,6 +203,49 @@ test('Cohere default-off profile does not apply provider-specific schema preflig
     assert.equal(captured.body.response_format, undefined);
   } finally {
     global.fetch = originalFetch;
+  }
+});
+
+test('Cohere Chat v2 normalizes HTTP throttling and server failures without retry or sensitive details', async () => {
+  for (const status of [429, 503]) {
+    const privateBody = `cohere-private-response-${status}`;
+    const server = await startFakeProviderServer(({ res }) => sendJson(
+      res,
+      { message: privateBody, secret: 'provider-error-secret' },
+      status,
+      status === 429 ? { 'retry-after': '30' } : {}
+    ));
+    try {
+      const provider = createCohereProvider({
+        apiKey: 'cohere-test-secret',
+        baseUrl: server.baseUrl,
+        model: 'deployment-pinned-cohere-model',
+        timeoutMs: 1_000
+      });
+      await assert.rejects(provider.generateWithMetadata({
+        system: 'private system instructions',
+        input: 'private user prompt'
+      }), error => {
+        assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP');
+        assert.equal(error.status, status);
+        assert.doesNotMatch(error.message, /cohere-private-response|provider-error-secret|cohere-test-secret|private user prompt|127.0.0.1/i);
+        assert.deepEqual(normalizeProviderError(error, 'cohere-chat-v2'), {
+          protocol: 'cohere-chat-v2',
+          category: 'http',
+          code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
+          httpStatus: status
+        });
+        return true;
+      });
+      assert.equal(server.requests.length, 1, 'the failed request must not be retried or replayed');
+      assert.equal(server.requests[0].method, 'POST');
+      assert.equal(server.requests[0].url, '/v1/chat');
+      assert.equal(server.requests[0].headers['idempotency-key'], undefined);
+      assert.equal(server.requests[0].headers.authorization, 'Bearer cohere-test-secret');
+      assert.equal(server.requests[0].body.model, 'deployment-pinned-cohere-model');
+    } finally {
+      await server.close();
+    }
   }
 });
 

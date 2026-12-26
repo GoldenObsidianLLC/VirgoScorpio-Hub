@@ -58,7 +58,7 @@ Tools, images, audio and video are not part of the bounded text-generation budge
 
 ## Conformance tests
 
-`test/provider-adapter-contract.test.js` uses `test/helpers/provider-adapter-contract.js` to start an ephemeral loopback HTTP server for the four adapters with shared streaming contracts. The Cohere Chat v2 adapter has separate deterministic request/profile/usage tests in `test/cohere-provider.test.js`; neither suite makes external provider calls.
+`test/provider-adapter-contract.test.js` uses `test/helpers/provider-adapter-contract.js` to start an ephemeral loopback HTTP server for the four adapters with shared streaming contracts. The Cohere Chat v2 adapter has separate deterministic request/profile/usage and HTTP-failure tests in `test/cohere-provider.test.js`; its 429/5xx matrix verifies sanitized error normalization, one-request/no-retry behavior and no implicit idempotency header (including a `Retry-After` response). Neither suite makes external provider calls.
 
 The shared fake-server matrix exercises the four adapters with common streaming contracts for:
 
