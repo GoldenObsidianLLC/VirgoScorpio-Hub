@@ -34,7 +34,7 @@ Every entry contains:
 | `protocol` | Exact protocol identifier reported by the configured service. |
 | `verifiedAt` | Date on which the deployment operator last verified the entry. |
 | `sourceUrl` | HTTPS documentation URL used for verification. It is recorded, never fetched by the application. |
-| `capabilities` | Exact effective capability map reported by the provider service, including boolean values and the supported `configured` / `endpoint-dependent` states. |
+| `capabilities` | Exact effective capability map reported by the provider service, including boolean values and the supported `configured` / `endpoint-dependent` states. OpenAI-compatible profiles also record the separate `jsonSchemaStreaming` combination capability. |
 | `metadataCapabilities` | Exact provider-reported metadata capability map. |
 | `budgetCapabilities` | Optional separate budget contract. Budget-enabled entries must declare exactly `{ "boundedTextGeneration": true }`; it must match the adapter's fixed contract and does not alter the general capability map. |
 | `contextWindowTokens` | Optional documented positive integer. |
@@ -57,6 +57,7 @@ Example shape only; replace every illustrative value with the exact values retur
       "capabilities": {
         "jsonSchema": "endpoint-dependent",
         "streaming": "endpoint-dependent",
+        "jsonSchemaStreaming": false,
         "tools": false,
         "images": false,
         "cancellation": true,
@@ -75,6 +76,7 @@ Example shape only; replace every illustrative value with the exact values retur
       "capabilities": {
         "jsonSchema": false,
         "streaming": true,
+        "jsonSchemaStreaming": false,
         "tools": false,
         "images": false,
         "cancellation": true,
@@ -88,6 +90,8 @@ Example shape only; replace every illustrative value with the exact values retur
   ]
 }
 ```
+
+For OpenAI-compatible profiles, `jsonSchemaStreaming` is a separately reviewed boolean combination capability. It may be true only after the exact endpoint and pinned model have been qualified for strict `json_schema` output with `stream: true`; it does not follow from separate `jsonSchema` and `streaming` support. The model catalog must match the effective value exactly. The conservative default is false.
 
 The example capability values and limits are illustrative only. Do not copy them as vendor facts. Omit context/output limits when authoritative documentation does not establish them.
 

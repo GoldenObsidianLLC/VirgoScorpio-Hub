@@ -290,7 +290,7 @@ test('profile usage metadata is opt-in, normalized, and limited to supported ada
     mockProfile
   ], { page_draft: ['chat', 'anthropic', 'gemini', 'mock-local'] });
   assert.deepEqual(parsed.getCandidates('page_draft').map(profile => profile.capabilities), [
-    { usage: true, jsonSchema: false, streaming: false }, { usage: false, streaming: false }, { usage: true, streaming: false }, { usage: false, streaming: false }
+    { usage: true, jsonSchema: false, jsonSchemaStreaming: false, streaming: false }, { usage: false, streaming: false }, { usage: true, streaming: false }, { usage: false, streaming: false }
   ]);
   assert.throws(() => config([
     { ...mockProfile, capabilities: { usage: true } }
@@ -561,6 +561,75 @@ test('streaming is an explicit deployment profile capability for native and comp
   const disabled = createAIProviderFromProfile(defaults, {});
   assert.equal(disabled.capabilities.streaming, false);
   assert.equal(disabled.generateStream, undefined);
+});
+
+test('strict JSON Schema streaming is a separately declared endpoint/model capability', async () => {
+  const independentlyEnabled = config([{
+    ...compatibleProfile,
+    capabilities: { jsonSchema: true, streaming: true }
+  }], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
+  assert.equal(independentlyEnabled.capabilities.jsonSchema, true);
+  assert.equal(independentlyEnabled.capabilities.streaming, true);
+  assert.equal(independentlyEnabled.capabilities.jsonSchemaStreaming, false);
+
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const unqualifiedProvider = createAIProviderFromProfile(independentlyEnabled, {});
+  assert.equal(unqualifiedProvider.strictJsonSchema, true);
+  assert.equal(unqualifiedProvider.capabilities.jsonSchemaStreaming, false);
+
+  const qualified = config([{
+    ...compatibleProfile,
+    capabilities: { jsonSchema: true, streaming: true, jsonSchemaStreaming: true }
+  }], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
+  assert.equal(qualified.capabilities.jsonSchemaStreaming, true);
+  const qualifiedProvider = createAIProviderFromProfile(qualified, {});
+  assert.equal(qualifiedProvider.capabilities.jsonSchemaStreaming, true);
+
+  for (const capabilities of [
+    { jsonSchemaStreaming: true },
+    { jsonSchemaStreaming: true, jsonSchema: true },
+    { jsonSchemaStreaming: true, streaming: true }
+  ]) {
+    assert.throws(() => config([{
+      ...compatibleProfile, capabilities
+    }], { page_draft: ['local-inference'] }), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
+    });
+  }
+  assert.throws(() => config([{
+    ...mockProfile,
+    capabilities: { jsonSchemaStreaming: false }
+  }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+
+  let fetchCalls = 0;
+  const originalFetch = global.fetch;
+  global.fetch = async () => {
+    fetchCalls += 1;
+    return new Response('data: [DONE]\n\n', {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8' }
+    });
+  };
+  try {
+    const schema = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['text'],
+      properties: { text: { type: 'string' } }
+    };
+    await assert.rejects(async () => {
+      for await (const _event of unqualifiedProvider.generateStream({
+        system: 'Return JSON.', input: 'Create an example.', schemaName: 'result', schema
+      })) { /* consume */ }
+    }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_JSON_SCHEMA_STREAMING_UNAVAILABLE' });
+    assert.equal(fetchCalls, 0);
+    for await (const _event of unqualifiedProvider.generateStream({
+      system: 'Return text.', input: 'Create a short phrase.'
+    })) { /* consume */ }
+    assert.equal(fetchCalls, 1);
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
 
 test('provider health probes are explicit, same-origin, bounded and deny unknown by default', () => {

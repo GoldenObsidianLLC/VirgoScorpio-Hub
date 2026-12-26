@@ -17,6 +17,7 @@ function providerInfo(overrides = {}) {
     capabilities: {
       jsonSchema: 'endpoint-dependent',
       streaming: 'endpoint-dependent',
+      jsonSchemaStreaming: false,
       tools: false,
       images: false,
       cancellation: true,
@@ -39,6 +40,7 @@ function entry(scope = 'api', profileId = 'api-default', overrides = {}) {
     capabilities: {
       jsonSchema: 'endpoint-dependent',
       streaming: 'endpoint-dependent',
+      jsonSchemaStreaming: false,
       tools: false,
       images: false,
       cancellation: true,
@@ -54,6 +56,24 @@ function entry(scope = 'api', profileId = 'api-default', overrides = {}) {
 function json(entries) {
   return JSON.stringify({ version: 1, entries });
 }
+
+test('model catalog binds strict JSON Schema streaming as an independent exact capability', () => {
+  const capabilities = {
+    ...providerInfo().capabilities,
+    jsonSchema: true,
+    streaming: true,
+    jsonSchemaStreaming: true
+  };
+  const catalog = createAIModelCatalog({
+    rawJson: json([entry('api', 'api-default', { capabilities })]),
+    scope: 'api',
+    providers: [{
+      profileId: 'api-default',
+      providerInfo: providerInfo({ capabilities })
+    }]
+  });
+  assert.equal(catalog.get('api-default').capabilities.jsonSchemaStreaming, true);
+});
 
 test('optional missing catalog preserves legacy provider configuration', () => {
   const catalog = createAIModelCatalog({
