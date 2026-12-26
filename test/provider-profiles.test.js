@@ -607,6 +607,79 @@ test('Mistral profile binds the versioned Ministral model and strict JSON Schema
   }
 });
 
+
+test('DeepSeek Chat Completions profile uses JSON-object mode only and binds the exact deployment endpoint', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['text'],
+    properties: { text: { type: 'string' } }
+  };
+  let fetchCalls = 0;
+  let captured;
+
+  global.fetch = async (url, options) => {
+    fetchCalls += 1;
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      choices: [{
+        message: { role: 'assistant', content: '{"text":"deepseek"}' },
+        finish_reason: 'stop'
+      }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const profile = {
+      id: 'deepseek-v4-pro-chat-json-object',
+      adapter: 'openai-compatible',
+      model: 'deepseek-v4-pro',
+      baseUrl: 'https://api.deepseek.com',
+      credentialEnv: 'DEEPSEEK_API_KEY',
+      capabilities: { jsonSchema: false }
+    };
+    const env = {
+      DEEPSEEK_API_KEY: 'deepseek-profile-test-key',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://api.deepseek.com'
+    };
+
+    assert.throws(() => createAIProviderFromProfile(profile, {
+      DEEPSEEK_API_KEY: env.DEEPSEEK_API_KEY
+    }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+    assert.equal(fetchCalls, 0, 'a missing exact-origin allowlist must fail before provider fetch');
+
+    const provider = createAIProviderFromProfile(profile, env);
+    assert.equal(provider.profileId, 'deepseek-v4-pro-chat-json-object');
+    assert.equal(provider.model, 'deepseek-v4-pro');
+    assert.equal(provider.capabilities.jsonSchema, false);
+
+    assert.equal(await provider.generate({
+      system: 'Return a JSON object with the requested shape.',
+      input: 'Create a short example.',
+      schemaName: 'deepseek_result',
+      schema
+    }), '{"text":"deepseek"}');
+
+    assert.equal(fetchCalls, 1);
+    assert.equal(captured.url, 'https://api.deepseek.com/chat/completions');
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer deepseek-profile-test-key');
+    assert.equal(captured.options.headers['idempotency-key'], undefined);
+    assert.equal(captured.body.model, 'deepseek-v4-pro');
+    assert.deepEqual(captured.body.response_format, { type: 'json_object' });
+    assert.equal(captured.body.stream, undefined);
+    assert.equal(captured.body.tools, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('streaming is an explicit deployment profile capability for native and compatible protocols and never inferred', () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const defaults = config([compatibleProfile], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
