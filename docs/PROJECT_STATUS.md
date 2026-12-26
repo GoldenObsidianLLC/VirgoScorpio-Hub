@@ -1,4 +1,14 @@
-## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #629 merged; Gemini GenerateContent Express Mode)
+## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #632 merged; Ollama local loopback profile)
+
+- **Mainline:** PR [#632](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/632) merged as `76c18e0cdd9c7fc02287847ae4fe09d7bd1b4542`; issue [#631](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/631) is closed as completed.
+- **Adapter:** uses the existing OpenAI-compatible Chat Completions adapter for Ollama local `http://localhost:11434/v1`; no vendor-specific adapter was added.
+- **Credentials/capabilities:** profile omits `credentialEnv`, suppresses legacy generic keys, and sends no auth headers. JSON Schema/streaming/tools remain disabled; explicit usage opt-in reads provider-reported token counts only.
+- **Exact-head validation:** PR workflow [#51991834351](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51991834351) and push workflow [#51991816799](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51991816799) passed substantive checks and evidence consolidation. The PR unit suite passed **1,847/1,847, zero failures, zero skips**. PR SAST passed; event-policy push SAST/PR-push attestation skips are recorded.
+- **Exact-main validation:** workflow [#51992667749](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/51992667749) passed **7/7 jobs**, including unit/security/dependency, PostgreSQL/Memgraph/Redis outage and recovery, browser/accessibility, CodeQL, internal SAST, signed lockfile/SBOM provenance and attestation verification, and revision-bound evidence consolidation.
+- **Qualification/release:** fake-fetch only; no installed Ollama model, live request, external credential, provider spend, model-quality check, or residency claim. Package 0.6.2 remains private/unreleased and intended 0.7.0 remains gated. No runtime, dependency, migration, package-version, release, production enablement, or deployment change.
+- **Remaining issues:** parent #557 tracks the wider provider/endpoint/capability matrix; authorized-staging usage reconciliation and failure runbook remain under #554.
+
+## Previous mainline provider qualification checkpoint — 26 December 2026 (PR #629 merged; Gemini GenerateContent Express Mode)
 
 - **Mainline:** PR [#629](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/629) merged by squash as `3884abce95e0f875e64846ed9745502b155355ba`.
 - **Issue:** [#628](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/628) is closed as completed. Adds a separate native `gemini-generate-content` adapter for projectless Express Mode keys; the existing Gemini Interactions adapter remains unchanged.
