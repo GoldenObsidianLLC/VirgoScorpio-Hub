@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createBedrockConverseProvider } = require('../packages/ai/src/providers/bedrock-converse');
 const { normalizeBedrockUsage } = require('../packages/ai/src/providers/utils');
-const { createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
+const { createAIProviderFromEnv, createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
 const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
 
 const BASE_URL = 'https://bedrock-runtime.us-east-1.amazonaws.com';
@@ -76,6 +76,112 @@ test('Bedrock Converse is registered and requires an explicit deployment profile
   assert.equal(selected.credentialEnv, 'AWS_BEARER_TOKEN_BEDROCK');
   assert.deepEqual(selected.capabilities, { usage: true, streaming: false });
   assert.equal(JSON.stringify(selected).includes('test-bedrock-api-key'), false);
+});
+
+test('Bedrock direct environment configuration maps only its declared credentials and endpoint', async () => {
+  let captured;
+  let calls = 0;
+  await withFetch(async (url, options) => {
+    calls += 1;
+    captured = {
+      url: String(url),
+      options,
+      body: JSON.parse(options.body)
+    };
+    return response(successfulPayload());
+  }, async () => {
+    const provider = createAIProviderFromEnv({
+      AI_PROVIDER: 'bedrock-converse',
+      BEDROCK_API_KEY: 'direct-bedrock-api-key',
+      BEDROCK_BASE_URL: BASE_URL,
+      BEDROCK_MODEL: MODEL_ID,
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_URL,
+      AI_PROVIDER_USAGE_ENABLED: 'true',
+      AI_API_KEY: 'unrelated-generic-secret',
+      OPENAI_API_KEY: 'unrelated-openai-secret',
+      AI_BASE_URL: 'https://unrelated-gateway.example.invalid/v1',
+      AI_MODEL: 'unrelated-generic-model'
+    });
+
+    assert.equal(provider.name, 'bedrock-converse');
+    assert.equal(provider.model, MODEL_ID);
+    assert.equal(provider.protocol, 'amazon-bedrock-converse');
+    assert.equal(provider.endpointBaseUrl, new URL(BASE_URL).toString());
+    assert.equal(provider.capabilities.usage, true);
+    assert.equal(Object.hasOwn(provider, 'apiKey'), false);
+    assert.equal(JSON.stringify(provider).includes('direct-bedrock-api-key'), false);
+
+    const result = await provider.generateWithMetadata({
+      system: 'Use the direct configuration.',
+      input: 'Verify direct environment setup.'
+    });
+
+    assert.equal(calls, 1);
+    assert.equal(captured.url, BASE_URL + '/model/' + MODEL_ID + '/converse');
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer direct-bedrock-api-key');
+    assert.equal(captured.options.headers['api-key'], undefined);
+    assert.equal(captured.options.headers['x-api-key'], undefined);
+    assert.equal(captured.options.headers['idempotency-key'], undefined);
+    assert.deepEqual(captured.body.messages, [{
+      role: 'user',
+      content: [{ text: 'Verify direct environment setup.' }]
+    }]);
+    assert.deepEqual(captured.body.system, [{
+      text: 'Use the direct configuration.\n\nReturn only the requested result.'
+    }]);
+    assert.deepEqual(result.usage, {
+      inputTokens: 19,
+      outputTokens: 11,
+      totalTokens: 30
+    });
+    assert.equal(result.text, 'Bedrock response');
+  });
+});
+
+test('Bedrock direct environment configuration fails closed before dispatch', () => {
+  let calls = 0;
+  const base = {
+    AI_PROVIDER: 'bedrock-converse',
+    BEDROCK_API_KEY: 'direct-bedrock-api-key',
+    BEDROCK_BASE_URL: BASE_URL,
+    BEDROCK_MODEL: MODEL_ID,
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_URL
+  };
+
+  assert.throws(() => createAIProviderFromEnv({
+    ...base,
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://other.example.invalid'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+
+  assert.throws(() => createAIProviderFromEnv({
+    ...base,
+    BEDROCK_API_KEY: undefined
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
+
+  assert.throws(() => createAIProviderFromEnv({
+    ...base,
+    BEDROCK_BASE_URL: 'http://bedrock-runtime.us-east-1.amazonaws.com'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
+
+  assert.throws(() => createAIProviderFromEnv({
+    ...base,
+    BEDROCK_MODEL: undefined
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
+
+  assert.throws(() => createAIProviderFromEnv({
+    ...base,
+    BEDROCK_BASE_URL: undefined
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
+
+  assert.throws(() => createAIProviderFromEnv({
+    ...base,
+    BEDROCK_BASE_URL: 'https://gateway.example.invalid/v1',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://gateway.example.invalid'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
+
+  assert.equal(calls, 0);
 });
 
 test('Bedrock Converse maps request fields to one Bearer-authenticated request', async () => {
