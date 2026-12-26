@@ -58,7 +58,7 @@ test('Mistral OpenAI-compatible Chat Completions emits the documented strict JSO
   let captured;
   const provider = createOpenAICompatibleProvider({
     baseUrl: 'https://api.mistral.ai/openai/v1/',
-    model: 'mistral-small-latest',
+    model: 'ministral-8b-2512',
     apiKey: 'mistral-test-key',
     useStrictJsonSchema: true,
     fetchImpl: async (url, options) => {
@@ -85,7 +85,7 @@ test('Mistral OpenAI-compatible Chat Completions emits the documented strict JSO
   assert.equal(captured.options.redirect, 'error');
   assert.equal(captured.options.headers.authorization, 'Bearer mistral-test-key');
   assert.equal(captured.options.headers['idempotency-key'], undefined);
-  assert.equal(captured.body.model, 'mistral-small-latest');
+  assert.equal(captured.body.model, 'ministral-8b-2512');
   assert.deepEqual(captured.body.response_format, {
     type: 'json_schema',
     json_schema: { name: 'mistral_result', strict: true, schema }

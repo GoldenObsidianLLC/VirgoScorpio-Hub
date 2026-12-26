@@ -536,6 +536,77 @@ test('Groq strict Structured Outputs is gated by the deployment profile and exac
   }
 });
 
+
+test('Mistral profile binds the versioned Ministral model and strict JSON Schema to the exact preview endpoint', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['text'],
+    properties: { text: { type: 'string' } }
+  };
+  let captured;
+
+  global.fetch = async (url, options) => {
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      choices: [{
+        message: { role: 'assistant', content: '{"text":"ministral"}' },
+        finish_reason: 'stop'
+      }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const profile = {
+      id: 'mistral-ministral-8b-2512',
+      adapter: 'openai-compatible',
+      model: 'ministral-8b-2512',
+      baseUrl: 'https://api.mistral.ai/openai/v1',
+      credentialEnv: 'MISTRAL_API_KEY',
+      capabilities: { jsonSchema: true }
+    };
+    const env = {
+      MISTRAL_API_KEY: 'mistral-profile-test-key',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://api.mistral.ai'
+    };
+
+    assert.throws(() => createAIProviderFromProfile(profile, {
+      MISTRAL_API_KEY: env.MISTRAL_API_KEY
+    }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+
+    const provider = createAIProviderFromProfile(profile, env);
+    assert.equal(provider.profileId, 'mistral-ministral-8b-2512');
+    assert.equal(provider.model, 'ministral-8b-2512');
+    assert.equal(provider.capabilities.jsonSchema, true);
+    assert.equal(await provider.generate({
+      system: 'Return the requested JSON.',
+      input: 'Create a short example.',
+      schemaName: 'ministral_result',
+      schema
+    }), '{"text":"ministral"}');
+
+    assert.equal(captured.url, 'https://api.mistral.ai/openai/v1/chat/completions');
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer mistral-profile-test-key');
+    assert.equal(captured.options.headers['idempotency-key'], undefined);
+    assert.equal(captured.body.model, 'ministral-8b-2512');
+    assert.deepEqual(captured.body.response_format, {
+      type: 'json_schema',
+      json_schema: { name: 'ministral_result', strict: true, schema }
+    });
+    assert.equal(captured.body.stream, undefined);
+    assert.equal(captured.body.tools, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('streaming is an explicit deployment profile capability for native and compatible protocols and never inferred', () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const defaults = config([compatibleProfile], { page_draft: ['local-inference'] }).getCandidates('page_draft')[0];
