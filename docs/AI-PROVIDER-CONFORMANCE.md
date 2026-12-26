@@ -2,7 +2,7 @@
 
 **Status:** protocol-level conformance documented; external vendor certification remains deployment-specific  
 **Checkpoint:** 25 December 2026
-**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/604), [#603](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/603), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591), [#600](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/600), [#601](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/601), [#602](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/602)
+**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#606](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/606), [#604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/604), [#603](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/603), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591), [#600](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/600), [#601](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/601), [#602](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/602)
 
 ## Scope and decision
 
