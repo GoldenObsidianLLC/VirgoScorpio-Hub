@@ -290,7 +290,7 @@ test('profile usage metadata is opt-in, normalized, and limited to supported ada
     mockProfile
   ], { page_draft: ['chat', 'anthropic', 'gemini', 'mock-local'] });
   assert.deepEqual(parsed.getCandidates('page_draft').map(profile => profile.capabilities), [
-    { usage: true, jsonSchema: false, streaming: false }, { usage: false, streaming: false }, { usage: true, streaming: false }, { usage: false, streaming: false }
+    { usage: true, jsonSchema: false, jsonSchemaStreaming: false, streaming: false }, { usage: false, streaming: false }, { usage: true, streaming: false }, { usage: false, streaming: false }
   ]);
   assert.throws(() => config([
     { ...mockProfile, capabilities: { usage: true } }
