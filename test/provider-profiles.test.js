@@ -679,7 +679,6 @@ test('DeepSeek Chat Completions profile uses JSON-object mode only and binds the
   }
 });
 
-
 test('LM Studio loopback profile never inherits or sends unrelated provider credentials', async () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const originalFetch = global.fetch;
