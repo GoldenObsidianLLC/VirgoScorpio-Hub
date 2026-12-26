@@ -9,7 +9,8 @@ const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider
 const { createGeminiGenerateContentProvider } = require('../packages/ai/src/providers/gemini-generate-content');
 const { normalizeGeminiGenerateContentUsage } = require('../packages/ai/src/providers/utils');
 
-const BASE_URL = 'https://aiplatform.googleapis.com/v1';
+const BASE_ORIGIN = 'https://aiplatform.googleapis.com';
+const BASE_URL = BASE_ORIGIN + '/v1';
 const MODEL_ID = 'gemini-express-mode-test-model';
 
 function response(payload, status = 200, headers = {}) {
@@ -49,7 +50,7 @@ function environment(extra = {}) {
     OPENAI_API_KEY: 'unrelated-openai-key',
     AI_BASE_URL: 'https://unrelated-gateway.example.invalid/v1',
     AI_MODEL: 'unrelated-generic-model',
-    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_URL,
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_ORIGIN,
     ...extra
   };
 }
@@ -144,7 +145,7 @@ test('Gemini GenerateContent direct environment path is explicit and isolated fr
       GEMINI_GENERATE_CONTENT_BASE_URL: BASE_URL,
       GEMINI_GENERATE_CONTENT_MODEL: MODEL_ID,
       AI_PROVIDER_USAGE_ENABLED: 'true',
-      AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_URL,
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_ORIGIN,
       GEMINI_API_KEY: 'must-not-be-used',
       AI_API_KEY: 'must-not-be-used-either',
       AI_BASE_URL: 'https://unrelated.example.invalid/v1',
@@ -171,7 +172,7 @@ test('Gemini GenerateContent never inherits generic or Interactions credentials'
     AI_PROVIDER: 'gemini-generate-content',
     GEMINI_GENERATE_CONTENT_BASE_URL: BASE_URL,
     GEMINI_GENERATE_CONTENT_MODEL: MODEL_ID,
-    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_URL,
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_ORIGIN,
     GEMINI_API_KEY: 'interactions-key-only',
     AI_API_KEY: 'generic-key-only'
   }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
@@ -189,7 +190,7 @@ test('Gemini GenerateContent rejects missing or unsafe direct endpoint configura
     AI_PROVIDER: 'gemini-generate-content',
     GEMINI_GENERATE_CONTENT_API_KEY: 'private-express-key',
     GEMINI_GENERATE_CONTENT_MODEL: MODEL_ID,
-    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_URL
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: BASE_ORIGIN
   };
   assert.throws(() => createAIProviderFromEnv(base), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' });
   assert.throws(() => createAIProviderFromEnv({
@@ -221,6 +222,9 @@ test('Gemini GenerateContent profiles fail closed for unsupported endpoints, mis
     code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
   });
   assert.throws(() => parseProfile(profile(MODEL_ID, { capabilities: { streaming: true } })), {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
+  });
+  assert.throws(() => parseProfile(profile(MODEL_ID, { capabilities: { jsonSchema: true } })), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
   });
   assert.throws(() => parseProfile(profile(MODEL_ID, { authMode: 'api-key' })), {
@@ -274,6 +278,9 @@ test('Gemini GenerateContent rejects blocked, incomplete, multiple and non-text 
     [successfulPayload({ candidates: [baseCandidate, baseCandidate] }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INCOMPLETE'],
     [successfulPayload({ candidates: [{ content: { role: 'user', parts: [{ text: 'bad' }] }, finishReason: 'STOP' }] }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID'],
     [successfulPayload({ candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'lookup' } }] }, finishReason: 'STOP' }] }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_UNSUPPORTED'],
+    [successfulPayload({ candidates: [{ content: { role: 'model', parts: [{ inlineData: { mimeType: 'image/png', data: 'AA==' } }] }, finishReason: 'STOP' }] }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_UNSUPPORTED'],
+    [successfulPayload({ candidates: [{ content: { role: 'model', parts: [{ fileData: { mimeType: 'audio/wav', fileUri: 'gs://example/audio.wav' } }] }, finishReason: 'STOP' }] }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_UNSUPPORTED'],
+    [successfulPayload({ candidates: [{ content: { role: 'model', parts: [{ videoMetadata: { startOffset: '0s' } }] }, finishReason: 'STOP' }] }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_UNSUPPORTED'],
     [successfulPayload({ candidates: [{ content: { role: 'model', parts: [] }, finishReason: 'STOP' }] }), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID']
   ];
   for (const [payload, code] of cases) {

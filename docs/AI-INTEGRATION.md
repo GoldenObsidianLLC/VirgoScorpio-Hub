@@ -15,12 +15,41 @@ For the exact protocol request/auth/output/usage contracts, shared transport lim
 | OpenAI Chat Completions protocol | `AI_PROVIDER=openai-compatible`, `AI_BASE_URL`, `AI_MODEL`, optional `AI_API_KEY` | Implemented | Broad gateway/local-server path; output is validated locally |
 | Anthropic Messages protocol | `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Implemented | JSON is requested in instructions, then parsed/validated locally |
 | Google Gemini Interactions | `AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Implemented, request contract unit-tested | Uses Interactions endpoint, schema-based JSON output, and `store:false`; opt-in usage normalizes reported input/output/total tokens; domain validation remains authoritative |
+| Google Gemini GenerateContent Express Mode | `AI_PROVIDER=gemini-generate-content`, `GEMINI_GENERATE_CONTENT_API_KEY`, `GEMINI_GENERATE_CONTENT_BASE_URL`, `GEMINI_GENERATE_CONTENT_MODEL` | Implemented; fake-fetch conformance | Separate projectless Express Mode path; global `aiplatform.googleapis.com` endpoint; `x-goog-api-key`; buffered text-only; no provider JSON Schema, streaming, tools or multimodal I/O; does not replace Interactions. |
 | Cohere Chat API v2 | `AI_PROVIDER=cohere`, `COHERE_API_KEY`, `COHERE_MODEL` | Implemented | Native Chat v2 adapter; buffered text only; profile opt-in for Cohere Structured Outputs (JSON Schema); usage is a separate profile opt-in and reads `meta.billed_units` only. |
 | Amazon Bedrock Runtime Converse | `AI_PROVIDER=bedrock-converse` with `BEDROCK_API_KEY`, `BEDROCK_BASE_URL`, `BEDROCK_MODEL`, or a deployment profile with `credentialEnv` | Implemented; fake-fetch conformance | Native Converse route; Bedrock API-key Bearer authentication only; buffered text-only; profile opt-in for reported usage; no SigV4, IAM credential discovery, or ConverseStream. |
 
 Every external provider requires an explicit deployment-pinned model identifier. The repository deliberately has no moving default model aliases: provider model catalogs, availability, and names change, so an absent model setting fails startup rather than silently selecting an unverified model. Profile-based configuration already requires an explicit model. The legacy environment path follows the same rule.
 
 For OpenAI-compatible gateways and local model hosts, `OPENAI_COMPATIBLE_AUTH_MODE` defaults to `bearer`; the only supported modes are `bearer` and `api-key`. Profile-based deployments use top-level `authMode`, which is authoritative over the legacy environment setting. `api-key` sends the configured credential only in the `api-key` header; arbitrary header names or prefixes are not configurable. Use it only for endpoints whose documentation specifies that header, including Azure OpenAI/Foundry v1. The legacy `OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA` setting defaults to `false` because support varies by endpoint. Profile-based deployments use `capabilities.jsonSchema`, which is authoritative and defaults to `false` regardless of the legacy environment value. For Cohere Chat v2, this profile flag separately opts the exact pinned model into Cohere Structured Outputs (JSON Schema); keep it false until the model and every supplied task schema are checked against Cohere's supported subset. Enable strict mode only after verifying the selected server/model supports strict JSON Schema. The provider-neutral contract is intentionally open-ended rather than tied to a fixed vendor list. Use the generic Chat Completions adapter for endpoints that implement its request/response shape; use the Responses adapter only for endpoints that implement the Responses wire contract.
+
+### Google Gemini GenerateContent Express Mode (projectless API keys)
+
+The separate `gemini-generate-content` adapter supports projectless Gemini platform Express Mode API keys. Google's current getting-started guide recommends the Interactions API for standard project-bound integrations, but explicitly directs projectless Express Mode API keys to `generateContent`; those keys cannot call Interactions. Keep the existing `gemini` Interactions adapter for standard project-bound deployments. There is no automatic fallback, adapter substitution, or credential inheritance between the two.
+
+The Express Mode adapter accepts only `https://aiplatform.googleapis.com/v1` as its configured base URL and calls `POST /publishers/google/models/{model}:generateContent`. It sends the API key only in `x-goog-api-key`; API keys are never put in the URL or query string. The model must be explicitly pinned and currently eligible for Express Mode by the operator. The supported model list, account eligibility, quotas, and program terms are controlled by Google and can change; the Hub does not discover models or silently select a replacement.
+
+A deployment profile uses a named credential reference (the secret value is injected out of band):
+
+```json
+{
+  "id": "gemini-express-primary",
+  "adapter": "gemini-generate-content",
+  "model": "gemini-2.5-flash",
+  "baseUrl": "https://aiplatform.googleapis.com/v1",
+  "credentialEnv": "GEMINI_EXPRESS_MODE_API_KEY",
+  "capabilities": {
+    "usage": true,
+    "streaming": false
+  }
+}
+```
+
+The direct single-provider path uses the explicit `GEMINI_GENERATE_CONTENT_API_KEY`, `GEMINI_GENERATE_CONTENT_BASE_URL`, and `GEMINI_GENERATE_CONTENT_MODEL` variables. Neither path reads `GEMINI_API_KEY` or generic `AI_API_KEY` as a fallback. The adapter maps one text user content part, text-only `systemInstruction`, and `generationConfig.maxOutputTokens`. It accepts one completed candidate with a natural `STOP` finish reason and user-visible text parts. Safety blocks, truncation, missing/ambiguous candidates, and unsupported non-text parts fail closed. Usage is normalized only from `usageMetadata.promptTokenCount`, `candidatesTokenCount`, and `totalTokenCount`; absent totals remain unknown.
+
+This first increment is buffered and text-only. Provider-side JSON Schema/structured output, streaming/`streamGenerateContent`, tools/function calls, images, audio, video, grounding, regional Vertex project/location paths, OAuth/ADC, and key refresh are disabled. If a task supplies a JSON Schema, it remains a local instruction and is enforced by Hub-side parsing/domain validation, not by a provider structured-output mode. The global Express Mode endpoint does not by itself establish any data-residency or processing-location guarantee.
+
+See Google's [Gemini platform getting-started guide](https://docs.cloud.google.com/gemini/platform/models/start), [Express Mode overview](https://docs.cloud.google.com/gemini/platform/models/start/express-mode), [Express Mode REST reference](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/express-mode/api-reference), and [GenerateContent response contract](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/GenerateContentResponse). Verify current model eligibility, quotas, API-key terms, processing/retention terms, and account approval with Google before enabling external production traffic.
 
 ### Amazon Bedrock Runtime Converse (profile-scoped)
 
