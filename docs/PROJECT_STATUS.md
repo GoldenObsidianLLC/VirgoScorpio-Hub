@@ -1,4 +1,15 @@
-## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #635 merged; credentialed vLLM local profile)
+## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #638 merged; DeepInfra stateless Responses profile)
+
+- **Mainline:** PR [#638](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/638) merged as `72d34401191f69af548c0c996a0a99be33630a49`; issue [#637](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/637) is closed as completed.
+- **Adapter/profile:** reuses native `openai-responses`; pins DeepInfra endpoint/model and requires `DEEPINFRA_API_KEY`. The selected secret is sent only as Bearer auth; unrelated OpenAI/global keys are not inherited.
+- **Stateless request/capabilities:** sends `store: false` and full system/user input; no server conversation state, `previous_response_id`, `conversation`, `background`, tools, or streaming. Provider-reported usage is opt-in.
+- **Retention boundary:** this API statelessness contract is not proof of zero retention for DeepInfra logs, telemetry, abuse monitoring, or unrelated services.
+- **Exact-head validation:** PR workflow [#52000222188](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52000222188) and push workflow [#52000218204](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52000218204) passed all substantive jobs and evidence consolidation. PR SAST passed; event-policy push SAST and PR/push attestation skips are recorded.
+- **Exact-main validation:** workflow [#52001010875](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52001010875) passed **7/7 jobs**, including unit/security/dependency, PostgreSQL/Memgraph/Redis outage and recovery, browser/accessibility, CodeQL, internal SAST, signed lockfile/SBOM provenance and attestation verification, and revision-bound evidence consolidation.
+- **Qualification/release:** fake-fetch only; no live DeepInfra request, external credential, provider usage/spend, model/account acceptance, or broader retention certification. Package 0.6.2 remains private/unreleased and intended 0.7.0 remains gated. No runtime adapter, dependency, migration, package-version, release, production enablement, or deployment change.
+- **Remaining issues:** parent #557 tracks broader endpoint/capability qualification; authorized-staging usage reconciliation and operator failure runbook remain under #554.
+
+## Previous mainline provider qualification checkpoint — 26 December 2026 (PR #635 merged; credentialed vLLM local profile)
 
 - **Mainline:** PR [#635](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/635) merged as `7a8efead2b35d51aec4bde1f280f760992f79609`; issue [#634](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/634) is closed as completed.
 - **Adapter:** uses the generic OpenAI-compatible Chat Completions adapter for vLLM local inference; no vLLM-specific adapter added.
