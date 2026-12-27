@@ -5,6 +5,7 @@ const MAX_POLICY_BYTES = 65_536;
 const MAX_POLICY_ENTRIES = 128;
 const MAX_REGIONS = 16;
 const MAX_RETENTION_DAYS = 3_650;
+const MAX_EVIDENCE_AGE_DAYS = 3_650;
 const PROFILE_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const PROVIDER_ID = /^[a-z][a-z0-9._-]{0,63}$/;
 const MODEL_ID_MAX = 200;
@@ -103,11 +104,12 @@ function parseVerifiedDate(value, field) {
 }
 
 function parsePolicy(value) {
-  const keys = [
+  const requiredKeys = [
     'allowedProcessingRegions', 'allowedStorageRegions',
     'maxRetentionDays', 'allowTrainingUse'
   ];
-  assertExactKeys(value, keys, keys, 'dataProcessingPolicy.policy');
+  const keys = [...requiredKeys, 'maxEvidenceAgeDays'];
+  assertExactKeys(value, keys, requiredKeys, 'dataProcessingPolicy.policy');
   if (!Number.isSafeInteger(value.maxRetentionDays) ||
       value.maxRetentionDays < 0 || value.maxRetentionDays > MAX_RETENTION_DAYS) {
     throw policyError('dataProcessingPolicy.policy.maxRetentionDays must be between 0 and ' +
@@ -115,6 +117,14 @@ function parsePolicy(value) {
   }
   if (typeof value.allowTrainingUse !== 'boolean') {
     throw policyError('dataProcessingPolicy.policy.allowTrainingUse must be a boolean.');
+  }
+  if (value.maxEvidenceAgeDays !== undefined &&
+      (!Number.isSafeInteger(value.maxEvidenceAgeDays) ||
+        value.maxEvidenceAgeDays < 1 || value.maxEvidenceAgeDays > MAX_EVIDENCE_AGE_DAYS)) {
+    throw policyError(
+      'dataProcessingPolicy.policy.maxEvidenceAgeDays must be between 1 and ' +
+      MAX_EVIDENCE_AGE_DAYS + '.'
+    );
   }
   return Object.freeze({
     allowedProcessingRegions: normalizeRegionList(
@@ -124,7 +134,8 @@ function parsePolicy(value) {
       value.allowedStorageRegions, 'allowedStorageRegions', { allowEmpty: true }
     ),
     maxRetentionDays: value.maxRetentionDays,
-    allowTrainingUse: value.allowTrainingUse
+    allowTrainingUse: value.allowTrainingUse,
+    ...(value.maxEvidenceAgeDays === undefined ? {} : { maxEvidenceAgeDays: value.maxEvidenceAgeDays })
   });
 }
 
@@ -281,6 +292,17 @@ function createAIDataProcessingPolicy({
     }
     if (entry.retentionDays > policy.maxRetentionDays) {
       throw policyError('Provider profile ' + profileId + ' retention exceeds the deployment maximum.');
+    }
+    if (policy.maxEvidenceAgeDays !== undefined) {
+      const todayUtc = Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z');
+      const verifiedAtUtc = Date.parse(entry.verifiedAt + 'T00:00:00.000Z');
+      const evidenceAgeDays = Math.floor((todayUtc - verifiedAtUtc) / 86_400_000);
+      if (evidenceAgeDays > policy.maxEvidenceAgeDays) {
+        throw policyError(
+          'Provider profile ' + profileId +
+          ' processing evidence exceeds the deployment maxEvidenceAgeDays limit.'
+        );
+      }
     }
     if (entry.trainingUse && !policy.allowTrainingUse) {
       throw policyError('Provider profile ' + profileId + ' allows training use that the deployment policy prohibits.');

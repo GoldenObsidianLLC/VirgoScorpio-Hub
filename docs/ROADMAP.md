@@ -1,14 +1,22 @@
-## Next AI provider qualification candidate — Fireworks OpenAI-compatible profile (26 December 2026; not yet merged)
+## Next AI implementation increment — deployment-owned processing-evidence freshness (issue #647; pending PR validation)
 
-- **Baseline:** current main is `9705470d78a41c261cc2bb7516f6d7c9504126df`, following merged PR #645 and its successful 7/7 exact-main workflow.
-- **Reuse, do not duplicate:** the candidate reuses the existing `openai-compatible` adapter for Fireworks' documented Chat Completions endpoint. It does not add a Fireworks-specific adapter, transport, dependency, or runtime behavior.
-- **Pinned profile:** fake-fetch coverage uses `https://api.fireworks.ai/inference/v1`, Fireworks' current Quickstart example model `accounts/fireworks/models/glm-5p3-flash`, and the explicit `FIREWORKS_API_KEY` secret reference. The exact origin is allowlisted; unrelated OpenAI/generic keys are not fallbacks.
-- **Regression boundary:** verify one buffered request to `/chat/completions`, exact model and `max_tokens`, Bearer auth, redirect rejection, and absence of an implicit idempotency header or credential leakage.
-- **Capability boundary:** usage, strict JSON Schema, streaming, and tools remain unqualified/default-off in this fixture. Fireworks' vendor documentation is not a substitute for live deployment/model qualification, pricing evidence, data-processing approval, or provider billing reconciliation.
-- **Validation / merge gate:** this is a pending candidate, not mainline functionality. Require exact-head PR/push checks and revision-bound evidence before merge; no live provider request, external credential, provider spend, package version change, release, production enablement, or deployment is included.
-- **Continuity:** parent [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557) remains open for the wider endpoint/capability matrix. Authorized-staging usage reconciliation remains separately blocked under [#554](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/554).
+- **Baseline:** main `9e443e4982cab9c95bf408ca19d6bd495e68f2be`, including merged Fireworks profile PR #646.
+- **Gap:** version-1 processing policy records `verifiedAt` and rejects future dates, but does not define a deployment-owned maximum age; old evidence can remain accepted indefinitely.
+- **Implementation:** add optional `policy.maxEvidenceAgeDays` (1–3650) to parser and JSON Schema. When configured, API/worker startup rejects scoped external-provider evidence older than that many UTC calendar days.
+- **Compatibility:** existing version-1 documents remain valid. Omission deliberately means no age-based expiry; no universal duration is assumed. Only the current process scope is enforced.
+- **Verification:** deterministic invalid/fresh/exact-boundary/expired tests; schema and operational docs updated. No external documentation fetch, provider call, network inspection, spend, migration, dependency, SemVer/package version, production enablement or deployment.
+- **Continuity:** #647 is a bounded child increment of provider-neutral work #557. It does not close the authorized-staging usage/reconciliation and failure-runbook gate in #554.
 
-## Latest merged AI provider qualification checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
+## Latest merged AI provider qualification checkpoint — Fireworks OpenAI-compatible profile (PR #646; 26 December 2026)
+
+- **Mainline merge:** PR [#646](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/646) merged by squash as `9e443e4982cab9c95bf408ca19d6bd495e68f2be`.
+- **Architecture reuse:** Fireworks reuses the existing `openai-compatible` Chat Completions adapter at `https://api.fireworks.ai/inference/v1`. No vendor-specific transport or runtime adapter was added.
+- **Profile/secret boundary:** fake-fetch coverage pins `accounts/fireworks/models/glm-5p3-flash` and uses only the explicit `FIREWORKS_API_KEY` reference. Exact-origin allowlisting is required; unrelated OpenAI/generic keys are not fallbacks.
+- **Capability boundary:** buffered text only. Usage, strict JSON Schema, streaming and tools remain unqualified/default-off; the adapter has a usage normalizer, but this profile does not opt in to usage.
+- **Validation:** exact-head PR workflow [#3355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52041232260) and push workflow [#3354](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52041226203) passed all substantive jobs and evidence consolidation, including unit/security/dependency, PostgreSQL/Memgraph/Redis recovery, browser/accessibility, CodeQL and PR SAST. PR/push dependency attestation was skipped by event policy. Exact-main workflow [#3356](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52052268024) passed **7/7 jobs** on `9e443e4982cab9c95bf408ca19d6bd495e68f2be`, including unit/security/dependency, PostgreSQL/Memgraph/Redis integration, browser/accessibility, CodeQL, internal SAST, signed lockfile/SBOM attestation, and evidence consolidation.
+- **Limits:** no live Fireworks call, external credential, model/account acceptance, provider usage/spend, billing reconciliation, migration, dependency, package version, release, production enablement or deployment. Parent [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557) remains open; staging reconciliation and operator runbook validation remain under [#554](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/554).
+
+## Previous merged AI provider qualification checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
 
 - **Mainline merge:** PR [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641) merged by squash as `12fa3a5afb72ff28290dbffe522f67d6ce879ba9`; issue [#640](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/640) is closed.
 - **Compatibility reuse:** qualifies Perplexity's documented OpenAI Responses `POST /v1/responses` alias through the existing `openai-responses` adapter; canonical Agent API route remains `POST /v1/agent`. No vendor-specific adapter or runtime transport was added.
