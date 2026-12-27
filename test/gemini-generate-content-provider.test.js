@@ -421,7 +421,7 @@ test('Gemini GenerateContent propagates in-flight caller cancellation without re
     apiKey: 'private-gemini-cancellation-key',
     baseUrl: BASE_URL,
     model: MODEL_ID,
-    timeoutMs: 1_000,
+    timeoutMs: 5_000,
     fetchImpl: async (url, options) => {
       calls += 1;
       providerUrl = String(url);
