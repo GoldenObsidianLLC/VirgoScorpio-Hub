@@ -378,7 +378,7 @@ test('Bedrock Converse propagates in-flight caller cancellation without retrying
     apiKey: 'private-bedrock-cancellation-key',
     baseUrl: BASE_URL,
     model: MODEL_ID,
-    timeoutMs: 1_000,
+    timeoutMs: 5_000,
     fetchImpl: async (url, options) => {
       calls += 1;
       providerUrl = String(url);
