@@ -1,3 +1,10 @@
+### Unreleased — verify redirect rejection for Bedrock and Gemini GenerateContent (#672)
+
+- Add injected-fetch regressions proving Bedrock Converse and Gemini GenerateContent require the shared `redirect: 'error'` policy.
+- Assert each rejected redirect becomes a bounded transport error with one dispatch, no idempotency header, and no credential, prompt, redirect URL or response-body leakage.
+- Keep redirect behavior centralized in shared `postJson()`; no runtime/provider capability or retry/failover change is introduced.
+- No live provider calls, credentials, spend, dependency, migration, package version/SemVer, release or production activation.
+
 ### Unreleased — reject future-dated AI model catalog verification evidence (#668)
 
 - Reject model-catalog `verifiedAt` dates later than the current UTC calendar date after validating the ISO calendar date.
