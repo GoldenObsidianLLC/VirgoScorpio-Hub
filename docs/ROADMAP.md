@@ -1,12 +1,13 @@
-## Next AI provider-neutral increment — distinguish 429 telemetry without retry semantics (#666)
+## Next AI provider-neutral increment — reject future-dated model-catalog evidence (#668)
 
-- **Mainline baseline:** PR [#664](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/664) merged as `f08fbdc067674f051a32da657e792615142b58f5`; post-merge workflow [#3405](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52161938805) passed all seven jobs, including full database integration, CodeQL, browser/accessibility, internal SAST, signed dependency/SBOM attestation and evidence consolidation.
-- **Completed hardening:** #661 added DeepSeek Responses JSON Schema without the OpenAI-specific strict member; #663 added fail-closed direct Responses environment flags. Both are merged and their child issues are closed.
-- **Audit finding (#666):** fake-server conformance tests already show every external adapter ignores `Retry-After` on HTTP 429, makes one request, exposes no retry metadata and retains no raw provider body. Normalized telemetry nevertheless records the status as generic `http`.
-- **Implementation:** map HTTP 429 to diagnostic category `rate_limited`; keep code and `httpStatus` unchanged. Other HTTP statuses remain `http`. Add no `Retry-After` parsing, retry scheduling, idempotency or failover behavior.
-- **Validation:** update the adapter-wide 429 contract tests, Cohere 429/503 regression and shared normalizer unit test. Verify 429 -> `rate_limited`, 503 -> `http`, zero retry metadata, one request, and unchanged provider operation semantics. Run full local check/SAST and exact-head hosted push/PR/mainline checks.
-- **Safety:** category is descriptive only, not a retry/failover classification or evidence of definitive non-acceptance. Preserve one-dispatch/unknown-outcome semantics.
-- **Continuity:** #557 remains open; #554's provider retry/failover duplicate-cost qualification, staging reconciliation, numeric budgets and operator runbook remain separate gates.
+- **Mainline baseline:** `25a6b47944ce938c88c27b893801cb5d7e94bed1`; the HTTP 429 telemetry-only increment (#666) is already included.
+- **Finding:** model-catalog v1 accepts syntactically valid future `verifiedAt` dates even though they cannot describe a completed verification.
+- **Implementation:** after calendar validation, compare the canonical date with the current UTC calendar date. Reject future dates; continue accepting past/today and keep invalid dates rejected.
+- **Compatibility:** preserve the v1 schema, API/worker scope isolation, provider identity/capability checks and existing startup behavior. Do not clamp or normalize input.
+- **Explicitly excluded:** no max-age/freshness policy, catalog fetch, provider request, retry/failover, spend, dependency, migration, SemVer or release change.
+- **Validation:** test past/current/future dates with a controlled clock across UTC midnight, plus invalid calendar dates; run focused tests, `npm run check`, SAST and exact-head CI.
+- **Continuity:** #557 remains open for exact endpoint/model capability qualification; #554 and production readiness gates are unchanged.
+
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
 - **Mainline merge:** PR [#652](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/652) merged by squash as `fe836731876d18ca21c3c8118b7bb16abb0ae557`; issue [#651](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/651) closed as completed.
