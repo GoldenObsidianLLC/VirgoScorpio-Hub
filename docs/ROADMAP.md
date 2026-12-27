@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — complete redirect coverage for buffered native adapters (#672)
+## Next AI provider-neutral increment — verify Cohere timeout and caller-abort semantics (#674)
 
-- **Mainline baseline:** PR [#671](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/671) merged as `a8ed52bb4ae4e50baef1e43cda4b48d64de8f202`; issue #670 completed. Exact-head PR workflow [#52172238784](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52172238784) passed all substantive jobs and evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy; post-merge `main` workflow #52178504754 is running.
-- **Completed redirect slice (#670):** Cohere Chat v2 now has loopback HTTP 307 regression coverage using the shared redirect-deny transport. No runtime change was needed.
-- **Implementation (#672):** add adapter-specific injected-fetch tests that delegate to actual Node Fetch against disposable loopback HTTP 307 fixtures. Require `redirect: 'error'`, assert no second-hop request, and verify a sanitized one-dispatch transport error with no idempotency header or leaked prompt/credential/redirect data.
-- **Boundaries:** injected-fetch tests verify the adapter/transport request contract only. No live provider traffic, endpoint certification, new runtime capability, retry/failover, credential, spend, dependency, migration, SemVer, release, or production activation.
-- **After this slice:** continue the #557 endpoint/model qualification matrix across native, compatible-gateway, and local endpoints; prioritize any remaining protocol mismatch or missing fake-server test supported by the documented wire contract.
-- **Dispatch safety:** preserve one-handler-dispatch and terminal ambiguous outcomes. #554's provider retry/failover, staging reconciliation, numeric budgets, and operator-runbook gates remain separate.
+- **Mainline baseline:** PR [#673](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/673) merged as `9d49d9ae5db31d78560ad8f8edb17c612e9982aa`; issue #672 completed. Exact-head PR workflow [#52179163032](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52179163032) passed all substantive jobs and evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
+- **Completed redirect coverage:** Cohere Chat v2 uses loopback HTTP 307 tests; Bedrock Converse and Gemini GenerateContent use actual Node Fetch with loopback 307 fixtures. All rely on the shared `redirect: 'error'` policy; no adapter runtime logic was duplicated.
+- **Implementation (#674):** add separate Cohere Chat v2 tests for internal timeout and in-flight caller cancellation. Assert distinct normalized categories/codes, exactly one dispatch, no retry/idempotency header, and sanitized errors. Reuse shared `postJson()`; do not change adapter implementation unless a test exposes a real defect.
+- **Boundaries:** tests use injected fetch functions and AbortSignals only. No provider endpoint, credentials, external traffic, spend, new runtime capability, retry/failover, dependency, migration, SemVer, release, or production activation.
+- **After this slice:** continue the #557 exact endpoint/model capability matrix based on documented protocol differences and uncovered contract tests; do not infer compatibility from vendor branding.
+- **Dispatch safety:** preserve one-handler-dispatch and terminal ambiguous outcomes. #554's retry/failover qualification, staging reconciliation, numeric budgets, and operator runbook remain separate.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
