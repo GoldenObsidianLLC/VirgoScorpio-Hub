@@ -231,7 +231,7 @@ test('Cohere Chat v2 normalizes HTTP throttling and server failures without retr
         assert.doesNotMatch(error.message, /cohere-private-response|provider-error-secret|cohere-test-secret|private user prompt|127.0.0.1/i);
         assert.deepEqual(normalizeProviderError(error, 'cohere-chat-v2'), {
           protocol: 'cohere-chat-v2',
-          category: 'http',
+          category: status === 429 ? 'rate_limited' : 'http',
           code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
           httpStatus: status
         });

@@ -205,7 +205,7 @@ test('AI service records bounded provider error metadata without response bodies
   });
   assert.deepEqual(events[0].providerError, {
     protocol: 'openai-chat-completions',
-    category: 'http',
+    category: 'rate_limited',
     code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
     httpStatus: 429
   });

@@ -435,6 +435,7 @@ function normalizeProviderError(error, protocol = 'unknown') {
   else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT' || code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT') category = 'timeout';
   else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_NOT_ALLOWED' || code === 'ERR_VIRGOSCORPIO_HUB_AI_EXTERNAL_CONTENT_DISABLED') category = 'policy';
   else if (code === 'ERR_VIRGOSCORPIO_HUB_AI_INPUT_LIMIT' || code === 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' || code === 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA') category = 'validation';
+  else if (httpStatus === 429) category = 'rate_limited';
   else if (httpStatus !== null) category = 'http';
   else if (['ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT', 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_TRANSPORT'].includes(code) || /^(ECONNRESET|EPIPE|EAI_AGAIN|UND_ERR_[A-Z0-9_]+)$/.test(code)) category = 'transport';
   const safeProtocol = typeof protocol === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(protocol)
