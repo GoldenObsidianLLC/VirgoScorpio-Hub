@@ -1,6 +1,8 @@
 ## Next AI implementation candidate — endpoint/model capability conformance (issue #557)
 
-- **Baseline:** main `25a6b47944ce938c88c27b893801cb5d7e94bed1`, including the OpenRouter origin hardening and provider HTTP 429 telemetry increment. The bounded model-catalog future-date guard is tracked separately in #668 and does not add evidence expiry.
+- **Baseline:** main `e4c7c4e2a931af62f9c7f0bf8b331c0934511861`, after PR #669 merged the model-catalog UTC date-direction guard for #668. Its exact-head PR workflow #3423 passed the full CI gate and revision-bound evidence consolidation.
+- **Completed bounded subtask:** #668 is closed; future-dated verification dates fail startup without rewriting the catalog or adding an age threshold.
+- **Current test slice:** issue #670 / PR #671 adds a Cohere Chat v2 redirect rejection regression and aligns the provider conformance documentation. The shared transport already denies redirects; the test asserts no forwarded request or credential.
 - **Completed health implementation:** explicit profile healthProbe parsing, same-origin checks, default-deny unknown results, durable-worker pre-dispatch eligibility, and direct API default-provider checks before the task-start fence are already present and tested. Native provider catalog routes remain unconfigured as health probes.
 - **Scope:** inventory the remaining native, compatible-gateway and local endpoint/model combinations against their declared JSON Schema, usage, streaming/cancellation, rate-limit and malformed-response capabilities. Identify one material protocol mismatch or missing fake-server contract test before implementing.
 - **Architecture:** reuse native adapters or `openai-compatible` only when the endpoint/model documented wire contract matches. Keep model identifiers deployment-pinned; do not infer support from vendor branding.

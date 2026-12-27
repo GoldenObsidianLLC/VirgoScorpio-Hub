@@ -1,12 +1,11 @@
-## Next AI provider-neutral increment — reject future-dated model-catalog evidence (#668)
+## Next AI provider-neutral increment — complete endpoint/model capability conformance (#557)
 
-- **Mainline baseline:** `25a6b47944ce938c88c27b893801cb5d7e94bed1`; the HTTP 429 telemetry-only increment (#666) is already included.
-- **Finding:** model-catalog v1 accepts syntactically valid future `verifiedAt` dates even though they cannot describe a completed verification.
-- **Implementation:** after calendar validation, compare the canonical date with the current UTC calendar date. Reject future dates; continue accepting past/today and keep invalid dates rejected.
-- **Compatibility:** preserve the v1 schema, API/worker scope isolation, provider identity/capability checks and existing startup behavior. Do not clamp or normalize input.
-- **Explicitly excluded:** no max-age/freshness policy, catalog fetch, provider request, retry/failover, spend, dependency, migration, SemVer or release change.
-- **Validation:** test past/current/future dates with a controlled clock across UTC midnight, plus invalid calendar dates; run focused tests, `npm run check`, SAST and exact-head CI.
-- **Continuity:** #557 remains open for exact endpoint/model capability qualification; #554 and production readiness gates are unchanged.
+- **Mainline baseline:** PR [#669](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/669) merged as `e4c7c4e2a931af62f9c7f0bf8b331c0934511861`; issue #668 completed. Exact-head PR workflow [#3423](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52171279549) passed all substantive jobs and revision-bound evidence consolidation. PR-event dependency attestation was skipped by workflow policy.
+- **Completed bounded increment (#668):** reject future-dated `verifiedAt` metadata by UTC calendar day; keep past/current dates valid; preserve model-catalog v1, with no max-age/freshness policy.
+- **Conformance regression (#670 / PR #671):** add Cohere Chat v2 redirect-rejection coverage using loopback fake servers. The shared transport already sets `redirect: 'error'`; the regression proves a 307 cannot forward credentials or replay a POST. Keep this as test coverage, not a new runtime feature or vendor certification.
+- **Remaining matrix work:** qualify exact native/gateway/local endpoint and model combinations for JSON Schema, streaming/cancellation, rate limits, ambiguous outcomes, and malformed responses. Identify the next material gap from tests and documented endpoint contracts before changing adapter code.
+- **Dispatch safety:** preserve single-dispatch and terminal ambiguous outcomes. No post-dispatch retry/failover or idempotency claim without adapter-specific evidence and an approved deployment budget.
+- **Validation:** use fake-fetch/loopback fixtures until exact staging endpoints, credentials, and numeric spend caps are approved. No live provider traffic or spend is part of this increment; #554 gates remain separate.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
