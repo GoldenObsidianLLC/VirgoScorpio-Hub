@@ -1,3 +1,10 @@
+### Unreleased — verify in-flight cancellation for Bedrock and Gemini GenerateContent (#676)
+
+- Add adapter-level in-flight caller-abort regressions using shared `startAbortAwareProviderServer()` with actual Node Fetch and a disposable loopback server.
+- Assert the POST reaches the server before caller cancellation, the server connection closes, the normalized outcome is status 499 / category `cancelled`, and there is exactly one dispatch with no idempotency header or replay.
+- Preserve existing timeout and pre-aborted zero-dispatch tests; reuse shared `postJson()` and add no runtime provider code.
+- No live provider calls, credentials, spend, dependency, migration, package version/SemVer, release or production activation.
+
 ### Unreleased — verify Cohere timeout and caller-cancellation outcomes (#674)
 
 - Add separate Cohere Chat v2 regressions for the shared transport's internal request timeout and an in-flight caller abort.
