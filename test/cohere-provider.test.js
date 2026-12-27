@@ -19,6 +19,33 @@ function completePayload(overrides = {}) {
     ...overrides
   };
 }
+
+function createAbortAwareFetch() {
+  let calls = 0;
+  let requestOptions;
+  let resolveRequestStarted;
+  const requestStarted = new Promise(resolve => {
+    resolveRequestStarted = resolve;
+  });
+
+  const fetchImpl = (_url, options) => {
+    calls += 1;
+    requestOptions = options;
+    return new Promise((_resolve, reject) => {
+      const onAbort = () => reject(new Error('fake Cohere fetch aborted'));
+      if (options.signal.aborted) onAbort();
+      else options.signal.addEventListener('abort', onAbort, { once: true });
+      resolveRequestStarted();
+    });
+  };
+
+  return {
+    fetchImpl,
+    requestStarted,
+    get calls() { return calls; },
+    get requestOptions() { return requestOptions; }
+  };
+}
 test('Cohere Chat v2 pins route, model, bearer auth, output bound and non-streaming request', async () => {
   let captured;
   const provider = createCohereProvider({
@@ -251,6 +278,93 @@ test('Cohere Chat v2 rejects redirects without forwarding credentials or replayi
   } finally {
     await Promise.all([redirect.close(), target.close()]);
   }
+});
+
+test('Cohere Chat v2 keeps provider timeout distinct from caller cancellation', async t => {
+  await t.test('provider timeout normalizes to timeout without retrying', async () => {
+    const pending = createAbortAwareFetch();
+    const provider = createCohereProvider({
+      apiKey: 'private-cohere-timeout-key',
+      model: 'deployment-pinned-cohere-model',
+      timeoutMs: 50,
+      fetchImpl: pending.fetchImpl
+    });
+    const request = provider.generateWithMetadata({
+      system: 'private Cohere system instructions',
+      input: 'private Cohere user prompt'
+    });
+
+    await pending.requestStarted;
+    await assert.rejects(request, error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT');
+      assert.equal(error.message, 'AI provider request timed out.');
+      assert.deepEqual(normalizeProviderError(error, 'cohere-chat-v2'), {
+        protocol: 'cohere-chat-v2',
+        category: 'timeout',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /private-cohere-timeout-key|private Cohere system instructions|private Cohere user prompt/i
+      );
+      return true;
+    });
+
+    assert.equal(pending.calls, 1, 'provider timeout must not retry or replay the request');
+    assert.equal(pending.requestOptions.method, 'POST');
+    assert.equal(pending.requestOptions.headers.authorization, 'Bearer private-cohere-timeout-key');
+    assert.equal(pending.requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(pending.requestOptions.signal.aborted, true);
+  });
+
+  await t.test('in-flight caller cancellation normalizes to cancelled without retrying', async () => {
+    const pending = createAbortAwareFetch();
+    const controller = new AbortController();
+    const provider = createCohereProvider({
+      apiKey: 'private-cohere-cancel-key',
+      model: 'deployment-pinned-cohere-model',
+      timeoutMs: 1_000,
+      fetchImpl: pending.fetchImpl
+    });
+    const request = provider.generateWithMetadata({
+      system: 'private Cohere cancellation instructions',
+      input: 'private caller-cancelled prompt',
+      signal: controller.signal
+    });
+
+    await pending.requestStarted;
+    assert.equal(pending.requestOptions.signal.aborted, false);
+    controller.abort(new Error('private caller cancellation reason'));
+
+    await assert.rejects(request, error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED');
+      assert.equal(
+        error.message,
+        'AI task was cancelled because the requesting client disconnected.'
+      );
+      assert.deepEqual(normalizeProviderError(error, 'cohere-chat-v2'), {
+        protocol: 'cohere-chat-v2',
+        category: 'cancelled',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /private-cohere-cancel-key|private Cohere cancellation instructions|private caller-cancelled prompt|private caller cancellation reason/i
+      );
+      return true;
+    });
+
+    assert.equal(pending.calls, 1, 'caller cancellation must not retry or replay the request');
+    assert.equal(pending.requestOptions.method, 'POST');
+    assert.equal(pending.requestOptions.headers.authorization, 'Bearer private-cohere-cancel-key');
+    assert.equal(pending.requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(pending.requestOptions.signal.aborted, true);
+    assert.notEqual(
+      pending.requestOptions.signal,
+      controller.signal,
+      'shared transport must use its own abort controller while forwarding caller cancellation'
+    );
+  });
 });
 
 test('Cohere Chat v2 normalizes HTTP throttling and server failures without retry or sensitive details', async () => {
