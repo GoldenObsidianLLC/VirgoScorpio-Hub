@@ -1,12 +1,12 @@
-## Next AI implementation candidate — buffered-provider redirect contract regressions (issue #672)
+## Next AI implementation candidate — Cohere timeout and caller-cancellation conformance (issue #674)
 
-- **Baseline:** main `a8ed52bb4ae4e50baef1e43cda4b48d64de8f202`, after PR #671 merged Cohere redirect-rejection coverage; child issue #670 is closed. Exact-head PR workflow #52172238784 passed all substantive jobs and revision-bound evidence consolidation. Post-merge main workflow #52178504754 is still running.
-- **Completed prior slice:** PR #669 enforces UTC date-direction validation for model-catalog v1 evidence; PR #671 adds an actual loopback 307 regression for Cohere Chat v2.
-- **Current scope (#672):** add fetch-seam regressions for Bedrock Converse and Gemini GenerateContent, routing the injected adapter fetch through actual Node Fetch to disposable loopback HTTP 307 fixtures. Both use shared `postJson()` with `redirect: 'error'`; assert no second-hop request, one dispatch, normalized transport rejection, no idempotency header, and no prompt/credential/redirect leakage.
-- **Test boundary:** no live endpoint requests or vendor certification. These injected-fetch regressions verify the Hub's configured Fetch policy only. No production or spend enablement.
-- **Architecture:** keep redirect handling centralized in `postJson()`; do not duplicate request/redirect logic in adapters or change provider runtime code unless tests prove a real bypass.
-- **Continuity:** #557 remains open for exact endpoint/model/capability qualification. Preserve one-handler-dispatch and terminal ambiguous outcomes. #554's provider-operation, reconciliation, budget and runbook gates remain separate.
-- **Validation:** focused Bedrock/Gemini tests, `npm run check`, `npm run security:sast`, and exact-head push/PR/post-merge CI. No dependency, migration, SemVer, release or production activation change.
+- **Baseline:** main `9d49d9ae5db31d78560ad8f8edb17c612e9982aa`, after PR #673 merged the Bedrock/Gemini redirect-denial regressions. Issue #672 is closed; exact-head PR workflow #52179163032 passed all substantive jobs and revision-bound evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
+- **Completed prior coverage:** Cohere Chat v2 redirect rejection (#671), then Bedrock Converse/Gemini GenerateContent redirect rejection (#673). All reuse shared `postJson()`; adapter tests prove no redirect follow/replay.
+- **Current scope (#674):** add deterministic Cohere adapter tests for internal timeout and in-flight caller abort. The provider factory already passes `args.signal` and `timeoutMs` into shared `postJson()`; verify timeout maps to `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT` / category `timeout`, while caller abort maps to `ERR_VIRGOSCORPIO_HUB_AI_CANCELLED` / category `cancelled`.
+- **Safety:** assert one dispatch, no retries/idempotency header, sanitized messages, and cleanup of the shared transport timer/listener. Do not add adapter-specific transport code or alter runtime behavior.
+- **Test boundary:** injected fetch only; no live endpoint request, credential, provider traffic or spend. Local focused tests run in a temporary detached worktree; the original dirty main worktree remains untouched.
+- **Continuity:** #557 remains open for exact endpoint/model/capability qualification. Preserve single-dispatch and terminal ambiguous-outcome semantics. #554's operational retry/failover, reconciliation, budget and runbook gates remain separate.
+- **Validation:** focused Cohere tests, `npm run check`, `npm run security:sast`, and exact-head hosted push/PR/post-merge CI. No dependency, migration, SemVer, release or production activation change.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
