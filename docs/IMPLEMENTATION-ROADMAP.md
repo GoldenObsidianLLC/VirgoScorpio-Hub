@@ -1,12 +1,18 @@
-## Next AI implementation candidate — OpenRouter public provider fallback suppression (issue #649; pending PR validation)
+## Next AI hardening candidate — exact OpenRouter origin isolation (issue #651; pending PR validation)
 
-- **Baseline:** main `cee8f8b15bc0e4ec1011ac692cfc9e01c0a36a8e`, after PR #648 merged optional data-processing evidence age enforcement.
-- **Design:** reuse `openai-compatible`; detect only the exact official HTTPS origin `https://openrouter.ai` and add `provider: { allow_fallbacks: false }` to buffered and streaming Chat Completions requests.
-- **Safety boundary:** do not add generic retries, model fallback lists, provider order, idempotency or post-dispatch replay. Other compatible origins receive no OpenRouter routing metadata.
-- **Qualification limit:** this suppresses documented public provider-layer fallback; it does not prove exactly-once acceptance/billing, private endpoint selection or live model/account behavior.
-- **Verification:** fake-fetch profile tests assert endpoint/model/secret binding, exact-origin allowlisting, buffered and streaming request shape, and non-OpenRouter isolation. No external provider request, real key, spend, dependency, migration, SemVer, release, production activation or deployment. #554 operational acceptance stays open.
+- **Baseline:** main `e6ccc99f2c808f47dce18743dbcfc4bb5061438b`, after PR #650 merged the exact-origin OpenRouter public-provider fallback suppression.
+- **Regression:** extend the existing fake-fetch profile test with a separately allowlisted lookalike origin `https://openrouter.ai.attacker.invalid/v1`; verify it does not receive OpenRouter's `provider.allow_fallbacks=false` request metadata.
+- **Runtime boundary:** no behavior change expected. The adapter must continue to set this routing field only when `new URL(baseUrl).origin === 'https://openrouter.ai'`.
+- **Validation:** exact-head PR/push CI; generated tenant-route inventory test inputs stay unchanged. No provider requests, keys, spend, dependencies, migrations, SemVer, releases, production activation or deployment. #554 gates remain open.
 
-## Latest merged AI architecture/policy checkpoint — evidence freshness (PR #648; issue #647 completed)
+## Latest merged AI architecture/routing checkpoint — OpenRouter public fallback suppression (PR #650; issue #649 completed)
+
+- **Mainline merge:** PR [#650](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/650) merged by squash as `e6ccc99f2c808f47dce18743dbcfc4bb5061438b`; issue [#649](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/649) closed as completed.
+- **Behavior:** the existing `openai-compatible` adapter sends `provider: { allow_fallbacks: false }` only for the exact official `https://openrouter.ai` origin, for buffered and streaming Chat Completions requests. Other compatible origins remain unchanged.
+- **Boundary:** this suppresses OpenRouter's documented public provider fallback layer; it does not prove exactly-once acceptance/billing or private endpoint behavior.
+- **Validation:** exact-head PR workflow #3365 and push workflow #3364 passed all substantive jobs and evidence consolidation, including unit/security/dependency, CodeQL, browser/accessibility, full PostgreSQL/Memgraph/Redis integration, and PR SAST. PR/push dependency attestation was skipped by event policy. Exact-main workflow #3366 is currently running its unit and database integration jobs.
+
+## Previous merged AI architecture/policy checkpoint — evidence freshness (PR #648; issue #647 completed)
 
 - **Mainline merge:** PR [#648](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/648) merged by squash as `cee8f8b15bc0e4ec1011ac692cfc9e01c0a36a8e`; issue [#647](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/647) closed as completed.
 - **Behavior:** strict version-1 policy accepts optional deployment-owned `policy.maxEvidenceAgeDays` (1–3650), measured in UTC calendar days, and fails startup for stale evidence in the current API/worker scope. The exact boundary passes; omission preserves legacy v1 behavior without age-based expiry.

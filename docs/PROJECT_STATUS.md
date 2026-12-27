@@ -1,11 +1,18 @@
-## Current AI provider qualification increment — OpenRouter public provider fallback suppression (issue #649; pending PR validation)
+## Current AI hardening increment — exact OpenRouter origin isolation (issue #651; pending PR validation)
 
-- Mainline baseline: `cee8f8b15bc0e4ec1011ac692cfc9e01c0a36a8e`; PR #648 merged optional `maxEvidenceAgeDays` and issue #647 is completed.
-- Reuse the generic `openai-compatible` adapter and add `provider.allow_fallbacks=false` only for the exact official OpenRouter origin, on buffered and streaming Chat Completions requests.
-- Non-OpenRouter compatible endpoints remain unchanged. Fake-fetch tests verify exact-origin isolation without live requests or spend.
-- This suppresses OpenRouter public provider fallback; it does not claim exactly-once provider acceptance/billing or private endpoint behavior. No dependency, migration, version bump, release, production enablement or deployment.
+- Mainline baseline: `e6ccc99f2c808f47dce18743dbcfc4bb5061438b`; PR #650 merged and issue #649 is completed.
+- Add a fake-fetch negative case for the separately allowlisted lookalike host `openrouter.ai.attacker.invalid`; it must not receive `provider.allow_fallbacks=false`.
+- No runtime behavior change expected; this protects the exact-origin restriction already implemented.
+- No external provider request, credential, spend, dependency, migration, version bump, release, production enablement or deployment.
 
-## Latest mainline AI policy checkpoint — evidence freshness (PR #648 merged; issue #647 completed)
+## Latest mainline AI routing checkpoint — OpenRouter public fallback suppression (PR #650; issue #649 completed)
+
+- **Mainline merge:** PR [#650](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/650) merged by squash as `e6ccc99f2c808f47dce18743dbcfc4bb5061438b`; issue [#649](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/649) closed as completed.
+- **Behavior:** the existing `openai-compatible` adapter sends `provider: { allow_fallbacks: false }` only for the exact official `https://openrouter.ai` origin, for buffered and streaming Chat Completions requests. Other compatible origins remain unchanged.
+- **Boundary:** this suppresses OpenRouter's documented public provider fallback layer; it does not prove exactly-once acceptance/billing or private endpoint behavior.
+- **Validation:** exact-head PR workflow #3365 and push workflow #3364 passed all substantive jobs and evidence consolidation, including unit/security/dependency, CodeQL, browser/accessibility, full PostgreSQL/Memgraph/Redis integration, and PR SAST. PR/push dependency attestation was skipped by event policy. Exact-main workflow #3366 is currently running its unit and database integration jobs.
+
+## Previous mainline AI policy checkpoint — evidence freshness (PR #648 merged; issue #647 completed)
 
 - **Mainline:** PR [#648](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/648) merged as `cee8f8b15bc0e4ec1011ac692cfc9e01c0a36a8e`; issue #647 closed.
 - **Behavior:** optional deployment-owned `policy.maxEvidenceAgeDays` (1–3650) expires old scoped evidence during API/worker startup validation. The exact UTC-day boundary passes; omission keeps legacy version-1 behavior without age-based expiry.

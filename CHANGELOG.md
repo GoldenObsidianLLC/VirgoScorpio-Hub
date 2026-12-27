@@ -1,3 +1,9 @@
+### Unreleased — prove exact OpenRouter origin isolation (issue #651)
+
+- Extend the OpenRouter fake-fetch regression with a separately allowlisted lookalike origin (`openrouter.ai.attacker.invalid`) and assert it receives no OpenRouter-specific routing object.
+- Keep runtime implementation unchanged; the exact official-origin predicate remains `https://openrouter.ai`.
+- Update roadmap/status checkpoints to record PR #650 and issue #649 as completed. No external provider request, credential, spend, dependency, migration, package version/SemVer, release, production activation, or deployment.
+
 ### Unreleased — suppress OpenRouter public provider fallback in compatible requests (issue #649)
 
 - Reuse the generic OpenAI-compatible Chat Completions adapter and add `provider: { allow_fallbacks: false }` only when the configured endpoint origin is exactly `https://openrouter.ai`.
