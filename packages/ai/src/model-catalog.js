@@ -82,6 +82,12 @@ function parseVerifiedDate(value) {
   if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) {
     throw configError('verifiedAt must be a valid ISO calendar date.');
   }
+  // Compare canonical date-only strings against the UTC day; local timezone
+  // boundaries must not change whether verification evidence is in the future.
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  if (value > todayUtc) {
+    throw configError('verifiedAt cannot be later than the current UTC calendar date.');
+  }
   return value;
 }
 
