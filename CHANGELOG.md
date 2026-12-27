@@ -1,3 +1,9 @@
+### Unreleased — enforce actual response bytes when Content-Length is understated (#680)
+
+- Add a shared `postJson()` regression with a declared `Content-Length: 1` and a response body exceeding the 64-byte test cap.
+- Assert actual bytes read trigger `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT` and cancel the response body despite the understated header.
+- Preserve the single shared byte cap; no runtime code, adapter-specific limit, retry/idempotency, provider call, credential, spend, dependency, migration, SemVer, release or production activation change.
+
 ### Unreleased — verify Cohere oversized-response rejection (#678)
 
 - Add a Cohere Chat v2 regression for a declared `Content-Length` above the shared 2 MiB response limit.

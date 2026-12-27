@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — verify Cohere response-size limits (#678)
+## Next AI provider-neutral increment — reject bodies larger than an understated Content-Length (#680)
 
-- **Mainline baseline:** PR [#677](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/677) merged as `de4a0d228c419c2d32f91e64ad2610be66d1206c`; issue #676 completed. Exact-head PR workflow [#52181533607](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52181533607) passed the complete CI gate and revision-bound evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
-- **Completed cancellation gap:** Bedrock Converse and Gemini GenerateContent now prove in-flight caller cancellation using shared abort-aware loopback fixtures, preserving one-dispatch semantics.
-- **Implementation (#678):** add Cohere Chat v2 coverage for a declared `Content-Length` above the shared 2 MiB cap. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, body cancellation before JSON parsing, one dispatch, no retry/idempotency header and no sensitive detail leakage.
-- **Architecture:** keep the size cap centralized in `postJson()`; do not add an adapter-specific limit or buffer duplication.
-- **Boundaries:** test/documentation only; no live provider calls, credentials, spend, runtime behavior, dependency, migration, SemVer, release or production activation.
-- **After this slice:** continue #557's endpoint/model/capability qualification matrix based on concrete protocol evidence, not vendor-name assumptions. #554's operational retry/failover and spend/reconciliation gates remain separate.
+- **Mainline baseline:** PR [#679](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/679) merged as `2383bb1ecc0a6ae953c17471fbf50b3fa6654e39`; issue #678 completed. Exact-head PR workflow [#52182871417](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52182871417) passed all substantive jobs and evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
+- **Completed Cohere slice (#678):** the adapter-level regression proves a declared response length over 2 MiB is cancelled before JSON parsing and fails with the shared output-limit error.
+- **Implementation (#680):** extend the shared `postJson()` response-byte test with a deliberately understated `Content-Length: 1` and an actual body larger than the 64-byte test cap. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, response-body cancellation, one fetch, and no retry/idempotency.
+- **Architecture:** validate bytes actually read even when `Content-Length` exists; the header is only an early-rejection hint and must not replace the byte counter. Do not change runtime unless the test finds a real defect.
+- **Boundaries:** test/documentation only; no live provider request, credentials, spend, dependencies, migration, SemVer, release, or production activation.
+- **After this slice:** continue #557 endpoint/model/capability qualification based on documented protocol differences. #554's retry/failover and operational budget/reconciliation gates remain separate.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
