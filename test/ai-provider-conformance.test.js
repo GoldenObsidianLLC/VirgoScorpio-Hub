@@ -20,6 +20,7 @@ const HEADERS = [
 const CAPABILITY_HEADERS = [
   'Adapter ID',
   'JSON Schema',
+  'Responses strict member',
   'Streaming',
   'JSON Schema streaming',
   'Tools',
@@ -75,6 +76,7 @@ function makeCapabilityRow(adapter) {
     id: adapter.id,
     values: [
       String(capabilities.jsonSchema),
+      Object.hasOwn(capabilities, 'responsesStrict') ? String(capabilities.responsesStrict) : 'not-declared',
       String(capabilities.streaming),
       Object.hasOwn(capabilities, 'jsonSchemaStreaming')
         ? String(capabilities.jsonSchemaStreaming)
@@ -230,7 +232,7 @@ test('capability matrix rejects JSON Schema and streaming declaration drift', ()
   );
 
   const streamingMismatch = { ...row, values: [...row.values] };
-  streamingMismatch.values[1] = 'false';
+  streamingMismatch.values[2] = 'false';
   assert.throws(
     () => assertAdapterCapabilityCoverage(makeCapabilityMatrix([streamingMismatch]), [adapter]),
     /alpha Streaming: documented "false", registry declares "endpoint-dependent"/
@@ -240,11 +242,11 @@ test('capability matrix rejects JSON Schema and streaming declaration drift', ()
 test('capability matrix explicitly distinguishes an undeclared JSON Schema streaming field', () => {
   const undeclared = makeAdapter('alpha');
   const undeclaredRow = makeCapabilityRow(undeclared);
-  assert.equal(undeclaredRow.values[2], 'not-declared');
+  assert.equal(undeclaredRow.values[3], 'not-declared');
   assertAdapterCapabilityCoverage(makeCapabilityMatrix([undeclaredRow]), [undeclared]);
 
   const incorrectlyFalse = { ...undeclaredRow, values: [...undeclaredRow.values] };
-  incorrectlyFalse.values[2] = 'false';
+  incorrectlyFalse.values[3] = 'false';
   assert.throws(
     () => assertAdapterCapabilityCoverage(makeCapabilityMatrix([incorrectlyFalse]), [undeclared]),
     /alpha JSON Schema streaming: documented "false", registry declares "not-declared"/
@@ -252,7 +254,7 @@ test('capability matrix explicitly distinguishes an undeclared JSON Schema strea
 
   const explicitlyFalse = makeAdapter('alpha', { jsonSchemaStreaming: false });
   const explicitRow = makeCapabilityRow(explicitlyFalse);
-  assert.equal(explicitRow.values[2], 'false');
+  assert.equal(explicitRow.values[3], 'false');
   assertAdapterCapabilityCoverage(makeCapabilityMatrix([explicitRow]), [explicitlyFalse]);
 });
 
@@ -262,10 +264,10 @@ test('capability matrix rejects tools, images, cancellation and usage-normalizer
     usage: true
   });
   const mismatches = [
-    ['tools', 3, 'true', /alpha Tools: documented "true", registry declares "false"/],
-    ['images', 4, 'true', /alpha Images: documented "true", registry declares "false"/],
-    ['cancellation', 5, 'false', /alpha Cancellation: documented "false", registry declares "true"/],
-    ['usage', 6, 'false', /alpha Provider usage normalization: documented "false", registry declares "true"/]
+    ['tools', 4, 'true', /alpha Tools: documented "true", registry declares "false"/],
+    ['images', 5, 'true', /alpha Images: documented "true", registry declares "false"/],
+    ['cancellation', 6, 'false', /alpha Cancellation: documented "false", registry declares "true"/],
+    ['usage', 7, 'false', /alpha Provider usage normalization: documented "false", registry declares "true"/]
   ];
 
   for (const [, index, value, expected] of mismatches) {
@@ -286,7 +288,7 @@ test('capability matrix rejects missing and invalid registry capability declarat
   };
   assert.throws(
     () => assertAdapterCapabilityCoverage(
-      makeCapabilityMatrix([{ id: 'alpha', values: ['false', 'false', 'not-declared', 'false', 'false', 'true', 'true'] }]),
+      makeCapabilityMatrix([{ id: 'alpha', values: ['false', 'not-declared', 'false', 'not-declared', 'false', 'false', 'true', 'true'] }]),
       [missing]
     ),
     /missing required capability "jsonSchema"/
@@ -299,6 +301,27 @@ test('capability matrix rejects missing and invalid registry capability declarat
       [invalid]
     ),
     /invalid capabilities.jsonSchema capability value/
+  );
+});
+
+
+test('capability matrix checks the separate Responses strict member ceiling', () => {
+  const adapter = makeAdapter('openai-responses', {
+    capabilities: {
+      jsonSchema: 'endpoint-dependent',
+      responsesStrict: 'endpoint-dependent'
+    }
+  });
+  const row = makeCapabilityRow(adapter);
+  assert.equal(row.values[0], 'endpoint-dependent');
+  assert.equal(row.values[1], 'endpoint-dependent');
+  assertAdapterCapabilityCoverage(makeCapabilityMatrix([row]), [adapter]);
+
+  const mismatch = { ...row, values: [...row.values] };
+  mismatch.values[1] = 'true';
+  assert.throws(
+    () => assertAdapterCapabilityCoverage(makeCapabilityMatrix([mismatch]), [adapter]),
+    /openai-responses Responses strict member: documented "true", registry declares "endpoint-dependent"/
   );
 });
 
@@ -322,9 +345,9 @@ test('capability matrix rejects malformed or incomplete table structure', () => 
     /header must be/
   );
 
-  const malformedRow = makeCapabilityMatrix([row]).replace(' | true | true |', ' | true |');
+  const malformedRow = makeCapabilityMatrix([{ ...row, values: row.values.slice(0, -1) }]);
   assert.throws(
     () => assertAdapterCapabilityCoverage(malformedRow, [adapter]),
-    /has 7 columns; expected 8/
+    /has 8 columns; expected 9/
   );
 });

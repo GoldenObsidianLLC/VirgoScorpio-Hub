@@ -2,7 +2,7 @@
 
 **Status:** protocol-level conformance documented; external vendor certification remains deployment-specific  
 **Checkpoint:** 27 December 2026
-**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#606](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/606), [#604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/604), [#603](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/603), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591), [#600](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/600), [#601](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/601), [#602](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/602), [#606](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/606), [#607](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/607), [#608](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/608), [#624](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/624), [#628](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/628), [#629](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/629), [#631](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/631), [#632](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/632), [#634](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/634), [#635](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/635), [#637](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/637), [#638](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/638), [#640](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/640), [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641), [#655](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/655), [#657](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/657), [#640](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/640)
+**Related work:** [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557), [#606](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/606), [#604](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/604), [#603](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/603), [#591](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/591), [#600](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/600), [#601](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/601), [#602](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/602), [#606](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/606), [#607](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/607), [#608](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/608), [#624](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/624), [#628](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/628), [#629](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/629), [#631](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/631), [#632](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/632), [#634](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/634), [#635](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/635), [#637](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/637), [#638](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/638), [#640](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/640), [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641), [#655](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/655), [#657](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/657), [#661](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/661), [#640](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/640)
 
 ## Scope and decision
 
@@ -26,19 +26,45 @@ This table lists every externally callable adapter in the versioned provider reg
 
 ## Registered adapter capability matrix
 
-| Adapter ID | JSON Schema | Streaming | JSON Schema streaming | Tools | Images | Cancellation | Provider usage normalization |
-|---|---|---|---|---|---|---|---|
-| `openai-responses` | endpoint-dependent | endpoint-dependent | not-declared | false | false | true | true |
-| `openai-compatible` | endpoint-dependent | endpoint-dependent | false | false | false | true | true |
-| `anthropic` | false | endpoint-dependent | not-declared | false | false | true | true |
-| `gemini` | true | endpoint-dependent | not-declared | false | false | true | true |
-| `gemini-generate-content` | false | false | not-declared | false | false | true | true |
-| `cohere` | true | false | not-declared | false | false | true | true |
-| `bedrock-converse` | false | false | not-declared | false | false | true | true |
+| Adapter ID | JSON Schema | Responses strict member | Streaming | JSON Schema streaming | Tools | Images | Cancellation | Provider usage normalization |
+|---|---|---|---|---|---|---|---|---|
+| `openai-responses` | endpoint-dependent | endpoint-dependent | endpoint-dependent | not-declared | false | false | true | true |
+| `openai-compatible` | endpoint-dependent | not-declared | endpoint-dependent | false | false | false | true | true |
+| `anthropic` | false | not-declared | endpoint-dependent | not-declared | false | false | true | true |
+| `gemini` | true | not-declared | endpoint-dependent | not-declared | false | false | true | true |
+| `gemini-generate-content` | false | not-declared | false | not-declared | false | false | true | true |
+| `cohere` | true | not-declared | false | not-declared | false | false | true | true |
+| `bedrock-converse` | false | not-declared | false | not-declared | false | false | true | true |
 
 These are registry capability declarations, not deployment enablement or vendor certification. `configured` means support is selected through adapter configuration; `endpoint-dependent` requires qualification against the exact endpoint/model; `true` and `false` are the adapter's explicit declarations. `not-declared` means the registry has no separate declaration for that capability key and must not be interpreted as an implied positive capability. The repository verifier compares every cell with `listAIProviderAdapters()` during `npm run check`.
 
 The usage-normalization column reflects `metadataCapabilities.usage`: whether an adapter can normalize provider-reported usage. It does not enable usage collection. Usage remains deployment/profile opt-in, and missing provider-reported values remain unknown rather than estimated.
+
+### DeepSeek Responses JSON Schema without the strict member
+
+DeepSeek's current Responses compatibility guide marks the top-level `text.format` parameter fully supported and lists `deepseek-flash` and `deepseek-v4-pro` as supported API model IDs. Its Responses API reference defines the JSON Schema format with `type`, `name`, and `schema`; it does not document the additional OpenAI-specific `strict` member. The Hub therefore separates JSON Schema mode from the strict-member option.
+
+A profile can opt into the documented request shape as follows:
+
+```json
+{
+  "id": "deepseek-responses-primary",
+  "adapter": "openai-responses",
+  "model": "deepseek-v4-pro",
+  "baseUrl": "https://api.deepseek.com",
+  "credentialEnv": "DEEPSEEK_API_KEY",
+  "capabilities": {
+    "jsonSchema": true,
+    "responsesStrict": false
+  }
+}
+```
+
+The custom origin must also be included exactly in `AI_PROVIDER_ENDPOINT_ALLOWLIST`. The adapter sends `text.format: { type: "json_schema", name, schema }` and omits `strict`; it does not fall back to Chat Completions. The supported model IDs are pinned in the profile rather than discovered dynamically. Existing OpenAI Responses profiles that set `jsonSchema: true` and omit `responsesStrict` retain the strict request shape for compatibility; the explicit `false` opts this profile out of the strict member.
+
+The fake-fetch regression verifies endpoint/model/credential binding and Hub request construction only. It does not establish live account access, provider-side schema enforcement, output quality, pricing, processing region or production suitability. Hub-side parsing and task/domain validation remain authoritative.
+
+Official references: [DeepSeek Responses API reference](https://api-docs.deepseek.com/api/create-response/) and [DeepSeek Responses compatibility guide](https://api-docs.deepseek.com/guides/responses_api/).
 
 ### OpenAI Responses strict JSON Schema profile boundary
 
@@ -86,7 +112,9 @@ Provider-side JSON Schema, `streamGenerateContent`, tools/function calls, images
 
 The shared Chat Completions URL-composition fixtures in `test/providers.test.js` include the global and U.S. Together origins plus LM Studio's local endpoint at `http://localhost:1234/v1`. These fixtures verify the Hub's request construction against documented endpoint shapes only; they do not call those endpoints, certify an account/model, or validate regional processing or data handling. The Mistral strict JSON Schema fake-fetch case pins the versioned GA model ID `ministral-8b-2512` and targets the documented OpenAI-compatible base URL `https://api.mistral.ai/openai/v1`. The model card lists Structured Outputs and Chat Completions for this model; the custom Structured Outputs guide documents the `json_schema` request with `strict: true`. A separate profile-factory fake-fetch regression in `test/provider-profiles.test.js` also binds that exact model, Mistral credential reference, exact-origin allowlist, and explicit `capabilities.jsonSchema: true` opt-in. The OpenAI-compatible endpoint itself remains public preview, so these tests prove Hub request/profile construction only; they do not certify live endpoint/model acceptance, account access, provider-side schema enforcement, data handling or production suitability. A separate profile-factory fake-fetch regression exercises Groq's `https://api.groq.com/openai/v1` endpoint with the documented strict-capable model `openai/gpt-oss-20b`; it verifies exact-origin allowlisting, explicit JSON Schema capability opt-in, strict request construction and default-off JSON-object behavior. It proves Hub request construction and profile binding only, not live Groq access, account/model acceptance, schema enforcement, streaming/tool support or regional data handling.
 
-A separate DeepSeek profile-factory fake-fetch regression targets `https://api.deepseek.com` with API model ID `deepseek-v4-pro`, explicit `DEEPSEEK_API_KEY` binding, exact-origin allowlisting and `capabilities.jsonSchema: false`. It asserts that supplying a local JSON Schema to the Hub still results in `response_format: { type: "json_object" }`, with no `json_schema` or `strict` fields. This proves Hub-side request/profile construction only; it does not call DeepSeek or certify model output. DeepSeek Chat Completions documents only `text` and `json_object` response formats. The separate Responses API reference and guide conflict on JSON Schema support, so strict-schema Responses use remains unqualified until the vendor resolves the discrepancy.
+A separate DeepSeek Chat Completions profile-factory fake-fetch regression targets `https://api.deepseek.com` with API model ID `deepseek-v4-pro`, explicit `DEEPSEEK_API_KEY` binding, exact-origin allowlisting and `capabilities.jsonSchema: false`. It asserts that supplying a local JSON Schema to the Hub still results in `response_format: { type: "json_object" }`, with no `json_schema` or `strict` fields. This proves Hub-side Chat Completions request/profile construction only; it does not call DeepSeek or certify model output. DeepSeek Chat Completions documents only `text` and `json_object` response formats.
+
+The separate DeepSeek Responses profile regression pins `deepseek-flash` or `deepseek-v4-pro` at `https://api.deepseek.com`, binds only `DEEPSEEK_API_KEY`, requires exact-origin allowlisting, and explicitly sets `capabilities.jsonSchema: true` with `capabilities.responsesStrict: false`. The fake-fetch assertion verifies `text.format.type: "json_schema"` with `name` and `schema`, and verifies the OpenAI-specific `strict` member is absent. This is request construction only, not live endpoint/model certification or proof of provider-side schema enforcement.
 
 A separate LM Studio credentialless-loopback profile fake-fetch regression targets the documented `http://localhost:1234/v1` base URL and `POST /v1/chat/completions` route with an operator-pinned model ID. It places an unrelated legacy `AI_API_KEY` in the environment and asserts the outbound request has no `Authorization`, `api-key`, or `x-api-key` header; this verifies credential isolation and Hub-side request construction only, not a live LM Studio server or locally installed model. Loopback HTTP remains distinct from remote custom endpoints, which still require exact-origin allowlisting and HTTPS whenever credentials are configured.
 
