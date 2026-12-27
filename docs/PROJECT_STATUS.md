@@ -1,8 +1,9 @@
 ## Current AI provider-neutral priority — remaining endpoint/model capability conformance (#557)
 
-- Mainline is `fe836731876d18ca21c3c8118b7bb16abb0ae557`; PR #652 merged the OpenRouter exact-origin lookalike-host regression and issue #651 is completed.
-- Provider health eligibility is already implemented for opt-in same-origin compatible-gateway probes, worker pre-dispatch candidates, and direct API default-provider checks before durable task start. Unknown health results fail closed; native model-catalog endpoints remain unconfigured as health probes.
-- Next bounded step: audit exact native/compatible/local endpoint-model capability declarations and fake-server tests for schema, usage, streaming/cancellation, rate limits and malformed responses; select one material gap to test.
+- The latest runtime-bearing AI baseline is `fe836731876d18ca21c3c8118b7bb16abb0ae557`; documentation-only PR #653 records the post-merge status and roadmap checkpoint.
+- Provider health eligibility is implemented for opt-in same-origin compatible-gateway probes, worker pre-dispatch candidates, and direct API default-provider checks before durable task start. Unknown health results fail closed; native model-catalog endpoints remain unconfigured as health probes.
+- Conformance audit finding: `gemini-generate-content` is a distinct registered native adapter with dedicated profile and fake-fetch tests, and is already described in `docs/AI-INTEGRATION.md`; the protocol matrix had omitted it and retained a contradictory statement that GenerateContent was available only through a compatible endpoint. The matrix and capability note are now synchronized with the implementation and tests.
+- Remaining work under #557: continue auditing exact native, compatible-gateway and local endpoint/model contracts for schema, usage, streaming/cancellation, rate limits and malformed responses, then select the next material uncovered contract. This documentation correction does not complete the wider matrix.
 - Preserve one-handler-dispatch and terminal ambiguous outcomes. No post-dispatch retry/failover, live provider spend, dependency, migration, version bump, release, production activation or deployment.
 - Post-merge mainline workflow #3370 passed 7/7 jobs, including full integration and signed SBOM/lockfile attestation. #554 staging reconciliation, approved budgets and operator runbook acceptance remain open.
 
