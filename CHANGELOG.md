@@ -1,3 +1,10 @@
+### Unreleased — reject malformed direct OpenAI Responses schema flags (issue #663)
+
+- Validate supplied `AI_USE_JSON_SCHEMA` and `AI_USE_STRICT_JSON_SCHEMA` values as exact lowercase `true` or `false` when constructing the direct OpenAI Responses provider.
+- Preserve absent/default-off flags and strict precedence; strict=true continues to enable JSON Schema with `strict: true` even if the non-strict flag is false.
+- Preserve deployment-profile authority by replacing process-level flags with each profile's effective values before adapter construction; unrelated providers ignore these Responses-only flags.
+- Add fake-fetch and fail-before-dispatch configuration regression tests. No live provider requests, credentials, spend, dependency, migration, version/SemVer, release or production activation.
+
 ### Unreleased — add non-strict DeepSeek Responses JSON Schema profile mode (issue #661)
 
 - Extend the shared OpenAI Responses adapter to distinguish text-only, JSON Schema without a `strict` member, and strict JSON Schema.

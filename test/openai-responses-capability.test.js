@@ -54,13 +54,14 @@ function generationInput() {
   };
 }
 
-function directEnvironment(setting) {
+function directEnvironment({ jsonSchema, strictJsonSchema } = {}) {
   const env = {
     AI_PROVIDER: 'openai-responses',
     OPENAI_API_KEY: 'direct-responses-test-secret',
     OPENAI_MODEL: MODEL
   };
-  if (setting !== undefined) env.AI_USE_STRICT_JSON_SCHEMA = setting;
+  if (jsonSchema !== undefined) env.AI_USE_JSON_SCHEMA = jsonSchema;
+  if (strictJsonSchema !== undefined) env.AI_USE_STRICT_JSON_SCHEMA = strictJsonSchema;
   return env;
 }
 
@@ -105,18 +106,50 @@ function assertSchemaMode(request, mode) {
   assert.deepEqual(request.body.text.format, { type: 'text' });
 }
 
-test('OpenAI Responses direct mode defaults strict JSON Schema off and requires an explicit opt-in', async () => {
-  for (const setting of [undefined, 'false', 'true']) {
+test('OpenAI Responses direct modes are default-off and strict mode takes precedence', async () => {
+  const cases = [
+    { name: 'both defaults', settings: {}, mode: 'text' },
+    { name: 'explicit non-strict JSON Schema', settings: { jsonSchema: 'true', strictJsonSchema: 'false' }, mode: 'schema' },
+    { name: 'strict JSON Schema', settings: { jsonSchema: 'false', strictJsonSchema: 'true' }, mode: 'strict' }
+  ];
+
+  for (const scenario of cases) {
     const calls = [];
     await withFetch(captureFetch(calls), async () => {
-      const provider = createAIProviderFromEnv(directEnvironment(setting));
+      const provider = createAIProviderFromEnv(directEnvironment(scenario.settings));
       await provider.generate(generationInput());
 
-      assert.equal(calls.length, 1);
-      assert.equal(calls[0].url, 'https://api.openai.com/v1/responses');
-      assertSchemaMode(calls[0], setting === 'true' ? 'strict' : 'text');
+      assert.equal(calls.length, 1, scenario.name);
+      assert.equal(calls[0].url, 'https://api.openai.com/v1/responses', scenario.name);
+      assertSchemaMode(calls[0], scenario.mode);
     });
   }
+});
+
+test('OpenAI Responses direct schema flags reject every supplied value except exact true or false', () => {
+  const invalidValues = ['', 'TRUE', 'True', ' true', 'false ', 'tru', true, false, null, 0];
+
+  for (const name of ['AI_USE_JSON_SCHEMA', 'AI_USE_STRICT_JSON_SCHEMA']) {
+    for (const value of invalidValues) {
+      const env = directEnvironment();
+      env[name] = value;
+      assert.throws(
+        () => createAIProviderFromEnv(env),
+        error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' &&
+          error.message === `${name} must be exactly the string "true" or "false".`,
+        `${name} should reject ${String(value)}`
+      );
+    }
+  }
+});
+
+test('Responses-only schema flags do not affect unrelated provider factories', () => {
+  const provider = createAIProviderFromEnv({
+    AI_PROVIDER: 'mock',
+    AI_USE_JSON_SCHEMA: 'not-a-boolean',
+    AI_USE_STRICT_JSON_SCHEMA: 'not-a-boolean'
+  });
+  assert.equal(provider.name, 'mock');
 });
 
 test('OpenAI Responses adapter constructor defaults strict JSON Schema off', async () => {
@@ -170,6 +203,7 @@ test('OpenAI Responses profiles bind strict JSON Schema independently of the glo
     await withFetch(captureFetch(calls), async () => {
       const provider = createAIProviderFromProfile(profile, {
         OPENAI_PROFILE_KEY: 'profile-bound-responses-secret',
+        AI_USE_JSON_SCHEMA: 'invalid-global-json-schema-setting',
         AI_USE_STRICT_JSON_SCHEMA: item.globalSetting
       });
 
@@ -210,7 +244,8 @@ test('DeepSeek Responses profiles send documented JSON Schema format without the
       const provider = createAIProviderFromProfile(profile, {
         DEEPSEEK_PROFILE_KEY: 'deepseek-responses-test-secret',
         AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://api.deepseek.com',
-        AI_USE_STRICT_JSON_SCHEMA: 'true'
+        AI_USE_JSON_SCHEMA: 'invalid-global-json-schema-setting',
+        AI_USE_STRICT_JSON_SCHEMA: 'invalid-global-strict-schema-setting'
       });
 
       assert.equal(provider.model, model);
