@@ -1,12 +1,12 @@
-## Next AI implementation candidate — in-flight cancellation conformance for Bedrock and Gemini GenerateContent (issue #676)
+## Next AI implementation candidate — Cohere oversized-response boundary regression (issue #678)
 
-- **Baseline:** main `4e545f3801880d51ebb4e05f8a1cdc9e95a2ce12`, after PR #675 merged Cohere timeout/caller-abort tests; issue #674 is closed. Exact-head PR workflow #52180218778 passed all substantive jobs and revision-bound evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
-- **Completed prior slice:** Cohere Chat v2 now verifies `timeout` and `cancelled` normalized outcomes separately, with one dispatch and no retry/idempotency. Shared `postJson()` remains the transport implementation.
-- **Current scope (#676):** supplement Bedrock Converse and Gemini GenerateContent's existing timeout and pre-aborted-signal tests with true in-flight caller aborts. Reuse `startAbortAwareProviderServer()` from the common test helper, ensure request receipt precedes abort, await server connection close, and assert exactly one request.
-- **Assertions:** status 499, `ERR_VIRGOSCORPIO_HUB_AI_CANCELLED`, normalized category `cancelled`, no idempotency header/replay, exact provider URL/model path, and no secret/prompt/reason leakage. Keep existing pre-aborted no-dispatch coverage.
-- **Architecture:** do not duplicate cancellation forwarding or create adapter-specific controller logic; keep the shared `postJson()` as the single authority. No runtime code change unless the test exposes a real defect.
-- **Continuity:** #557 remains open for endpoint/model/capability qualification; #554's post-dispatch retry/failover, reconciliation, budgets and runbook gates remain separate.
-- **Validation:** focused Bedrock/Gemini tests, `npm run check`, `npm run security:sast`, exact-head push/PR CI and post-merge verification. No dependency, migration, SemVer, release, live provider traffic or production activation.
+- **Baseline:** main `de4a0d228c419c2d32f91e64ad2610be66d1206c`, after PR #677 merged in-flight cancellation tests for Bedrock Converse and Gemini GenerateContent. Issue #676 is closed; exact-head PR workflow #52181533607 passed all substantive jobs and evidence consolidation.
+- **Completed prior slice:** Bedrock and Gemini GenerateContent now assert in-flight caller abort after dispatch, with connection closure and no replay. The shared test helper owns the loopback abort fixture.
+- **Current scope (#678):** add a Cohere Chat v2 regression for a declared `Content-Length` exceeding the shared 2 MiB `DEFAULT_MAX_PROVIDER_RESPONSE_BYTES`. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, response-body cancellation before JSON parsing, one dispatch and no idempotency/retry.
+- **Architecture:** reuse `postJson()` and the existing test response helper; do not introduce another response limit, adapter-specific body buffer, or runtime branch.
+- **Safety:** no provider request, credentials, external traffic or spend. The response fixture is local/injected; no response body is retained in errors.
+- **Continuity:** #557 remains open for exact endpoint/model/capability qualification. #554's retry/failover, authorized-staging reconciliation, budgets and operator-runbook gates remain separate.
+- **Validation:** focused Cohere tests, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI. No dependency, migration, SemVer, release or production activation change.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
