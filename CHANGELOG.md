@@ -1,3 +1,10 @@
+### Unreleased — qualify Fireworks OpenAI-compatible deployment profile (issue #557)
+
+- Reuse the existing `openai-compatible` adapter for Fireworks' documented Chat Completions endpoint; no vendor-specific adapter or transport is added.
+- Add a fake-fetch profile regression using `https://api.fireworks.ai/inference/v1`, the current Quickstart example model `accounts/fireworks/models/glm-5p3-flash`, and the explicit `FIREWORKS_API_KEY` credential reference.
+- Verify exact-origin allowlisting, Bearer-only credential binding, isolation from unrelated OpenAI/generic keys, one buffered request, pinned model/output bound, redirect rejection, and absence of an implicit idempotency header.
+- Keep usage reporting, strict JSON Schema, streaming, and tools unqualified/default-off in this profile fixture. No live provider request, external credential, model/account acceptance, provider spend, runtime adapter, dependency, migration, package-version/SemVer, release, production enablement, or deployment change.
+
 ### Unreleased — prove Retry-After cannot authorize post-dispatch AI replay (issue #643)
 
 - Extend the four-protocol fake-provider HTTP 429 matrix with a positive `Retry-After` header and assert one dispatch, no implicit idempotency header, and no retry hint in normalized provider error metadata.

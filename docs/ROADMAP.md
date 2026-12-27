@@ -1,4 +1,14 @@
-## Latest AI provider qualification checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
+## Next AI provider qualification candidate — Fireworks OpenAI-compatible profile (26 December 2026; not yet merged)
+
+- **Baseline:** current main is `9705470d78a41c261cc2bb7516f6d7c9504126df`, following merged PR #645 and its successful 7/7 exact-main workflow.
+- **Reuse, do not duplicate:** the candidate reuses the existing `openai-compatible` adapter for Fireworks' documented Chat Completions endpoint. It does not add a Fireworks-specific adapter, transport, dependency, or runtime behavior.
+- **Pinned profile:** fake-fetch coverage uses `https://api.fireworks.ai/inference/v1`, Fireworks' current Quickstart example model `accounts/fireworks/models/glm-5p3-flash`, and the explicit `FIREWORKS_API_KEY` secret reference. The exact origin is allowlisted; unrelated OpenAI/generic keys are not fallbacks.
+- **Regression boundary:** verify one buffered request to `/chat/completions`, exact model and `max_tokens`, Bearer auth, redirect rejection, and absence of an implicit idempotency header or credential leakage.
+- **Capability boundary:** usage, strict JSON Schema, streaming, and tools remain unqualified/default-off in this fixture. Fireworks' vendor documentation is not a substitute for live deployment/model qualification, pricing evidence, data-processing approval, or provider billing reconciliation.
+- **Validation / merge gate:** this is a pending candidate, not mainline functionality. Require exact-head PR/push checks and revision-bound evidence before merge; no live provider request, external credential, provider spend, package version change, release, production enablement, or deployment is included.
+- **Continuity:** parent [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557) remains open for the wider endpoint/capability matrix. Authorized-staging usage reconciliation remains separately blocked under [#554](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/554).
+
+## Latest merged AI provider qualification checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
 
 - **Mainline merge:** PR [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641) merged by squash as `12fa3a5afb72ff28290dbffe522f67d6ce879ba9`; issue [#640](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/640) is closed.
 - **Compatibility reuse:** qualifies Perplexity's documented OpenAI Responses `POST /v1/responses` alias through the existing `openai-responses` adapter; canonical Agent API route remains `POST /v1/agent`. No vendor-specific adapter or runtime transport was added.

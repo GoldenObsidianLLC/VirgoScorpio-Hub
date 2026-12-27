@@ -126,7 +126,7 @@ The generic adapter gives broad provider/model coverage without duplicating near
 | --- | --- | --- |
 | Groq | `https://api.groq.com/openai/v1` | Chat Completions; Responses API is separately documented as beta. |
 | Together AI | `https://api.together.ai/v1` | Official OpenAI-client integration; regional endpoints may differ. |
-| Fireworks AI | `https://api.fireworks.ai/inference/v1` | Official OpenAI-compatible integration. |
+| Fireworks AI | `https://api.fireworks.ai/inference/v1` | Official OpenAI-compatible integration; the Hub profile fixture pins a model and uses the declared `FIREWORKS_API_KEY` reference. See the AI Integration inventory for qualification limits. |
 | DeepSeek | `https://api.deepseek.com` | Pin a current model ID; provider aliases and model availability change. |
 | Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible endpoint is public preview; native API differs. |
 | OpenRouter | `https://openrouter.ai/api/v1` | Aggregates upstream providers; review routing, fallback, and privacy terms. |
