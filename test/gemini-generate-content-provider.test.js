@@ -293,6 +293,51 @@ test('Gemini GenerateContent rejects blocked, incomplete, multiple and non-text 
   }
 });
 
+test('Gemini GenerateContent rejects Fetch redirects without replaying the credential-bearing request', async () => {
+  const redirectUrl = 'https://redirect.example.invalid/private-target';
+  let calls = 0;
+  let captured;
+  const provider = createGeminiGenerateContentProvider({
+    apiKey: 'private-gemini-redirect-key',
+    baseUrl: BASE_URL,
+    model: MODEL_ID,
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      captured = { url: String(url), options };
+      if (options.redirect !== 'error') {
+        return new Response('private redirect response body', {
+          status: 307,
+          headers: { location: redirectUrl }
+        });
+      }
+      throw new TypeError('Fetch rejected redirect to ' + redirectUrl);
+    }
+  });
+
+  await assert.rejects(provider.generate({
+    system: 'private Gemini system instructions',
+    input: 'private Gemini user prompt'
+  }), error => {
+    assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT');
+    assert.equal(error.message, 'AI provider request transport failed.');
+    assert.doesNotMatch(
+      error.message,
+      /private-gemini-redirect-key|private Gemini system instructions|private Gemini user prompt|redirect\.example\.invalid|private-target/i
+    );
+    return true;
+  });
+
+  assert.equal(calls, 1);
+  assert.equal(
+    captured.url,
+    BASE_URL + '/publishers/google/models/' + MODEL_ID + ':generateContent'
+  );
+  assert.equal(captured.options.method, 'POST');
+  assert.equal(captured.options.redirect, 'error');
+  assert.equal(captured.options.headers['x-goog-api-key'], 'private-gemini-redirect-key');
+  assert.equal(captured.options.headers['idempotency-key'], undefined);
+});
+
 test('Gemini GenerateContent preserves single-dispatch HTTP failure semantics and sanitized errors', async () => {
   for (const status of [429, 503]) {
     let calls = 0, options;
