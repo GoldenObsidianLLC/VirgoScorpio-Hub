@@ -1,3 +1,10 @@
+### Unreleased — verify provider capability documentation against registry metadata (issue #657)
+
+- Add a second exact-adapter-ID matrix for JSON Schema, streaming, strict JSON Schema streaming, tools, images, cancellation and provider usage-normalization support.
+- Extend the provider conformance verifier to compare every capability cell against `listAIProviderAdapters()`; represent omitted optional declarations explicitly as `not-declared`.
+- Clarify that endpoint-dependent/ configured capability declarations are not deployment enablement or vendor certification, and that usage-normalization support does not enable usage collection.
+- Documentation/verification only. No runtime behavior, dependency, migration, package version/SemVer, release, live provider call, credential, spend or production activation change.
+
 ### Unreleased — enforce AI provider conformance matrix registry synchronization (issue #655)
 
 - Add exact versioned adapter IDs to the protocol-conformance table and a deterministic verifier that compares its rows with `listAIProviderAdapters()`.
