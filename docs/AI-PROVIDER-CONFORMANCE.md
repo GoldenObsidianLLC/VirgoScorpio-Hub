@@ -28,7 +28,7 @@ This table lists every externally callable adapter in the versioned provider reg
 
 | Adapter ID | JSON Schema | Streaming | JSON Schema streaming | Tools | Images | Cancellation | Provider usage normalization |
 |---|---|---|---|---|---|---|---|
-| `openai-responses` | configured | endpoint-dependent | not-declared | false | false | true | true |
+| `openai-responses` | endpoint-dependent | endpoint-dependent | not-declared | false | false | true | true |
 | `openai-compatible` | endpoint-dependent | endpoint-dependent | false | false | false | true | true |
 | `anthropic` | false | endpoint-dependent | not-declared | false | false | true | true |
 | `gemini` | true | endpoint-dependent | not-declared | false | false | true | true |
@@ -39,6 +39,14 @@ This table lists every externally callable adapter in the versioned provider reg
 These are registry capability declarations, not deployment enablement or vendor certification. `configured` means support is selected through adapter configuration; `endpoint-dependent` requires qualification against the exact endpoint/model; `true` and `false` are the adapter's explicit declarations. `not-declared` means the registry has no separate declaration for that capability key and must not be interpreted as an implied positive capability. The repository verifier compares every cell with `listAIProviderAdapters()` during `npm run check`.
 
 The usage-normalization column reflects `metadataCapabilities.usage`: whether an adapter can normalize provider-reported usage. It does not enable usage collection. Usage remains deployment/profile opt-in, and missing provider-reported values remain unknown rather than estimated.
+
+### OpenAI Responses strict JSON Schema profile boundary
+
+Strict JSON Schema is disabled by default for the OpenAI Responses adapter. A direct single-provider deployment may explicitly set `AI_USE_STRICT_JSON_SCHEMA=true` after qualifying the exact endpoint/model. A deployment profile uses `capabilities.jsonSchema: true` to opt that candidate in; omission defaults to false and overrides the process-wide environment switch. This keeps an ordered set of Responses candidates from inheriting one global schema decision.
+
+When disabled, the adapter sends `text.format.type: "text"`; when enabled, it sends the Responses `json_schema` text format. The capability is endpoint/model-dependent, not guaranteed by the Responses protocol label. Local Hub parsing and domain validation remain authoritative regardless of provider-side format.
+
+Fake-fetch tests verify profile/configuration binding and request construction only. They do not establish live endpoint/model compatibility, strict schema enforcement, account access or production suitability. Keep the flag false until the exact pinned endpoint/model has been qualified.
 
 All external adapters bind the exact configured model identifier into the request. The model catalog is deployment-owned and versioned; it does not discover models dynamically or substitute aliases.
 
