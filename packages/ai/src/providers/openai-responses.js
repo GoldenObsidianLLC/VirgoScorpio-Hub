@@ -6,11 +6,13 @@ const {
 
 function createOpenAIResponsesProvider({
   apiKey, baseUrl = 'https://api.openai.com/v1', model, timeoutMs = 30_000,
-  strictJsonSchema = false, streaming = false, includeStreamUsage = false, fetchImpl
+  strictJsonSchema = false, jsonSchema = strictJsonSchema, streaming = false, includeStreamUsage = false, fetchImpl
 } = {}) {
   model = assertProviderModel(model, 'OPENAI_MODEL');
   if (!apiKey) throw Object.assign(new Error('OPENAI_API_KEY is required for openai-responses.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
-  if (typeof streaming !== 'boolean' || typeof includeStreamUsage !== 'boolean' || (includeStreamUsage && !streaming)) {
+  if (typeof jsonSchema !== 'boolean' || typeof strictJsonSchema !== 'boolean' ||
+      (strictJsonSchema && !jsonSchema) || typeof streaming !== 'boolean' ||
+      typeof includeStreamUsage !== 'boolean' || (includeStreamUsage && !streaming)) {
     throw Object.assign(new Error('OpenAI Responses streaming options must be explicit booleans and usage requires streaming.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', statusCode: 500
     });
@@ -18,7 +20,14 @@ function createOpenAIResponsesProvider({
 
   function buildBody({ system, input, schemaName, schema, maxOutputTokens = 6000, stream = false } = {}) {
     const textFormat = { format: { type: 'text' } };
-    if (schema && strictJsonSchema) textFormat.format = { type: 'json_schema', name: schemaName, strict: true, schema };
+    if (schema && jsonSchema) {
+      textFormat.format = {
+        type: 'json_schema',
+        name: schemaName,
+        schema,
+        ...(strictJsonSchema ? { strict: true } : {})
+      };
+    }
     return {
       model,
       store: false,

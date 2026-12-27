@@ -18,6 +18,7 @@ const CAPABILITY_MATRIX_HEADING = '## Registered adapter capability matrix';
 const CAPABILITY_MATRIX_COLUMNS = Object.freeze([
   'Adapter ID',
   'JSON Schema',
+  'Responses strict member',
   'Streaming',
   'JSON Schema streaming',
   'Tools',
@@ -27,6 +28,7 @@ const CAPABILITY_MATRIX_COLUMNS = Object.freeze([
 ]);
 const CAPABILITY_FIELDS = Object.freeze([
   Object.freeze({ header: 'JSON Schema', source: 'capabilities', key: 'jsonSchema' }),
+  Object.freeze({ header: 'Responses strict member', source: 'capabilities', key: 'responsesStrict', optional: true }),
   Object.freeze({ header: 'Streaming', source: 'capabilities', key: 'streaming' }),
   Object.freeze({ header: 'JSON Schema streaming', source: 'capabilities', key: 'jsonSchemaStreaming', optional: true }),
   Object.freeze({ header: 'Tools', source: 'capabilities', key: 'tools' }),
@@ -195,8 +197,9 @@ function normalizeRegistryCapability(adapter, field) {
   const value = source[field.key];
   if (typeof value === 'boolean') return String(value);
 
-  // These two string states are intentionally part of the versioned registry contract.
-  if (field.key === 'jsonSchema' && ['configured', 'endpoint-dependent'].includes(value)) return value;
+  // These string states are intentionally part of the versioned registry contract.
+  if (['jsonSchema', 'responsesStrict'].includes(field.key) && value === 'endpoint-dependent') return value;
+  if (field.key === 'jsonSchema' && value === 'configured') return value;
   if (field.key === 'streaming' && value === 'endpoint-dependent') return value;
 
   throw new Error(`AI provider adapter "${adapter.id}" has an invalid ${field.source}.${field.key} capability value.`);

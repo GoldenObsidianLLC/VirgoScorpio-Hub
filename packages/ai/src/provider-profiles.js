@@ -154,7 +154,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
     }
     if (raw.capabilities !== undefined) {
       assertPlainObject(raw.capabilities, 'Provider profile capabilities');
-      assertKeys(raw.capabilities, new Set(['usage', 'jsonSchema', 'streaming', 'jsonSchemaStreaming']), 'Provider profile capabilities');
+      assertKeys(raw.capabilities, new Set(['usage', 'jsonSchema', 'responsesStrict', 'streaming', 'jsonSchemaStreaming']), 'Provider profile capabilities');
       if (raw.capabilities.usage !== undefined && typeof raw.capabilities.usage !== 'boolean') {
         throw configError('Provider profile usage capability must be a boolean.');
       }
@@ -173,8 +173,17 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       if (raw.capabilities.jsonSchema !== undefined && typeof raw.capabilities.jsonSchema !== 'boolean') {
         throw configError('Provider profile JSON Schema capability must be a boolean.');
       }
+      if (raw.capabilities.responsesStrict !== undefined && typeof raw.capabilities.responsesStrict !== 'boolean') {
+        throw configError('Provider profile responsesStrict capability must be a boolean.');
+      }
       if (raw.capabilities.jsonSchema !== undefined && !['openai-responses', 'openai-compatible', 'cohere'].includes(raw.adapter)) {
         throw configError('Profile-controlled JSON Schema mode is supported only by the OpenAI Responses, OpenAI-compatible and Cohere Chat v2 adapters.');
+      }
+      if (raw.capabilities.responsesStrict !== undefined && raw.adapter !== 'openai-responses') {
+        throw configError('Profile-controlled responsesStrict is supported only by the OpenAI Responses adapter.');
+      }
+      if (raw.capabilities.responsesStrict === true && raw.capabilities.jsonSchema !== true) {
+        throw configError('responsesStrict requires JSON Schema mode to be explicitly enabled.');
       }
       if (raw.capabilities.jsonSchemaStreaming !== undefined && raw.adapter !== 'openai-compatible') {
         throw configError('Profile-controlled jsonSchemaStreaming is supported only by the OpenAI-compatible adapter.');
@@ -212,6 +221,11 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       capabilities: Object.freeze({
         usage: raw.capabilities?.usage === true,
         ...(['openai-responses', 'openai-compatible', 'cohere'].includes(raw.adapter) ? { jsonSchema: raw.capabilities?.jsonSchema === true } : {}),
+        ...(raw.adapter === 'openai-responses' ? {
+          responsesStrict: raw.capabilities?.responsesStrict === undefined
+            ? raw.capabilities?.jsonSchema === true
+            : raw.capabilities.responsesStrict === true
+        } : {}),
         ...(raw.adapter === 'openai-compatible' ? { jsonSchemaStreaming: raw.capabilities?.jsonSchemaStreaming === true } : {}),
         streaming: raw.capabilities?.streaming === true
       })

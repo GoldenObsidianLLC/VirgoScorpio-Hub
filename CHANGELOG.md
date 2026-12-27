@@ -1,3 +1,11 @@
+### Unreleased — add non-strict DeepSeek Responses JSON Schema profile mode (issue #661)
+
+- Extend the shared OpenAI Responses adapter to distinguish text-only, JSON Schema without a `strict` member, and strict JSON Schema.
+- Add profile `capabilities.responsesStrict`; it is valid only for OpenAI Responses and requires `capabilities.jsonSchema: true`. Existing profiles that omit the new flag retain strict behavior.
+- Document the DeepSeek Responses profile with exact model pinning, endpoint, credential reference and exact-origin allowlist; keep Chat Completions JSON-object-only.
+- Add registry-backed capability verification and fake-fetch tests for DeepSeek model/endpoint/credential binding and omission of the undocumented strict member.
+- No live provider calls, credentials, spend, dependencies, migrations, package version/SemVer changes, releases or production activation.
+
 ### Unreleased — make OpenAI Responses strict JSON Schema an explicit deployment-profile opt-in (issue #659)
 
 - Default provider-side strict JSON Schema off for the OpenAI Responses adapter and direct provider factory; retain `AI_USE_STRICT_JSON_SCHEMA=true` as an explicit direct-mode override.

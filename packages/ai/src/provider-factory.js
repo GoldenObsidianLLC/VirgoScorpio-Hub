@@ -34,12 +34,13 @@ const ADAPTERS = Object.freeze({
     operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
     budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
-    capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
+    capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', responsesStrict: 'endpoint-dependent', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAIResponsesProvider({
       apiKey: env.OPENAI_API_KEY || env.AI_API_KEY,
       baseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
       model: env.OPENAI_MODEL || env.AI_MODEL,
       timeoutMs,
+      jsonSchema: env.AI_USE_JSON_SCHEMA === 'true' || env.AI_USE_STRICT_JSON_SCHEMA === 'true',
       strictJsonSchema: env.AI_USE_STRICT_JSON_SCHEMA === 'true',
       streaming,
       includeStreamUsage
@@ -363,9 +364,10 @@ function createAIProviderFromProfile(profile, env = process.env) {
   }
   if (profile.capabilities !== undefined && (!profile.capabilities || typeof profile.capabilities !== 'object' || Array.isArray(profile.capabilities) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(profile.capabilities)) ||
-      Object.keys(profile.capabilities).some(key => !['usage', 'jsonSchema', 'streaming', 'jsonSchemaStreaming'].includes(key)) ||
+      Object.keys(profile.capabilities).some(key => !['usage', 'jsonSchema', 'responsesStrict', 'streaming', 'jsonSchemaStreaming'].includes(key)) ||
       (profile.capabilities.usage !== undefined && typeof profile.capabilities.usage !== 'boolean') ||
       (profile.capabilities.jsonSchema !== undefined && typeof profile.capabilities.jsonSchema !== 'boolean') ||
+      (profile.capabilities.responsesStrict !== undefined && typeof profile.capabilities.responsesStrict !== 'boolean') ||
       (profile.capabilities.streaming !== undefined && typeof profile.capabilities.streaming !== 'boolean') ||
       (profile.capabilities.jsonSchemaStreaming !== undefined && typeof profile.capabilities.jsonSchemaStreaming !== 'boolean'))) {
     throw fail('AI provider profile capabilities may contain only supported boolean declarations.');
@@ -375,6 +377,12 @@ function createAIProviderFromProfile(profile, env = process.env) {
   }
   if (profile.capabilities?.jsonSchema !== undefined && !['openai-responses', 'openai-compatible', 'cohere'].includes(profile.adapter)) {
     throw fail('Profile-controlled JSON Schema mode is supported only by the OpenAI Responses, OpenAI-compatible and Cohere Chat v2 adapters.');
+  }
+  if (profile.capabilities?.responsesStrict !== undefined && profile.adapter !== 'openai-responses') {
+    throw fail('Profile-controlled responsesStrict is supported only by the OpenAI Responses adapter.');
+  }
+  if (profile.capabilities?.responsesStrict === true && profile.capabilities?.jsonSchema !== true) {
+    throw fail('responsesStrict requires JSON Schema mode to be explicitly enabled.');
   }
   if (profile.capabilities?.jsonSchemaStreaming !== undefined && profile.adapter !== 'openai-compatible') {
     throw fail('Profile-controlled jsonSchemaStreaming is supported only by the OpenAI-compatible adapter.');
@@ -432,6 +440,11 @@ function createAIProviderFromProfile(profile, env = process.env) {
   // omits a credential reference. Each profile owns its exact secret binding.
   const scopedEnv = { ...env, AI_PROVIDER: profile.adapter, AI_API_KEY: '' };
   const assign = (key, value) => { scopedEnv[key] = value; };
+  const responsesJsonSchemaEnabled = profile.adapter === 'openai-responses' && profile.capabilities?.jsonSchema === true;
+  const responsesStrictEnabled = profile.adapter === 'openai-responses' &&
+    (profile.capabilities?.responsesStrict === undefined
+      ? responsesJsonSchemaEnabled
+      : profile.capabilities.responsesStrict === true);
   switch (profile.adapter) {
     case 'mock':
       assign('AI_MODEL', profile.model);
@@ -440,7 +453,8 @@ function createAIProviderFromProfile(profile, env = process.env) {
       assign('OPENAI_API_KEY', secret || '');
       assign('OPENAI_MODEL', profile.model);
       assign('OPENAI_BASE_URL', profile.baseUrl);
-      assign('AI_USE_STRICT_JSON_SCHEMA', profile.capabilities?.jsonSchema === true ? 'true' : 'false');
+      assign('AI_USE_JSON_SCHEMA', responsesJsonSchemaEnabled ? 'true' : 'false');
+      assign('AI_USE_STRICT_JSON_SCHEMA', responsesStrictEnabled ? 'true' : 'false');
       break;
     case 'openai-compatible':
       assign('AI_API_KEY', secret || '');
@@ -486,6 +500,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
   const usageEnabled = profile.capabilities?.usage === true;
   const capabilities = { ...provider.capabilities, usage: usageEnabled };
   if (['openai-responses', 'openai-compatible', 'cohere'].includes(profile.adapter)) capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
+  if (profile.adapter === 'openai-responses') capabilities.responsesStrict = responsesStrictEnabled;
   if (profile.adapter === 'openai-compatible') capabilities.jsonSchemaStreaming = profile.capabilities?.jsonSchemaStreaming === true;
   capabilities.streaming = profile.capabilities?.streaming === true;
   return Object.freeze({
