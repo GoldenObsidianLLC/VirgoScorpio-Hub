@@ -1,13 +1,12 @@
-## Next AI implementation candidate — endpoint/model capability conformance (issue #557)
+## Next AI implementation candidate — buffered-provider redirect contract regressions (issue #672)
 
-- **Baseline:** main `e4c7c4e2a931af62f9c7f0bf8b331c0934511861`, after PR #669 merged the model-catalog UTC date-direction guard for #668. Its exact-head PR workflow #3423 passed the full CI gate and revision-bound evidence consolidation.
-- **Completed bounded subtask:** #668 is closed; future-dated verification dates fail startup without rewriting the catalog or adding an age threshold.
-- **Current test slice:** issue #670 / PR #671 adds a Cohere Chat v2 redirect rejection regression and aligns the provider conformance documentation. The shared transport already denies redirects; the test asserts no forwarded request or credential.
-- **Completed health implementation:** explicit profile healthProbe parsing, same-origin checks, default-deny unknown results, durable-worker pre-dispatch eligibility, and direct API default-provider checks before the task-start fence are already present and tested. Native provider catalog routes remain unconfigured as health probes.
-- **Scope:** inventory the remaining native, compatible-gateway and local endpoint/model combinations against their declared JSON Schema, usage, streaming/cancellation, rate-limit and malformed-response capabilities. Identify one material protocol mismatch or missing fake-server contract test before implementing.
-- **Architecture:** reuse native adapters or `openai-compatible` only when the endpoint/model documented wire contract matches. Keep model identifiers deployment-pinned; do not infer support from vendor branding.
-- **Dispatch safety:** preserve one-handler-dispatch and terminal ambiguous outcomes. No post-dispatch retry/failover or idempotency claims without adapter-specific evidence and deployment budget.
-- **Validation:** fake-fetch/local test servers only until approved staging credentials, endpoints, and numeric spend caps exist. No live provider traffic, spend, dependency, migration, SemVer, release, production activation or deployment. #554 gates stay open.
+- **Baseline:** main `a8ed52bb4ae4e50baef1e43cda4b48d64de8f202`, after PR #671 merged Cohere redirect-rejection coverage; child issue #670 is closed. Exact-head PR workflow #52172238784 passed all substantive jobs and revision-bound evidence consolidation. Post-merge main workflow #52178504754 is still running.
+- **Completed prior slice:** PR #669 enforces UTC date-direction validation for model-catalog v1 evidence; PR #671 adds an actual loopback 307 regression for Cohere Chat v2.
+- **Current scope (#672):** add fetch-seam regressions for Bedrock Converse and Gemini GenerateContent. Both already use the shared `postJson()` transport, whose redirect mode is `error`; assert one dispatch, normalized transport rejection, no idempotency header, and no prompt/credential/redirect leakage.
+- **Test boundary:** no live endpoint requests or vendor certification. These injected-fetch regressions verify the Hub's configured Fetch policy only. No production or spend enablement.
+- **Architecture:** keep redirect handling centralized in `postJson()`; do not duplicate request/redirect logic in adapters or change provider runtime code unless tests prove a real bypass.
+- **Continuity:** #557 remains open for exact endpoint/model/capability qualification. Preserve one-handler-dispatch and terminal ambiguous outcomes. #554's provider-operation, reconciliation, budget and runbook gates remain separate.
+- **Validation:** focused Bedrock/Gemini tests, `npm run check`, `npm run security:sast`, and exact-head push/PR/post-merge CI. No dependency, migration, SemVer, release or production activation change.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
