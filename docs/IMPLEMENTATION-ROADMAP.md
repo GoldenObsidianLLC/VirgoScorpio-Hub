@@ -1,4 +1,12 @@
-## Latest AI architecture checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
+## Next AI implementation candidate — Fireworks OpenAI-compatible deployment profile (26 December 2026; pending validation)
+
+- **Baseline:** main `9705470d78a41c261cc2bb7516f6d7c9504126df`, after the Retry-After single-dispatch regression was merged and exact-main CI passed 7/7.
+- **Architecture decision:** reuse the existing generic `openai-compatible` adapter; do not introduce a vendor-specific adapter or copy transport/request-normalization code.
+- **Candidate profile:** `fireworks-serverless`, exact base URL `https://api.fireworks.ai/inference/v1`, pinned Quickstart example model `accounts/fireworks/models/glm-5p3-flash`, and `credentialEnv: "FIREWORKS_API_KEY"`. Require exact-origin allowlisting and keep credential values out of profile objects/provider metadata.
+- **Test scope:** fake-fetch only; assert endpoint/model/output bound, Bearer secret isolation (including no OpenAI/generic fallback), one request, redirect rejection, no implicit idempotency header, and default-off usage/schema/streaming capability declarations.
+- **Status and limits:** candidate branch only until hosted exact-head validation. No live provider call, account/model acceptance, model-quality result, price/usage reconciliation, runtime policy change, dependency, migration, SemVer change, release, production activation, or deployment. This profile does not close #557 or the authorized-staging acceptance gate in #554.
+
+## Latest merged AI architecture checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
 
 - **Mainline merge:** PR [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641) merged by squash as `12fa3a5afb72ff28290dbffe522f67d6ce879ba9`; issue #640 closed.
 - **No new adapter:** the existing `openai-responses` adapter handles Perplexity's `POST /v1/responses` compatibility alias at `https://api.perplexity.ai/v1`; the canonical Agent API path remains `/v1/agent`.

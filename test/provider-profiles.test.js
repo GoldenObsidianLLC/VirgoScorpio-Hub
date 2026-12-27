@@ -693,6 +693,97 @@ test('Perplexity Agent API Responses alias profile binds its token and keeps MCP
 });
 
 
+test('Fireworks profile binds its documented Chat Completions endpoint and isolates its credential', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const profile = {
+    id: 'fireworks-serverless',
+    adapter: 'openai-compatible',
+    model: 'accounts/fireworks/models/glm-5p3-flash',
+    baseUrl: 'https://api.fireworks.ai/inference/v1',
+    credentialEnv: 'FIREWORKS_API_KEY'
+  };
+  const allowlist = 'https://api.fireworks.ai';
+  let fetchCalls = 0;
+  let captured;
+
+  assert.throws(() => createAIProviderFromProfile(profile, {
+    OPENAI_API_KEY: 'unrelated-openai-secret',
+    AI_API_KEY: 'unrelated-generic-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+
+  assert.throws(() => createAIProviderFromProfile(profile, {
+    FIREWORKS_API_KEY: 'fireworks-profile-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://unrelated.example'
+  }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_ENDPOINT_NOT_ALLOWED' });
+
+  global.fetch = async (url, options) => {
+    fetchCalls += 1;
+    captured = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      id: 'chatcmpl-fireworks-profile',
+      object: 'chat.completion',
+      model: 'accounts/fireworks/models/glm-5p3-flash',
+      choices: [{
+        index: 0,
+        message: { role: 'assistant', content: 'Fireworks fake response' },
+        finish_reason: 'stop'
+      }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const provider = createAIProviderFromProfile(profile, {
+      FIREWORKS_API_KEY: 'fireworks-profile-secret',
+      OPENAI_API_KEY: 'unrelated-openai-secret',
+      AI_API_KEY: 'unrelated-generic-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: allowlist
+    });
+
+    assert.equal(provider.profileId, 'fireworks-serverless');
+    assert.equal(provider.protocol, 'openai-chat-completions');
+    assert.equal(provider.model, 'accounts/fireworks/models/glm-5p3-flash');
+    assert.equal(provider.apiKey, undefined);
+    assert.equal(provider.capabilities.jsonSchema, false);
+    assert.equal(provider.capabilities.streaming, false);
+    assert.equal(provider.capabilities.usage, false);
+    assert.equal(provider.metadataCapabilities.usage, false);
+
+    const result = await provider.generate({
+      system: 'Return one concise text response.',
+      input: 'Say hello.',
+      maxOutputTokens: 96
+    });
+
+    assert.equal(result, 'Fireworks fake response');
+    assert.equal(fetchCalls, 1);
+    assert.equal(captured.url, 'https://api.fireworks.ai/inference/v1/chat/completions');
+    assert.equal(captured.url.includes('fireworks-profile-secret'), false);
+    assert.equal(captured.options.method, 'POST');
+    assert.equal(captured.options.redirect, 'error');
+    assert.equal(captured.options.headers.authorization, 'Bearer fireworks-profile-secret');
+    assert.equal(captured.options.headers['api-key'], undefined);
+    assert.equal(captured.options.headers['x-api-key'], undefined);
+    assert.equal(captured.options.headers['idempotency-key'], undefined);
+    assert.equal(captured.body.model, 'accounts/fireworks/models/glm-5p3-flash');
+    assert.equal(captured.body.max_tokens, 96);
+    assert.deepEqual(captured.body.messages, [
+      { role: 'system', content: 'Return one concise text response.' },
+      { role: 'user', content: 'Say hello.' }
+    ]);
+    assert.equal(captured.body.response_format, undefined);
+    assert.equal(captured.body.stream, undefined);
+    assert.equal(captured.body.tools, undefined);
+    assert.equal(JSON.stringify(captured.body).includes('fireworks-profile-secret'), false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Groq strict Structured Outputs is gated by the deployment profile and exact endpoint allowlist', async () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const originalFetch = global.fetch;

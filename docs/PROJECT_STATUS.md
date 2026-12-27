@@ -1,3 +1,10 @@
+## Current AI provider qualification candidate — Fireworks profile (26 December 2026; pending PR validation)
+
+- Reuses the generic `openai-compatible` adapter; no new vendor-specific runtime path.
+- Fake-fetch profile binds `FIREWORKS_API_KEY`, pins `accounts/fireworks/models/glm-5p3-flash` at `https://api.fireworks.ai/inference/v1`, and verifies exact-origin allowlisting, Bearer-only secret isolation, one buffered request, output bound, redirect rejection, and no implicit idempotency header.
+- Usage, strict JSON Schema, streaming, and tools are unqualified/default-off. No live provider request, model/account validation, external credential, or spend has occurred. Candidate status only; exact-head hosted CI is the merge gate.
+- Parent #557 remains open; authorized-staging reconciliation/runbook acceptance remains open under #554.
+
 ## Latest mainline provider qualification checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
 
 - **Mainline:** PR [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641) merged as `12fa3a5afb72ff28290dbffe522f67d6ce879ba9`; issue [#640](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/640) is closed as completed.
