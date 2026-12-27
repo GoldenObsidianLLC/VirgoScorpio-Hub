@@ -1,13 +1,21 @@
-## Next AI implementation increment — deployment-owned processing-evidence freshness (issue #647; pending PR validation)
+## Next AI provider qualification increment — OpenRouter public fallback suppression (issue #649; pending PR validation)
 
-- **Baseline:** main `9e443e4982cab9c95bf408ca19d6bd495e68f2be`, including merged Fireworks profile PR #646.
-- **Gap:** version-1 processing policy records `verifiedAt` and rejects future dates, but does not define a deployment-owned maximum age; old evidence can remain accepted indefinitely.
-- **Implementation:** add optional `policy.maxEvidenceAgeDays` (1–3650) to parser and JSON Schema. When configured, API/worker startup rejects scoped external-provider evidence older than that many UTC calendar days.
-- **Compatibility:** existing version-1 documents remain valid. Omission deliberately means no age-based expiry; no universal duration is assumed. Only the current process scope is enforced.
-- **Verification:** deterministic invalid/fresh/exact-boundary/expired tests; schema and operational docs updated. No external documentation fetch, provider call, network inspection, spend, migration, dependency, SemVer/package version, production enablement or deployment.
-- **Continuity:** #647 is a bounded child increment of provider-neutral work #557. It does not close the authorized-staging usage/reconciliation and failure-runbook gate in #554.
+- **Baseline:** main `cee8f8b15bc0e4ec1011ac692cfc9e01c0a36a8e`, including merged PR #648 and completed version-1 data-processing evidence freshness support.
+- **Gap:** OpenRouter documents `provider.allow_fallbacks` as default `true`. Provider-layer fallback can cause another public upstream provider to be tried inside one Hub Chat Completions dispatch.
+- **Implementation:** reuse the existing `openai-compatible` adapter and send `provider: { allow_fallbacks: false }` only for the exact official `https://openrouter.ai` origin. Apply the same request option to buffered and explicitly enabled streaming calls; do not affect other gateways.
+- **Boundary:** with no `order`, OpenRouter documents that disabling fallbacks keeps the top-ranked endpoint only. This suppresses public provider fallback but does not establish exactly-once acceptance/billing or prove private endpoint/account-specific routing.
+- **Verification:** fake-fetch tests pin the documented Chat Completions example model, explicit API-key reference and exact-origin allowlist; a non-OpenRouter endpoint must receive no OpenRouter routing object. No live call, credential, provider spend, model/account acceptance, dependency, migration, SemVer, release, production activation or deployment.
+- **Continuity:** #649 is a bounded child increment of #557. #554's staging usage/billing reconciliation, hard budget and operator failure-runbook acceptance remain separate and open.
 
-## Latest merged AI provider qualification checkpoint — Fireworks OpenAI-compatible profile (PR #646; 26 December 2026)
+## Latest merged AI policy checkpoint — evidence freshness (PR #648; issue #647 completed)
+
+- **Mainline merge:** PR [#648](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/648) merged by squash as `cee8f8b15bc0e4ec1011ac692cfc9e01c0a36a8e`; issue [#647](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/647) closed as completed.
+- **Behavior:** strict version-1 policy accepts optional deployment-owned `policy.maxEvidenceAgeDays` (1–3650), measured in UTC calendar days, and fails startup for stale evidence in the current API/worker scope. The exact boundary passes; omission preserves legacy v1 behavior without age-based expiry.
+- **Tests/docs:** parser, schema, legacy compatibility, invalid values, boundary, scope isolation, AI integration, architecture, worker operations, changelog and roadmaps were synchronized.
+- **Limits:** this is an age bound on a recorded verification date, not source URL refresh or independent vendor/legal/network verification. No global threshold was chosen; no live provider call, spend, migration, dependency, SemVer change, release, production enablement or deployment occurred.
+- **Validation:** exact-head workflows #3361 (PR) and #3360 (push) passed all substantive jobs and evidence consolidation, including unit/security/dependency, CodeQL, browser/accessibility, SAST (PR), and full PostgreSQL/Memgraph/Redis integration. Exact-main workflow [#3362](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52053628078) passed 7/7 jobs, including signed lockfile/SBOM attestation and evidence consolidation.
+
+## Previous merged AI provider qualification checkpoint — Fireworks OpenAI-compatible profile (PR #646; 26 December 2026)
 
 - **Mainline merge:** PR [#646](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/646) merged by squash as `9e443e4982cab9c95bf408ca19d6bd495e68f2be`.
 - **Architecture reuse:** Fireworks reuses the existing `openai-compatible` Chat Completions adapter at `https://api.fireworks.ai/inference/v1`. No vendor-specific transport or runtime adapter was added.

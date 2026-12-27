@@ -1,12 +1,18 @@
-## Current AI data-processing policy increment — evidence freshness (issue #647; pending PR validation)
+## Current AI provider qualification increment — OpenRouter public provider fallback suppression (issue #649; pending PR validation)
 
-- Mainline baseline: `9e443e4982cab9c95bf408ca19d6bd495e68f2be`; Fireworks profile PR #646 is merged.
-- Add optional deployment-owned `policy.maxEvidenceAgeDays` (1–3650) to expire provider documentation evidence by UTC calendar-day age during existing API/worker startup validation.
-- Version-1 documents remain backward compatible; omission means no age-based expiry. No global threshold is assumed.
-- Add schema/parser regressions and update the architecture policy, AI integration guide, worker runbook and changelog.
-- This is a source-date freshness control, not automatic provider-document or network verification. No provider call, external credential, spend, dependency, migration, version bump, release, production enablement or deployment.
+- Mainline baseline: `cee8f8b15bc0e4ec1011ac692cfc9e01c0a36a8e`; PR #648 merged optional `maxEvidenceAgeDays` and issue #647 is completed.
+- Reuse the generic `openai-compatible` adapter and add `provider.allow_fallbacks=false` only for the exact official OpenRouter origin, on buffered and streaming Chat Completions requests.
+- Non-OpenRouter compatible endpoints remain unchanged. Fake-fetch tests verify exact-origin isolation without live requests or spend.
+- This suppresses OpenRouter public provider fallback; it does not claim exactly-once provider acceptance/billing or private endpoint behavior. No dependency, migration, version bump, release, production enablement or deployment.
 
-## Latest mainline provider qualification checkpoint — Fireworks profile (PR #646 merged; 26 December 2026)
+## Latest mainline AI policy checkpoint — evidence freshness (PR #648 merged; issue #647 completed)
+
+- **Mainline:** PR [#648](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/648) merged as `cee8f8b15bc0e4ec1011ac692cfc9e01c0a36a8e`; issue #647 closed.
+- **Behavior:** optional deployment-owned `policy.maxEvidenceAgeDays` (1–3650) expires old scoped evidence during API/worker startup validation. The exact UTC-day boundary passes; omission keeps legacy version-1 behavior without age-based expiry.
+- **Validation:** exact-head PR/push workflows #3361/#3360 passed; exact-main workflow [#3362](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52053628078) passed 7/7 jobs, including signed lockfile/SBOM attestation and full integration evidence.
+- **Limit:** the date-age check does not independently verify vendor terms, data residency or network paths. No default age, provider call, spend, version bump, release or deployment is included.
+
+## Previous mainline provider qualification checkpoint — Fireworks profile (PR #646 merged; 26 December 2026)
 
 - **Mainline:** PR [#646](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/646) merged by squash as `9e443e4982cab9c95bf408ca19d6bd495e68f2be`.
 - **Provider profile:** reuses `openai-compatible` for Fireworks at `https://api.fireworks.ai/inference/v1`, pins `accounts/fireworks/models/glm-5p3-flash`, and binds only `FIREWORKS_API_KEY`. Fake-fetch coverage checks exact-origin allowlisting and credential isolation.

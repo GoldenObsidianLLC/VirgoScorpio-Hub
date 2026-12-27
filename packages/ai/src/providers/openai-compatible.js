@@ -14,7 +14,7 @@ function assertSafeBaseUrl(baseUrl, headers) {
   assertSafeProviderUrl(baseUrl, headers);
 }
 
-function buildChatCompletionBody({ model, system, input, schemaName, schema, maxOutputTokens = 6000, useStrictJsonSchema = false, stream = false, includeStreamUsage = false } = {}) {
+function buildChatCompletionBody({ model, system, input, schemaName, schema, maxOutputTokens = 6000, useStrictJsonSchema = false, stream = false, includeStreamUsage = false, disableProviderFallbacks = false } = {}) {
   const body = {
     model,
     messages: [
@@ -23,6 +23,7 @@ function buildChatCompletionBody({ model, system, input, schemaName, schema, max
     ],
     max_tokens: maxOutputTokens,
     temperature: 0.2,
+    ...(disableProviderFallbacks ? { provider: { allow_fallbacks: false } } : {}),
     ...(stream ? { stream: true } : {}),
     ...(stream && includeStreamUsage ? { stream_options: { include_usage: true } } : {})
   };
@@ -49,8 +50,12 @@ function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs
   }
   const headers = credentialHeaders(apiKey, authMode);
   assertSafeBaseUrl(baseUrl, headers);
+  const disableProviderFallbacks = new URL(baseUrl).origin === 'https://openrouter.ai';
   async function generateWithMetadata({ system, input, schemaName, schema, maxOutputTokens = 6000, signal } = {}) {
-    const body = buildChatCompletionBody({ model, system, input, schemaName, schema, maxOutputTokens, useStrictJsonSchema });
+    const body = buildChatCompletionBody({
+      model, system, input, schemaName, schema, maxOutputTokens, useStrictJsonSchema,
+      disableProviderFallbacks
+    });
     const result = await postJson(`${trimBaseUrl(baseUrl)}/chat/completions`, headers, body, timeoutMs, { signal, fetchImpl });
     const content = result.choices?.[0]?.message?.content;
     let text;
@@ -71,7 +76,10 @@ function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs
           code: 'ERR_VIRGOSCORPIO_HUB_AI_JSON_SCHEMA_STREAMING_UNAVAILABLE', statusCode: 503
         });
       }
-      const body = buildChatCompletionBody({ model, system, input, schemaName, schema, maxOutputTokens, useStrictJsonSchema, stream: true, includeStreamUsage });
+      const body = buildChatCompletionBody({
+        model, system, input, schemaName, schema, maxOutputTokens, useStrictJsonSchema,
+        stream: true, includeStreamUsage, disableProviderFallbacks
+      });
       let outputChars = 0;
       for await (const event of postEventStream(`${trimBaseUrl(baseUrl)}/chat/completions`, headers, body, timeoutMs, { signal, fetchImpl })) {
         if (!event || typeof event !== 'object' || Array.isArray(event)) {

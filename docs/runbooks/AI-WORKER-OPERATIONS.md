@@ -135,7 +135,7 @@ The generic adapter gives broad provider/model coverage without duplicating near
 | Fireworks AI | `https://api.fireworks.ai/inference/v1` | Official OpenAI-compatible integration; the Hub profile fixture pins a model and uses the declared `FIREWORKS_API_KEY` reference. See the AI Integration inventory for qualification limits. |
 | DeepSeek | `https://api.deepseek.com` | Pin a current model ID; provider aliases and model availability change. |
 | Mistral AI | `https://api.mistral.ai/openai/v1` | OpenAI-compatible endpoint is public preview; native API differs. |
-| OpenRouter | `https://openrouter.ai/api/v1` | Aggregates upstream providers; review routing, fallback, and privacy terms. |
+| OpenRouter | `https://openrouter.ai/api/v1` | Chat Completions requests on the exact official origin disable public upstream-provider fallback with `provider.allow_fallbacks=false` for buffered and streaming requests. This is not an exactly-once or billing guarantee; review private endpoint and account-level routing separately. |
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | Chat Completions and Responses endpoints documented. |
 | Hugging Face Inference Providers | `https://router.huggingface.co/v1` | Provider router; review upstream routing and retention. |
 | MiniMax | `https://api.minimax.io/v1` | Chat Completions and Responses; US hosting is a separate origin. |
