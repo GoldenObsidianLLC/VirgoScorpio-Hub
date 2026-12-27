@@ -1,12 +1,12 @@
-## Next AI implementation candidate — Cohere oversized-response boundary regression (issue #678)
+## Next AI implementation candidate — shared response byte cap with understated Content-Length (#680)
 
-- **Baseline:** main `de4a0d228c419c2d32f91e64ad2610be66d1206c`, after PR #677 merged in-flight cancellation tests for Bedrock Converse and Gemini GenerateContent. Issue #676 is closed; exact-head PR workflow #52181533607 passed all substantive jobs and evidence consolidation.
-- **Completed prior slice:** Bedrock and Gemini GenerateContent now assert in-flight caller abort after dispatch, with connection closure and no replay. The shared test helper owns the loopback abort fixture.
-- **Current scope (#678):** add a Cohere Chat v2 regression for a declared `Content-Length` exceeding the shared 2 MiB `DEFAULT_MAX_PROVIDER_RESPONSE_BYTES`. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, response-body cancellation before JSON parsing, one dispatch and no idempotency/retry.
-- **Architecture:** reuse `postJson()` and the existing test response helper; do not introduce another response limit, adapter-specific body buffer, or runtime branch.
-- **Safety:** no provider request, credentials, external traffic or spend. The response fixture is local/injected; no response body is retained in errors.
-- **Continuity:** #557 remains open for exact endpoint/model/capability qualification. #554's retry/failover, authorized-staging reconciliation, budgets and operator-runbook gates remain separate.
-- **Validation:** focused Cohere tests, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI. No dependency, migration, SemVer, release or production activation change.
+- **Baseline:** main `2383bb1ecc0a6ae953c17471fbf50b3fa6654e39`, after PR #679 merged Cohere's adapter-level oversized-response test; issue #678 is closed. Exact-head PR workflow #52182871417 passed all substantive checks and revision-bound evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
+- **Completed prior slice:** Cohere Chat v2 now proves an oversized declared `Content-Length` (> 2 MiB) is rejected and its response body cancelled before JSON parse.
+- **Current scope (#680):** add a shared `postJson()` test returning a body that exceeds `maxResponseBytes: 64` while declaring `Content-Length: 1`. Assert the actual byte counter triggers `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, body cancellation, one dispatch, and no retry/idempotency header.
+- **Architecture:** keep the response cap and actual-byte counter centralized in `readBoundedResponseText()`. `Content-Length` may permit early rejection when too large, but must never be trusted as a substitute for counting bytes received.
+- **Scope:** test/documentation only; no runtime code or adapter-specific logic expected. No external endpoint, credential, provider traffic or spend.
+- **Continuity:** #557 remains open for exact endpoint/model/capability qualification. #554's post-dispatch retry/failover, authorized-staging reconciliation, budgets and operator runbook remain distinct.
+- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, and exact-head push/PR/post-merge CI. No dependency, migration, SemVer, release or production activation.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
