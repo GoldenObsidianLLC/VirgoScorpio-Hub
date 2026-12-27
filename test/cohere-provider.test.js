@@ -5,8 +5,11 @@ const { createCohereProvider } = require('../packages/ai/src/providers/cohere');
 const { normalizeCohereUsage, normalizeProviderError } = require('../packages/ai/src/providers/utils');
 const { startFakeProviderServer, sendJson } = require('./helpers/provider-adapter-contract');
 const { createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
-function response(payload, status = 200) {
-  return new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json' } });
+function response(payload, status = 200, headers = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers }
+  });
 }
 function completePayload(overrides = {}) {
   return {
@@ -365,6 +368,48 @@ test('Cohere Chat v2 keeps provider timeout distinct from caller cancellation', 
       'shared transport must use its own abort controller while forwarding caller cancellation'
     );
   });
+});
+
+test('Cohere Chat v2 rejects oversized provider responses before parsing or retrying', async () => {
+  let calls = 0;
+  let requestOptions;
+  const oversizedResponse = response('', 200, {
+    'content-length': String(2 * 1024 * 1024 + 1)
+  });
+  const provider = createCohereProvider({
+    apiKey: 'private-cohere-size-limit-key',
+    model: 'deployment-pinned-cohere-model',
+    timeoutMs: 1_000,
+    fetchImpl: async (_url, options) => {
+      calls += 1;
+      requestOptions = options;
+      return oversizedResponse;
+    }
+  });
+
+  await assert.rejects(provider.generateWithMetadata({
+    system: 'private Cohere size-limit instructions',
+    input: 'private Cohere size-limit prompt'
+  }), error => {
+    assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT');
+    assert.equal(error.message, 'AI provider response exceeded its size limit.');
+    assert.deepEqual(normalizeProviderError(error, 'cohere-chat-v2'), {
+      protocol: 'cohere-chat-v2',
+      category: 'validation',
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
+    });
+    assert.doesNotMatch(
+      error.message,
+      /private-cohere-size-limit-key|private Cohere size-limit instructions|private Cohere size-limit prompt/i
+    );
+    return true;
+  });
+
+  assert.equal(calls, 1, 'an oversized provider response must not retry or replay the request');
+  assert.equal(requestOptions.method, 'POST');
+  assert.equal(requestOptions.headers.authorization, 'Bearer private-cohere-size-limit-key');
+  assert.equal(requestOptions.headers['idempotency-key'], undefined);
+  assert.equal(oversizedResponse.bodyUsed, true, 'the oversized response body must be cancelled before parsing');
 });
 
 test('Cohere Chat v2 normalizes HTTP throttling and server failures without retry or sensitive details', async () => {
