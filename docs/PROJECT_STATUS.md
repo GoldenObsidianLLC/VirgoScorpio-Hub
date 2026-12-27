@@ -1,12 +1,10 @@
-## Current AI model-catalog evidence guard — reject future-dated verification dates (#668)
+## Current AI provider-neutral priority — complete endpoint/model capability conformance (#557)
 
-- **Mainline baseline:** `25a6b47944ce938c88c27b893801cb5d7e94bed1`; the provider HTTP 429 telemetry increment (#666) is already present on main.
-- **Finding:** model-catalog v1 validates that `verifiedAt` is a real ISO calendar date but previously accepted dates later than the current UTC day, misrepresenting verification provenance.
-- **Implementation:** validate the date first, then reject a canonical `YYYY-MM-DD` value later than `new Date().toISOString().slice(0, 10)`. The comparison is UTC and calendar-date based; past and current dates remain valid.
-- **Compatibility:** keep the v1 schema shape, API/worker scope rules, provider bindings and startup contract unchanged. Do not clamp, rewrite or normalize dates.
-- **Freshness boundary:** this does not add a maximum evidence age, stale-evidence expiry, or vendor-document refresh. Those remain separate deployment-policy decisions.
-- **Validation:** focused tests use a fixed clock immediately before and at UTC midnight, and retain invalid-calendar-date coverage. Full `npm run check`, SAST and exact-head hosted CI are required before merge.
-- **Continuity:** #557 remains the parent provider-neutral qualification program; #554's provider-operation/reconciliation gates and the production release gates remain separate.
+- **Latest merged model-catalog hardening (#668):** PR [#669](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/669) merged to main as `e4c7c4e2a931af62f9c7f0bf8b331c0934511861`; issue #668 is closed as completed. Exact-head PR workflow [#3423](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52171279549) passed the Node 26 syntax/artifact/unit and dependency checks, CodeQL, browser/accessibility, PostgreSQL/Memgraph/Redis integration, internal SAST, and revision-bound evidence consolidation. The PR dependency-attestation job was skipped by event policy.
+- **Completed behavior:** model-catalog v1 rejects a real ISO calendar date later than the current UTC calendar date; past/current dates remain valid. The UTC-midnight regression is deterministic. Schema shape, API/worker scope rules, provider bindings, and startup compatibility remain unchanged; no maximum-age policy was added.
+- **Focused conformance regression (#670):** Cohere Chat v2 already uses the shared `postJson()` redirect-deny transport, but its dedicated adapter suite lacked a provider-level redirect assertion. PR [#671](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/671) adds loopback HTTP 307 coverage proving there is no redirect follow, second request, credential forwarding, idempotency header, or sensitive transport detail; [AI-PROVIDER-CONFORMANCE.md](AI-PROVIDER-CONFORMANCE.md) records the test boundary.
+- **Remaining acceptance (#557):** full endpoint/model/capability qualification across native providers, compatible gateways, and local endpoints remains open. Adapter registration or fake-server coverage is not blanket vendor or production certification.
+- **Continuity:** #554's provider-operation semantics, authorized-staging usage/billing reconciliation, numeric budgets, and operator runbook remain distinct gates. Production readiness and activation remain separate.
 
 ## Latest mainline AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

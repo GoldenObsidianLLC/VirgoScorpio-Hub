@@ -206,6 +206,53 @@ test('Cohere default-off profile does not apply provider-specific schema preflig
   }
 });
 
+test('Cohere Chat v2 rejects redirects without forwarding credentials or replaying the request', async () => {
+  const target = await startFakeProviderServer(({ res }) => sendJson(res, completePayload()));
+  const redirect = await startFakeProviderServer(({ res }) => {
+    res.writeHead(307, {
+      location: target.baseUrl + '/redirected',
+      'content-type': 'application/json'
+    });
+    res.end(JSON.stringify({ error: 'private redirect response body' }));
+  });
+
+  try {
+    const provider = createCohereProvider({
+      apiKey: 'cohere-redirect-test-secret',
+      baseUrl: redirect.baseUrl,
+      model: 'deployment-pinned-cohere-model',
+      timeoutMs: 1_000
+    });
+
+    await assert.rejects(provider.generateWithMetadata({
+      system: 'private system instructions',
+      input: 'private user prompt'
+    }), error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT');
+      assert.equal(error.message, 'AI provider request transport failed.');
+      assert.deepEqual(normalizeProviderError(error, 'cohere-chat-v2'), {
+        protocol: 'cohere-chat-v2',
+        category: 'transport',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /cohere-redirect-test-secret|private system instructions|private user prompt|private redirect response body|redirected/i
+      );
+      return true;
+    });
+
+    assert.equal(redirect.requests.length, 1, 'only the configured Cohere endpoint may receive the request');
+    assert.equal(target.requests.length, 0, 'the redirect target must never receive a credential-bearing request');
+    assert.equal(redirect.requests[0].method, 'POST');
+    assert.equal(redirect.requests[0].url, '/v1/chat');
+    assert.equal(redirect.requests[0].headers.authorization, 'Bearer cohere-redirect-test-secret');
+    assert.equal(redirect.requests[0].headers['idempotency-key'], undefined);
+  } finally {
+    await Promise.all([redirect.close(), target.close()]);
+  }
+});
+
 test('Cohere Chat v2 normalizes HTTP throttling and server failures without retry or sensitive details', async () => {
   for (const status of [429, 503]) {
     const privateBody = `cohere-private-response-${status}`;
