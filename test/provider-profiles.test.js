@@ -751,7 +751,8 @@ test('Fireworks profile binds its documented Chat Completions endpoint and isola
     assert.equal(provider.capabilities.jsonSchema, false);
     assert.equal(provider.capabilities.streaming, false);
     assert.equal(provider.capabilities.usage, false);
-    assert.equal(provider.metadataCapabilities.usage, false);
+    // The shared adapter has a usage normalizer, but the Fireworks profile has not opted in.
+    assert.equal(provider.metadataCapabilities.usage, true);
 
     const result = await provider.generate({
       system: 'Return one concise text response.',
