@@ -8,7 +8,7 @@ const {
 const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
 const { createGeminiGenerateContentProvider } = require('../packages/ai/src/providers/gemini-generate-content');
 const { normalizeGeminiGenerateContentUsage, normalizeProviderError } = require('../packages/ai/src/providers/utils');
-const { startFakeProviderServer } = require('./helpers/provider-adapter-contract');
+const { startFakeProviderServer, startAbortAwareProviderServer } = require('./helpers/provider-adapter-contract');
 
 const BASE_ORIGIN = 'https://aiplatform.googleapis.com';
 const BASE_URL = BASE_ORIGIN + '/v1';
@@ -412,19 +412,7 @@ test('Gemini GenerateContent uses shared timeout and caller cancellation semanti
 });
 
 test('Gemini GenerateContent propagates in-flight caller cancellation without retrying', async () => {
-  let resolveRequestReceived;
-  let resolveConnectionClosed;
-  const requestReceived = new Promise(resolve => { resolveRequestReceived = resolve; });
-  const connectionClosed = new Promise(resolve => { resolveConnectionClosed = resolve; });
-  const server = await startFakeProviderServer(async ({ res }) => {
-    await new Promise(resolve => {
-      res.once('close', () => {
-        resolveConnectionClosed();
-        resolve();
-      });
-      resolveRequestReceived();
-    });
-  });
+  const server = await startAbortAwareProviderServer();
   const controller = new AbortController();
   let calls = 0;
   let providerUrl;
@@ -448,7 +436,7 @@ test('Gemini GenerateContent propagates in-flight caller cancellation without re
       input: 'private Gemini cancellation prompt',
       signal: controller.signal
     });
-    await requestReceived;
+    await server.requestReceived;
     assert.equal(server.requests.length, 1);
     controller.abort(new Error('private caller cancellation reason'));
 
@@ -470,7 +458,7 @@ test('Gemini GenerateContent propagates in-flight caller cancellation without re
       );
       return true;
     });
-    await connectionClosed;
+    await server.connectionClosed;
 
     assert.equal(calls, 1, 'caller cancellation must not replay the provider request');
     assert.equal(
@@ -483,6 +471,9 @@ test('Gemini GenerateContent propagates in-flight caller cancellation without re
     assert.equal(requestOptions.headers['idempotency-key'], undefined);
     assert.equal(requestOptions.signal.aborted, true);
     assert.equal(server.requests.length, 1);
+    assert.equal(server.requests[0].method, 'POST');
+    assert.equal(server.requests[0].url, '/v1/generateContent');
+    assert.equal(server.requests[0].headers['x-goog-api-key'], 'private-gemini-cancellation-key');
     assert.equal(server.requests[0].headers['idempotency-key'], undefined);
   } finally {
     await server.close();
