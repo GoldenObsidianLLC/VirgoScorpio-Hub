@@ -156,6 +156,21 @@ function providerEndpointError(code, message) {
   return Object.assign(new Error(message), { code, statusCode: 500 });
 }
 
+/**
+ * Validate an optional direct-mode boolean environment flag.
+ * Supplied values are deliberately case- and whitespace-sensitive so typos
+ * cannot silently disable an explicitly requested provider capability.
+ */
+function validateOptionalBooleanFlag(env, name) {
+  if (!Object.hasOwn(env, name)) return;
+  if (env[name] !== 'true' && env[name] !== 'false') {
+    throw providerEndpointError(
+      'ERR_VIRGOSCORPIO_HUB_AI_CONFIG',
+      `${name} must be exactly "true" or "false".`
+    );
+  }
+}
+
 function resolveProviderBaseUrl(provider, env) {
   switch (provider) {
     case 'openai-responses': return env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
@@ -282,6 +297,10 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
     throw Object.assign(new Error(`Unsupported AI_PROVIDER: ${provider}`), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_UNKNOWN'
     });
+  }
+  if (provider === 'openai-responses') {
+    validateOptionalBooleanFlag(env, 'AI_USE_JSON_SCHEMA');
+    validateOptionalBooleanFlag(env, 'AI_USE_STRICT_JSON_SCHEMA');
   }
   const timeoutMs = boundedInt(env.AI_TIMEOUT_MS, 30_000, 1_000, 180_000, 'AI_TIMEOUT_MS');
   if (env.AI_PROVIDER_USAGE_ENABLED !== undefined &&

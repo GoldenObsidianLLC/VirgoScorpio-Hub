@@ -54,13 +54,14 @@ function generationInput() {
   };
 }
 
-function directEnvironment(setting) {
+function directEnvironment(settings = {}) {
   const env = {
     AI_PROVIDER: 'openai-responses',
     OPENAI_API_KEY: 'direct-responses-test-secret',
     OPENAI_MODEL: MODEL
   };
-  if (setting !== undefined) env.AI_USE_STRICT_JSON_SCHEMA = setting;
+  if (Object.hasOwn(settings, 'strict')) env.AI_USE_STRICT_JSON_SCHEMA = settings.strict;
+  if (Object.hasOwn(settings, 'jsonSchema')) env.AI_USE_JSON_SCHEMA = settings.jsonSchema;
   return env;
 }
 
@@ -105,17 +106,46 @@ function assertSchemaMode(request, mode) {
   assert.deepEqual(request.body.text.format, { type: 'text' });
 }
 
-test('OpenAI Responses direct mode defaults strict JSON Schema off and requires an explicit opt-in', async () => {
-  for (const setting of [undefined, 'false', 'true']) {
+test('OpenAI Responses direct mode supports text, JSON Schema, and strict JSON Schema with strict precedence', async () => {
+  const cases = [
+    { settings: {}, mode: 'text' },
+    { settings: { strict: 'false', jsonSchema: 'false' }, mode: 'text' },
+    { settings: { strict: 'false', jsonSchema: 'true' }, mode: 'schema' },
+    { settings: { strict: 'true', jsonSchema: 'false' }, mode: 'strict' }
+  ];
+
+  for (const item of cases) {
     const calls = [];
     await withFetch(captureFetch(calls), async () => {
-      const provider = createAIProviderFromEnv(directEnvironment(setting));
+      const provider = createAIProviderFromEnv(directEnvironment(item.settings));
       await provider.generate(generationInput());
 
       assert.equal(calls.length, 1);
       assert.equal(calls[0].url, 'https://api.openai.com/v1/responses');
-      assertSchemaMode(calls[0], setting === 'true' ? 'strict' : 'text');
+      assertSchemaMode(calls[0], item.mode);
     });
+  }
+});
+
+test('OpenAI Responses direct schema flags reject malformed supplied values before dispatch', () => {
+  const invalidValues = [undefined, null, 1, '', 'TRUE', ' true', 'false ', 'tru'];
+
+  for (const name of ['AI_USE_JSON_SCHEMA', 'AI_USE_STRICT_JSON_SCHEMA']) {
+    for (const value of invalidValues) {
+      const env = directEnvironment();
+      Object.defineProperty(env, name, {
+        configurable: true,
+        enumerable: true,
+        value
+      });
+
+      assert.throws(
+        () => createAIProviderFromEnv(env),
+        error => error.code === 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG' &&
+          error.message === `${name} must be exactly "true" or "false".`,
+        `${name} should reject ${String(value)}`
+      );
+    }
   }
 });
 
@@ -192,6 +222,27 @@ test('OpenAI Responses profile JSON Schema declarations reject non-boolean value
   );
 });
 
+
+test('Responses deployment profiles override malformed legacy schema flags', async () => {
+  const parsed = parseProfiles([responseProfile('responses-profile-authoritative', true, false)]);
+  const profile = parsed.getCandidates('page_draft')[0];
+  const calls = [];
+
+  await withFetch(captureFetch(calls), async () => {
+    const provider = createAIProviderFromProfile(profile, {
+      OPENAI_PROFILE_KEY: 'profile-bound-responses-secret',
+      AI_USE_JSON_SCHEMA: 'TRUE',
+      AI_USE_STRICT_JSON_SCHEMA: 1
+    });
+
+    assert.equal(provider.capabilities.jsonSchema, true);
+    assert.equal(provider.capabilities.responsesStrict, false);
+    await provider.generate(generationInput());
+
+    assert.equal(calls.length, 1);
+    assertSchemaMode(calls[0], 'schema');
+  });
+});
 
 test('DeepSeek Responses profiles send documented JSON Schema format without the undocumented strict member', async () => {
   for (const model of ['deepseek-flash', 'deepseek-v4-pro']) {
