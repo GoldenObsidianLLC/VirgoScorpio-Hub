@@ -1,3 +1,10 @@
+### Unreleased — suppress OpenRouter public provider fallback in compatible requests (issue #649)
+
+- Reuse the generic OpenAI-compatible Chat Completions adapter and add `provider: { allow_fallbacks: false }` only when the configured endpoint origin is exactly `https://openrouter.ai`.
+- Apply the same routing preference to buffered and explicitly enabled streaming requests; other compatible endpoints remain unchanged.
+- Add fake-fetch profile coverage for the pinned OpenRouter model, explicit credential reference, exact-origin allowlist, and absence of OpenRouter-specific routing fields on a non-OpenRouter endpoint.
+- This suppresses OpenRouter's documented public provider-layer fallback; it is not proof of exactly-once acceptance/billing, does not define private endpoint behavior, and does not qualify a live account/model. No provider call, external credential, spend, dependency, migration, package version/SemVer, release, production enablement or deployment.
+
 ### Unreleased — deployment-owned AI data-processing evidence freshness (issue #647)
 
 - Extend the strict version-1 deployment policy with optional `maxEvidenceAgeDays` (1–3650) to reject external-provider entries whose `verifiedAt` date exceeds the deployment-approved UTC calendar-day age.

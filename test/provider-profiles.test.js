@@ -785,6 +785,88 @@ test('Fireworks profile binds its documented Chat Completions endpoint and isola
   }
 });
 
+test('OpenRouter profiles disable public upstream provider fallback for buffered and streaming Chat Completions', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const captured = [];
+  const profile = {
+    id: 'openrouter-single-provider',
+    adapter: 'openai-compatible',
+    model: 'mistralai/mistral-small-3.2-24b-instruct',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    credentialEnv: 'OPENROUTER_API_KEY',
+    capabilities: { streaming: true }
+  };
+  const otherCompatibleProfile = {
+    id: 'deepinfra-compatible',
+    adapter: 'openai-compatible',
+    model: 'meta-llama/Meta-Llama-3.1-8B-Instruct',
+    baseUrl: 'https://api.deepinfra.com/v1/openai',
+    credentialEnv: 'DEEPINFRA_API_KEY'
+  };
+
+  global.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    captured.push({ url: String(url), options, body });
+    if (body.stream) {
+      return new Response([
+        'data: {"choices":[{"delta":{"content":"openrouter"}}]}',
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}',
+        'data: [DONE]',
+        ''
+      ].join('\n\n'), {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' }
+      });
+    }
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: 'assistant', content: 'buffered response' }, finish_reason: 'stop' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const openRouter = createAIProviderFromProfile(profile, {
+      OPENROUTER_API_KEY: 'openrouter-profile-secret',
+      AI_API_KEY: 'unrelated-generic-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://openrouter.ai,https://api.deepinfra.com'
+    });
+    assert.equal(openRouter.profileId, 'openrouter-single-provider');
+    assert.equal(openRouter.apiKey, undefined);
+    assert.equal(await openRouter.generate({ system: 'rules', input: 'buffered' }), 'buffered response');
+    const streamed = [];
+    for await (const event of openRouter.generateStream({ system: 'rules', input: 'streamed' })) streamed.push(event);
+
+    assert.deepEqual(streamed, [{ type: 'text_delta', text: 'openrouter' }]);
+    assert.equal(captured.length, 2);
+    for (const request of captured) {
+      assert.equal(request.url, 'https://openrouter.ai/api/v1/chat/completions');
+      assert.equal(request.options.method, 'POST');
+      assert.equal(request.options.redirect, 'error');
+      assert.equal(request.options.headers.authorization, 'Bearer openrouter-profile-secret');
+      assert.equal(request.options.headers['api-key'], undefined);
+      assert.deepEqual(request.body.provider, { allow_fallbacks: false });
+      assert.equal(request.body.models, undefined);
+      assert.equal(request.body.model, 'mistralai/mistral-small-3.2-24b-instruct');
+      assert.equal(JSON.stringify(request.body).includes('openrouter-profile-secret'), false);
+    }
+    assert.equal(captured[0].body.stream, undefined);
+    assert.equal(captured[1].body.stream, true);
+
+    const deepInfra = createAIProviderFromProfile(otherCompatibleProfile, {
+      DEEPINFRA_API_KEY: 'deepinfra-profile-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://openrouter.ai,https://api.deepinfra.com'
+    });
+    assert.equal(await deepInfra.generate({ system: 'rules', input: 'unchanged gateway request' }), 'buffered response');
+    assert.equal(captured[2].url, 'https://api.deepinfra.com/v1/openai/chat/completions');
+    assert.equal(captured[2].body.provider, undefined);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('Groq strict Structured Outputs is gated by the deployment profile and exact endpoint allowlist', async () => {
   const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
   const originalFetch = global.fetch;
