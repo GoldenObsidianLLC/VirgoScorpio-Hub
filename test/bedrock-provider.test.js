@@ -3,10 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createBedrockConverseProvider } = require('../packages/ai/src/providers/bedrock-converse');
-const { normalizeBedrockUsage } = require('../packages/ai/src/providers/utils');
+const { normalizeBedrockUsage, normalizeProviderError } = require('../packages/ai/src/providers/utils');
 const { createAIProviderFromEnv, createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
 const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
-const { startFakeProviderServer } = require('./helpers/provider-adapter-contract');
+const { startFakeProviderServer, startAbortAwareProviderServer } = require('./helpers/provider-adapter-contract');
 
 const BASE_URL = 'https://bedrock-runtime.us-east-1.amazonaws.com';
 const MODEL_ID = 'us.anthropic.claude-sonnet-4-6';
@@ -365,6 +365,72 @@ test('Bedrock provider HTTP failures remain single-dispatch and redact provider 
     assert.equal(calls, 1);
     assert.equal(requestOptions.headers['idempotency-key'], undefined);
     assert.equal(requestOptions.redirect, 'error');
+  }
+});
+
+test('Bedrock Converse propagates in-flight caller cancellation without retrying', async () => {
+  const server = await startAbortAwareProviderServer();
+  const controller = new AbortController();
+  let calls = 0;
+  let providerUrl;
+  let requestOptions;
+  const provider = createBedrockConverseProvider({
+    apiKey: 'private-bedrock-cancellation-key',
+    baseUrl: BASE_URL,
+    model: MODEL_ID,
+    timeoutMs: 5_000,
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      providerUrl = String(url);
+      requestOptions = options;
+      return fetch(server.baseUrl + '/converse', options);
+    }
+  });
+
+  try {
+    const pending = provider.generate({
+      system: 'private Bedrock cancellation instructions',
+      input: 'private Bedrock cancellation prompt',
+      signal: controller.signal
+    });
+    await server.requestReceived;
+    assert.equal(server.requests.length, 1);
+    controller.abort(new Error('private caller cancellation reason'));
+
+    await assert.rejects(pending, error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED');
+      assert.equal(error.statusCode, 499);
+      assert.equal(
+        error.message,
+        'AI task was cancelled because the requesting client disconnected.'
+      );
+      assert.deepEqual(normalizeProviderError(error, 'amazon-bedrock-converse'), {
+        protocol: 'amazon-bedrock-converse',
+        category: 'cancelled',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /private-bedrock-cancellation-key|private Bedrock cancellation instructions|private Bedrock cancellation prompt|private caller cancellation reason/i
+      );
+      return true;
+    });
+    await server.connectionClosed;
+
+    assert.equal(calls, 1, 'caller cancellation must not replay the provider request');
+    assert.equal(providerUrl, BASE_URL + '/model/' + MODEL_ID + '/converse');
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers.authorization, 'Bearer private-bedrock-cancellation-key');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(requestOptions.signal.aborted, true);
+    assert.equal(server.requests.length, 1);
+    assert.equal(server.requests[0].method, 'POST');
+    assert.equal(server.requests[0].url, '/v1/converse');
+    assert.equal(server.requests[0].headers.authorization, 'Bearer private-bedrock-cancellation-key');
+    assert.equal(server.requests[0].headers['idempotency-key'], undefined);
+  } finally {
+    await server.close();
   }
 });
 
