@@ -1,3 +1,11 @@
+### Unreleased — make OpenAI Responses strict JSON Schema an explicit deployment-profile opt-in (issue #659)
+
+- Default provider-side strict JSON Schema off for the OpenAI Responses adapter and direct provider factory; retain `AI_USE_STRICT_JSON_SCHEMA=true` as an explicit direct-mode override.
+- Allow `capabilities.jsonSchema: true|false` on Responses deployment profiles; omitted declarations default false and override the process-wide environment setting for that candidate.
+- Return the effective boolean on profile-created providers and classify registry support as endpoint/model-dependent.
+- Keep Hub parsing/domain validation authoritative whether provider-side schema formatting is enabled or disabled. No new capability is inferred from vendor/protocol names.
+- No live provider request, credential, spend, dependency, migration, package-version/SemVer, release, production activation or deployment.
+
 ### Unreleased — verify provider capability documentation against registry metadata (issue #657)
 
 - Add a second exact-adapter-ID matrix for JSON Schema, streaming, strict JSON Schema streaming, tools, images, cancellation and provider usage-normalization support.

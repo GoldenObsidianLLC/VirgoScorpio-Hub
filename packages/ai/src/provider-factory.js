@@ -34,13 +34,13 @@ const ADAPTERS = Object.freeze({
     operationSemantics: EXTERNAL_OPERATION_SEMANTICS,
     usageMetadata: true,
     budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
-    capabilities: Object.freeze({ jsonSchema: 'configured', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
+    capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
     create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAIResponsesProvider({
       apiKey: env.OPENAI_API_KEY || env.AI_API_KEY,
       baseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
       model: env.OPENAI_MODEL || env.AI_MODEL,
       timeoutMs,
-      strictJsonSchema: env.AI_USE_STRICT_JSON_SCHEMA !== 'false',
+      strictJsonSchema: env.AI_USE_STRICT_JSON_SCHEMA === 'true',
       streaming,
       includeStreamUsage
     })
@@ -373,8 +373,8 @@ function createAIProviderFromProfile(profile, env = process.env) {
   if (profile.capabilities?.streaming === true && ['mock', 'cohere', 'bedrock-converse', 'gemini-generate-content'].includes(profile.adapter)) {
     throw fail('The selected adapter does not support streaming.');
   }
-  if (profile.capabilities?.jsonSchema !== undefined && !['openai-compatible', 'cohere'].includes(profile.adapter)) {
-    throw fail('Profile-controlled JSON Schema mode is supported only by the OpenAI-compatible and Cohere Chat v2 adapters.');
+  if (profile.capabilities?.jsonSchema !== undefined && !['openai-responses', 'openai-compatible', 'cohere'].includes(profile.adapter)) {
+    throw fail('Profile-controlled JSON Schema mode is supported only by the OpenAI Responses, OpenAI-compatible and Cohere Chat v2 adapters.');
   }
   if (profile.capabilities?.jsonSchemaStreaming !== undefined && profile.adapter !== 'openai-compatible') {
     throw fail('Profile-controlled jsonSchemaStreaming is supported only by the OpenAI-compatible adapter.');
@@ -440,6 +440,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
       assign('OPENAI_API_KEY', secret || '');
       assign('OPENAI_MODEL', profile.model);
       assign('OPENAI_BASE_URL', profile.baseUrl);
+      assign('AI_USE_STRICT_JSON_SCHEMA', profile.capabilities?.jsonSchema === true ? 'true' : 'false');
       break;
     case 'openai-compatible':
       assign('AI_API_KEY', secret || '');
@@ -484,7 +485,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
   });
   const usageEnabled = profile.capabilities?.usage === true;
   const capabilities = { ...provider.capabilities, usage: usageEnabled };
-  if (['openai-compatible', 'cohere'].includes(profile.adapter)) capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
+  if (['openai-responses', 'openai-compatible', 'cohere'].includes(profile.adapter)) capabilities.jsonSchema = profile.capabilities?.jsonSchema === true;
   if (profile.adapter === 'openai-compatible') capabilities.jsonSchemaStreaming = profile.capabilities?.jsonSchemaStreaming === true;
   capabilities.streaming = profile.capabilities?.streaming === true;
   return Object.freeze({

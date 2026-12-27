@@ -6,7 +6,7 @@ const {
 
 function createOpenAIResponsesProvider({
   apiKey, baseUrl = 'https://api.openai.com/v1', model, timeoutMs = 30_000,
-  strictJsonSchema = true, streaming = false, includeStreamUsage = false, fetchImpl
+  strictJsonSchema = false, streaming = false, includeStreamUsage = false, fetchImpl
 } = {}) {
   model = assertProviderModel(model, 'OPENAI_MODEL');
   if (!apiKey) throw Object.assign(new Error('OPENAI_API_KEY is required for openai-responses.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
