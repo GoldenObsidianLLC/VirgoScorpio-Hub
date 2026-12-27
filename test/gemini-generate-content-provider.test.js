@@ -8,6 +8,7 @@ const {
 const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
 const { createGeminiGenerateContentProvider } = require('../packages/ai/src/providers/gemini-generate-content');
 const { normalizeGeminiGenerateContentUsage } = require('../packages/ai/src/providers/utils');
+const { startFakeProviderServer } = require('./helpers/provider-adapter-contract');
 
 const BASE_ORIGIN = 'https://aiplatform.googleapis.com';
 const BASE_URL = BASE_ORIGIN + '/v1';
@@ -290,6 +291,67 @@ test('Gemini GenerateContent rejects blocked, incomplete, multiple and non-text 
       fetchImpl: async () => response(payload)
     });
     await assert.rejects(provider.generate({ system: 'rules', input: 'hello' }), { code });
+  }
+});
+
+test('Gemini GenerateContent rejects loopback redirects without forwarding credentials or replaying requests', async () => {
+  const target = await startFakeProviderServer(({ res }) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('redirect target must not receive a request');
+  });
+  const redirect = await startFakeProviderServer(({ res }) => {
+    res.writeHead(307, {
+      location: target.baseUrl + '/redirected',
+      'content-type': 'text/plain'
+    });
+    res.end('private redirect response body');
+  });
+  let calls = 0;
+  let providerUrl;
+  let requestOptions;
+  const provider = createGeminiGenerateContentProvider({
+    apiKey: 'private-gemini-redirect-key',
+    baseUrl: BASE_URL,
+    model: MODEL_ID,
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      providerUrl = String(url);
+      requestOptions = options;
+      return fetch(redirect.baseUrl + '/generateContent', options);
+    }
+  });
+
+  try {
+    await assert.rejects(provider.generate({
+      system: 'private Gemini system instructions',
+      input: 'private Gemini user prompt'
+    }), error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT');
+      assert.equal(error.message, 'AI provider request transport failed.');
+      assert.doesNotMatch(
+        error.message,
+        /private-gemini-redirect-key|private Gemini system instructions|private Gemini user prompt|private redirect response body|redirected|127\.0\.0\.1/i
+      );
+      return true;
+    });
+
+    assert.equal(calls, 1);
+    assert.equal(
+      providerUrl,
+      BASE_URL + '/publishers/google/models/' + MODEL_ID + ':generateContent'
+    );
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers['x-goog-api-key'], 'private-gemini-redirect-key');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(redirect.requests.length, 1);
+    assert.equal(redirect.requests[0].method, 'POST');
+    assert.equal(redirect.requests[0].url, '/v1/generateContent');
+    assert.equal(redirect.requests[0].headers['x-goog-api-key'], 'private-gemini-redirect-key');
+    assert.equal(redirect.requests[0].headers['idempotency-key'], undefined);
+    assert.equal(target.requests.length, 0, 'Fetch must reject the 307 without following it');
+  } finally {
+    await Promise.all([redirect.close(), target.close()]);
   }
 });
 
