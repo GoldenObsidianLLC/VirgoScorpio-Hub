@@ -35,13 +35,13 @@ const ADAPTERS = Object.freeze({
     usageMetadata: true,
     budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
     capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', responsesStrict: 'endpoint-dependent', streaming: 'endpoint-dependent', tools: false, images: false, cancellation: true, usage: false }),
-    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false }) => createOpenAIResponsesProvider({
+    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false, responsesJsonSchema = false, responsesStrict = false }) => createOpenAIResponsesProvider({
       apiKey: env.OPENAI_API_KEY || env.AI_API_KEY,
       baseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
       model: env.OPENAI_MODEL || env.AI_MODEL,
       timeoutMs,
-      jsonSchema: env.AI_USE_JSON_SCHEMA === 'true' || env.AI_USE_STRICT_JSON_SCHEMA === 'true',
-      strictJsonSchema: env.AI_USE_STRICT_JSON_SCHEMA === 'true',
+      jsonSchema: responsesJsonSchema || responsesStrict,
+      strictJsonSchema: responsesStrict,
       streaming,
       includeStreamUsage
     })
@@ -275,6 +275,17 @@ function listAIProviderAdapters() {
   }));
 }
 
+function parseOptionalBooleanEnvironmentFlag(env, name) {
+  const value = env[name];
+  if (value === undefined) return false;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  throw providerEndpointError(
+    'ERR_VIRGOSCORPIO_HUB_AI_CONFIG',
+    `${name} must be exactly the string "true" or "false".`
+  );
+}
+
 function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
   const provider = String(env.AI_PROVIDER || 'mock').trim().toLowerCase();
   const adapter = ADAPTERS[provider];
@@ -283,6 +294,12 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_UNKNOWN'
     });
   }
+  const responsesJsonSchema = provider === 'openai-responses'
+    ? parseOptionalBooleanEnvironmentFlag(env, 'AI_USE_JSON_SCHEMA')
+    : false;
+  const responsesStrict = provider === 'openai-responses'
+    ? parseOptionalBooleanEnvironmentFlag(env, 'AI_USE_STRICT_JSON_SCHEMA')
+    : false;
   const timeoutMs = boundedInt(env.AI_TIMEOUT_MS, 30_000, 1_000, 180_000, 'AI_TIMEOUT_MS');
   if (env.AI_PROVIDER_USAGE_ENABLED !== undefined &&
       !['true', 'false'].includes(env.AI_PROVIDER_USAGE_ENABLED)) {
@@ -306,7 +323,9 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
     streaming: adapterOptions?.streaming === true,
     includeStreamUsage: adapterOptions?.includeStreamUsage === true,
     jsonSchemaStreaming: adapterOptions?.jsonSchemaStreaming === true,
-    jsonSchema: provider === 'cohere' && adapterOptions?.jsonSchema === true
+    jsonSchema: provider === 'cohere' && adapterOptions?.jsonSchema === true,
+    responsesJsonSchema,
+    responsesStrict
   });
   if (!instance || typeof instance.generate !== 'function' ||
       typeof instance.name !== 'string' || typeof instance.model !== 'string') {
