@@ -110,6 +110,12 @@ The worker now applies a conservative dispatch boundary:
 
 The execution-start fence is deliberately conservative: a crash after the fence but before the actual network request may also be classified as unknown. This favors avoiding duplicate provider charges over automatically retrying potentially unissued work. It does not establish exactly-once provider execution or a provider-side idempotency guarantee. Retention and access for telemetry remain subject to the deployment's approved log policy.
 
+## Data-processing policy evidence freshness
+
+The API and worker validate `AI_DATA_PROCESSING_POLICY_JSON` at startup when configured. The policy may include `policy.maxEvidenceAgeDays` (1–3650) to expire provider source evidence after a deployment-approved number of UTC calendar days. The exact boundary remains valid; older entries fail startup before an API request or worker task dispatch.
+
+This field is optional for version-1 backward compatibility. When omitted, the Hub checks date syntax and rejects future dates but does not apply an age cutoff. Do not assume a global freshness duration or copy a sample value into production without owner approval. This date check does not fetch documentation, monitor provider terms, or certify the actual processing/storage path; refresh the source evidence and deployment-owned policy when the provider terms change. See `docs/architecture/AI-DATA-PROCESSING-POLICY.md` and issue #647.
+
 ## Provider-neutral configuration and expansion
 
 The provider-neutral adapter registry (contract v1), deployment-owned provider profiles, ordered task candidate routing, exact-origin custom endpoint policy, and expanded protocol conformance matrix are implemented in `packages/ai/src/provider-factory.js` and `packages/ai/src/provider-profiles.js` (PRs #559-#564). The dedicated worker constructs one service per configured profile and selects the first candidate that passes execution-time global/site provider policy, external-content consent, and classification checks. Selection and provider/model binding occur before dispatch inside the authorization fence. This is deterministic policy fallback, not health-based fallback.

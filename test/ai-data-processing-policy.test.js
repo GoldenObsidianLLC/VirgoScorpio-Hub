@@ -55,6 +55,13 @@ function policy(entries = [entry()], policyOverrides = {}) {
   });
 }
 
+function utcDateDaysAgo(days) {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
 test('valid deployment-owned policy binds exact API provider and endpoint metadata', () => {
   const result = createAIDataProcessingPolicy({
     rawJson: policy(),
@@ -294,6 +301,26 @@ test('required flag accepts only explicit boolean forms', () => {
   }
 });
 
+test('maxEvidenceAgeDays is optional and legacy v1 policies retain their existing behavior', () => {
+  const legacy = createAIDataProcessingPolicy({ rawJson: policy([entry({ verifiedAt: utcDateDaysAgo(3651) })]), scope: 'api', providers: [provider()] });
+  assert.equal(legacy.policy.maxEvidenceAgeDays, undefined);
+  for (const value of [0, -1, 3651, 1.5, '30', null]) {
+    assert.throws(() => createAIDataProcessingPolicy({ rawJson: policy([entry()], { maxEvidenceAgeDays: value }), scope: 'api', providers: [provider()] }), /maxEvidenceAgeDays/);
+  }
+});
+
+test('configured maxEvidenceAgeDays accepts the age boundary and rejects older evidence', () => {
+  const maxEvidenceAgeDays = 30;
+  const accepted = createAIDataProcessingPolicy({ rawJson: policy([entry({ verifiedAt: utcDateDaysAgo(maxEvidenceAgeDays) })], { maxEvidenceAgeDays }), scope: 'api', providers: [provider()] });
+  assert.equal(accepted.policy.maxEvidenceAgeDays, maxEvidenceAgeDays);
+  assert.throws(() => createAIDataProcessingPolicy({ rawJson: policy([entry({ verifiedAt: utcDateDaysAgo(maxEvidenceAgeDays + 1) })], { maxEvidenceAgeDays }), scope: 'api', providers: [provider()] }), /processing evidence exceeds the deployment maxEvidenceAgeDays limit/);
+});
+
+test('maxEvidenceAgeDays applies only to the current process scope', () => {
+  const staleWorkerEntry = entry({ scope: 'worker', profileId: 'worker-primary', verifiedAt: utcDateDaysAgo(60) });
+  assert.doesNotThrow(() => createAIDataProcessingPolicy({ rawJson: policy([entry({ verifiedAt: utcDateDaysAgo(1) }), staleWorkerEntry], { maxEvidenceAgeDays: 30 }), scope: 'api', providers: [provider()] }));
+});
+
 test('the JSON Schema is valid JSON and declares strict versioned policy fields', () => {
   const schema = JSON.parse(fs.readFileSync(
     path.resolve(__dirname, '../config/ai-data-processing-policy.schema.json'), 'utf8'
@@ -301,5 +328,8 @@ test('the JSON Schema is valid JSON and declares strict versioned policy fields'
   assert.equal(schema.properties.version.const, 1);
   assert.equal(schema.additionalProperties, false);
   assert.equal(schema.properties.entries.maxItems, 128);
+  assert.equal(schema.properties.policy.properties.maxEvidenceAgeDays.minimum, 1);
+  assert.equal(schema.properties.policy.properties.maxEvidenceAgeDays.maximum, 3650);
+  assert.equal(schema.properties.policy.required.includes('maxEvidenceAgeDays'), false);
   assert.equal(schema.$defs.entry.additionalProperties, false);
 });

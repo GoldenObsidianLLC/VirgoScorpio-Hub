@@ -16,6 +16,7 @@ Each policy declares deployment-wide:
 - `allowedProcessingRegions`: exact region identifiers permitted to process request data.
 - `allowedStorageRegions`: exact region identifiers permitted to retain request data.
 - `maxRetentionDays`: maximum provider retention duration (zero means no retention).
+- Optional `maxEvidenceAgeDays`: deployment-selected maximum age of scoped provider evidence; omission preserves version-1 behavior without age-based expiry.
 - `allowTrainingUse`: whether provider use of submitted data for training is permitted.
 
 Each external provider entry declares:
@@ -24,7 +25,7 @@ Each external provider entry declares:
 - Explicit `retentionDays` and `trainingUse` boolean.
 - HTTPS provider documentation `sourceUrl` and a `verifiedAt` date no later than today.
 
-The parser rejects unknown fields, invalid or duplicate regions, duplicate/stale/unused entries, missing external-provider entries, endpoint/provider/model/protocol drift, region allowlist violations, retention over the deployment maximum, disallowed training use, future verification dates, unsafe URLs and unbounded documents. Remote endpoints must use HTTPS; plain HTTP is allowed only for loopback development endpoints.
+The parser rejects unknown fields, invalid or duplicate regions, duplicate/unused entries, missing external-provider entries, endpoint/provider/model/protocol drift, region allowlist violations, retention over the deployment maximum, disallowed training use, future verification dates, unsafe URLs and unbounded documents. When `maxEvidenceAgeDays` is set, entries older than that many UTC calendar days also fail startup; the exact boundary is accepted. If omitted, no age-based expiry is applied for backward compatibility. Remote endpoints must use HTTPS; plain HTTP is allowed only for loopback development endpoints.
 
 ## Runtime enforcement
 
@@ -38,6 +39,7 @@ The parser rejects unknown fields, invalid or duplicate regions, duplicate/stale
 ## Limits
 
 - The Hub does not fetch source URLs, contact provider endpoints, discover data centers, inspect network routes, or verify legal terms automatically.
+- Evidence age is only a deployment-selected freshness bound on the recorded verification date; it does not re-read the source URL or independently validate that underlying provider terms remain accurate.
 - The policy does not configure provider region routing, guarantee data locality, alter retention at the provider, redact user content before sending, or replace tenant/site AI governance.
 - Region identifiers are deployment-owned strings (for example, a documented provider region or the explicit `global` value); the Hub does not map provider-specific region names into a universal geography.
 - A zero-retention declaration (`retentionDays: 0`) is within any non-negative deployment maximum. Positive retention requires at least one declared storage region and cannot exceed `maxRetentionDays`.

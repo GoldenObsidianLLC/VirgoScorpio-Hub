@@ -16,7 +16,8 @@
         "allowedProcessingRegions": { "$ref": "#/$defs/regions", "minItems": 1 },
         "allowedStorageRegions": { "$ref": "#/$defs/regions", "minItems": 0 },
         "maxRetentionDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
-        "allowTrainingUse": { "type": "boolean" }
+        "allowTrainingUse": { "type": "boolean" },
+        "maxEvidenceAgeDays": { "type": "integer", "minimum": 1, "maximum": 3650, "description": "Optional maximum age, in UTC calendar days, of provider documentation evidence. Omission preserves legacy v1 behavior without age-based expiry." }
       }
     },
     "entries": {

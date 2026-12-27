@@ -1,12 +1,22 @@
-## Next AI implementation candidate — Fireworks OpenAI-compatible deployment profile (26 December 2026; pending validation)
+## Next AI implementation candidate — deployment-owned processing-evidence freshness (issue #647; pending PR validation)
 
-- **Baseline:** main `9705470d78a41c261cc2bb7516f6d7c9504126df`, after the Retry-After single-dispatch regression was merged and exact-main CI passed 7/7.
-- **Architecture decision:** reuse the existing generic `openai-compatible` adapter; do not introduce a vendor-specific adapter or copy transport/request-normalization code.
-- **Candidate profile:** `fireworks-serverless`, exact base URL `https://api.fireworks.ai/inference/v1`, pinned Quickstart example model `accounts/fireworks/models/glm-5p3-flash`, and `credentialEnv: "FIREWORKS_API_KEY"`. Require exact-origin allowlisting and keep credential values out of profile objects/provider metadata.
-- **Test scope:** fake-fetch only; assert endpoint/model/output bound, Bearer secret isolation (including no OpenAI/generic fallback), one request, redirect rejection, no implicit idempotency header, and default-off usage/schema/streaming capability declarations.
-- **Status and limits:** candidate branch only until hosted exact-head validation. No live provider call, account/model acceptance, model-quality result, price/usage reconciliation, runtime policy change, dependency, migration, SemVer change, release, production activation, or deployment. This profile does not close #557 or the authorized-staging acceptance gate in #554.
+- **Baseline:** main `9e443e4982cab9c95bf408ca19d6bd495e68f2be`, after Fireworks profile PR #646 merged.
+- **Gap:** data-processing policy version 1 records source verification dates but does not expire old declarations by age.
+- **Design:** add optional `policy.maxEvidenceAgeDays` (1–3650) and enforce it during existing API/worker startup validation for every external profile in the current process scope.
+- **Backward compatibility:** the property is optional; existing version-1 policy documents remain valid, and omission means no age-based expiry. No global default is invented; the deployment owner chooses the duration.
+- **Tests/docs:** extend parser/schema tests for valid, invalid, exact-boundary and expired evidence. Update policy architecture, AI integration, worker operations, changelog, project status and roadmap.
+- **Guardrails:** this is a recorded-date age check only. It does not fetch source URLs, verify provider terms/network routes, make provider calls or certify regional behavior. No provider spend, dependency, migration, SemVer, release, production activation or deployment. #554 remains a separate operational gate.
 
-## Latest merged AI architecture checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
+## Latest merged AI architecture checkpoint — Fireworks OpenAI-compatible profile (PR #646; 26 December 2026)
+
+- **Mainline merge:** PR [#646](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/646) merged by squash as `9e443e4982cab9c95bf408ca19d6bd495e68f2be`.
+- **Architecture reuse:** Fireworks reuses the existing `openai-compatible` Chat Completions adapter at `https://api.fireworks.ai/inference/v1`. No vendor-specific transport or runtime adapter was added.
+- **Profile/secret boundary:** fake-fetch coverage pins `accounts/fireworks/models/glm-5p3-flash` and uses only the explicit `FIREWORKS_API_KEY` reference. Exact-origin allowlisting is required; unrelated OpenAI/generic keys are not fallbacks.
+- **Capability boundary:** buffered text only. Usage, strict JSON Schema, streaming and tools remain unqualified/default-off; the adapter has a usage normalizer, but this profile does not opt in to usage.
+- **Validation:** exact-head PR workflow [#3355](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52041232260) and push workflow [#3354](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52041226203) passed all substantive jobs and evidence consolidation, including unit/security/dependency, PostgreSQL/Memgraph/Redis recovery, browser/accessibility, CodeQL and PR SAST. PR/push dependency attestation was skipped by event policy. Exact-main workflow [#3356](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52052268024) was still running at the time of this checkpoint.
+- **Limits:** no live Fireworks call, external credential, model/account acceptance, provider usage/spend, billing reconciliation, migration, dependency, package version, release, production enablement or deployment. Parent [#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557) remains open; staging reconciliation and operator runbook validation remain under [#554](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/554).
+
+## Previous merged AI architecture checkpoint — 26 December 2026 (PR #641 merged; Perplexity Agent API Responses alias)
 
 - **Mainline merge:** PR [#641](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/641) merged by squash as `12fa3a5afb72ff28290dbffe522f67d6ce879ba9`; issue #640 closed.
 - **No new adapter:** the existing `openai-responses` adapter handles Perplexity's `POST /v1/responses` compatibility alias at `https://api.perplexity.ai/v1`; the canonical Agent API path remains `/v1/agent`.

@@ -1,3 +1,10 @@
+### Unreleased — deployment-owned AI data-processing evidence freshness (issue #647)
+
+- Extend the strict version-1 deployment policy with optional `maxEvidenceAgeDays` (1–3650) to reject external-provider entries whose `verifiedAt` date exceeds the deployment-approved UTC calendar-day age.
+- Keep the field optional so existing policy documents remain backward compatible; omission deliberately means no age-based expiry.
+- Add JSON Schema, parser, current-scope and exact-boundary regressions, and synchronize the AI processing-policy architecture, integration guide, worker runbook and roadmaps.
+- This limits the age of a recorded verification date only; it does not fetch provider documentation, certify provider terms or network paths, or set any universal default. No provider call, data transfer, dependency, migration, package version/SemVer, release, production enablement or deployment.
+
 ### Unreleased — qualify Fireworks OpenAI-compatible deployment profile (issue #557)
 
 - Reuse the existing `openai-compatible` adapter for Fireworks' documented Chat Completions endpoint; no vendor-specific adapter or transport is added.
