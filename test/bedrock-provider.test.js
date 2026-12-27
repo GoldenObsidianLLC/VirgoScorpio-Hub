@@ -6,7 +6,7 @@ const { createBedrockConverseProvider } = require('../packages/ai/src/providers/
 const { normalizeBedrockUsage, normalizeProviderError } = require('../packages/ai/src/providers/utils');
 const { createAIProviderFromEnv, createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
 const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
-const { startFakeProviderServer } = require('./helpers/provider-adapter-contract');
+const { startFakeProviderServer, startAbortAwareProviderServer } = require('./helpers/provider-adapter-contract');
 
 const BASE_URL = 'https://bedrock-runtime.us-east-1.amazonaws.com';
 const MODEL_ID = 'us.anthropic.claude-sonnet-4-6';
@@ -369,19 +369,7 @@ test('Bedrock provider HTTP failures remain single-dispatch and redact provider 
 });
 
 test('Bedrock Converse propagates in-flight caller cancellation without retrying', async () => {
-  let resolveRequestReceived;
-  let resolveConnectionClosed;
-  const requestReceived = new Promise(resolve => { resolveRequestReceived = resolve; });
-  const connectionClosed = new Promise(resolve => { resolveConnectionClosed = resolve; });
-  const server = await startFakeProviderServer(async ({ res }) => {
-    await new Promise(resolve => {
-      res.once('close', () => {
-        resolveConnectionClosed();
-        resolve();
-      });
-      resolveRequestReceived();
-    });
-  });
+  const server = await startAbortAwareProviderServer();
   const controller = new AbortController();
   let calls = 0;
   let providerUrl;
@@ -405,7 +393,7 @@ test('Bedrock Converse propagates in-flight caller cancellation without retrying
       input: 'private Bedrock cancellation prompt',
       signal: controller.signal
     });
-    await requestReceived;
+    await server.requestReceived;
     assert.equal(server.requests.length, 1);
     controller.abort(new Error('private caller cancellation reason'));
 
@@ -427,7 +415,7 @@ test('Bedrock Converse propagates in-flight caller cancellation without retrying
       );
       return true;
     });
-    await connectionClosed;
+    await server.connectionClosed;
 
     assert.equal(calls, 1, 'caller cancellation must not replay the provider request');
     assert.equal(providerUrl, BASE_URL + '/model/' + MODEL_ID + '/converse');
@@ -437,6 +425,9 @@ test('Bedrock Converse propagates in-flight caller cancellation without retrying
     assert.equal(requestOptions.headers['idempotency-key'], undefined);
     assert.equal(requestOptions.signal.aborted, true);
     assert.equal(server.requests.length, 1);
+    assert.equal(server.requests[0].method, 'POST');
+    assert.equal(server.requests[0].url, '/v1/converse');
+    assert.equal(server.requests[0].headers.authorization, 'Bearer private-bedrock-cancellation-key');
     assert.equal(server.requests[0].headers['idempotency-key'], undefined);
   } finally {
     await server.close();
