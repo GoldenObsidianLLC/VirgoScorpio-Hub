@@ -1,3 +1,10 @@
+### Unreleased — reconcile Gemini GenerateContent protocol conformance documentation (#557, #628)
+
+- Add the distinct native Gemini GenerateContent Express Mode adapter to the protocol-conformance matrix with its fixed request path, API-key header, output-token field, optional usage metadata and buffered-only capability boundary.
+- Correct the stale statement that GenerateContent was available only through a separately qualified compatible endpoint; preserve the distinct credential and no-fallback boundary with Gemini Interactions.
+- Document the existing fake-fetch coverage for request/profile isolation, reported usage, malformed and unsupported responses, positive `Retry-After` handling without replay, timeout and caller cancellation. No new provider capability is enabled.
+- Documentation-only synchronization. No live provider request, credentials, spend, dependency, migration, package version/SemVer change, release, production activation or deployment.
+
 ### Unreleased — prove exact OpenRouter origin isolation (issue #651)
 
 - Extend the OpenRouter fake-fetch regression with a separately allowlisted lookalike origin (`openrouter.ai.attacker.invalid`) and assert it receives no OpenRouter-specific routing object.
