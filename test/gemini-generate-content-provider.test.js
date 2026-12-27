@@ -7,7 +7,7 @@ const {
 } = require('../packages/ai/src/provider-factory');
 const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
 const { createGeminiGenerateContentProvider } = require('../packages/ai/src/providers/gemini-generate-content');
-const { normalizeGeminiGenerateContentUsage } = require('../packages/ai/src/providers/utils');
+const { normalizeGeminiGenerateContentUsage, normalizeProviderError } = require('../packages/ai/src/providers/utils');
 const { startFakeProviderServer } = require('./helpers/provider-adapter-contract');
 
 const BASE_ORIGIN = 'https://aiplatform.googleapis.com';
@@ -409,6 +409,84 @@ test('Gemini GenerateContent uses shared timeout and caller cancellation semanti
     system: 'rules', input: 'hello', signal: controller.signal
   }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED' });
   assert.equal(calls, 0);
+});
+
+test('Gemini GenerateContent propagates in-flight caller cancellation without retrying', async () => {
+  let resolveRequestReceived;
+  let resolveConnectionClosed;
+  const requestReceived = new Promise(resolve => { resolveRequestReceived = resolve; });
+  const connectionClosed = new Promise(resolve => { resolveConnectionClosed = resolve; });
+  const server = await startFakeProviderServer(async ({ res }) => {
+    await new Promise(resolve => {
+      res.once('close', () => {
+        resolveConnectionClosed();
+        resolve();
+      });
+      resolveRequestReceived();
+    });
+  });
+  const controller = new AbortController();
+  let calls = 0;
+  let providerUrl;
+  let requestOptions;
+  const provider = createGeminiGenerateContentProvider({
+    apiKey: 'private-gemini-cancellation-key',
+    baseUrl: BASE_URL,
+    model: MODEL_ID,
+    timeoutMs: 1_000,
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      providerUrl = String(url);
+      requestOptions = options;
+      return fetch(server.baseUrl + '/generateContent', options);
+    }
+  });
+
+  try {
+    const pending = provider.generate({
+      system: 'private Gemini cancellation instructions',
+      input: 'private Gemini cancellation prompt',
+      signal: controller.signal
+    });
+    await requestReceived;
+    assert.equal(server.requests.length, 1);
+    controller.abort(new Error('private caller cancellation reason'));
+
+    await assert.rejects(pending, error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED');
+      assert.equal(error.statusCode, 499);
+      assert.equal(
+        error.message,
+        'AI task was cancelled because the requesting client disconnected.'
+      );
+      assert.deepEqual(normalizeProviderError(error, 'gemini-generate-content'), {
+        protocol: 'gemini-generate-content',
+        category: 'cancelled',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /private-gemini-cancellation-key|private Gemini cancellation instructions|private Gemini cancellation prompt|private caller cancellation reason/i
+      );
+      return true;
+    });
+    await connectionClosed;
+
+    assert.equal(calls, 1, 'caller cancellation must not replay the provider request');
+    assert.equal(
+      providerUrl,
+      BASE_URL + '/publishers/google/models/' + MODEL_ID + ':generateContent'
+    );
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers['x-goog-api-key'], 'private-gemini-cancellation-key');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(requestOptions.signal.aborted, true);
+    assert.equal(server.requests.length, 1);
+    assert.equal(server.requests[0].headers['idempotency-key'], undefined);
+  } finally {
+    await server.close();
+  }
 });
 
 test('Gemini GenerateContent bounded transport rejects oversized and malformed responses', async () => {
