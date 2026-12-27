@@ -65,6 +65,26 @@ async function startFakeProviderServer(handler) {
   };
 }
 
+/**
+ * Start a loopback fixture that records one provider request and resolves
+ * after the client aborts the response connection.
+ */
+async function startAbortAwareProviderServer() {
+  let resolveRequestReceived;
+  let resolveConnectionClosed;
+  const requestReceived = new Promise(resolve => { resolveRequestReceived = resolve; });
+  const connectionClosed = new Promise(resolve => { resolveConnectionClosed = resolve; });
+
+  const server = await startFakeProviderServer(async ({ res }) => {
+    const closed = new Promise(resolve => res.once('close', resolve));
+    resolveRequestReceived();
+    await closed;
+    resolveConnectionClosed();
+  });
+
+  return Object.freeze({ ...server, requestReceived, connectionClosed });
+}
+
 function sendRaw(res, body, status = 200, headers = {}) {
   if (res.destroyed) return;
   const payload = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
@@ -102,4 +122,4 @@ function sendSse(res, events, { splitUtf8 = false } = {}) {
   res.end(payload);
 }
 
-module.exports = { startFakeProviderServer, sendRaw, sendJson, sendSse };
+module.exports = { startFakeProviderServer, startAbortAwareProviderServer, sendRaw, sendJson, sendSse };
