@@ -1,3 +1,10 @@
+### Unreleased — reject future-dated AI model catalog verification evidence (#668)
+
+- Reject model-catalog `verifiedAt` dates later than the current UTC calendar date after validating the ISO calendar date.
+- Continue accepting valid past and current dates; reject future values without clamping, rewriting or normalizing them.
+- Add a fixed-clock regression covering the UTC midnight boundary and preserve the version-1 JSON schema, API/worker scope behavior and existing invalid-date rejection.
+- Do not add a maximum evidence age/freshness policy, provider request, credential, spend, dependency, migration, package version/SemVer change, release or production activation.
+
 ### Unreleased — distinguish provider HTTP 429 rate-limit telemetry (#666)
 
 - Normalize HTTP 429 as descriptive category `rate_limited`; retain the sanitized provider HTTP error code and numeric status.
