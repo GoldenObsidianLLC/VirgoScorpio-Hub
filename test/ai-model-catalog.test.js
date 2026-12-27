@@ -262,6 +262,38 @@ test('catalog verification date must be a valid ISO calendar date', () => {
   }), /valid ISO calendar date/);
 });
 
+test('catalog accepts past and current UTC dates but rejects future dates across UTC midnight', t => {
+  const timers = t.mock.timers;
+  timers.enable({
+    apis: ['Date'],
+    now: Date.UTC(2026, 11, 27, 23, 59, 59, 999)
+  });
+
+  const createCatalogForDate = verifiedAt => createAIModelCatalog({
+    rawJson: json([entry('api', 'api-default', { verifiedAt })]),
+    scope: 'api',
+    providers: [{ profileId: 'api-default', providerInfo: providerInfo() }]
+  });
+
+  try {
+    assert.equal(createCatalogForDate('2026-12-26').get('api-default').verifiedAt, '2026-12-26');
+    assert.equal(createCatalogForDate('2026-12-27').get('api-default').verifiedAt, '2026-12-27');
+    assert.throws(
+      () => createCatalogForDate('2026-12-28'),
+      /verifiedAt cannot be later than the current UTC calendar date/
+    );
+
+    timers.setTime(Date.UTC(2026, 11, 28, 0, 0, 0, 0));
+    assert.equal(createCatalogForDate('2026-12-28').get('api-default').verifiedAt, '2026-12-28');
+    assert.throws(
+      () => createCatalogForDate('2026-12-29'),
+      /verifiedAt cannot be later than the current UTC calendar date/
+    );
+  } finally {
+    timers.reset();
+  }
+});
+
 test('optional model limits are bounded and internally consistent', () => {
   for (const overrides of [
     { contextWindowTokens: 0 },

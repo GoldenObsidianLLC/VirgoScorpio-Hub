@@ -32,7 +32,7 @@ Every entry contains:
 | `provider` | Exact provider adapter ID reported by the configured service. |
 | `model` | Exact deployment-pinned model ID reported by the configured service. No default or guessed ID is introduced. |
 | `protocol` | Exact protocol identifier reported by the configured service. |
-| `verifiedAt` | Date on which the deployment operator last verified the entry. |
+| `verifiedAt` | UTC calendar date on which the deployment operator last verified the entry; the date cannot be later than the current UTC calendar date. |
 | `sourceUrl` | HTTPS documentation URL used for verification. It is recorded, never fetched by the application. |
 | `capabilities` | Exact effective capability map reported by the provider service, including boolean values and the supported `configured` / `endpoint-dependent` states. OpenAI-compatible profiles also record the separate `jsonSchemaStreaming` combination capability. |
 | `metadataCapabilities` | Exact provider-reported metadata capability map. |
@@ -99,7 +99,9 @@ The example capability values and limits are illustrative only. Do not copy them
 
 At API startup, the catalog is checked against the effective default provider as `api-default`. At worker startup, it is checked against every configured external profile, or `worker-default` when profile routing is not configured.
 
-Validation compares provider, exact model ID, protocol, all capability keys and values, and metadata capability keys and values. If `budgetCapabilities` is present, it must exactly match the provider adapter's separate budget-capability contract. Existing version-1 entries may omit it; budget-enabled profiles cannot. It also rejects duplicate scope/profile identities, unknown fields, invalid HTTPS provenance, invalid verification dates, unsafe/oversized documents, invalid token limits, missing entries, and unused entries in the current scope.
+Validation compares provider, exact model ID, protocol, all capability keys and values, and metadata capability keys and values. If `budgetCapabilities` is present, it must exactly match the provider adapter's separate budget-capability contract. Existing version-1 entries may omit it; budget-enabled profiles cannot. It also rejects duplicate scope/profile identities, unknown fields, invalid HTTPS provenance, invalid or future-dated verification dates, unsafe/oversized documents, invalid token limits, missing entries, and unused entries in the current scope.
+
+After confirming that `verifiedAt` is a real ISO calendar date, runtime validation compares its canonical `YYYY-MM-DD` value with the current UTC calendar date (`toISOString()`); past and current UTC dates pass, while a later date fails startup without being clamped or rewritten. This is a date-direction check only: it does not impose a maximum evidence age or freshness threshold. Any approved age limit remains a separate deployment-policy decision.
 
 The schema rejects additional properties, including prices, billing rates, cost estimates, and arbitrary metadata. The runtime does not fetch model lists, call provider discovery endpoints, infer missing values, or calculate spend.
 
