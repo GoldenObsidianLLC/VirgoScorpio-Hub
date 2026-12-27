@@ -862,6 +862,21 @@ test('OpenRouter profiles disable public upstream provider fallback for buffered
     assert.equal(await deepInfra.generate({ system: 'rules', input: 'unchanged gateway request' }), 'buffered response');
     assert.equal(captured[2].url, 'https://api.deepinfra.com/v1/openai/chat/completions');
     assert.equal(captured[2].body.provider, undefined);
+
+    const lookalike = createAIProviderFromProfile({
+      id: 'openrouter-lookalike-origin',
+      adapter: 'openai-compatible',
+      model: 'mistralai/mistral-small-3.2-24b-instruct',
+      baseUrl: 'https://openrouter.ai.attacker.invalid/v1',
+      credentialEnv: 'OPENROUTER_LOOKALIKE_API_KEY'
+    }, {
+      OPENROUTER_LOOKALIKE_API_KEY: 'lookalike-profile-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://openrouter.ai,https://api.deepinfra.com,https://openrouter.ai.attacker.invalid'
+    });
+    assert.equal(await lookalike.generate({ system: 'rules', input: 'lookalike host must not receive OpenRouter controls' }), 'buffered response');
+    assert.equal(captured[3].url, 'https://openrouter.ai.attacker.invalid/v1/chat/completions');
+    assert.equal(captured[3].options.headers.authorization, 'Bearer lookalike-profile-secret');
+    assert.equal(captured[3].body.provider, undefined);
   } finally {
     global.fetch = originalFetch;
   }
