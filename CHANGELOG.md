@@ -1,3 +1,10 @@
+### Unreleased — enforce AI provider conformance matrix registry synchronization (issue #655)
+
+- Add exact versioned adapter IDs to the protocol-conformance table and a deterministic verifier that compares its rows with `listAIProviderAdapters()`.
+- Integrate the fail-closed check into `scripts/verify.js` / `npm run check`; exclude only the deterministic `mock` adapter and reject missing, duplicate, unregistered or malformed entries.
+- Add focused positive and negative fixture tests and document the check in the AI Integration and Provider Conformance guides.
+- This is a documentation/verification guard only. No runtime provider behavior, retry/failover, dependency, migration, package version/SemVer, release, live provider request, credential, spend or production activation changes.
+
 ### Unreleased — reconcile Gemini GenerateContent protocol conformance documentation (#557, #628)
 
 - Add the distinct native Gemini GenerateContent Express Mode adapter to the protocol-conformance matrix with its fixed request path, API-key header, output-token field, optional usage metadata and buffered-only capability boundary.
