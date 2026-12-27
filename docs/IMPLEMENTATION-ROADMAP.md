@@ -1,12 +1,22 @@
-## Next AI implementation candidate — pre-dispatch health-probe conformance (issue #557; discovery first)
+## Next AI implementation candidate — endpoint/model capability conformance (issue #557)
 
-- **Baseline:** main `fe836731876d18ca21c3c8118b7bb16abb0ae557`; PR #650 disabled documented OpenRouter public provider fallback for the exact official origin, and PR #652 added a lookalike-host isolation regression.
-- **Investigation:** inspect profile `healthProbe` parsing, same-origin enforcement, adapter health operations, and worker ordered candidate selection. Identify one missing testable contract instead of duplicating existing provider health behavior.
-- **Boundary:** probes remain explicit, bounded, same-origin and opt-in. Do not treat model catalogs as health endpoints or probe success as model quality, billing, legal/data-processing approval, residency, or provider acceptance.
-- **Dispatch safety:** pre-dispatch candidate evaluation remains distinct from provider-handler dispatch. Ambiguous post-dispatch outcomes remain terminal; no automatic retry/failover is introduced.
-- **Validation:** fake-fetch/local server tests only until approved staging and numeric spend budgets exist. No provider calls, credentials, spend, dependencies, migrations, SemVer, releases, production activation, or deployment. #554 operations gates remain separate.
+- **Baseline:** main `fe836731876d18ca21c3c8118b7bb16abb0ae557`, after PR #652 merged the exact-origin OpenRouter lookalike-host regression.
+- **Completed health implementation:** explicit profile healthProbe parsing, same-origin checks, default-deny unknown results, durable-worker pre-dispatch eligibility, and direct API default-provider checks before the task-start fence are already present and tested. Native provider catalog routes remain unconfigured as health probes.
+- **Scope:** inventory the remaining native, compatible-gateway and local endpoint/model combinations against their declared JSON Schema, usage, streaming/cancellation, rate-limit and malformed-response capabilities. Identify one material protocol mismatch or missing fake-server contract test before implementing.
+- **Architecture:** reuse native adapters or `openai-compatible` only when the endpoint/model documented wire contract matches. Keep model identifiers deployment-pinned; do not infer support from vendor branding.
+- **Dispatch safety:** preserve one-handler-dispatch and terminal ambiguous outcomes. No post-dispatch retry/failover or idempotency claims without adapter-specific evidence and deployment budget.
+- **Validation:** fake-fetch/local test servers only until approved staging credentials, endpoints, and numeric spend caps exist. No live provider traffic, spend, dependency, migration, SemVer, release, production activation or deployment. #554 gates stay open.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
+
+- **Mainline merge:** PR [#652](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/652) merged by squash as `fe836731876d18ca21c3c8118b7bb16abb0ae557`; issue [#651](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/651) closed as completed.
+- **Regression:** fake-fetch coverage explicitly allowlists `https://openrouter.ai.attacker.invalid` and verifies the lookalike origin receives no OpenRouter `provider.allow_fallbacks` field. Official-origin buffered and streaming positive assertions remain intact. No runtime source changed in #652.
+- **OpenRouter runtime boundary:** PR [#650](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/650) sets `provider.allow_fallbacks=false` only for the exact official `https://openrouter.ai` origin. This suppresses documented public provider fallback, not exactly-once acceptance/billing or private endpoint routing.
+- **Exact-head validation:** PR workflow [#3369](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52055470758) and push workflow [#3368](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52055458163) passed all substantive jobs and evidence consolidation, including unit/security/dependency, CodeQL, browser/accessibility, PR SAST, and full PostgreSQL/Memgraph/Redis integration. PR/push dependency attestation was skipped by event policy.
+- **Post-merge validation:** exact-main workflow [#3370](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52056061081) passed **7/7 jobs**, including full PostgreSQL/Memgraph/Redis integration, signed dependency/SBOM attestation, and evidence consolidation.
+- **Continuity:** #557 remains open for the broader provider/model/capability matrix. #554's authorized-staging reconciliation, approved spend budgets, and operator failure-runbook gates remain open.
+
+## Previous merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
 - **Mainline merge:** PR [#652](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/652) merged by squash as `fe836731876d18ca21c3c8118b7bb16abb0ae557`; issue [#651](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/651) closed as completed.
 - **Regression:** fake-fetch coverage explicitly allowlists `https://openrouter.ai.attacker.invalid` and verifies the lookalike origin receives no OpenRouter `provider.allow_fallbacks` field. Official-origin buffered and streaming positive assertions remain intact. No runtime source changed in #652.
