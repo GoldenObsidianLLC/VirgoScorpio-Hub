@@ -755,7 +755,7 @@ test('provider usage normalization rejects unsafe counts and never fabricates ab
   }), 'openai-chat-completions');
   assert.deepEqual(error, {
     protocol: 'openai-chat-completions',
-    category: 'http',
+    category: 'rate_limited',
     code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
     httpStatus: 429
   });

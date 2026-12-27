@@ -98,7 +98,7 @@ SSE `event:` must match `type`. Sequence numbers are non-negative safe integers,
 | `stream.started` | `{ taskType, outputMode }` | Preflight passed and the consumer stream is established. `outputMode` is `validated-result` or `provisional-text`. Does not prove provider acceptance. |
 | `output.delta` | `{ text, provisional: true }` | Optional, only for a task contract explicitly approved for incremental-safe text. Never authoritative or persistable. Not allowed for current structured JSON tasks. |
 | `stream.completed` | `{ result, validation: { valid: true }, usage? }` | Exactly one complete, locally parsed and task/domain-validated result. Optional usage is normalized provider-reported metadata only. |
-| `stream.failed` | `{ error: { code, category }, partialOutputDisposition: "discard" }` | Terminal failure after headers. Error code/category are bounded normalized values; category is one of `http`, `timeout`, `cancelled`, `transport`, `policy`, `validation`, or `provider`. No provider message or raw exception. |
+| `stream.failed` | `{ error: { code, category }, partialOutputDisposition: "discard" }` | Terminal failure after headers. Error code/category are bounded normalized values; category is one of `http`, `rate_limited`, `timeout`, `cancelled`, `transport`, `policy`, `validation`, or `provider`. No provider message or raw exception. |
 | `stream.cancelled` | `{ reason, providerOutcome }` | Terminal cancellation when the connection remains writable. `reason` is a bounded server-defined value such as `client_abort`, `client_disconnect`, `server_shutdown`, or `timeout`. `providerOutcome` is `not_dispatched` or `unknown`; cancellation after dispatch cannot prove provider non-acceptance. |
 
 Example terminal success:

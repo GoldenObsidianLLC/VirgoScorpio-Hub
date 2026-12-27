@@ -1,3 +1,10 @@
+### Unreleased — distinguish provider HTTP 429 rate-limit telemetry (#666)
+
+- Normalize HTTP 429 as descriptive category `rate_limited`; retain the sanitized provider HTTP error code and numeric status.
+- Keep all other HTTP statuses in category `http`.
+- Continue to ignore `Retry-After`; do not expose retry metadata, retry, sleep, replay, or switch provider candidates. This is telemetry only and does not establish definitive non-acceptance.
+- No live provider request, credential, spend, dependency, migration, package version/SemVer, release or production activation.
+
 ### Unreleased — reject malformed direct OpenAI Responses schema flags (issue #663)
 
 - Validate supplied `AI_USE_JSON_SCHEMA` and `AI_USE_STRICT_JSON_SCHEMA` values as exact lowercase `true` or `false` when constructing the direct OpenAI Responses provider.

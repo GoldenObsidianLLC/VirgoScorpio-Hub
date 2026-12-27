@@ -273,7 +273,7 @@ for (const adapter of ADAPTERS) {
         const normalized = normalizeProviderError(error, adapter.protocol);
         assert.deepEqual(normalized, {
           protocol: adapter.protocol,
-          category: 'http',
+          category: 'rate_limited',
           code: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
           httpStatus: 429
         });
