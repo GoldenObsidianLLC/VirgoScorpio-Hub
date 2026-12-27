@@ -1,12 +1,13 @@
-## Current AI provider-neutral priority — classify provider HTTP throttling as descriptive telemetry (#666)
+## Current AI model-catalog evidence guard — reject future-dated verification dates (#668)
 
-- **Mainline:** PR [#664](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/664) merged as `f08fbdc067674f051a32da657e792615142b58f5`; post-merge mainline workflow [#3405](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52161938805) passed all seven jobs, including full PostgreSQL/Memgraph/Redis integration, CodeQL, browser/accessibility, internal SAST, signed dependency/SBOM attestation and final evidence consolidation.
-- **Completed direct Responses hardening (#663):** supplied `AI_USE_JSON_SCHEMA` and `AI_USE_STRICT_JSON_SCHEMA` values are accepted only as exact lowercase boolean strings for the direct Responses provider. Profile authority, default-off behavior and strict precedence remain intact. Issue #663 is complete.
-- **Current finding (#666):** all external adapters already treat HTTP 429 as a one-shot provider HTTP failure and ignore `Retry-After`, but `normalizeProviderError()` currently labels 429 as generic `http`. This limits descriptive operational differentiation.
-- **Bounded change:** classify only HTTP 429 as telemetry category `rate_limited`, preserving the sanitized provider error code and `httpStatus: 429`. All other HTTP statuses remain `http`. Do not parse/store/expose `Retry-After`, infer definitive non-acceptance, retry, sleep, replay, or switch candidates.
-- **Validation:** shared fake-server contract tests cover all external adapters with HTTP 429, one request, no idempotency header, no retry metadata, and no secret/body leakage. Cohere also verifies 503 remains category `http`. Run focused provider tests, full `npm run check`, SAST, exact-head hosted CI and post-merge mainline verification.
-- **Safety:** descriptive telemetry only; it does not authorize retries or failover. #554 remains the separate authority for provider operation semantics and duplicate-cost qualification.
-- **Remaining architecture scope (#557):** exact endpoint/model qualification across native protocols, compatible gateways and local runtimes remains open. Authorized-staging usage/billing reconciliation, approved numeric budgets and operator failure-runbook gates remain separate.
+- **Mainline baseline:** `25a6b47944ce938c88c27b893801cb5d7e94bed1`; the provider HTTP 429 telemetry increment (#666) is already present on main.
+- **Finding:** model-catalog v1 validates that `verifiedAt` is a real ISO calendar date but previously accepted dates later than the current UTC day, misrepresenting verification provenance.
+- **Implementation:** validate the date first, then reject a canonical `YYYY-MM-DD` value later than `new Date().toISOString().slice(0, 10)`. The comparison is UTC and calendar-date based; past and current dates remain valid.
+- **Compatibility:** keep the v1 schema shape, API/worker scope rules, provider bindings and startup contract unchanged. Do not clamp, rewrite or normalize dates.
+- **Freshness boundary:** this does not add a maximum evidence age, stale-evidence expiry, or vendor-document refresh. Those remain separate deployment-policy decisions.
+- **Validation:** focused tests use a fixed clock immediately before and at UTC midnight, and retain invalid-calendar-date coverage. Full `npm run check`, SAST and exact-head hosted CI are required before merge.
+- **Continuity:** #557 remains the parent provider-neutral qualification program; #554's provider-operation/reconciliation gates and the production release gates remain separate.
+
 ## Latest mainline AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
 - **Mainline merge:** PR [#652](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/652) merged by squash as `fe836731876d18ca21c3c8118b7bb16abb0ae557`; issue [#651](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/651) closed as completed.
