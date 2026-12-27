@@ -1,3 +1,10 @@
+### Unreleased — verify Cohere oversized-response rejection (#678)
+
+- Add a Cohere Chat v2 regression for a declared `Content-Length` above the shared 2 MiB response limit.
+- Assert the shared transport cancels the response body before JSON parsing, returns `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, and performs exactly one dispatch without retry/idempotency.
+- Keep response-size enforcement centralized in `postJson()`; no adapter runtime or configuration change.
+- No live provider calls, credentials, spend, dependency, migration, package version/SemVer, release or production activation.
+
 ### Unreleased — verify in-flight cancellation for Bedrock and Gemini GenerateContent (#676)
 
 - Add adapter-level in-flight caller-abort regressions using shared `startAbortAwareProviderServer()` with actual Node Fetch and a disposable loopback server.
