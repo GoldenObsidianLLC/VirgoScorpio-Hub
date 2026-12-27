@@ -6,6 +6,7 @@ const { createBedrockConverseProvider } = require('../packages/ai/src/providers/
 const { normalizeBedrockUsage } = require('../packages/ai/src/providers/utils');
 const { createAIProviderFromEnv, createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
 const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
+const { startFakeProviderServer } = require('./helpers/provider-adapter-contract');
 
 const BASE_URL = 'https://bedrock-runtime.us-east-1.amazonaws.com';
 const MODEL_ID = 'us.anthropic.claude-sonnet-4-6';
@@ -275,46 +276,62 @@ test('Bedrock rejects incomplete, truncated, tool, guardrail and non-text respon
   }
 });
 
-test('Bedrock Converse rejects Fetch redirects without replaying the credential-bearing request', async () => {
-  const redirectUrl = 'https://redirect.example.invalid/private-target';
+test('Bedrock Converse rejects loopback redirects without forwarding credentials or replaying requests', async () => {
+  const target = await startFakeProviderServer(({ res }) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('redirect target must not receive a request');
+  });
+  const redirect = await startFakeProviderServer(({ res }) => {
+    res.writeHead(307, {
+      location: target.baseUrl + '/redirected',
+      'content-type': 'text/plain'
+    });
+    res.end('private redirect response body');
+  });
   let calls = 0;
-  let captured;
+  let providerUrl;
+  let requestOptions;
   const provider = createBedrockConverseProvider({
     apiKey: 'private-bedrock-redirect-key',
     baseUrl: BASE_URL,
     model: MODEL_ID,
     fetchImpl: async (url, options) => {
       calls += 1;
-      captured = { url: String(url), options };
-      if (options.redirect !== 'error') {
-        return new Response('private redirect response body', {
-          status: 307,
-          headers: { location: redirectUrl }
-        });
-      }
-      throw new TypeError('Fetch rejected redirect to ' + redirectUrl);
+      providerUrl = String(url);
+      requestOptions = options;
+      return fetch(redirect.baseUrl + '/converse', options);
     }
   });
 
-  await assert.rejects(provider.generate({
-    system: 'private bedrock system instructions',
-    input: 'private bedrock user prompt'
-  }), error => {
-    assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT');
-    assert.equal(error.message, 'AI provider request transport failed.');
-    assert.doesNotMatch(
-      error.message,
-      /private-bedrock-redirect-key|private bedrock system instructions|private bedrock user prompt|redirect\.example\.invalid|private-target/i
-    );
-    return true;
-  });
+  try {
+    await assert.rejects(provider.generate({
+      system: 'private bedrock system instructions',
+      input: 'private bedrock user prompt'
+    }), error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TRANSPORT');
+      assert.equal(error.message, 'AI provider request transport failed.');
+      assert.doesNotMatch(
+        error.message,
+        /private-bedrock-redirect-key|private bedrock system instructions|private bedrock user prompt|private redirect response body|redirected|127\.0\.0\.1/i
+      );
+      return true;
+    });
 
-  assert.equal(calls, 1);
-  assert.equal(captured.url, BASE_URL + '/model/' + MODEL_ID + '/converse');
-  assert.equal(captured.options.method, 'POST');
-  assert.equal(captured.options.redirect, 'error');
-  assert.equal(captured.options.headers.authorization, 'Bearer private-bedrock-redirect-key');
-  assert.equal(captured.options.headers['idempotency-key'], undefined);
+    assert.equal(calls, 1);
+    assert.equal(providerUrl, BASE_URL + '/model/' + MODEL_ID + '/converse');
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers.authorization, 'Bearer private-bedrock-redirect-key');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(redirect.requests.length, 1);
+    assert.equal(redirect.requests[0].method, 'POST');
+    assert.equal(redirect.requests[0].url, '/v1/converse');
+    assert.equal(redirect.requests[0].headers.authorization, 'Bearer private-bedrock-redirect-key');
+    assert.equal(redirect.requests[0].headers['idempotency-key'], undefined);
+    assert.equal(target.requests.length, 0, 'Fetch must reject the 307 without following it');
+  } finally {
+    await Promise.all([redirect.close(), target.close()]);
+  }
 });
 
 test('Bedrock provider HTTP failures remain single-dispatch and redact provider bodies', async () => {
