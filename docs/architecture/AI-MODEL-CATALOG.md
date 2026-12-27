@@ -101,7 +101,9 @@ At API startup, the catalog is checked against the effective default provider as
 
 Validation compares provider, exact model ID, protocol, all capability keys and values, and metadata capability keys and values. If `budgetCapabilities` is present, it must exactly match the provider adapter's separate budget-capability contract. Existing version-1 entries may omit it; budget-enabled profiles cannot. It also rejects duplicate scope/profile identities, unknown fields, invalid HTTPS provenance, invalid or future-dated verification dates, unsafe/oversized documents, invalid token limits, missing entries, and unused entries in the current scope.
 
-After confirming that `verifiedAt` is a real ISO calendar date, runtime validation compares its canonical `YYYY-MM-DD` value with the current UTC calendar date (`toISOString()`); past and current UTC dates pass, while a later date fails startup without being clamped or rewritten. This is a date-direction check only: it does not impose a maximum evidence age or freshness threshold. Any approved age limit remains a separate deployment-policy decision.\n\nThe schema rejects additional properties, including prices, billing rates, cost estimates, and arbitrary metadata. The runtime does not fetch model lists, call provider discovery endpoints, infer missing values, or calculate spend.
+After confirming that `verifiedAt` is a real ISO calendar date, runtime validation compares its canonical `YYYY-MM-DD` value with the current UTC calendar date (`toISOString()`); past and current UTC dates pass, while a later date fails startup without being clamped or rewritten. This is a date-direction check only: it does not impose a maximum evidence age or freshness threshold. Any approved age limit remains a separate deployment-policy decision.
+
+The schema rejects additional properties, including prices, billing rates, cost estimates, and arbitrary metadata. The runtime does not fetch model lists, call provider discovery endpoints, infer missing values, or calculate spend.
 
 Configuration mismatches fail startup with a bounded configuration error. They do not trigger provider fallback.
 
