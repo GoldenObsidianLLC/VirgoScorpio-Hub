@@ -1,11 +1,21 @@
-## Current AI hardening increment — exact OpenRouter origin isolation (issue #651; pending PR validation)
+## Current AI provider-neutral development priority — pre-dispatch health-probe conformance (#557)
 
-- Mainline baseline: `e6ccc99f2c808f47dce18743dbcfc4bb5061438b`; PR #650 merged and issue #649 is completed.
-- Add a fake-fetch negative case for the separately allowlisted lookalike host `openrouter.ai.attacker.invalid`; it must not receive `provider.allow_fallbacks=false`.
-- No runtime behavior change expected; this protects the exact-origin restriction already implemented.
-- No external provider request, credential, spend, dependency, migration, version bump, release, production enablement or deployment.
+- Mainline is `fe836731876d18ca21c3c8118b7bb16abb0ae557`; PR #652 merged the lookalike-origin regression and issue #651 is completed.
+- Next bounded step: inspect profile healthProbe parsing, same-origin enforcement, adapter health operations, and worker candidate selection; choose one measurable missing contract test.
+- Keep probes explicit, opt-in, bounded, and same-origin. A healthy endpoint is not proof of model quality, billing, data residency, or legal approval.
+- Preserve one-handler-dispatch/unknown-outcome semantics. No post-dispatch retry/failover, provider spend, dependency, migration, version bump, release, production activation, or deployment.
+- Exact-main workflow #3370 has passed unit/security/dependency, CodeQL, browser/accessibility, SAST, and signed SBOM/lockfile attestation. PostgreSQL-backed collaboration browser qualification and final integration evidence remain in progress.
 
-## Latest mainline AI routing checkpoint — OpenRouter public fallback suppression (PR #650; issue #649 completed)
+## Latest mainline AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
+
+- **Mainline merge:** PR [#652](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/652) merged by squash as `fe836731876d18ca21c3c8118b7bb16abb0ae557`; issue [#651](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/651) closed as completed.
+- **Regression:** fake-fetch coverage explicitly allowlists `https://openrouter.ai.attacker.invalid` and verifies the lookalike origin receives no OpenRouter `provider.allow_fallbacks` field. Official-origin buffered and streaming positive assertions remain intact. No runtime source changed in #652.
+- **OpenRouter runtime boundary:** PR [#650](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/650) sets `provider.allow_fallbacks=false` only for the exact official `https://openrouter.ai` origin. This suppresses documented public provider fallback, not exactly-once acceptance/billing or private endpoint routing.
+- **Exact-head validation:** PR workflow [#3369](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52055470758) and push workflow [#3368](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52055458163) passed unit/security/dependency, CodeQL, browser/accessibility, PR SAST, full PostgreSQL/Memgraph/Redis integration, and evidence consolidation. PR/push dependency attestation was skipped by event policy.
+- **Post-merge validation:** exact-main workflow [#3370](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52056061081) has passed unit/security/dependency, CodeQL, browser/accessibility, internal SAST, and signed lockfile/SBOM attestation. PostgreSQL-backed collaboration browser qualification and final integration evidence remain in progress at this checkpoint.
+- **Continuity:** #557 remains open for the broader provider/capability matrix. #554's authorized-staging reconciliation, approved spend budgets, and operator failure-runbook gates remain open.
+
+## Previous mainline AI routing checkpoint — OpenRouter public fallback suppression (PR #650; issue #649 completed)
 
 - **Mainline merge:** PR [#650](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/650) merged by squash as `e6ccc99f2c808f47dce18743dbcfc4bb5061438b`; issue [#649](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/649) closed as completed.
 - **Behavior:** the existing `openai-compatible` adapter sends `provider: { allow_fallbacks: false }` only for the exact official `https://openrouter.ai` origin, for buffered and streaming Chat Completions requests. Other compatible origins remain unchanged.
