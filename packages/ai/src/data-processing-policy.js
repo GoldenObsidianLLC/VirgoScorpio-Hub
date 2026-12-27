@@ -119,8 +119,12 @@ function parsePolicy(value) {
     throw policyError('dataProcessingPolicy.policy.allowTrainingUse must be a boolean.');
   }
   if (value.maxEvidenceAgeDays !== undefined &&
-      (!Number.isSafeInteger(value.maxEvidenceAgeDays) || value.maxEvidenceAgeDays < 1 || value.maxEvidenceAgeDays > MAX_EVIDENCE_AGE_DAYS)) {
-    throw policyError('dataProcessingPolicy.policy.maxEvidenceAgeDays must be between 1 and ' + MAX_EVIDENCE_AGE_DAYS + '.');
+      (!Number.isSafeInteger(value.maxEvidenceAgeDays) ||
+        value.maxEvidenceAgeDays < 1 || value.maxEvidenceAgeDays > MAX_EVIDENCE_AGE_DAYS)) {
+    throw policyError(
+      'dataProcessingPolicy.policy.maxEvidenceAgeDays must be between 1 and ' +
+      MAX_EVIDENCE_AGE_DAYS + '.'
+    );
   }
   return Object.freeze({
     allowedProcessingRegions: normalizeRegionList(
@@ -294,7 +298,10 @@ function createAIDataProcessingPolicy({
       const verifiedAtUtc = Date.parse(entry.verifiedAt + 'T00:00:00.000Z');
       const evidenceAgeDays = Math.floor((todayUtc - verifiedAtUtc) / 86_400_000);
       if (evidenceAgeDays > policy.maxEvidenceAgeDays) {
-        throw policyError('Provider profile ' + profileId + ' processing evidence exceeds the deployment maxEvidenceAgeDays limit.');
+        throw policyError(
+          'Provider profile ' + profileId +
+          ' processing evidence exceeds the deployment maxEvidenceAgeDays limit.'
+        );
       }
     }
     if (entry.trainingUse && !policy.allowTrainingUse) {
