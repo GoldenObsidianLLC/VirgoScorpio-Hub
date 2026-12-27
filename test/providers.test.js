@@ -343,6 +343,35 @@ test('shared JSON transport bounds response bytes before parsing and rejects mal
   ), { code: 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID' });
 });
 
+test('shared JSON transport enforces actual bytes when Content-Length is understated', async () => {
+  let calls = 0;
+  const oversized = new Response(JSON.stringify({ output: 'x'.repeat(128) }), {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'content-length': '1'
+    }
+  });
+
+  await assert.rejects(postJson(
+    'http://127.0.0.1:11434/v1/generate',
+    {},
+    {},
+    1_000,
+    {
+      maxResponseBytes: 64,
+      fetchImpl: async () => {
+        calls += 1;
+        return oversized;
+      }
+    }
+  ), { code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' });
+
+  assert.equal(calls, 1, 'an understated Content-Length must not enable replay');
+  assert.equal(oversized.headers.get('content-length'), '1');
+  assert.equal(oversized.bodyUsed, true, 'the oversized actual body must be cancelled while reading');
+});
+
 test('shared AI transport rejects embedded provider URL credentials', async () => {
   await assert.rejects(postJson('https://user:password@provider.example/v1', {}, {}, 1000, { fetchImpl: async () => { throw new Error('transport must not run'); } }), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /cannot contain embedded credentials/
