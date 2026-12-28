@@ -582,7 +582,7 @@ The native Cohere adapter (cohere, protocol cohere-chat-v2) targets the v2 POST 
 
 ### Deployment-scoped provider profiles and task routing
 
-The provider-profile configuration foundation is implemented in `packages/ai/src/provider-profiles.js`. It validates deployment-owned JSON intended for `AI_PROVIDER_PROFILES_JSON` and `AI_TASK_PROVIDER_ROUTES_JSON`, including the complete profile and ordered task-candidate shape, before a caller can use it. Supported task keys are `page_draft`, `content_assist`, `seo`, and `translate`. Candidate order is preserved; unknown tasks, unknown fields, duplicate IDs, missing profile references, and oversized configuration fail closed.
+The provider-profile configuration foundation is implemented in `packages/ai/src/provider-profiles.js`. It validates deployment-owned JSON intended for `AI_PROVIDER_PROFILES_JSON` and `AI_TASK_PROVIDER_ROUTES_JSON`, including the complete profile and ordered task-candidate shape, before a caller can use it. Supported task keys are `page_draft`, `content_assist`, `seo`, and `translate`. Candidate order is preserved; unknown tasks, unknown fields, duplicate IDs, missing profile references, and oversized configuration fail closed. An optional `accountRef` on an external worker profile records the deployment-owned provider-account scope using a bounded non-secret identifier; for the direct API provider or legacy single-provider worker, use `AI_PROVIDER_ACCOUNT_REF`. Do not put credentials or access tokens in either field. This scope is persisted with new budget reservations so a future late-evidence workflow can require an exact provider-account match.
 
 Example configuration (use deployment-pinned model identifiers that have been verified for the selected endpoint):
 
@@ -679,7 +679,7 @@ Cost estimates are produced only when complete provider-reported input/output to
 
 ## AI provider budget reservations
 
-The API and worker can opt into per-task and aggregate per-site/day token-cost reservations through `AI_PROVIDER_BUDGET_JSON`; set `AI_PROVIDER_BUDGET_REQUIRED=true` to require the policy for every external provider in that process scope. The strict version-1 schema is [ai-provider-budget.schema.json](../config/ai-provider-budget.schema.json). Apply migration `0032_ai_provider_budget_reservations.sql` before enabling the feature.
+The API and worker can opt into per-task and aggregate per-site/day token-cost reservations through `AI_PROVIDER_BUDGET_JSON`; set `AI_PROVIDER_BUDGET_REQUIRED=true` to require the policy for every external provider in that process scope. The strict version-1 schema is [ai-provider-budget.schema.json](../config/ai-provider-budget.schema.json). Apply migrations `0032_ai_provider_budget_reservations.sql` and `0033_ai_provider_budget_pricing_snapshot.sql` before enabling the feature. New reservations pin the exact pricing version/date/source/rates and optional non-secret provider account scope; see [budget reservation semantics](architecture/AI-PROVIDER-BUDGET-RESERVATIONS.md).
 
 For an owner-approved staging rehearsal, use the [AI provider staging usage and billing reconciliation runbook](runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md). It distinguishes provider-reported usage, Hub-priced estimates, reservations, and authoritative provider billing, and documents the current no-manual-release boundary for quarantined holds (#704).
 

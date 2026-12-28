@@ -54,6 +54,9 @@ test('provider budget reservations are atomic, idempotent, currency-partitioned 
     siteId, taskId, attempt, profileId: 'budget-primary',
     provider: 'openai-compatible', model: 'budget-model', protocol: 'chat-completions',
     operation: 'content_assist', currency, reservedCostMicros: String(amount),
+    providerAccountRef: 'provider-account-test', pricingVersion: 1,
+    pricingVerifiedAt: '2026-12-24', pricingSourceUrl: 'https://provider.example/pricing',
+    inputRateMicros: '150000', outputRateMicros: '600000', cachedInputRateMicros: '250000',
     maxCostPerTaskMicros: '800', maxCostPerSiteDayMicros: '1000'
   });
 
@@ -125,6 +128,9 @@ test('provider budget reservations are atomic, idempotent, currency-partitioned 
       siteId, taskId, attempt: 1, profileId: 'budget-primary',
       provider: 'openai-compatible', model: 'budget-model', protocol: 'chat-completions',
       operation: 'content_assist', currency: 'GBP', reservedCostMicros: '100',
+      providerAccountRef: 'provider-account-test', pricingVersion: 1,
+      pricingVerifiedAt: '2026-12-24', pricingSourceUrl: 'https://provider.example/pricing',
+      inputRateMicros: '150000', outputRateMicros: '600000', cachedInputRateMicros: '250000',
       maxCostPerTaskMicros: '800', maxCostPerSiteDayMicros: '1000'
     });
   })));

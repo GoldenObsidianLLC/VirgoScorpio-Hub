@@ -46,6 +46,31 @@ function normalizeReservation(input = {}) {
   const operation = requireString(input.operation, 'operation', IDENTIFIER_PATTERN);
   if (!TASK_TYPES.has(operation)) throw new TypeError('operation is unsupported.');
   const currency = requireString(input.currency, 'currency', /^[A-Z]{3}$/, 3);
+  const providerAccountRef = input.providerAccountRef === undefined || input.providerAccountRef === null
+    ? null : requireString(input.providerAccountRef, 'providerAccountRef', /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/, 128);
+  if (!Number.isSafeInteger(input.pricingVersion) || input.pricingVersion < 1 || input.pricingVersion > 32767) {
+    throw new TypeError('pricingVersion must be a positive small integer.');
+  }
+  const pricingVerifiedAt = requireString(input.pricingVerifiedAt, 'pricingVerifiedAt', /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/, 10);
+  const verifiedAt = Date.parse(pricingVerifiedAt + 'T00:00:00.000Z');
+  if (!Number.isFinite(verifiedAt) || new Date(verifiedAt).toISOString().slice(0, 10) !== pricingVerifiedAt || verifiedAt > Date.now()) {
+    throw new TypeError('pricingVerifiedAt must be a valid non-future calendar date.');
+  }
+  if (typeof input.pricingSourceUrl !== 'string' || input.pricingSourceUrl.length > 2048 || input.pricingSourceUrl.trim() !== input.pricingSourceUrl) {
+    throw new TypeError('pricingSourceUrl must be an HTTPS documentation URL.');
+  }
+  let pricingSource;
+  try { pricingSource = new URL(input.pricingSourceUrl); } catch {
+    throw new TypeError('pricingSourceUrl must be an HTTPS documentation URL.');
+  }
+  if (pricingSource.protocol !== 'https:' || !pricingSource.hostname || pricingSource.username ||
+      pricingSource.password || pricingSource.search || pricingSource.hash) {
+    throw new TypeError('pricingSourceUrl must be an HTTPS documentation URL without credentials, query or fragment.');
+  }
+  const pricingSourceUrl = pricingSource.toString();
+  const inputRateMicros = requireMicros(input.inputRateMicros, 'inputRateMicros', { allowZero: true });
+  const outputRateMicros = requireMicros(input.outputRateMicros, 'outputRateMicros', { allowZero: true });
+  const cachedInputRateMicros = requireMicros(input.cachedInputRateMicros, 'cachedInputRateMicros', { allowZero: true });
   const reservedCostMicros = requireMicros(input.reservedCostMicros, 'reservedCostMicros');
   const maxCostPerTaskMicros = requireMicros(input.maxCostPerTaskMicros, 'maxCostPerTaskMicros');
   const maxCostPerSiteDayMicros = requireMicros(input.maxCostPerSiteDayMicros, 'maxCostPerSiteDayMicros');
@@ -54,6 +79,8 @@ function normalizeReservation(input = {}) {
     throw new TypeError('Reservation amounts exceed configured budget limits.');
   }
   return { siteId, taskId, attempt, profileId, provider, model, protocol, operation, currency,
+    providerAccountRef, pricingVersion: input.pricingVersion, pricingVerifiedAt, pricingSourceUrl,
+    inputRateMicros, outputRateMicros, cachedInputRateMicros,
     reservedCostMicros, maxCostPerTaskMicros, maxCostPerSiteDayMicros };
 }
 
@@ -99,7 +126,10 @@ async function reserveAIProviderBudget(queryable, input = {}) {
   const existingResult = await queryable.query(
     'SELECT site_id,usage_date::text AS usage_date,profile_id,provider,model,protocol,operation,currency,' +
     'reserved_cost_micros::text AS reserved_cost_micros,max_cost_per_task_micros::text AS max_cost_per_task_micros,' +
-    'max_cost_per_site_day_micros::text AS max_cost_per_site_day_micros,status,actual_cost_micros::text AS actual_cost_micros ' +
+    'max_cost_per_site_day_micros::text AS max_cost_per_site_day_micros,status,actual_cost_micros::text AS actual_cost_micros,' +
+    'provider_account_ref,pricing_version,pricing_verified_at::text AS pricing_verified_at,pricing_source_url,' +
+    'input_rate_micros::text AS input_rate_micros,output_rate_micros::text AS output_rate_micros,' +
+    'cached_input_rate_micros::text AS cached_input_rate_micros ' +
     'FROM ai_provider_budget_reservations WHERE task_id=$1 AND attempt=$2 FOR UPDATE',
     [value.taskId, value.attempt]
   );
@@ -111,7 +141,13 @@ async function reserveAIProviderBudget(queryable, input = {}) {
       existing.currency === value.currency &&
       existing.reserved_cost_micros === value.reservedCostMicros &&
       existing.max_cost_per_task_micros === value.maxCostPerTaskMicros &&
-      existing.max_cost_per_site_day_micros === value.maxCostPerSiteDayMicros;
+      existing.max_cost_per_site_day_micros === value.maxCostPerSiteDayMicros &&
+      (existing.provider_account_ref ?? null) === value.providerAccountRef &&
+      Number(existing.pricing_version) === value.pricingVersion &&
+      existing.pricing_verified_at === value.pricingVerifiedAt && existing.pricing_source_url === value.pricingSourceUrl &&
+      existing.input_rate_micros === value.inputRateMicros &&
+      existing.output_rate_micros === value.outputRateMicros &&
+      existing.cached_input_rate_micros === value.cachedInputRateMicros;
     if (!matches) throw budgetStoreError('An existing task attempt has a conflicting AI budget reservation.',
       'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_RESERVATION_CONFLICT', 409);
     return Object.freeze({ inserted: false, dispatchAllowed: false, status: existing.status,
@@ -135,12 +171,15 @@ async function reserveAIProviderBudget(queryable, input = {}) {
     inserted = await queryable.query(
     'INSERT INTO ai_provider_budget_reservations (' +
     'site_id,task_id,attempt,usage_date,profile_id,provider,model,protocol,operation,currency,' +
-    'reserved_cost_micros,max_cost_per_task_micros,max_cost_per_site_day_micros,status' +
-    ') VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::numeric,$12::numeric,$13::numeric,\'reserved\') ' +
+    'reserved_cost_micros,max_cost_per_task_micros,max_cost_per_site_day_micros,provider_account_ref,' +
+    'pricing_version,pricing_verified_at,pricing_source_url,input_rate_micros,output_rate_micros,cached_input_rate_micros,status' +
+    ') VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::numeric,$12::numeric,$13::numeric,$14,$15,$16::date,$17,$18::numeric,$19::numeric,$20::numeric,\'reserved\') ' +
     'ON CONFLICT (task_id,attempt) DO NOTHING RETURNING task_id',
     [value.siteId, value.taskId, value.attempt, daily.usage_date, value.profileId,
       value.provider, value.model, value.protocol, value.operation, value.currency, value.reservedCostMicros,
-      value.maxCostPerTaskMicros, value.maxCostPerSiteDayMicros]
+      value.maxCostPerTaskMicros, value.maxCostPerSiteDayMicros, value.providerAccountRef,
+      value.pricingVersion, value.pricingVerifiedAt, value.pricingSourceUrl, value.inputRateMicros,
+      value.outputRateMicros, value.cachedInputRateMicros]
     );
   } catch (error) {
     if (error?.code === '23505') {
@@ -256,12 +295,13 @@ async function assertAIProviderBudgetSchemaAvailable(pool) {
     [
       ['site_id','usage_date','currency','daily_limit_micros','reserved_cost_micros','actual_cost_micros','overrun_cost_micros'],
       ['site_id','task_id','attempt','usage_date','profile_id','provider','model','protocol','operation','currency',
-        'reserved_cost_micros','max_cost_per_task_micros','max_cost_per_site_day_micros','status','actual_cost_micros','per_task_overrun','reconciled_at']
+        'reserved_cost_micros','max_cost_per_task_micros','max_cost_per_site_day_micros','status','actual_cost_micros','per_task_overrun','reconciled_at',
+        'provider_account_ref','pricing_version','pricing_verified_at','pricing_source_url','input_rate_micros','output_rate_micros','cached_input_rate_micros']
     ]
   );
   if (result.rows?.[0]?.daily_table !== true || result.rows?.[0]?.reservations_table !== true ||
-      result.rows?.[0]?.task_once_index !== true || Number(result.rows?.[0]?.daily_columns) !== 7 || Number(result.rows?.[0]?.reservation_columns) !== 17) {
-    throw budgetStoreError('AI provider budget schema is not ready; apply migration 0032.',
+      result.rows?.[0]?.task_once_index !== true || Number(result.rows?.[0]?.daily_columns) !== 7 || Number(result.rows?.[0]?.reservation_columns) !== 24) {
+    throw budgetStoreError('AI provider budget schema is not ready; apply migrations 0032 and 0033.',
       'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_SCHEMA_NOT_READY');
   }
   return true;

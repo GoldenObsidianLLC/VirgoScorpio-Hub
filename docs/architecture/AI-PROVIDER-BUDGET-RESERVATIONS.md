@@ -2,7 +2,7 @@
 
 ## Status and enablement
 
-Provider monetary reservations are opt-in and disabled by default. Configure `AI_PROVIDER_BUDGET_JSON` to enable the gate for a process scope; set `AI_PROVIDER_BUDGET_REQUIRED=true` to make the document mandatory for every external provider in that scope. Apply migration `0032_ai_provider_budget_reservations.sql` before enabling the feature.
+Provider monetary reservations are opt-in and disabled by default. Configure `AI_PROVIDER_BUDGET_JSON` to enable the gate for a process scope; set `AI_PROVIDER_BUDGET_REQUIRED=true` to make the document mandatory for every external provider in that scope. Apply migrations `0032_ai_provider_budget_reservations.sql` and `0033_ai_provider_budget_pricing_snapshot.sql` before enabling the feature.
 
 A budgeted external profile must have all of the following:
 - An exact deployment-owned pricing entry, with `maxAgeDays` no greater than 30.
@@ -86,3 +86,8 @@ The values below are illustrative only; they are not provider pricing recommenda
 ```
 
 A matching fresh pricing entry and model-catalog entry with documented context/output limits are required; this document alone cannot enable reservations.
+
+
+## Reservation-time pricing evidence
+
+Migration `0033` pins the pricing catalog version, verification date, HTTPS source, and input/output/cached-input rates on every new reservation. These values are part of reservation idempotency: a repeated task/attempt must present the exact same snapshot or it is rejected as a conflict. The optional `provider_account_ref` is a deployment-owned, non-secret scope identifier (`AI_PROVIDER_ACCOUNT_REF` for a direct provider or `accountRef` on a worker profile). Do not place credentials or access tokens in this field. Reservations created before migration `0033` retain NULL snapshots and are not retroactively attributed. A reservation without a pinned provider account reference is not eligible for a future account-scoped late-evidence workflow; keep its hold until exact provenance can be established.

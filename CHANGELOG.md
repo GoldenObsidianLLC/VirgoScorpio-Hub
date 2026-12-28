@@ -1,9 +1,12 @@
-### Unreleased — document AI provider staging usage/billing reconciliation (#704)
+### Unreleased — late provider reconciliation foundation (#704)
 
 - Add an operator runbook that distinguishes provider-reported token telemetry, Hub deployment-priced cost estimates, budget reservations, and authoritative provider account billing.
 - Include read-only SQL for per-execution audit, usage/cost daily totals, and reservation state; define provider export correlation, discrepancy handling, evidence retention, and staging stop/NO-GO criteria.
 - Document the current fail-closed limitation: quarantined holds cannot be released through a supported operator CLI; track an audited evidence-bound workflow in #704.
-- Documentation-only; no provider traffic, credentials, spend, runtime, dependency, migration, SemVer, release, or production activation change.
+- Retain the staging usage/billing runbook and add migration `0033` to pin pricing catalog version, verification date/source and input/output/cached-input rates on each new AI budget reservation.
+- Add optional deployment-owned provider account scope (`AI_PROVIDER_ACCOUNT_REF` or worker-profile `accountRef`) using a bounded non-secret identifier; include the snapshot in reservation idempotency checks. Historical reservations remain unattributed.
+- Keep the #704 boundary explicit: no operator CLI or append-only late-evidence mutation path is introduced, and quarantined holds cannot be released by direct SQL or ad hoc scripts.
+- No live provider traffic, credentials, spend, task replay, production activation, package-version bump or release.
 
 ### Unreleased — verify JSON/SSE body-phase cancellation closes HTTP sockets (#702)
 

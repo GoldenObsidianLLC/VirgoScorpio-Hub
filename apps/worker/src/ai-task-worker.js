@@ -146,9 +146,12 @@ function createAIWorkerRuntime({
   const workerProviderBindings = providerConfig
     ? providerConfig.profiles.map(profile => ({
       profileId: profile.id,
-      providerInfo: aiServices.get(profile.id).providerInfo()
+      providerInfo: { ...aiServices.get(profile.id).providerInfo(),
+        ...((profile.accountRef ?? env.AI_PROVIDER_ACCOUNT_REF) !== undefined
+          ? { providerAccountRef: profile.accountRef ?? env.AI_PROVIDER_ACCOUNT_REF } : {}) }
     }))
-    : [{ profileId: 'worker-default', providerInfo: aiService.providerInfo() }];
+    : [{ profileId: 'worker-default', providerInfo: { ...aiService.providerInfo(),
+      ...(env.AI_PROVIDER_ACCOUNT_REF !== undefined ? { providerAccountRef: env.AI_PROVIDER_ACCOUNT_REF } : {}) } }];
   const aiProviderPricingCatalog = providerPricingRequired || providerPricingConfigured
     ? createAIProviderPricingCatalog({
       rawJson: env.AI_PROVIDER_PRICING_JSON,
@@ -213,7 +216,11 @@ function createAIWorkerRuntime({
           protocol: budget.protocol, operation: task.taskType, currency: budget.currency,
           reservedCostMicros: budget.reservedCostMicros,
           maxCostPerTaskMicros: budget.maxCostPerTaskMicros,
-          maxCostPerSiteDayMicros: budget.maxCostPerSiteDayMicros
+          maxCostPerSiteDayMicros: budget.maxCostPerSiteDayMicros,
+          providerAccountRef: budget.providerAccountRef, pricingVersion: budget.pricingVersion,
+          pricingVerifiedAt: budget.pricingVerifiedAt, pricingSourceUrl: budget.pricingSourceUrl,
+          inputRateMicros: budget.inputRateMicros, outputRateMicros: budget.outputRateMicros,
+          cachedInputRateMicros: budget.cachedInputRateMicros
         });
         if (reservation.dispatchAllowed !== true) {
           throw Object.assign(new Error('A durable AI task reservation already exists; provider redispatch is forbidden.'), {

@@ -1465,3 +1465,17 @@ test('health probes are rejected for native adapters, mock profiles, and profile
     healthProbe
   }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
 });
+
+test('deployment profiles preserve a bounded non-secret provider account scope reference', () => {
+  const parsed = config([{
+    id: 'gateway', adapter: 'openai-compatible', model: 'pinned-model',
+    baseUrl: 'http://127.0.0.1:11434/v1', accountRef: 'gateway-account-test'
+  }], { page_draft: ['gateway'] });
+  assert.equal(parsed.getCandidates('page_draft')[0].accountRef, 'gateway-account-test');
+  for (const accountRef of ['', 'contains spaces', 'https://user:secret@example.invalid', 'a'.repeat(129)]) {
+    assert.throws(() => config([{
+      id: 'gateway', adapter: 'openai-compatible', model: 'pinned-model',
+      baseUrl: 'http://127.0.0.1:11434/v1', accountRef
+    }], { page_draft: ['gateway'] }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  }
+});
