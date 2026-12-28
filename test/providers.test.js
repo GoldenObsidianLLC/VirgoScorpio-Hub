@@ -864,7 +864,7 @@ test('provider SSE transport enforces actual bytes when Content-Length is unders
     pull(controller) {
       if (emitted) return;
       emitted = true;
-      controller.enqueue(new TextEncoder().encode('data: [DONE]\\n\\n'));
+      controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
     },
     cancel(reason) {
       resolveCancelled(reason);
