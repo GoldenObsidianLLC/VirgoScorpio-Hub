@@ -1,3 +1,10 @@
+### Unreleased — cancel SSE bodies on early response rejection (#688)
+
+- Add one best-effort response-body cancellation helper shared by JSON and SSE early-rejection paths.
+- Cancel readable SSE response bodies before returning non-2xx HTTP errors or unsupported event-stream content-type errors.
+- Add cancellation-observer tests while preserving existing HTTP status and stream error classification; do not parse or retain provider error bodies.
+- No provider API, dependency, migration, SemVer, release, live provider traffic, credentials, spend or production activation change.
+
 ### Unreleased — verify caller cancellation during SSE body consumption (#686)
 
 - Add a separate caller-abort test after valid SSE response headers arrive and while the underlying body read is pending.

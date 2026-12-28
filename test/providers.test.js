@@ -1064,6 +1064,77 @@ test('provider SSE transport rejects non-event-stream responses without parsing 
   }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED' });
 });
 
+test('provider SSE transport cancels response bodies on early HTTP and content-type rejection', async t => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+
+  async function assertCancelledResponse({ status, contentType, expectedCode, expectedStatus }) {
+    let calls = 0;
+    let requestOptions;
+    let cancelObserved = false;
+    let resolveCancelled;
+    const cancelled = new Promise(resolve => { resolveCancelled = resolve; });
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('private provider error body'));
+      },
+      cancel() {
+        cancelObserved = true;
+        resolveCancelled();
+      }
+    });
+    const response = new Response(body, {
+      status,
+      headers: { 'content-type': contentType }
+    });
+
+    await assert.rejects(async () => {
+      for await (const _event of postEventStream(
+        'http://127.0.0.1:8000/v1/chat/completions',
+        {},
+        {},
+        1_000,
+        {
+          fetchImpl: async (_url, options) => {
+            calls += 1;
+            requestOptions = options;
+            return response;
+          }
+        }
+      )) { /* consume */ }
+    }, error => {
+      assert.equal(error.code, expectedCode);
+      if (expectedStatus !== undefined) assert.equal(error.status, expectedStatus);
+      assert.doesNotMatch(error.message, /private provider error body/i);
+      return true;
+    });
+
+    await cancelled;
+    assert.equal(cancelObserved, true);
+    assert.equal(calls, 1, 'early SSE rejection must not retry or replay');
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers.accept, 'text/event-stream');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+  }
+
+  await t.test('non-2xx provider response cancels the body before returning the HTTP error', async () => {
+    await assertCancelledResponse({
+      status: 429,
+      contentType: 'application/json',
+      expectedCode: 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP',
+      expectedStatus: 429
+    });
+  });
+
+  await t.test('wrong content type cancels the body before returning the stream error', async () => {
+    await assertCancelledResponse({
+      status: 200,
+      contentType: 'application/json',
+      expectedCode: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED'
+    });
+  });
+});
+
 test('provider SSE transport enforces its request timeout while waiting for headers', async () => {
   const { postEventStream } = require('../packages/ai/src/providers/utils');
   await assert.rejects(async () => {
