@@ -1,12 +1,12 @@
-## Next AI implementation candidate — shared response byte cap with understated Content-Length (#680)
+## Next AI implementation candidate — SSE response byte cap with understated Content-Length (#682)
 
-- **Baseline:** main `2383bb1ecc0a6ae953c17471fbf50b3fa6654e39`, after PR #679 merged Cohere's adapter-level oversized-response test; issue #678 is closed. Exact-head PR workflow #52182871417 passed all substantive checks and revision-bound evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
-- **Completed prior slice:** Cohere Chat v2 now proves an oversized declared `Content-Length` (> 2 MiB) is rejected and its response body cancelled before JSON parse.
-- **Current scope (#680):** add a shared `postJson()` test returning a body that exceeds `maxResponseBytes: 64` while declaring `Content-Length: 1`. Assert the actual byte counter triggers `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, body cancellation, one dispatch, and no retry/idempotency header.
-- **Architecture:** keep the response cap and actual-byte counter centralized in `readBoundedResponseText()`. `Content-Length` may permit early rejection when too large, but must never be trusted as a substitute for counting bytes received.
-- **Scope:** test/documentation only; no runtime code or adapter-specific logic expected. No external endpoint, credential, provider traffic or spend.
-- **Continuity:** #557 remains open for exact endpoint/model/capability qualification. #554's post-dispatch retry/failover, authorized-staging reconciliation, budgets and operator runbook remain distinct.
-- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, and exact-head push/PR/post-merge CI. No dependency, migration, SemVer, release or production activation.
+- **Baseline:** main `c7b04ec8520efb7b25b4469657e778fa47da9292`, after PR #681 merged the shared JSON actual-byte-understated-length regression; issue #680 is closed. Exact-head PR and push workflows #52184115594 / #52183958862 passed; post-merge main #52184746299 passed including signed dependency/SBOM attestation.
+- **Completed prior slice (#680):** `postJson()` rejects a body exceeding its configured byte cap even when the response declares `Content-Length: 1`; body cancellation and one-fetch semantics are asserted.
+- **Current scope (#682):** add a separate `postEventStream()` test with an SSE `ReadableStream`, `Content-Length: 1`, `maxResponseBytes: 8`, and an observable `cancel()` callback. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, cancellation, one fetch, and no idempotency header.
+- **Architecture:** do not merge JSON and SSE parsing/reading paths. Each remains bounded by its own actual-byte counter, with response headers used only as hints.
+- **Scope:** tests/documentation only; no runtime code, dependencies, provider traffic, credentials, spend, migrations, SemVer, release or production activation.
+- **Continuity:** #557 remains open for exact endpoint/model/capability qualification; #554's post-dispatch retry/failover, staging reconciliation, budgets and operator-runbook gates remain distinct.
+- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
