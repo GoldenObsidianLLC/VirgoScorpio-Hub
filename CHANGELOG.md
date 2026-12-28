@@ -1,3 +1,10 @@
+### Unreleased — verify JSON/SSE body-phase cancellation closes HTTP sockets (#702)
+
+- Add a stalled loopback response fixture that sends valid JSON or event-stream headers and an incomplete body chunk, then waits for client disconnect.
+- Cover JSON and SSE internal deadlines plus external caller aborts after the transport has consumed the first chunk and begun a pending body read.
+- Assert real server-side connection closure, one fetch/no idempotency, and timeout versus cancelled / 499 classification.
+- Test/documentation-only; no provider runtime, dependency, migration, SemVer, release, live vendor traffic, credentials, spend or production activation change.
+
 ### Unreleased — verify provider deadlines close in-flight HTTP connections (#700)
 
 - Extend the shared four-protocol contract tests and Cohere, Bedrock Converse and Gemini GenerateContent adapter tests to use real loopback Fetch requests for internal timeouts.

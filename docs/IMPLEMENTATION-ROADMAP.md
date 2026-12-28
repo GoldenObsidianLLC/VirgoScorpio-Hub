@@ -1,12 +1,12 @@
-## Next AI implementation candidate — assert internal deadlines close provider sockets (#700)
+## Next AI implementation candidate — prove body-phase HTTP connection teardown (#702)
 
-- **Baseline:** main `08dc81bed4b16ee26474633e1c55f248fb2e5e69`, after PR #699 merged Cohere in-flight caller-abort connection-close coverage; issue #698 is closed. Exact-head PR/push workflows #52359469705 / #52359159160 passed, including all integration steps and evidence consolidation. Post-merge main #52360466847 completed 7/7 jobs with signed dependency/SBOM attestation.
-- **Current gap (#700):** timeout classification is tested, but socket teardown is not asserted consistently across the seven external adapters. Core four have real delayed-server timeouts without a close assertion; Cohere, Bedrock and Gemini GenerateContent timeout tests use injected fetch.
-- **Implementation:** use `startAbortAwareProviderServer()` in the common protocol contract and native adapter suites. Each injected Fetch maps its provider-built official URL to loopback with native Node Fetch. Wait for full server receipt before the 500 ms deadline expires, then await the server-side close event.
-- **Assertions:** error code `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT`, normalized protocol/category, aborted transport signal, one dispatch, no idempotency header, provider-specific route/auth/model preserved, and sanitized errors.
-- **Required distinctions:** keep timeout socket-close coverage separate from external caller-abort socket-close coverage. Neither path retries or enables post-dispatch failover.
-- **Scope:** test/documentation-only. No provider runtime, dependencies, migration, SemVer, release, external traffic, credentials, spend or production activation.
-- **Validation:** focused common/Cohere/Bedrock/Gemini tests, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
+- **Baseline:** main `0252ad8b6b84b5613b50f82fa42e1531b391f10f`, after PR #701 merged real-loopback internal deadline/socket-close tests across all seven external adapters; issue #700 is closed. Exact-head PR/push workflows #52362125348 / #52361791109 passed and consolidated candidate evidence. Post-merge main #52363503061 passed 7/7 jobs with signed dependency/SBOM attestation.
+- **Completed prior slice (#700):** each external adapter now proves a pre-header internal deadline closes its real loopback connection; caller-abort tests remain distinct.
+- **Current gap (#702):** body-phase timeout and caller-abort classifications are already tested with custom ReadableStreams, but actual HTTP socket closure after response headers have arrived is not proven.
+- **Implementation:** add a loopback helper that sends valid JSON or SSE headers plus an incomplete body chunk, then holds the response open. Instrument the native Fetch response body with a pass-through reader that resolves a test signal once the transport consumes the first chunk and begins the next pending read; cancellation must flow through to the native reader/socket.
+- **Assertions:** four cases (JSON/SSE × timeout/caller abort), with server-side connection close, one dispatch, no idempotency, sanitized errors, timeout code vs cancelled / 499, and aborted transport signal.
+- **Architecture:** test-only; shared `postJson()`/`postEventStream()` runtime unchanged. Keep body-phase actual-socket evidence distinct from pre-header #701 and custom-stream tests.
+- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI. No live provider traffic, credentials, spend, dependency, migration, SemVer or release change.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

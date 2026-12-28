@@ -7,6 +7,7 @@ const { createOpenAICompatibleProvider } = require('../packages/ai/src/providers
 const { createAnthropicProvider } = require('../packages/ai/src/providers/anthropic');
 const { createGeminiProvider } = require('../packages/ai/src/providers/gemini');
 const { postJson } = require('../packages/ai/src/providers/utils');
+const { startStalledResponseBodyServer } = require('./helpers/provider-adapter-contract');
 
 const schema = { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } };
 
@@ -666,6 +667,131 @@ test('JSON and SSE transports cancel present non-readable response bodies', asyn
     await assertNonReadableBodyCancelled('sse', { rejectCancel: true });
   });
 });
+
+test('shared JSON and SSE transports close loopback connections on body-phase timeout and caller abort', async t => {
+  async function assertBodyPhaseConnectionClosed(protocol, outcome) {
+    const isSse = protocol === 'sse';
+    const server = await startStalledResponseBodyServer({
+      contentType: isSse ? 'text/event-stream; charset=utf-8' : 'application/json; charset=utf-8',
+      firstChunk: isSse
+        ? 'data: {"choices":[{"delta":{"content":"partial'
+        : '{"output":"partial'
+    });
+    const caller = new AbortController();
+    let calls = 0;
+    let requestOptions;
+    let responseReceivedResolve;
+    let bodyReadPendingResolve;
+    const responseReceived = new Promise(resolve => { responseReceivedResolve = resolve; });
+    const bodyReadPending = new Promise(resolve => { bodyReadPendingResolve = resolve; });
+    const fetchImpl = async (_url, options) => {
+      calls += 1;
+      requestOptions = options;
+      const response = await fetch(server.baseUrl + '/body-phase-' + protocol, options);
+      responseReceivedResolve();
+
+      // Observe the real Fetch response body while preserving its cancellation
+      // path to the underlying socket. The second pull means the first chunk
+      // was consumed and the transport is waiting for the next network chunk.
+      const sourceReader = response.body.getReader();
+      let pullCount = 0;
+      const observedBody = new ReadableStream({
+        async pull(controller) {
+          pullCount += 1;
+          if (pullCount === 2) bodyReadPendingResolve();
+          try {
+            const chunk = await sourceReader.read();
+            if (chunk.done) controller.close();
+            else controller.enqueue(chunk.value);
+          } catch (error) {
+            controller.error(error);
+          }
+        },
+        cancel(reason) {
+          return sourceReader.cancel(reason);
+        }
+      });
+      return new Response(observedBody, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers
+      });
+    };
+    const timeoutMs = outcome === 'timeout' ? 2_000 : 5_000;
+    const signal = outcome === 'caller' ? caller.signal : undefined;
+    const requestUrl = isSse
+      ? 'http://127.0.0.1:8000/v1/chat/completions'
+      : 'http://127.0.0.1:11434/v1/generate';
+    const pending = isSse
+      ? (async () => {
+        const { postEventStream } = require('../packages/ai/src/providers/utils');
+        for await (const _event of postEventStream(
+          requestUrl,
+          {},
+          { prompt: 'private body-phase request' },
+          timeoutMs,
+          { signal, fetchImpl }
+        )) { /* consume */ }
+      })()
+      : postJson(
+        requestUrl,
+        {},
+        { prompt: 'private body-phase request' },
+        timeoutMs,
+        { signal, fetchImpl }
+      );
+
+    try {
+      await server.requestReceived;
+      await server.responseStarted;
+      await responseReceived;
+      await bodyReadPending;
+      assert.equal(server.requests.length, 1, 'server must receive the request before the body read is pending');
+      if (outcome === 'caller') caller.abort(new Error('private body-phase caller disconnect'));
+
+      await assert.rejects(pending, error => {
+        assert.equal(
+          error.code,
+          outcome === 'caller'
+            ? 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED'
+            : 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'
+        );
+        if (outcome === 'caller') assert.equal(error.statusCode, 499);
+        assert.doesNotMatch(error.message, /partial|private body-phase request|private body-phase caller disconnect/i);
+        return true;
+      });
+      await server.connectionClosed;
+
+      assert.equal(calls, 1, 'body-phase terminal outcomes must not replay the request');
+      assert.equal(requestOptions.signal.aborted, true);
+      assert.equal(requestOptions.method, 'POST');
+      assert.equal(requestOptions.redirect, 'error');
+      assert.equal(requestOptions.headers.accept, isSse ? 'text/event-stream' : undefined);
+      assert.equal(requestOptions.headers['idempotency-key'], undefined);
+      assert.equal(server.requests.length, 1);
+      assert.equal(server.requests[0].method, 'POST');
+      assert.equal(server.requests[0].url, '/v1/body-phase-' + protocol);
+      assert.equal(server.requests[0].headers['idempotency-key'], undefined);
+      assert.equal(server.requests[0].body.prompt, 'private body-phase request');
+    } finally {
+      await server.close();
+    }
+  }
+
+  await t.test('JSON internal deadline closes the socket after response headers and a pending body read', async () => {
+    await assertBodyPhaseConnectionClosed('json', 'timeout');
+  });
+  await t.test('JSON caller abort closes the socket after response headers and a pending body read', async () => {
+    await assertBodyPhaseConnectionClosed('json', 'caller');
+  });
+  await t.test('SSE internal deadline closes the socket after response headers and a pending body read', async () => {
+    await assertBodyPhaseConnectionClosed('sse', 'timeout');
+  });
+  await t.test('SSE caller abort closes the socket after response headers and a pending body read', async () => {
+    await assertBodyPhaseConnectionClosed('sse', 'caller');
+  });
+});
+
 
 test('shared AI transport rejects embedded provider URL credentials', async () => {
   await assert.rejects(postJson('https://user:password@provider.example/v1', {}, {}, 1000, { fetchImpl: async () => { throw new Error('transport must not run'); } }), {

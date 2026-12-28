@@ -85,6 +85,43 @@ async function startAbortAwareProviderServer() {
   return Object.freeze({ ...server, requestReceived, connectionClosed });
 }
 
+/**
+ * Start a loopback provider that returns valid response headers and one
+ * deliberately incomplete body chunk, then waits for the client connection
+ * to close. This isolates cancellation during body consumption from the
+ * separate timeout/cancellation-before-headers contract.
+ */
+async function startStalledResponseBodyServer({ contentType, firstChunk } = {}) {
+  if (typeof contentType !== 'string' || !contentType.trim() ||
+      typeof firstChunk !== 'string' || !firstChunk.length) {
+    throw new TypeError('A response content type and incomplete first body chunk are required.');
+  }
+
+  let resolveRequestReceived;
+  let resolveResponseStarted;
+  let resolveConnectionClosed;
+  const requestReceived = new Promise(resolve => { resolveRequestReceived = resolve; });
+  const responseStarted = new Promise(resolve => { resolveResponseStarted = resolve; });
+  const connectionClosed = new Promise(resolve => { resolveConnectionClosed = resolve; });
+
+  const server = await startFakeProviderServer(async ({ res }) => {
+    const closed = new Promise(resolve => res.once('close', resolve));
+    resolveRequestReceived();
+    res.writeHead(200, {
+      'content-type': contentType,
+      'cache-control': 'no-cache'
+    });
+    await new Promise((resolve, reject) => {
+      res.write(firstChunk, error => error ? reject(error) : resolve());
+    });
+    resolveResponseStarted();
+    await closed;
+    resolveConnectionClosed();
+  });
+
+  return Object.freeze({ ...server, requestReceived, responseStarted, connectionClosed });
+}
+
 function sendRaw(res, body, status = 200, headers = {}) {
   if (res.destroyed) return;
   const payload = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
@@ -122,4 +159,4 @@ function sendSse(res, events, { splitUtf8 = false } = {}) {
   res.end(payload);
 }
 
-module.exports = { startFakeProviderServer, startAbortAwareProviderServer, sendRaw, sendJson, sendSse };
+module.exports = { startFakeProviderServer, startAbortAwareProviderServer, startStalledResponseBodyServer, sendRaw, sendJson, sendSse };
