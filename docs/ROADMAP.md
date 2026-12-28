@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — release present non-readable response bodies (#696)
+## Next AI provider-neutral increment — prove Cohere socket teardown on caller abort (#698)
 
-- **Mainline baseline:** PR [#695](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/695) merged as `fa093bb32a0fdbbc3db90fcdb83d69871a940ccc`; issue #694 completed. Exact-head PR/push workflows #52203500148 / #52203198154 passed all substantive checks and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy.
-- **Completed malformed response-shape case (#694):** JSON and SSE now require response.ok to be boolean and cancel any attached body before returning response-invalid.
-- **Implementation (#696):** when response.body exists but has no callable getReader(), best-effort cancel the body before the JSON response-invalid or SSE stream-unsupported error. Keep the existing classifications and do nothing when body is absent.
-- **Tests:** malformed-but-valid response objects expose only cancel(), with cancellation observers. Assert one fetch, no idempotency/replay, protocol-specific errors, and that a rejected cancel promise does not replace the primary error.
-- **Architecture:** reuse cancelProviderResponseBody(response); do not duplicate cleanup or alter JSON/SSE reader behavior.
-- **Boundaries:** resource-cleanup only; no API, provider request, dependencies, migrations, SemVer, release, external traffic, credentials, spend or production activation.
+- **Mainline baseline:** PR [#697](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/697) merged as `04860405820208a3ec1347a71ae9887d56ffb76b`; issue #696 completed. Exact-head PR/push workflows #52205330402 / #52205067038 passed all substantive checks and evidence consolidation. Post-merge main #52206104893 passed 7/7 jobs, including signed dependency/SBOM attestation.
+- **Completed body cleanup (#696):** present-but-non-readable JSON/SSE response bodies are best-effort cancelled before preserving their existing protocol-specific errors.
+- **Implementation (#698):** add the missing real-loopback in-flight caller-abort test for native Cohere Chat v2. Use native Node Fetch against the disposable server after recording the provider-built official URL, then abort only after the request body is received.
+- **Required evidence:** server observes socket/response close; adapter returns cancelled / 499 with Cohere protocol metadata; one fetch only; no idempotency header; secret, prompt and caller reason stay out of errors.
+- **Architecture:** no runtime change expected. Reuse the shared abort-aware loopback fixture and the existing `postJson()` transport; keep this distinct from injected-fetch timeout/cancellation tests.
+- **Boundaries:** test/documentation-only; no live Cohere requests, credentials, provider spend, dependencies, migrations, SemVer, release or production activation.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

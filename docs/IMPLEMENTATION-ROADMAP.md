@@ -1,12 +1,11 @@
-## Next AI implementation candidate — cancel present non-readable response bodies (#696)
+## Next AI implementation candidate — Cohere caller abort over a real loopback connection (#698)
 
-- **Baseline:** main `fa093bb32a0fdbbc3db90fcdb83d69871a940ccc`, after PR #695 merged malformed Fetch response-shape validation and cancellation; issue #694 is closed. Exact-head PR/push workflows #52203500148 / #52203198154 passed, including full integration and evidence consolidation. Post-merge main #52204319138 was still running.
-- **Completed prior slice (#694):** JSON and SSE validate response.ok as a boolean before status/content-type handling; malformed shape cancels any attached body and returns the normalized response-invalid error.
-- **Current scope (#696):** handle the remaining body shape: when body is present but getReader() is missing/non-callable, best-effort cancel it before returning the existing JSON response-invalid or SSE stream-unsupported error.
-- **Cleanup rules:** absent body remains a no-op. If the body's cancel() rejects, swallow the cleanup error and preserve the primary protocol error. Do not change normal readable-body handling.
-- **Tests:** JSON and SSE response-like objects with a cancel-only body; cancellation observers assert cleanup, one fetch, no idempotency/replay and unchanged error classifications. Include a rejected cancel promise case.
-- **Validation:** focused node --test test/providers.test.js, npm run check, npm run security:sast, exact-head push/PR and post-merge CI.
-- **Scope:** no dependency, migration, SemVer, release, external traffic, credentials, provider spend or production activation.
+- **Baseline:** main `04860405820208a3ec1347a71ae9887d56ffb76b`, after PR #697 merged present-but-non-readable response-body cleanup; issue #696 is closed. Exact-head PR/push workflows #52205330402 / #52205067038 passed all substantive jobs and 26 integration steps. Post-merge main #52206104893 passed 7/7 jobs with signed dependency/SBOM attestation and evidence consolidation.
+- **Current gap (#698):** Cohere's existing injected-fetch test proves the AbortSignal is honored and normalized, but it does not prove the underlying Node Fetch connection closes after the request is sent.
+- **Implementation:** use `startAbortAwareProviderServer()` in `test/cohere-provider.test.js`. The provider still constructs `https://api.cohere.com/v2/chat`; the injected fetch captures that URL/options and forwards to the disposable loopback endpoint using native Node Fetch.
+- **Assertions:** wait until the full request reaches the server, abort the caller, await connection closure, and assert Cohere cancelled / 499 metadata, one dispatch, exact model/auth/body mapping, no idempotency header, and no sensitive-detail leakage.
+- **Architecture:** test-only; reuse shared `postJson()` and abort-aware fixture. No runtime adapter, retry/failover, dependency, migration, SemVer, release, live traffic or production activation change.
+- **Validation:** focused `node --test test/cohere-provider.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

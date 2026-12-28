@@ -1,3 +1,9 @@
+### Unreleased — verify Cohere in-flight caller abort closes its HTTP connection (#698)
+
+- Add a real Node Fetch loopback regression for Cohere Chat v2 that aborts only after the request reaches the server and asserts server-side connection closure.
+- Preserve the official Cohere URL construction, pinned model, Bearer credential, cancelled / 499 error mapping, one-dispatch/no-idempotency semantics, and sanitized errors.
+- Test/documentation-only; no live Cohere endpoint, provider credential, spend, runtime, dependency, migration, SemVer, release or production activation change.
+
 ### Unreleased — cancel present non-readable provider response bodies (#696)
 
 - When a JSON or SSE response has a body without a readable getReader(), best-effort cancel the attached body before returning the existing protocol-specific error.
