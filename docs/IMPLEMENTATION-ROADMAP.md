@@ -1,12 +1,12 @@
-## Next AI implementation candidate — prove body-phase HTTP connection teardown (#702)
+## Next AI operations implementation candidate — audited late budget reconciliation (#704)
 
-- **Baseline:** main `0252ad8b6b84b5613b50f82fa42e1531b391f10f`, after PR #701 merged real-loopback internal deadline/socket-close tests across all seven external adapters; issue #700 is closed. Exact-head PR/push workflows #52362125348 / #52361791109 passed and consolidated candidate evidence. Post-merge main #52363503061 passed 7/7 jobs with signed dependency/SBOM attestation.
-- **Completed prior slice (#700):** each external adapter now proves a pre-header internal deadline closes its real loopback connection; caller-abort tests remain distinct.
-- **Current gap (#702):** body-phase timeout and caller-abort classifications are already tested with custom ReadableStreams, but actual HTTP socket closure after response headers have arrived is not proven.
-- **Implementation:** add a loopback helper that sends valid JSON or SSE headers plus an incomplete body chunk, then holds the response open. Instrument the native Fetch response body with a pass-through reader that resolves a test signal once the transport consumes the first chunk and begins the next pending read; cancellation must flow through to the native reader/socket.
-- **Assertions:** four cases (JSON/SSE × timeout/caller abort), with server-side connection close, one dispatch, no idempotency, sanitized errors, timeout code vs cancelled / 499, and aborted transport signal.
-- **Architecture:** test-only; shared `postJson()`/`postEventStream()` runtime unchanged. Keep body-phase actual-socket evidence distinct from pre-header #701 and custom-stream tests.
-- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI. No live provider traffic, credentials, spend, dependency, migration, SemVer or release change.
+- **Baseline:** main `d578c5b8e74955136172082963fde63c203f8733` after PR #703; post-merge workflow #52367537923 passed all seven jobs, including signed dependency/SBOM attestation and evidence consolidation.
+- **Documentation increment:** add [AI provider staging usage and billing reconciliation](runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md), with read-only audit/reservation SQL, provider-export matching rules, approved-budget preconditions, and explicit stop conditions.
+- **Gap identified:** automatic budget reconciliation can close a reservation only when provider outcome, usage, task identity and pricing are all available and match. The DB store deliberately quarantines unknown or incomplete outcomes.
+- **Required implementation (#704):** add an operator-only, append-only late-reconciliation workflow for a particular task/attempt that requires exact provider/profile/model/protocol/operation/currency identity and authoritative evidence provenance/digest, records the operator/verifier and decision, and updates aggregates transactionally. Reject conflicting evidence and duplicate mutations safely.
+- **Security boundary:** least-privilege role separation; no direct SQL release, arbitrary price overrides, ad hoc script, replay, retry or failover. Unknown/unmatchable evidence remains quarantined.
+- **Validation:** unit/DB integration for missing, late, duplicate, conflicting and mismatched evidence; audit failure behavior; overrun and currency cases; exact-head CI and post-merge signed attestation.
+- **Production gate:** #554 remains open until authorized-staging billing/usage reconciliation, numeric budget approval, and operator runbook/ownership rehearsal pass.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
