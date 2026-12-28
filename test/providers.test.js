@@ -512,6 +512,82 @@ test('shared JSON transport distinguishes caller cancellation and timeout while 
   });
 });
 
+test('shared JSON and SSE transports cancel bodies from malformed Fetch responses', async t => {
+  async function assertMalformedResponseCancelled(protocol) {
+    let calls = 0;
+    let requestOptions;
+    let cancelObserved = false;
+    let resolveCancelled;
+    const cancelled = new Promise(resolve => { resolveCancelled = resolve; });
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('private malformed response body'));
+      },
+      cancel() {
+        cancelObserved = true;
+        resolveCancelled();
+      }
+    });
+    const response = {
+      ok: 'not-a-boolean',
+      status: 200,
+      headers: new Headers({
+        'content-type': protocol === 'sse' ? 'text/event-stream' : 'application/json'
+      }),
+      body
+    };
+    const fetchImpl = async (_url, options) => {
+      calls += 1;
+      requestOptions = options;
+      return response;
+    };
+
+    if (protocol === 'json') {
+      await assert.rejects(postJson(
+        'http://127.0.0.1:11434/v1/generate',
+        {},
+        {},
+        1_000,
+        { fetchImpl }
+      ), error => {
+        assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID');
+        assert.doesNotMatch(error.message, /private malformed response body/i);
+        return true;
+      });
+    } else {
+      const { postEventStream } = require('../packages/ai/src/providers/utils');
+      await assert.rejects(async () => {
+        for await (const _event of postEventStream(
+          'http://127.0.0.1:8000/v1/chat/completions',
+          {},
+          {},
+          1_000,
+          { fetchImpl }
+        )) { /* consume */ }
+      }, error => {
+        assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID');
+        assert.doesNotMatch(error.message, /private malformed response body/i);
+        return true;
+      });
+    }
+
+    await cancelled;
+    assert.equal(cancelObserved, true);
+    assert.equal(calls, 1, 'malformed Fetch responses must not retry or replay');
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+  }
+
+  await t.test('JSON response shape validation cancels an attached body', async () => {
+    await assertMalformedResponseCancelled('json');
+  });
+
+  await t.test('SSE response shape validation cancels an attached body', async () => {
+    await assertMalformedResponseCancelled('sse');
+  });
+});
+
 test('shared AI transport rejects embedded provider URL credentials', async () => {
   await assert.rejects(postJson('https://user:password@provider.example/v1', {}, {}, 1000, { fetchImpl: async () => { throw new Error('transport must not run'); } }), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /cannot contain embedded credentials/

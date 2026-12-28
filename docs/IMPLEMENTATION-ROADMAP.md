@@ -1,12 +1,12 @@
-## Next AI implementation candidate — JSON transport timeout and caller abort during body reads (#692)
+## Next AI implementation candidate — validate malformed Fetch response shapes (#694)
 
-- **Baseline:** main cc356add3083716087f02e0620fa21e1868adf36, after PR #691 merged the JSON reader early-cancel finalizer; issue #690 is closed. Exact-head PR/push workflows #52199626404 / #52199464402 passed, including all integration steps and evidence consolidation. Post-merge main #52200384984 was still running.
-- **Completed prior slice (#690):** readBoundedResponseText now cancels active readers on pre-EOF UTF-8/chunk-validation/size failures, while preserving normal EOF and current error classifications.
-- **Current scope (#692):** supplement the existing pre-header transport test with two pending-body tests. Have injected Fetch return valid application/json headers immediately and a custom ReadableStream whose pending read errors when the transport signal aborts.
-- **Caller case:** wait until pull begins, abort the external signal, and assert ERR_VIRGOSCORPIO_HUB_AI_CANCELLED / status 499.
-- **Deadline case:** wait until pull begins, let the request timer fire, and assert ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT. Both cases assert one fetch, internal signal aborted, and no idempotency/replay.
-- **Architecture:** reuse the existing shared postJson AbortController/timer; no adapter-specific or runtime changes expected.
-- **Validation:** focused node --test test/providers.test.js, npm run check, npm run security:sast, exact-head push/PR and post-merge CI. No dependency, migration, SemVer, release, live provider traffic or production activation.
+- **Baseline:** main 9848325232e3a8b0cd85933a1449041d3ed23027, after PR #693 merged JSON body-phase caller-abort/timeout tests; issue #692 is closed. Exact-head PR/push workflows #52201362332 / #52201204395 passed and consolidated revision-bound evidence. Post-merge main #52202185306 completed with signed dependency/SBOM attestation.
+- **Current gap (#694):** the JSON transport validates response.ok but skips cancellation of an attached body when the response shape is malformed; the SSE transport does not validate response.ok as a boolean before its HTTP branch.
+- **Implementation:** in both transports, before status handling, require a response-like value with boolean response.ok. On invalid shape, best-effort cancel any attached body via cancelProviderResponseBody(response), then throw the normalized response-invalid error. Keep valid HTTP and content-type classification unchanged.
+- **Tests:** custom JSON/SSE response-like objects expose cancellation observers. Assert response-invalid code, body cancellation, one fetch, and no idempotency/replay or sensitive body details.
+- **Architecture:** share only best-effort body release. Do not merge JSON/SSE readers or change status/error semantics for valid responses.
+- **Validation:** focused node --test test/providers.test.js, npm run check, npm run security:sast, exact-head push/PR and post-merge CI.
+- **Scope:** no dependency, migration, SemVer, release, external provider request, credentials, spend or production activation.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

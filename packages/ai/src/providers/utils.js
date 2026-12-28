@@ -182,7 +182,10 @@ async function postJson(url, headers, body, timeoutMs, {
       body: JSON.stringify(body),
       signal: controller.signal
     });
-    if (!response || typeof response.ok !== 'boolean') throw createProviderResponseError();
+    if (!response || typeof response.ok !== 'boolean') {
+      await cancelProviderResponseBody(response);
+      throw createProviderResponseError();
+    }
     if (!response.ok) {
       await cancelProviderResponseBody(response);
       const error = new Error(`AI provider request failed with HTTP ${response.status}.`);
@@ -245,6 +248,10 @@ async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchIm
       headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...headers },
       body: JSON.stringify(body), signal: controller.signal
     });
+    if (!response || typeof response.ok !== 'boolean') {
+      await cancelProviderResponseBody(response);
+      throw createProviderResponseError();
+    }
     if (!response.ok) {
       await cancelProviderResponseBody(response);
       const error = new Error(`AI provider request failed with HTTP ${response.status}.`);

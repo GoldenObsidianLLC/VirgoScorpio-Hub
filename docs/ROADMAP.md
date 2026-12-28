@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — verify JSON body-phase abort and timeout (#692)
+## Next AI provider-neutral increment — reject malformed Fetch response shapes safely (#694)
 
-- **Mainline baseline:** PR [#691](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/691) merged as cc356add3083716087f02e0620fa21e1868adf36; issue #690 completed. Exact-head PR/push workflows #52199626404 / #52199464402 passed all required checks, 26 integration steps and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy. Post-merge main #52200384984 was still running at this checkpoint.
-- **Completed JSON cleanup (#690):** readBoundedResponseText cancels the active reader on early decode, chunk-validation, or size-limit failure and releases normally at EOF.
-- **Implementation (#692):** add separate postJson tests where valid JSON headers return immediately but the response body read remains pending. Abort the external signal in one case and allow the internal timer to expire in the other.
-- **Required distinctions:** caller abort must yield ERR_VIRGOSCORPIO_HUB_AI_CANCELLED / status 499; internal deadline must yield ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT. Both require the internal signal to be aborted, exactly one fetch, and no idempotency/replay.
-- **Architecture:** preserve shared postJson timer/signal lifecycle, and keep pre-header and body-phase tests separate. No runtime change expected.
-- **Boundaries:** test/documentation only; no provider requests, credentials, spend, dependencies, migrations, SemVer, release, or production activation.
+- **Mainline baseline:** PR [#693](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/693) merged as 9848325232e3a8b0cd85933a1449041d3ed23027; issue #692 completed. Exact-head PR/push workflows #52201362332 / #52201204395 passed all required checks, 26 integration steps and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy. Post-merge main #52202185306 completed with signed dependency/SBOM attestation.
+- **Completed JSON body lifecycle (#692):** post-header caller abort and internal timeout are independently tested against a pending body read, retaining cancelled/499 versus timeout.
+- **Implementation (#694):** make both postJson() and postEventStream() validate that Fetch returned a response-like object with boolean ok before reading status or content type. On malformed shape, use the shared best-effort body cancellation helper and return the existing normalized response-invalid error.
+- **Tests:** give JSON and SSE transports malformed response-like objects with attached readable streams; assert cancellation, response-invalid error, exactly one fetch, and no idempotency/replay.
+- **Architecture:** reuse cancelProviderResponseBody(response); preserve transport-specific handling for valid HTTP errors and stream content type.
+- **Boundaries:** no provider API, request shape, endpoint/model, dependencies, migration, SemVer, release, live traffic, credentials, spend or production activation.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
