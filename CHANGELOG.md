@@ -1,3 +1,9 @@
+### Unreleased — enforce SSE byte cap when Content-Length is understated (#682)
+
+- Add a shared `postEventStream()` regression whose event-stream body exceeds `maxResponseBytes: 8` while declaring `Content-Length: 1`.
+- Assert actual bytes trigger `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, the underlying stream is cancelled, and only one fetch occurs without an idempotency header or replay.
+- Keep SSE and JSON response readers separate; no runtime behavior, provider, dependency, migration, SemVer, release, live provider traffic or production activation change.
+
 ### Unreleased — enforce actual response bytes when Content-Length is understated (#680)
 
 - Add a shared `postJson()` regression with a declared `Content-Length: 1` and a response body exceeding the 64-byte test cap.
