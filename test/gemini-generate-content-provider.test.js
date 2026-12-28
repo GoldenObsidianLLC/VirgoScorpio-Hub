@@ -411,6 +411,67 @@ test('Gemini GenerateContent uses shared timeout and caller cancellation semanti
   assert.equal(calls, 0);
 });
 
+test('Gemini GenerateContent deadline closes an in-flight HTTP connection', async () => {
+  const server = await startAbortAwareProviderServer();
+  let calls = 0;
+  let providerUrl;
+  let requestOptions;
+  const provider = createGeminiGenerateContentProvider({
+    apiKey: 'private-gemini-timeout-loopback-key',
+    baseUrl: BASE_URL,
+    model: MODEL_ID,
+    timeoutMs: 500,
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      providerUrl = String(url);
+      requestOptions = options;
+      return fetch(server.baseUrl + '/generateContent', options);
+    }
+  });
+
+  try {
+    const pending = provider.generate({
+      system: 'private Gemini timeout instructions',
+      input: 'private Gemini timeout prompt',
+      maxOutputTokens: 257
+    });
+    await server.requestReceived;
+    await assert.rejects(pending, error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT');
+      assert.equal(error.message, 'AI provider request timed out.');
+      assert.deepEqual(normalizeProviderError(error, 'gemini-generate-content'), {
+        protocol: 'gemini-generate-content',
+        category: 'timeout',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /private-gemini-timeout-loopback-key|private Gemini timeout instructions|private Gemini timeout prompt/i
+      );
+      return true;
+    });
+    await server.connectionClosed;
+
+    assert.equal(calls, 1, 'provider deadline must not replay the Gemini request');
+    assert.equal(
+      providerUrl,
+      BASE_URL + '/publishers/google/models/' + MODEL_ID + ':generateContent'
+    );
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers['x-goog-api-key'], 'private-gemini-timeout-loopback-key');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(requestOptions.signal.aborted, true);
+    assert.equal(server.requests.length, 1);
+    assert.equal(server.requests[0].method, 'POST');
+    assert.equal(server.requests[0].url, '/v1/generateContent');
+    assert.equal(server.requests[0].headers['x-goog-api-key'], 'private-gemini-timeout-loopback-key');
+    assert.equal(server.requests[0].headers['idempotency-key'], undefined);
+  } finally {
+    await server.close();
+  }
+});
+
 test('Gemini GenerateContent propagates in-flight caller cancellation without retrying', async () => {
   const server = await startAbortAwareProviderServer();
   const controller = new AbortController();
