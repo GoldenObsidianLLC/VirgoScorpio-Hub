@@ -80,13 +80,13 @@ async function cancelProviderResponseBody(response) {
 
 async function readBoundedResponseText(response, maxResponseBytes) {
   const contentType = response.headers?.get?.('content-type') || '';
-  if (contentType && !/^application\\/(?:json|[\\w.+-]+\\+json)(?:\\s*;|$)/i.test(contentType)) {
+  if (contentType && !/^application\/(?:json|[\w.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
     await cancelProviderResponseBody(response);
     throw createProviderResponseError('AI provider returned an unsupported response content type.');
   }
 
   const contentLength = response.headers?.get?.('content-length');
-  if (contentLength && /^\\d+$/.test(contentLength) && Number(contentLength) > maxResponseBytes) {
+  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > maxResponseBytes) {
     await cancelProviderResponseBody(response);
     throw Object.assign(new Error('AI provider response exceeded its size limit.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
