@@ -425,6 +425,93 @@ test('shared JSON transport cancels its response reader after early decode or ch
   });
 });
 
+test('shared JSON transport distinguishes caller cancellation and timeout while the response body is pending', async t => {
+  function createPendingJsonFetch() {
+    let calls = 0;
+    let requestOptions;
+    let pullStarted = false;
+    let resolveBodyReadStarted;
+    const bodyReadStarted = new Promise(resolve => { resolveBodyReadStarted = resolve; });
+    let abortObserved = false;
+
+    const fetchImpl = async (_url, options) => {
+      calls += 1;
+      requestOptions = options;
+      const responseBody = new ReadableStream({
+        start(controller) {
+          options.signal.addEventListener('abort', () => {
+            abortObserved = true;
+            controller.error(new Error('private JSON response body aborted'));
+          }, { once: true });
+        },
+        pull() {
+          if (pullStarted) return;
+          pullStarted = true;
+          resolveBodyReadStarted();
+        }
+      });
+      return new Response(responseBody, {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8' }
+      });
+    };
+
+    return {
+      fetchImpl,
+      bodyReadStarted,
+      get calls() { return calls; },
+      get requestOptions() { return requestOptions; },
+      get abortObserved() { return abortObserved; }
+    };
+  }
+
+  await t.test('caller abort during body read remains cancelled', async () => {
+    const pendingFetch = createPendingJsonFetch();
+    const caller = new AbortController();
+    const request = postJson(
+      'http://127.0.0.1:11434/v1/generate',
+      {},
+      { prompt: 'private caller-cancelled prompt' },
+      5_000,
+      { signal: caller.signal, fetchImpl: pendingFetch.fetchImpl }
+    );
+
+    await pendingFetch.bodyReadStarted;
+    caller.abort(new Error('private caller disconnect'));
+
+    await assert.rejects(request, {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED',
+      statusCode: 499
+    });
+    assert.equal(pendingFetch.abortObserved, true);
+    assert.equal(pendingFetch.calls, 1, 'body-phase caller abort must not replay the JSON request');
+    assert.equal(pendingFetch.requestOptions.signal.aborted, true);
+    assert.equal(pendingFetch.requestOptions.method, 'POST');
+    assert.equal(pendingFetch.requestOptions.redirect, 'error');
+    assert.equal(pendingFetch.requestOptions.headers['idempotency-key'], undefined);
+  });
+
+  await t.test('internal deadline during body read remains timeout', async () => {
+    const pendingFetch = createPendingJsonFetch();
+    const request = postJson(
+      'http://127.0.0.1:11434/v1/generate',
+      {},
+      { prompt: 'private timed-out prompt' },
+      200,
+      { fetchImpl: pendingFetch.fetchImpl }
+    );
+
+    await pendingFetch.bodyReadStarted;
+    await assert.rejects(request, { code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT' });
+    assert.equal(pendingFetch.abortObserved, true);
+    assert.equal(pendingFetch.calls, 1, 'body-phase timeout must not replay the JSON request');
+    assert.equal(pendingFetch.requestOptions.signal.aborted, true);
+    assert.equal(pendingFetch.requestOptions.method, 'POST');
+    assert.equal(pendingFetch.requestOptions.redirect, 'error');
+    assert.equal(pendingFetch.requestOptions.headers['idempotency-key'], undefined);
+  });
+});
+
 test('shared AI transport rejects embedded provider URL credentials', async () => {
   await assert.rejects(postJson('https://user:password@provider.example/v1', {}, {}, 1000, { fetchImpl: async () => { throw new Error('transport must not run'); } }), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /cannot contain embedded credentials/
