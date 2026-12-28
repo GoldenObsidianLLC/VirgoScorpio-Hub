@@ -370,6 +370,65 @@ test('Cohere Chat v2 keeps provider timeout distinct from caller cancellation', 
   });
 });
 
+test('Cohere Chat v2 deadline closes an in-flight HTTP connection', async () => {
+  const server = await startAbortAwareProviderServer();
+  let calls = 0;
+  let providerUrl;
+  let requestOptions;
+  const provider = createCohereProvider({
+    apiKey: 'private-cohere-timeout-loopback-key',
+    model: 'deployment-pinned-cohere-model',
+    timeoutMs: 500,
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      providerUrl = String(url);
+      requestOptions = options;
+      return fetch(server.baseUrl + '/chat', options);
+    }
+  });
+
+  try {
+    const pending = provider.generateWithMetadata({
+      system: 'private Cohere timeout instructions',
+      input: 'private Cohere timeout prompt',
+      maxOutputTokens: 257
+    });
+    await server.requestReceived;
+    await assert.rejects(pending, error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT');
+      assert.equal(error.message, 'AI provider request timed out.');
+      assert.deepEqual(normalizeProviderError(error, 'cohere-chat-v2'), {
+        protocol: 'cohere-chat-v2',
+        category: 'timeout',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /private-cohere-timeout-loopback-key|private Cohere timeout instructions|private Cohere timeout prompt/i
+      );
+      return true;
+    });
+    await server.connectionClosed;
+
+    assert.equal(calls, 1, 'provider deadline must not replay the Cohere request');
+    assert.equal(providerUrl, 'https://api.cohere.com/v2/chat');
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers.authorization, 'Bearer private-cohere-timeout-loopback-key');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(requestOptions.signal.aborted, true);
+    assert.equal(server.requests.length, 1);
+    assert.equal(server.requests[0].method, 'POST');
+    assert.equal(server.requests[0].url, '/v1/chat');
+    assert.equal(server.requests[0].headers.authorization, 'Bearer private-cohere-timeout-loopback-key');
+    assert.equal(server.requests[0].headers['idempotency-key'], undefined);
+    assert.equal(server.requests[0].body.model, 'deployment-pinned-cohere-model');
+    assert.equal(server.requests[0].body.max_tokens, 257);
+  } finally {
+    await server.close();
+  }
+});
+
 test('Cohere Chat v2 closes the in-flight HTTP connection when the caller aborts', async () => {
   const server = await startAbortAwareProviderServer();
   const controller = new AbortController();
