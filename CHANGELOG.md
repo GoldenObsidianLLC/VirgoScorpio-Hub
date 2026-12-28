@@ -1,3 +1,9 @@
+### Unreleased — verify SSE timeout after response headers (#684)
+
+- Add a streaming transport regression where Fetch returns valid SSE headers immediately but the response body remains open with a pending read.
+- Assert the shared timeout aborts the body read and returns `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT`, with one dispatch and no idempotency header or replay.
+- Preserve the separate timeout-before-headers test; no runtime, provider, dependency, migration, SemVer, release, live traffic, or production activation change.
+
 ### Unreleased — enforce SSE byte cap when Content-Length is understated (#682)
 
 - Add a shared `postEventStream()` regression whose event-stream body exceeds `maxResponseBytes: 8` while declaring `Content-Length: 1`.
