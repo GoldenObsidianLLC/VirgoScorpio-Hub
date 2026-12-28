@@ -853,6 +853,58 @@ test('provider SSE transport rejects malformed, oversized, and incomplete stream
     })) { /* consume */ }
   }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_INCOMPLETE' });
 });
+test('provider SSE transport enforces actual bytes when Content-Length is understated', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  let calls = 0;
+  let requestOptions;
+  let emitted = false;
+  let resolveCancelled;
+  const cancelled = new Promise(resolve => { resolveCancelled = resolve; });
+  const body = new ReadableStream({
+    pull(controller) {
+      if (emitted) return;
+      emitted = true;
+      controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
+    },
+    cancel(reason) {
+      resolveCancelled(reason);
+    }
+  });
+  const streamingResponse = new Response(body, {
+    status: 200,
+    headers: {
+      'content-type': 'text/event-stream',
+      'content-length': '1'
+    }
+  });
+
+  await assert.rejects(async () => {
+    for await (const _event of postEventStream(
+      'http://127.0.0.1:8000/v1/chat/completions',
+      {},
+      {},
+      1_000,
+      {
+        maxResponseBytes: 8,
+        fetchImpl: async (_url, options) => {
+          calls += 1;
+          requestOptions = options;
+          return streamingResponse;
+        }
+      }
+    )) { /* consume */ }
+  }, { code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT' });
+
+  await cancelled;
+  assert.equal(calls, 1, 'an understated Content-Length must not enable stream replay');
+  assert.equal(streamingResponse.headers.get('content-length'), '1');
+  assert.equal(requestOptions.method, 'POST');
+  assert.equal(requestOptions.redirect, 'error');
+  assert.equal(requestOptions.headers.accept, 'text/event-stream');
+  assert.equal(requestOptions.headers['idempotency-key'], undefined);
+  assert.equal(streamingResponse.bodyUsed, true);
+});
+
 test('provider SSE transport preserves caller cancellation during stream setup', async () => {
   const { postEventStream } = require('../packages/ai/src/providers/utils');
   const controller = new AbortController();
