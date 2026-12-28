@@ -368,6 +368,64 @@ test('Bedrock provider HTTP failures remain single-dispatch and redact provider 
   }
 });
 
+test('Bedrock Converse deadline closes an in-flight HTTP connection', async () => {
+  const server = await startAbortAwareProviderServer();
+  let calls = 0;
+  let providerUrl;
+  let requestOptions;
+  const provider = createBedrockConverseProvider({
+    apiKey: 'private-bedrock-timeout-loopback-key',
+    baseUrl: BASE_URL,
+    model: MODEL_ID,
+    timeoutMs: 500,
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      providerUrl = String(url);
+      requestOptions = options;
+      return fetch(server.baseUrl + '/converse', options);
+    }
+  });
+
+  try {
+    const pending = provider.generate({
+      system: 'private Bedrock timeout instructions',
+      input: 'private Bedrock timeout prompt',
+      maxOutputTokens: 257
+    });
+    await server.requestReceived;
+    await assert.rejects(pending, error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT');
+      assert.equal(error.message, 'AI provider request timed out.');
+      assert.deepEqual(normalizeProviderError(error, 'amazon-bedrock-converse'), {
+        protocol: 'amazon-bedrock-converse',
+        category: 'timeout',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /private-bedrock-timeout-loopback-key|private Bedrock timeout instructions|private Bedrock timeout prompt/i
+      );
+      return true;
+    });
+    await server.connectionClosed;
+
+    assert.equal(calls, 1, 'provider deadline must not replay the Bedrock request');
+    assert.equal(providerUrl, BASE_URL + '/model/' + MODEL_ID + '/converse');
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers.authorization, 'Bearer private-bedrock-timeout-loopback-key');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(requestOptions.signal.aborted, true);
+    assert.equal(server.requests.length, 1);
+    assert.equal(server.requests[0].method, 'POST');
+    assert.equal(server.requests[0].url, '/v1/converse');
+    assert.equal(server.requests[0].headers.authorization, 'Bearer private-bedrock-timeout-loopback-key');
+    assert.equal(server.requests[0].headers['idempotency-key'], undefined);
+  } finally {
+    await server.close();
+  }
+});
+
 test('Bedrock Converse propagates in-flight caller cancellation without retrying', async () => {
   const server = await startAbortAwareProviderServer();
   const controller = new AbortController();

@@ -7,7 +7,7 @@ const { createOpenAICompatibleProvider } = require('../packages/ai/src/providers
 const { createAnthropicProvider } = require('../packages/ai/src/providers/anthropic');
 const { createGeminiProvider } = require('../packages/ai/src/providers/gemini');
 const { postJson, normalizeProviderError } = require('../packages/ai/src/providers/utils');
-const { startFakeProviderServer, sendJson, sendRaw, sendSse } = require('./helpers/provider-adapter-contract');
+const { startFakeProviderServer, startAbortAwareProviderServer, sendJson, sendRaw, sendSse } = require('./helpers/provider-adapter-contract');
 
 const MODEL = 'deployment-pinned-model:2026-12';
 const TEXT = '{"text":"café 🌍"}';
@@ -306,15 +306,17 @@ for (const adapter of ADAPTERS) {
   });
 
   test(`${adapter.id} distinguishes provider timeout from caller abort`, async () => {
-    const timeoutServer = await startFakeProviderServer(async () => {
-      await new Promise(resolve => setTimeout(resolve, 80));
-    });
+    const timeoutServer = await startAbortAwareProviderServer();
     try {
-      const provider = adapter.create(timeoutServer.baseUrl, { timeoutMs: 15 });
-      await assert.rejects(provider.generateWithMetadata({ system: SYSTEM, input: INPUT }), {
+      const provider = adapter.create(timeoutServer.baseUrl, { timeoutMs: 500 });
+      const pending = provider.generateWithMetadata({ system: SYSTEM, input: INPUT });
+      await timeoutServer.requestReceived;
+      await assert.rejects(pending, {
         code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT'
       });
+      await timeoutServer.connectionClosed;
       assert.equal(timeoutServer.requests.length, 1);
+      assert.equal(timeoutServer.requests[0].headers['idempotency-key'], undefined);
     } finally {
       await timeoutServer.close();
     }

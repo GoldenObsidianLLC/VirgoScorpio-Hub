@@ -1,11 +1,12 @@
-## Next AI implementation candidate — Cohere caller abort over a real loopback connection (#698)
+## Next AI implementation candidate — assert internal deadlines close provider sockets (#700)
 
-- **Baseline:** main `04860405820208a3ec1347a71ae9887d56ffb76b`, after PR #697 merged present-but-non-readable response-body cleanup; issue #696 is closed. Exact-head PR/push workflows #52205330402 / #52205067038 passed all substantive jobs and 26 integration steps. Post-merge main #52206104893 passed 7/7 jobs with signed dependency/SBOM attestation and evidence consolidation.
-- **Current gap (#698):** Cohere's existing injected-fetch test proves the AbortSignal is honored and normalized, but it does not prove the underlying Node Fetch connection closes after the request is sent.
-- **Implementation:** use `startAbortAwareProviderServer()` in `test/cohere-provider.test.js`. The provider still constructs `https://api.cohere.com/v2/chat`; the injected fetch captures that URL/options and forwards to the disposable loopback endpoint using native Node Fetch.
-- **Assertions:** wait until the full request reaches the server, abort the caller, await connection closure, and assert Cohere cancelled / 499 metadata, one dispatch, exact model/auth/body mapping, no idempotency header, and no sensitive-detail leakage.
-- **Architecture:** test-only; reuse shared `postJson()` and abort-aware fixture. No runtime adapter, retry/failover, dependency, migration, SemVer, release, live traffic or production activation change.
-- **Validation:** focused `node --test test/cohere-provider.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
+- **Baseline:** main `08dc81bed4b16ee26474633e1c55f248fb2e5e69`, after PR #699 merged Cohere in-flight caller-abort connection-close coverage; issue #698 is closed. Exact-head PR/push workflows #52359469705 / #52359159160 passed, including all integration steps and evidence consolidation. Post-merge main #52360466847 completed 7/7 jobs with signed dependency/SBOM attestation.
+- **Current gap (#700):** timeout classification is tested, but socket teardown is not asserted consistently across the seven external adapters. Core four have real delayed-server timeouts without a close assertion; Cohere, Bedrock and Gemini GenerateContent timeout tests use injected fetch.
+- **Implementation:** use `startAbortAwareProviderServer()` in the common protocol contract and native adapter suites. Each injected Fetch maps its provider-built official URL to loopback with native Node Fetch. Wait for full server receipt before the 500 ms deadline expires, then await the server-side close event.
+- **Assertions:** error code `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT`, normalized protocol/category, aborted transport signal, one dispatch, no idempotency header, provider-specific route/auth/model preserved, and sanitized errors.
+- **Required distinctions:** keep timeout socket-close coverage separate from external caller-abort socket-close coverage. Neither path retries or enables post-dispatch failover.
+- **Scope:** test/documentation-only. No provider runtime, dependencies, migration, SemVer, release, external traffic, credentials, spend or production activation.
+- **Validation:** focused common/Cohere/Bedrock/Gemini tests, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

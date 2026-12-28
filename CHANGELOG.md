@@ -1,3 +1,9 @@
+### Unreleased — verify provider deadlines close in-flight HTTP connections (#700)
+
+- Extend the shared four-protocol contract tests and Cohere, Bedrock Converse and Gemini GenerateContent adapter tests to use real loopback Fetch requests for internal timeouts.
+- Wait for request receipt, then assert the deadline yields `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT`, closes the server-side connection, and performs one dispatch without an idempotency header.
+- Keep caller-abort and deadline tests separate; no runtime/provider, dependency, migration, SemVer, release, live traffic, credentials, spend or production activation change.
+
 ### Unreleased — verify Cohere in-flight caller abort closes its HTTP connection (#698)
 
 - Add a real Node Fetch loopback regression for Cohere Chat v2 that aborts only after the request reaches the server and asserts server-side connection closure.

@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — prove Cohere socket teardown on caller abort (#698)
+## Next AI provider-neutral increment — prove provider deadlines close in-flight HTTP sockets (#700)
 
-- **Mainline baseline:** PR [#697](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/697) merged as `04860405820208a3ec1347a71ae9887d56ffb76b`; issue #696 completed. Exact-head PR/push workflows #52205330402 / #52205067038 passed all substantive checks and evidence consolidation. Post-merge main #52206104893 passed 7/7 jobs, including signed dependency/SBOM attestation.
-- **Completed body cleanup (#696):** present-but-non-readable JSON/SSE response bodies are best-effort cancelled before preserving their existing protocol-specific errors.
-- **Implementation (#698):** add the missing real-loopback in-flight caller-abort test for native Cohere Chat v2. Use native Node Fetch against the disposable server after recording the provider-built official URL, then abort only after the request body is received.
-- **Required evidence:** server observes socket/response close; adapter returns cancelled / 499 with Cohere protocol metadata; one fetch only; no idempotency header; secret, prompt and caller reason stay out of errors.
-- **Architecture:** no runtime change expected. Reuse the shared abort-aware loopback fixture and the existing `postJson()` transport; keep this distinct from injected-fetch timeout/cancellation tests.
-- **Boundaries:** test/documentation-only; no live Cohere requests, credentials, provider spend, dependencies, migrations, SemVer, release or production activation.
+- **Mainline baseline:** PR [#699](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/699) merged as `08dc81bed4b16ee26474633e1c55f248fb2e5e69`; issue #698 completed. Exact-head PR/push workflows #52359469705 / #52359159160 passed all substantive checks and evidence consolidation. Post-merge main #52360466847 passed 7/7 jobs, including signed dependency/SBOM attestation.
+- **Completed Cohere cancellation (#698):** a real loopback request proves caller abort after dispatch closes the Cohere HTTP connection and remains cancelled / 499.
+- **Implementation (#700):** upgrade the shared four-adapter timeout contract from delayed-response-only to explicit connection-close proof using `startAbortAwareProviderServer()`. Add matching adapter-specific real-loopback timeout tests for Cohere Chat v2, Bedrock Converse and Gemini GenerateContent.
+- **Required evidence:** wait until each request reaches the server, allow the internal deadline to expire, assert `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT`, await the server's connection-closed signal, and assert one dispatch/no idempotency. Preserve each adapter's official URL, model and authentication mapping.
+- **Distinctions:** keep external caller abort tests separate; internal timeout is not a caller cancellation or post-dispatch retry signal.
+- **Boundaries:** test/documentation-only; no provider runtime, dependency, migration, SemVer, release, live endpoint traffic, credentials, spend or production activation.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
