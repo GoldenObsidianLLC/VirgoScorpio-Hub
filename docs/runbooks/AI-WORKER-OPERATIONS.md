@@ -110,6 +110,12 @@ The worker now applies a conservative dispatch boundary:
 
 The execution-start fence is deliberately conservative: a crash after the fence but before the actual network request may also be classified as unknown. This favors avoiding duplicate provider charges over automatically retrying potentially unissued work. It does not establish exactly-once provider execution or a provider-side idempotency guarantee. Retention and access for telemetry remain subject to the deployment's approved log policy.
 
+## Staging provider usage and billing reconciliation
+
+Before any authorized external-provider staging exercise, follow the [AI provider staging usage and billing reconciliation runbook](AI-PROVIDER-STAGING-RECONCILIATION.md). It defines the controlled test window, provider-account export, read-only audit/usage/reservation queries, currency and estimate comparison, evidence retention, and stop conditions.
+
+Do not treat provider-attempt events, ai_run_audit counters, or the reservation ledger as invoice evidence. A quarantined reservation retains its hold. There is no supported operator CLI for applying late evidence to a quarantined reservation yet; do not use direct SQL or an ad hoc script to release it. Track the missing audited operator workflow in #704. Unknown provider outcomes remain terminal and must not be replayed under the one-dispatch policy in #554.
+
 ## Data-processing policy evidence freshness
 
 The API and worker validate `AI_DATA_PROCESSING_POLICY_JSON` at startup when configured. The policy may include `policy.maxEvidenceAgeDays` (1–3650) to expire provider source evidence after a deployment-approved number of UTC calendar days. The exact boundary remains valid; older entries fail startup before an API request or worker task dispatch.
