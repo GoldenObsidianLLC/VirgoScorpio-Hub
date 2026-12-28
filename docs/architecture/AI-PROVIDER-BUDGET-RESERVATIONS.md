@@ -54,6 +54,14 @@ When actual reported cost exceeds the reservation, the full amount is booked and
 
 The existing character/request quotas and post-hoc `ai_usage_cost_daily` estimates remain separate controls. The latter are not a reservation ledger. No provider pricing is fetched, no live provider call is made for validation, and no FX conversion is performed.
 
+## Operator reconciliation boundary
+
+Successful executions reconcile automatically only when provider outcome, operation, profile/currency identity, complete provider-reported usage, and a valid matching pricing estimate are present. Missing usage, unknown outcomes, mismatched identity, or persistence problems leave the reservation quarantined; this is intentional fail-closed behavior.
+
+Use the [AI provider staging usage and billing reconciliation runbook](../runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md) to collect authoritative provider evidence and compare it with Hub audit and reservation records. A quarantined row must not be released by direct SQL, an ad hoc script, or an assumed zero-cost result. The current product has no supported operator CLI for applying late provider evidence to a specific quarantined reservation; the audited operator workflow is tracked in #704.
+
+Even a successfully reconciled reservation contains a deployment-priced estimate, not the provider invoice. Keep provider billing evidence, Hub estimated cost, reservation state, and any credits/fees/taxes as separate records. Reconciliation never authorizes task replay or cross-provider failover.
+
 ## Example
 
 The values below are illustrative only; they are not provider pricing recommendations:
