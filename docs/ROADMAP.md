@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — prove provider deadlines close in-flight HTTP sockets (#700)
+## Next AI provider-neutral increment — prove body-phase cancellation closes real HTTP sockets (#702)
 
-- **Mainline baseline:** PR [#699](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/699) merged as `08dc81bed4b16ee26474633e1c55f248fb2e5e69`; issue #698 completed. Exact-head PR/push workflows #52359469705 / #52359159160 passed all substantive checks and evidence consolidation. Post-merge main #52360466847 passed 7/7 jobs, including signed dependency/SBOM attestation.
-- **Completed Cohere cancellation (#698):** a real loopback request proves caller abort after dispatch closes the Cohere HTTP connection and remains cancelled / 499.
-- **Implementation (#700):** upgrade the shared four-adapter timeout contract from delayed-response-only to explicit connection-close proof using `startAbortAwareProviderServer()`. Add matching adapter-specific real-loopback timeout tests for Cohere Chat v2, Bedrock Converse and Gemini GenerateContent.
-- **Required evidence:** wait until each request reaches the server, allow the internal deadline to expire, assert `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT`, await the server's connection-closed signal, and assert one dispatch/no idempotency. Preserve each adapter's official URL, model and authentication mapping.
-- **Distinctions:** keep external caller abort tests separate; internal timeout is not a caller cancellation or post-dispatch retry signal.
-- **Boundaries:** test/documentation-only; no provider runtime, dependency, migration, SemVer, release, live endpoint traffic, credentials, spend or production activation.
+- **Mainline baseline:** PR [#701](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/701) merged as `0252ad8b6b84b5613b50f82fa42e1531b391f10f`; issue #700 completed. Exact-head PR/push workflows #52362125348 / #52361791109 passed all substantive jobs, 26 integration steps and evidence consolidation. Post-merge main #52363503061 passed 7/7 jobs, including signed dependency/SBOM attestation.
+- **Completed pre-header timeout socket teardown (#700):** all seven external adapters have loopback tests that wait for request receipt, let the internal deadline fire before response headers, and assert server-side connection closure.
+- **Implementation (#702):** add a stalled-response fixture that returns valid JSON or event-stream headers and writes one incomplete initial body chunk, then keeps the connection open. Wrap the native Fetch body only to observe that the first chunk was consumed and the transport is waiting for more network bytes.
+- **Required cases:** JSON timeout, JSON caller abort, SSE timeout, and SSE caller abort after headers/body start. Assert the real server sees connection closure and preserve `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT` versus `ERR_VIRGOSCORPIO_HUB_AI_CANCELLED` / 499; one fetch and no idempotency/replay in every case.
+- **Architecture:** test-only; retain shared `postJson()`/`postEventStream()` timeout and cancellation implementation. Keep these post-header tests distinct from #701 pre-header socket-close and existing custom-stream body-phase tests.
+- **Boundaries:** no provider runtime, dependencies, migration, SemVer, release, live vendor requests, credentials, spend or production activation.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
