@@ -73,6 +73,14 @@ ORDER BY created_at DESC;
 
 Use the per-execution records to distinguish missing measurements from reported zero values. Reconcile spend only against the provider's authoritative usage/billing records and the exact account, model, and billing period; these application counters alone are not financial evidence.
 
+## Staging billing reconciliation procedure
+
+The [AI provider staging usage and billing reconciliation runbook](../runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md) describes how to compare per-execution audit rows, daily usage aggregates, deployment-priced estimates, budget reservations, and the exact provider account's authoritative usage/billing export. Keep each evidence source separate. In particular, ai_usage_cost_daily and estimated_cost_micros are pricing estimates, not provider invoice amounts; usage counters are not commercial billing evidence.
+
+The Hub audit schema does not store a universal provider request ID, so exact request-level correlation depends on an identifier actually exposed by the provider and available in both evidence systems. If that crosswalk is unavailable, record the result as aggregate-only and do not use it to clear a specific task's ambiguous reservation.
+
+A late authoritative usage record may be sufficient to reconcile a quarantined budget row at the data-store layer, but there is not yet a supported operator CLI/audited evidence workflow for that action. Keep the hold, do not write the tables directly, and track the tooling gap in #704. The one-dispatch and no-post-dispatch-replay policy remains unchanged.
+
 ## Remaining architecture work
 
 - Add pre-dispatch provider configuration/health eligibility with bounded probes and explicit stale/unknown semantics. Health checks must not send billable prompts or leak secrets.
