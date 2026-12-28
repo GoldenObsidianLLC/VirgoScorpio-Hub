@@ -1,3 +1,10 @@
+### Unreleased — document AI provider staging usage/billing reconciliation (#704)
+
+- Add an operator runbook that distinguishes provider-reported token telemetry, Hub deployment-priced cost estimates, budget reservations, and authoritative provider account billing.
+- Include read-only SQL for per-execution audit, usage/cost daily totals, and reservation state; define provider export correlation, discrepancy handling, evidence retention, and staging stop/NO-GO criteria.
+- Document the current fail-closed limitation: quarantined holds cannot be released through a supported operator CLI; track an audited evidence-bound workflow in #704.
+- Documentation-only; no provider traffic, credentials, spend, runtime, dependency, migration, SemVer, release, or production activation change.
+
 ### Unreleased — verify JSON/SSE body-phase cancellation closes HTTP sockets (#702)
 
 - Add a stalled loopback response fixture that sends valid JSON or event-stream headers and an incomplete body chunk, then waits for client disconnect.
