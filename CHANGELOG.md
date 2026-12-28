@@ -1,3 +1,10 @@
+### Unreleased — validate malformed provider response shapes (#694)
+
+- Require JSON and SSE transports to validate that Fetch returns a response-like object with a boolean ok field before status/content-type handling.
+- Cancel any attached response body on malformed shape using shared best-effort cleanup, then preserve the normalized response-invalid error.
+- Add JSON/SSE cancellation-observer tests; valid HTTP/content-type error classifications remain unchanged.
+- No dependency, migration, SemVer, release, live provider traffic, credentials, spend or production activation change.
+
 ### Unreleased — verify JSON body-phase timeout and caller cancellation (#692)
 
 - Add separate shared postJson regressions for external caller abort and internal timeout after valid JSON response headers arrive while the body read is pending.
