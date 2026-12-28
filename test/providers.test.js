@@ -717,7 +717,7 @@ test('shared JSON and SSE transports close loopback connections on body-phase ti
         headers: response.headers
       });
     };
-    const timeoutMs = outcome === 'timeout' ? 1_500 : 5_000;
+    const timeoutMs = outcome === 'timeout' ? 2_000 : 5_000;
     const signal = outcome === 'caller' ? caller.signal : undefined;
     const requestUrl = isSse
       ? 'http://127.0.0.1:8000/v1/chat/completions'
@@ -742,6 +742,7 @@ test('shared JSON and SSE transports close loopback connections on body-phase ti
       );
 
     try {
+      await server.requestReceived;
       await server.responseStarted;
       await responseReceived;
       await bodyReadPending;
