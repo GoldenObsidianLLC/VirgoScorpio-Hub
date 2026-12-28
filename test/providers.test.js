@@ -681,15 +681,43 @@ test('shared JSON and SSE transports close loopback connections on body-phase ti
     let calls = 0;
     let requestOptions;
     let responseReceivedResolve;
+    let bodyReadPendingResolve;
     const responseReceived = new Promise(resolve => { responseReceivedResolve = resolve; });
+    const bodyReadPending = new Promise(resolve => { bodyReadPendingResolve = resolve; });
     const fetchImpl = async (_url, options) => {
       calls += 1;
       requestOptions = options;
       const response = await fetch(server.baseUrl + '/body-phase-' + protocol, options);
       responseReceivedResolve();
-      return response;
+
+      // Observe the real Fetch response body while preserving its cancellation
+      // path to the underlying socket. The second pull means the first chunk
+      // was consumed and the transport is waiting for the next network chunk.
+      const sourceReader = response.body.getReader();
+      let pullCount = 0;
+      const observedBody = new ReadableStream({
+        async pull(controller) {
+          pullCount += 1;
+          if (pullCount === 2) bodyReadPendingResolve();
+          try {
+            const chunk = await sourceReader.read();
+            if (chunk.done) controller.close();
+            else controller.enqueue(chunk.value);
+          } catch (error) {
+            controller.error(error);
+          }
+        },
+        cancel(reason) {
+          return sourceReader.cancel(reason);
+        }
+      });
+      return new Response(observedBody, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers
+      });
     };
-    const timeoutMs = outcome === 'timeout' ? 1_000 : 5_000;
+    const timeoutMs = outcome === 'timeout' ? 1_500 : 5_000;
     const signal = outcome === 'caller' ? caller.signal : undefined;
     const requestUrl = isSse
       ? 'http://127.0.0.1:8000/v1/chat/completions'
@@ -716,7 +744,8 @@ test('shared JSON and SSE transports close loopback connections on body-phase ti
     try {
       await server.responseStarted;
       await responseReceived;
-      assert.equal(server.requests.length, 1, 'server must receive the request before the terminal event');
+      await bodyReadPending;
+      assert.equal(server.requests.length, 1, 'server must receive the request before the body read is pending');
       if (outcome === 'caller') caller.abort(new Error('private body-phase caller disconnect'));
 
       await assert.rejects(pending, error => {
@@ -748,19 +777,20 @@ test('shared JSON and SSE transports close loopback connections on body-phase ti
     }
   }
 
-  await t.test('JSON internal deadline closes the socket after response headers', async () => {
+  await t.test('JSON internal deadline closes the socket after response headers and a pending body read', async () => {
     await assertBodyPhaseConnectionClosed('json', 'timeout');
   });
-  await t.test('JSON caller abort closes the socket after response headers', async () => {
+  await t.test('JSON caller abort closes the socket after response headers and a pending body read', async () => {
     await assertBodyPhaseConnectionClosed('json', 'caller');
   });
-  await t.test('SSE internal deadline closes the socket after response headers', async () => {
+  await t.test('SSE internal deadline closes the socket after response headers and a pending body read', async () => {
     await assertBodyPhaseConnectionClosed('sse', 'timeout');
   });
-  await t.test('SSE caller abort closes the socket after response headers', async () => {
+  await t.test('SSE caller abort closes the socket after response headers and a pending body read', async () => {
     await assertBodyPhaseConnectionClosed('sse', 'caller');
   });
 });
+
 
 test('shared AI transport rejects embedded provider URL credentials', async () => {
   await assert.rejects(postJson('https://user:password@provider.example/v1', {}, {}, 1000, { fetchImpl: async () => { throw new Error('transport must not run'); } }), {
