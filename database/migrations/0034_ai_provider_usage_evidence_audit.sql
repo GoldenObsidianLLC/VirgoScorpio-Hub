@@ -374,7 +374,8 @@ BEGIN
           overrun_cost_micros = d.overrun_cost_micros + v_overrun,
           updated_at = clock_timestamp()
       WHERE d.site_id = v_res.site_id AND d.usage_date = v_res.usage_date AND d.currency = v_res.currency
-      RETURNING d.daily_limit_micros, d.reserved_cost_micros, d.actual_cost_micros INTO v_daily;
+      RETURNING d.daily_limit_micros, d.reserved_cost_micros, d.actual_cost_micros
+        INTO v_daily.daily_limit_micros, v_daily.reserved_cost_micros, v_daily.actual_cost_micros;
     IF NOT FOUND THEN
       RAISE EXCEPTION USING ERRCODE = '55000', MESSAGE = 'The AI provider daily aggregate disappeared during evidence reconciliation.';
     END IF;
