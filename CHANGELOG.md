@@ -1,3 +1,10 @@
+### Unreleased — verify caller cancellation during SSE body consumption (#686)
+
+- Add a separate caller-abort test after valid SSE response headers arrive and while the underlying body read is pending.
+- Assert the shared transport returns `ERR_VIRGOSCORPIO_HUB_AI_CANCELLED` / status 499, aborts the internal stream signal, and performs exactly one fetch without idempotency/replay.
+- Preserve separate pre-header cancellation, body-phase timeout, and consumer-driven iterator termination tests; no runtime or provider behavior changes.
+- No live traffic, credentials, spend, dependency, migration, SemVer, release or production activation.
+
 ### Unreleased — verify SSE timeout after response headers (#684)
 
 - Add a streaming transport regression where Fetch returns valid SSE headers immediately but the response body remains open with a pending read.
