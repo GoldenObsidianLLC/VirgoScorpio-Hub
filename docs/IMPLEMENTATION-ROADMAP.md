@@ -1,7 +1,7 @@
 ## Next AI operations implementation candidate — audited late budget reconciliation (#704)
 
-- **Baseline:** main `d578c5b8e74955136172082963fde63c203f8733` after PR #703; post-merge workflow #52367537923 passed all seven jobs, including signed dependency/SBOM attestation and evidence consolidation.
-- **Documentation increment:** add [AI provider staging usage and billing reconciliation](runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md), with read-only audit/reservation SQL, provider-export matching rules, approved-budget preconditions, and explicit stop conditions.
+- **Baseline:** main `a839cc8d5d04484e7a64fcc30eca45290908f24d` after PR #705 merged the staging usage/billing runbook; post-merge workflow #52384895494 passed all seven jobs, including signed dependency/SBOM attestation and evidence consolidation.
+- **Documentation increment:** the [AI provider staging usage and billing reconciliation runbook](runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md) now contains read-only audit/reservation SQL, provider-export matching rules, approved-budget preconditions, restricted evidence handling and explicit stop conditions.
 - **Gap identified:** automatic budget reconciliation can close a reservation only when provider outcome, usage, task identity and pricing are all available and match. The DB store deliberately quarantines unknown or incomplete outcomes.
 - **Required implementation (#704):** add an operator-only, append-only late-reconciliation workflow for a particular task/attempt that requires exact provider/profile/model/protocol/operation/currency identity and authoritative evidence provenance/digest, records the operator/verifier and decision, and updates aggregates transactionally. Reject conflicting evidence and duplicate mutations safely.
 - **Security boundary:** least-privilege role separation; no direct SQL release, arbitrary price overrides, ad hoc script, replay, retry or failover. Unknown/unmatchable evidence remains quarantined.
