@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createCohereProvider } = require('../packages/ai/src/providers/cohere');
 const { normalizeCohereUsage, normalizeProviderError } = require('../packages/ai/src/providers/utils');
-const { startFakeProviderServer, sendJson } = require('./helpers/provider-adapter-contract');
+const { startFakeProviderServer, startAbortAwareProviderServer, sendJson } = require('./helpers/provider-adapter-contract');
 const { createAIProviderFromProfile, listAIProviderAdapters } = require('../packages/ai/src/provider-factory');
 function response(payload, status = 200, headers = {}) {
   return new Response(JSON.stringify(payload), {
@@ -368,6 +368,88 @@ test('Cohere Chat v2 keeps provider timeout distinct from caller cancellation', 
       'shared transport must use its own abort controller while forwarding caller cancellation'
     );
   });
+});
+
+test('Cohere Chat v2 closes the in-flight HTTP connection when the caller aborts', async () => {
+  const server = await startAbortAwareProviderServer();
+  const controller = new AbortController();
+  let calls = 0;
+  let providerUrl;
+  let requestOptions;
+  const provider = createCohereProvider({
+    apiKey: 'private-cohere-loopback-key',
+    model: 'deployment-pinned-cohere-model',
+    timeoutMs: 5_000,
+    fetchImpl: async (url, options) => {
+      calls += 1;
+      providerUrl = String(url);
+      requestOptions = options;
+      return fetch(server.baseUrl + '/chat', options);
+    }
+  });
+
+  try {
+    const pending = provider.generateWithMetadata({
+      system: 'private Cohere loopback cancellation instructions',
+      input: 'private Cohere loopback cancellation prompt',
+      maxOutputTokens: 321,
+      signal: controller.signal
+    });
+    await server.requestReceived;
+    assert.equal(server.requests.length, 1);
+    controller.abort(new Error('private Cohere loopback cancellation reason'));
+
+    await assert.rejects(pending, error => {
+      assert.equal(error.code, 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED');
+      assert.equal(error.statusCode, 499);
+      assert.equal(
+        error.message,
+        'AI task was cancelled because the requesting client disconnected.'
+      );
+      assert.deepEqual(normalizeProviderError(error, 'cohere-chat-v2'), {
+        protocol: 'cohere-chat-v2',
+        category: 'cancelled',
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED'
+      });
+      assert.doesNotMatch(
+        error.message,
+        /private-cohere-loopback-key|private Cohere loopback cancellation instructions|private Cohere loopback cancellation prompt|private Cohere loopback cancellation reason/i
+      );
+      return true;
+    });
+    await server.connectionClosed;
+
+    assert.equal(calls, 1, 'caller cancellation must not replay the Cohere request');
+    assert.equal(providerUrl, 'https://api.cohere.com/v2/chat');
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers.authorization, 'Bearer private-cohere-loopback-key');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+    assert.equal(requestOptions.signal.aborted, true);
+    assert.notEqual(
+      requestOptions.signal,
+      controller.signal,
+      'shared transport must forward caller cancellation through its own abort signal'
+    );
+
+    assert.equal(server.requests.length, 1);
+    assert.equal(server.requests[0].method, 'POST');
+    assert.equal(server.requests[0].url, '/v1/chat');
+    assert.equal(server.requests[0].headers.authorization, 'Bearer private-cohere-loopback-key');
+    assert.equal(server.requests[0].headers['idempotency-key'], undefined);
+    assert.equal(server.requests[0].body.model, 'deployment-pinned-cohere-model');
+    assert.equal(server.requests[0].body.stream, false);
+    assert.equal(server.requests[0].body.max_tokens, 321);
+    assert.deepEqual(server.requests[0].body.messages, [
+      {
+        role: 'system',
+        content: 'private Cohere loopback cancellation instructions\n\nReturn only the requested result.'
+      },
+      { role: 'user', content: 'private Cohere loopback cancellation prompt' }
+    ]);
+  } finally {
+    await server.close();
+  }
 });
 
 test('Cohere Chat v2 rejects oversized provider responses before parsing or retrying', async () => {
