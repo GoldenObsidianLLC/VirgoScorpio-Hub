@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — reject bodies larger than an understated Content-Length (#680)
+## Next AI provider-neutral increment — enforce SSE byte cap when Content-Length is understated (#682)
 
-- **Mainline baseline:** PR [#679](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/679) merged as `2383bb1ecc0a6ae953c17471fbf50b3fa6654e39`; issue #678 completed. Exact-head PR workflow [#52182871417](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52182871417) passed all substantive jobs and evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
-- **Completed Cohere slice (#678):** the adapter-level regression proves a declared response length over 2 MiB is cancelled before JSON parsing and fails with the shared output-limit error.
-- **Implementation (#680):** extend the shared `postJson()` response-byte test with a deliberately understated `Content-Length: 1` and an actual body larger than the 64-byte test cap. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, response-body cancellation, one fetch, and no retry/idempotency.
-- **Architecture:** validate bytes actually read even when `Content-Length` exists; the header is only an early-rejection hint and must not replace the byte counter. Do not change runtime unless the test finds a real defect.
-- **Boundaries:** test/documentation only; no live provider request, credentials, spend, dependencies, migration, SemVer, release, or production activation.
-- **After this slice:** continue #557 endpoint/model/capability qualification based on documented protocol differences. #554's retry/failover and operational budget/reconciliation gates remain separate.
+- **Mainline baseline:** PR [#681](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/681) merged as `c7b04ec8520efb7b25b4469657e778fa47da9292`; issue #680 completed. Exact-head PR workflow [#52184115594](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52184115594) and push run #52183958862 passed all required jobs and evidence consolidation. Post-merge main workflow #52184746299 passed, including signed dependency/SBOM attestation.
+- **Completed JSON case (#680):** direct `postJson()` coverage proves actual response bytes remain bounded even when `Content-Length` is understated.
+- **Implementation (#682):** add a separate `postEventStream()` test with `Content-Length: 1`, an actual event-stream body larger than `maxResponseBytes: 8`, and an observable underlying-stream cancellation callback. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, one fetch, and no idempotency header/replay.
+- **Architecture:** keep the stream reader's received-byte counter and cancellation behavior separate from the JSON reader. The header must never replace actual byte counting.
+- **Boundaries:** test/documentation only; no provider request, credentials, spend, dependencies, migrations, SemVer, release, or production activation.
+- **After this slice:** continue #557's endpoint/model/capability matrix from exact protocol evidence; #554's retry/failover, spend reconciliation, budgets, and operator-runbook gates remain separate.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
