@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — reject malformed Fetch response shapes safely (#694)
+## Next AI provider-neutral increment — release present non-readable response bodies (#696)
 
-- **Mainline baseline:** PR [#693](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/693) merged as 9848325232e3a8b0cd85933a1449041d3ed23027; issue #692 completed. Exact-head PR/push workflows #52201362332 / #52201204395 passed all required checks, 26 integration steps and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy. Post-merge main #52202185306 completed with signed dependency/SBOM attestation.
-- **Completed JSON body lifecycle (#692):** post-header caller abort and internal timeout are independently tested against a pending body read, retaining cancelled/499 versus timeout.
-- **Implementation (#694):** make both postJson() and postEventStream() validate that Fetch returned a response-like object with boolean ok before reading status or content type. On malformed shape, use the shared best-effort body cancellation helper and return the existing normalized response-invalid error.
-- **Tests:** give JSON and SSE transports malformed response-like objects with attached readable streams; assert cancellation, response-invalid error, exactly one fetch, and no idempotency/replay.
-- **Architecture:** reuse cancelProviderResponseBody(response); preserve transport-specific handling for valid HTTP errors and stream content type.
-- **Boundaries:** no provider API, request shape, endpoint/model, dependencies, migration, SemVer, release, live traffic, credentials, spend or production activation.
+- **Mainline baseline:** PR [#695](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/695) merged as `fa093bb32a0fdbbc3db90fcdb83d69871a940ccc`; issue #694 completed. Exact-head PR/push workflows #52203500148 / #52203198154 passed all substantive checks and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy.
+- **Completed malformed response-shape case (#694):** JSON and SSE now require response.ok to be boolean and cancel any attached body before returning response-invalid.
+- **Implementation (#696):** when response.body exists but has no callable getReader(), best-effort cancel the body before the JSON response-invalid or SSE stream-unsupported error. Keep the existing classifications and do nothing when body is absent.
+- **Tests:** malformed-but-valid response objects expose only cancel(), with cancellation observers. Assert one fetch, no idempotency/replay, protocol-specific errors, and that a rejected cancel promise does not replace the primary error.
+- **Architecture:** reuse cancelProviderResponseBody(response); do not duplicate cleanup or alter JSON/SSE reader behavior.
+- **Boundaries:** resource-cleanup only; no API, provider request, dependencies, migrations, SemVer, release, external traffic, credentials, spend or production activation.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

@@ -92,7 +92,9 @@ async function readBoundedResponseText(response, maxResponseBytes) {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
     });
   }
-  if (!response.body || typeof response.body.getReader !== 'function') {
+  if (!response.body) throw createProviderResponseError();
+  if (typeof response.body.getReader !== 'function') {
+    await cancelProviderResponseBody(response);
     throw createProviderResponseError();
   }
 
@@ -264,7 +266,13 @@ async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchIm
         code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED'
       });
     }
-    if (!response.body || typeof response.body.getReader !== 'function') {
+    if (!response.body) {
+      throw Object.assign(new Error('AI provider did not return a readable event stream.'), {
+        code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED'
+      });
+    }
+    if (typeof response.body.getReader !== 'function') {
+      await cancelProviderResponseBody(response);
       throw Object.assign(new Error('AI provider did not return a readable event stream.'), {
         code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED'
       });

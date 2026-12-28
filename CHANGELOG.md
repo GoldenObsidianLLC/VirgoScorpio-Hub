@@ -1,3 +1,10 @@
+### Unreleased — cancel present non-readable provider response bodies (#696)
+
+- When a JSON or SSE response has a body without a readable getReader(), best-effort cancel the attached body before returning the existing protocol-specific error.
+- Preserve response-invalid for JSON, stream-unsupported for SSE, and do not cancel when body is absent.
+- Test cancellation observers and prove a rejected cancel promise does not replace the primary error.
+- No API, dependency, migration, SemVer, release, live traffic, credentials, spend or production activation change.
+
 ### Unreleased — validate malformed provider response shapes (#694)
 
 - Require JSON and SSE transports to validate that Fetch returns a response-like object with a boolean ok field before status/content-type handling.

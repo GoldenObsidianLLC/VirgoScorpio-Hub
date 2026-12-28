@@ -1,12 +1,12 @@
-## Next AI implementation candidate — validate malformed Fetch response shapes (#694)
+## Next AI implementation candidate — cancel present non-readable response bodies (#696)
 
-- **Baseline:** main 9848325232e3a8b0cd85933a1449041d3ed23027, after PR #693 merged JSON body-phase caller-abort/timeout tests; issue #692 is closed. Exact-head PR/push workflows #52201362332 / #52201204395 passed and consolidated revision-bound evidence. Post-merge main #52202185306 completed with signed dependency/SBOM attestation.
-- **Current gap (#694):** the JSON transport validates response.ok but skips cancellation of an attached body when the response shape is malformed; the SSE transport does not validate response.ok as a boolean before its HTTP branch.
-- **Implementation:** in both transports, before status handling, require a response-like value with boolean response.ok. On invalid shape, best-effort cancel any attached body via cancelProviderResponseBody(response), then throw the normalized response-invalid error. Keep valid HTTP and content-type classification unchanged.
-- **Tests:** custom JSON/SSE response-like objects expose cancellation observers. Assert response-invalid code, body cancellation, one fetch, and no idempotency/replay or sensitive body details.
-- **Architecture:** share only best-effort body release. Do not merge JSON/SSE readers or change status/error semantics for valid responses.
+- **Baseline:** main `fa093bb32a0fdbbc3db90fcdb83d69871a940ccc`, after PR #695 merged malformed Fetch response-shape validation and cancellation; issue #694 is closed. Exact-head PR/push workflows #52203500148 / #52203198154 passed, including full integration and evidence consolidation. Post-merge main #52204319138 was still running.
+- **Completed prior slice (#694):** JSON and SSE validate response.ok as a boolean before status/content-type handling; malformed shape cancels any attached body and returns the normalized response-invalid error.
+- **Current scope (#696):** handle the remaining body shape: when body is present but getReader() is missing/non-callable, best-effort cancel it before returning the existing JSON response-invalid or SSE stream-unsupported error.
+- **Cleanup rules:** absent body remains a no-op. If the body's cancel() rejects, swallow the cleanup error and preserve the primary protocol error. Do not change normal readable-body handling.
+- **Tests:** JSON and SSE response-like objects with a cancel-only body; cancellation observers assert cleanup, one fetch, no idempotency/replay and unchanged error classifications. Include a rejected cancel promise case.
 - **Validation:** focused node --test test/providers.test.js, npm run check, npm run security:sast, exact-head push/PR and post-merge CI.
-- **Scope:** no dependency, migration, SemVer, release, external provider request, credentials, spend or production activation.
+- **Scope:** no dependency, migration, SemVer, release, external traffic, credentials, provider spend or production activation.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
