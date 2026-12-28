@@ -1,12 +1,12 @@
-## Next AI implementation candidate — cancel SSE bodies before early transport rejection (#688)
+## Next AI implementation candidate — cancel JSON response readers on early failure (#690)
 
-- **Baseline:** main `5c610ef6c5b9a02d310d776174d9fad8008787a2`, after PR #687 merged caller-abort coverage while an SSE body read is pending; issue #686 is closed. Exact-head push/PR workflows #52195919456 / #52196029725 passed and consolidated revision-bound evidence. Post-merge main #52196739358 was still running.
-- **Current gap (#688):** `postEventStream()` rejects non-2xx responses and non-event-stream content types without cancelling their readable response bodies. `postJson()` already cancels on non-2xx and unsupported JSON media types.
-- **Implementation:** add a small `cancelProviderResponseBody(response)` helper with best-effort semantics; reuse it in the existing JSON early cleanup sites, and call it before SSE HTTP/content-type rejection. Preserve sanitized error messages, HTTP status, stream unsupported code, and no body parsing.
-- **Tests:** custom readable streams expose cancellation for HTTP 429 and wrong-content-type cases. Verify the error code/status, body cancellation, single fetch and no idempotency header.
-- **Architecture:** share only body-release cleanup; keep JSON and SSE parsing, byte limits, and error categories distinct.
+- **Baseline:** main `a5af195dd80677c6f3e7a9dbc7ccbd2c2a6caf6e`, after PR #689 merged shared best-effort response-body cancellation for JSON/SSE early rejection; issue #688 is closed. Exact-head push/PR workflows #52197430664 / #52197614033 passed all substantive jobs and evidence consolidation. Post-merge main #52198376473 completed with signed dependency/SBOM attestation and evidence consolidation.
+- **Completed prior slice (#688):** `cancelProviderResponseBody(response)` is shared across JSON/SSE early rejection while preserving unread provider error bodies and sanitized error messages.
+- **Current scope (#690):** `readBoundedResponseText()` cancels its active reader in `finally` on every exit before EOF. Cover fatal UTF-8 and invalid non-byte chunks, retain actual-byte limit semantics, and avoid cancellation when EOF is normal.
+- **Implementation detail:** use a reached-end flag; when false, await best-effort `reader.cancel()` before `releaseLock()`. The finalizer is the single authority for early body cleanup.
+- **Assertions:** normalized response-invalid code, observed reader cancellation, one fetch, no idempotency/replay, and no payload leakage.
+- **Scope:** limited JSON reader resource cleanup; no request/API/adapter behavior, dependency, migration, SemVer, release, live provider traffic, credentials, spend or production activation.
 - **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
-- **Scope:** no dependencies, migrations, API/schema, SemVer, release, external provider traffic, credentials, spend or production activation.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

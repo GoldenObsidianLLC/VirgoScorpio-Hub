@@ -372,6 +372,59 @@ test('shared JSON transport enforces actual bytes when Content-Length is underst
   assert.equal(oversized.bodyUsed, true, 'the oversized actual body must be cancelled while reading');
 });
 
+test('shared JSON transport cancels its response reader after early decode or chunk validation failure', async t => {
+  async function assertReaderCancelled(chunk, expectedCode) {
+    let calls = 0;
+    let requestOptions;
+    let cancelObserved = false;
+    let resolveCancelled;
+    const cancelled = new Promise(resolve => { resolveCancelled = resolve; });
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelObserved = true;
+        resolveCancelled();
+      }
+    });
+    const response = {
+      ok: true,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      body
+    };
+
+    await assert.rejects(postJson(
+      'http://127.0.0.1:11434/v1/generate',
+      {},
+      {},
+      1_000,
+      {
+        fetchImpl: async (_url, options) => {
+          calls += 1;
+          requestOptions = options;
+          return response;
+        }
+      }
+    ), { code: expectedCode });
+
+    await cancelled;
+    assert.equal(cancelObserved, true);
+    assert.equal(calls, 1, 'malformed response cleanup must not retry or replay');
+    assert.equal(requestOptions.method, 'POST');
+    assert.equal(requestOptions.redirect, 'error');
+    assert.equal(requestOptions.headers['idempotency-key'], undefined);
+  }
+
+  await t.test('invalid UTF-8 cancels the still-open JSON reader', async () => {
+    await assertReaderCancelled(new Uint8Array([0xff]), 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID');
+  });
+
+  await t.test('invalid response chunk shape cancels the still-open JSON reader', async () => {
+    await assertReaderCancelled('not a byte view', 'ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID');
+  });
+});
+
 test('shared AI transport rejects embedded provider URL credentials', async () => {
   await assert.rejects(postJson('https://user:password@provider.example/v1', {}, {}, 1000, { fetchImpl: async () => { throw new Error('transport must not run'); } }), {
     code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', message: /cannot contain embedded credentials/

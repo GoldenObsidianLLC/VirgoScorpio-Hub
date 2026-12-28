@@ -100,14 +100,17 @@ async function readBoundedResponseText(response, maxResponseBytes) {
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let receivedBytes = 0;
   let text = '';
+  let reachedEnd = false;
   try {
     while (true) {
       const chunk = await reader.read();
-      if (chunk.done) break;
+      if (chunk.done) {
+        reachedEnd = true;
+        break;
+      }
       if (!chunk.value || !ArrayBuffer.isView(chunk.value)) throw createProviderResponseError();
       receivedBytes += chunk.value.byteLength;
       if (receivedBytes > maxResponseBytes) {
-        try { await reader.cancel(); } catch { /* best-effort response cleanup */ }
         throw Object.assign(new Error('AI provider response exceeded its size limit.'), {
           code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
         });
@@ -119,6 +122,9 @@ async function readBoundedResponseText(response, maxResponseBytes) {
     catch { throw createProviderResponseError('AI provider returned invalid UTF-8 response data.'); }
     return text;
   } finally {
+    if (!reachedEnd) {
+      try { await reader.cancel(); } catch { /* best-effort response cleanup */ }
+    }
     try { reader.releaseLock(); } catch { /* best-effort reader cleanup */ }
   }
 }

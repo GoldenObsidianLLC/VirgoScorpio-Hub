@@ -1,3 +1,9 @@
+### Unreleased — cancel JSON readers on early decode failure (#690)
+
+- Ensure the bounded JSON response reader cancels its active reader before releasing the lock when it exits before EOF.
+- Cover fatal UTF-8 decoding and invalid chunk shape with cancellation-observer tests; retain the existing output-limit and response-invalid classifications.
+- Normal EOF releases the lock without an unnecessary cancel; no provider API, dependency, migration, SemVer, release, live traffic or production activation change.
+
 ### Unreleased — cancel SSE bodies on early response rejection (#688)
 
 - Add one best-effort response-body cancellation helper shared by JSON and SSE early-rejection paths.
