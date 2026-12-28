@@ -74,16 +74,20 @@ function createProviderResponseError(message = 'AI provider returned an invalid 
 }
 
 /** Read JSON response bytes with a hard cap before decoding or parsing them. */
+async function cancelProviderResponseBody(response) {
+  try { await response?.body?.cancel?.(); } catch { /* best-effort response cleanup */ }
+}
+
 async function readBoundedResponseText(response, maxResponseBytes) {
   const contentType = response.headers?.get?.('content-type') || '';
   if (contentType && !/^application\/(?:json|[\w.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
-    try { await response.body?.cancel?.(); } catch { /* best-effort response cleanup */ }
+    await cancelProviderResponseBody(response);
     throw createProviderResponseError('AI provider returned an unsupported response content type.');
   }
 
   const contentLength = response.headers?.get?.('content-length');
   if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > maxResponseBytes) {
-    try { await response.body?.cancel?.(); } catch { /* best-effort response cleanup */ }
+    await cancelProviderResponseBody(response);
     throw Object.assign(new Error('AI provider response exceeded its size limit.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT'
     });
@@ -174,7 +178,7 @@ async function postJson(url, headers, body, timeoutMs, {
     });
     if (!response || typeof response.ok !== 'boolean') throw createProviderResponseError();
     if (!response.ok) {
-      try { await response.body?.cancel?.(); } catch { /* best-effort response cleanup */ }
+      await cancelProviderResponseBody(response);
       const error = new Error(`AI provider request failed with HTTP ${response.status}.`);
       error.code = 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP';
       error.status = response.status;
@@ -236,11 +240,13 @@ async function* postEventStream(url, headers, body, timeoutMs, { signal, fetchIm
       body: JSON.stringify(body), signal: controller.signal
     });
     if (!response.ok) {
+      await cancelProviderResponseBody(response);
       const error = new Error(`AI provider request failed with HTTP ${response.status}.`);
       error.code = 'ERR_VIRGOSCORPIO_HUB_AI_PROVIDER_HTTP'; error.status = response.status; throw error;
     }
     const contentType = response.headers?.get?.('content-type') || '';
     if (!/^text\/event-stream(?:\s*;|$)/i.test(contentType)) {
+      await cancelProviderResponseBody(response);
       throw Object.assign(new Error('AI provider did not return the required event-stream content type.'), {
         code: 'ERR_VIRGOSCORPIO_HUB_AI_STREAM_UNSUPPORTED'
       });
