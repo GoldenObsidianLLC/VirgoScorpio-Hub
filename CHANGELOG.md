@@ -1,3 +1,9 @@
+### Unreleased — verify JSON body-phase timeout and caller cancellation (#692)
+
+- Add separate shared postJson regressions for external caller abort and internal timeout after valid JSON response headers arrive while the body read is pending.
+- Assert caller cancellation maps to ERR_VIRGOSCORPIO_HUB_AI_CANCELLED / 499, internal deadline maps to ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT, and both abort the transport signal with one fetch and no idempotency/replay.
+- Preserve the existing pre-header lifecycle test; no runtime/provider, dependency, migration, SemVer, release, live traffic or production activation change.
+
 ### Unreleased — cancel JSON readers on early decode failure (#690)
 
 - Ensure the bounded JSON response reader cancels its active reader before releasing the lock when it exits before EOF.
