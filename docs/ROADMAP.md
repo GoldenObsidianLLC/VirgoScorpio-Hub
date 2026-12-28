@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — enforce SSE byte cap when Content-Length is understated (#682)
+## Next AI provider-neutral increment — enforce SSE timeout while consuming the response body (#684)
 
-- **Mainline baseline:** PR [#681](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/681) merged as `c7b04ec8520efb7b25b4469657e778fa47da9292`; issue #680 completed. Exact-head PR workflow [#52184115594](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52184115594) and push run #52183958862 passed all required jobs and evidence consolidation. Post-merge main workflow #52184746299 passed, including signed dependency/SBOM attestation.
-- **Completed JSON case (#680):** direct `postJson()` coverage proves actual response bytes remain bounded even when `Content-Length` is understated.
-- **Implementation (#682):** add a separate `postEventStream()` test with `Content-Length: 1`, an actual event-stream body larger than `maxResponseBytes: 8`, and an observable underlying-stream cancellation callback. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, one fetch, and no idempotency header/replay.
-- **Architecture:** keep the stream reader's received-byte counter and cancellation behavior separate from the JSON reader. The header must never replace actual byte counting.
-- **Boundaries:** test/documentation only; no provider request, credentials, spend, dependencies, migrations, SemVer, release, or production activation.
-- **After this slice:** continue #557's endpoint/model/capability matrix from exact protocol evidence; #554's retry/failover, spend reconciliation, budgets, and operator-runbook gates remain separate.
+- **Mainline baseline:** PR [#683](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/683) merged as `f35c353bb5678b5d5255adb42fb2bfddeead1f14`; issue #682 completed. Exact-head PR and push workflows #52193407825 / #52193371226 passed all required checks and evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
+- **Completed SSE byte-cap case (#682):** a custom stream declares `Content-Length: 1` but emits more than its actual-byte cap; the stream reader rejects and cancels it.
+- **Implementation (#684):** extend SSE timeout coverage beyond the existing wait-for-headers case. Return valid event-stream headers immediately, keep the body reader pending, and make the fixture reject the body read when the transport AbortSignal fires. Assert `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT`, one fetch, and no idempotency/replay.
+- **Architecture:** preserve one shared timeout lifecycle across request headers and streamed-body consumption. Keep SSE and JSON readers independent.
+- **Boundaries:** test/documentation only; no runtime/provider code, live endpoint, credential, provider spend, dependency, migration, SemVer, release, or production activation.
+- **After this slice:** continue #557 endpoint/model/capability qualification based on exact protocol evidence; #554's operational retry/failover and billing gates remain separate.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
