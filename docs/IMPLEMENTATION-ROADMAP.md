@@ -1,12 +1,12 @@
-## Next AI implementation candidate — caller cancellation during an open SSE body read (#686)
+## Next AI implementation candidate — cancel SSE bodies before early transport rejection (#688)
 
-- **Baseline:** main `5cb5ddfafd5bb2487b4504984ee1b384e107e008`, after PR #685 merged the SSE body-phase timeout regression; issue #684 is closed. Exact-head push/PR workflows #52194643807 / #52194749611 passed, including final evidence consolidation. Post-merge main workflow #52195463489 was still running.
-- **Completed timeout slice (#684):** shared `postEventStream()` now has separate tests for timeout before headers and timeout while the response body read is pending.
-- **Current scope (#686):** add caller-driven abort during an open SSE body read. The fixture returns headers, holds `ReadableStream.pull()` pending, waits until `iterator.next()` is active, and aborts the caller's external signal. Assert the stream errors through the transport signal and the result is `ERR_VIRGOSCORPIO_HUB_AI_CANCELLED` / 499.
-- **Required distinctions:** preserve pre-header abort, body-phase abort, timeout, and consumer `iterator.return()` as four separate terminal paths. Assert exactly one fetch and no idempotency/replay.
-- **Architecture:** reuse the existing transport AbortController/signal bridge. No runtime change expected.
+- **Baseline:** main `5c610ef6c5b9a02d310d776174d9fad8008787a2`, after PR #687 merged caller-abort coverage while an SSE body read is pending; issue #686 is closed. Exact-head push/PR workflows #52195919456 / #52196029725 passed and consolidated revision-bound evidence. Post-merge main #52196739358 was still running.
+- **Current gap (#688):** `postEventStream()` rejects non-2xx responses and non-event-stream content types without cancelling their readable response bodies. `postJson()` already cancels on non-2xx and unsupported JSON media types.
+- **Implementation:** add a small `cancelProviderResponseBody(response)` helper with best-effort semantics; reuse it in the existing JSON early cleanup sites, and call it before SSE HTTP/content-type rejection. Preserve sanitized error messages, HTTP status, stream unsupported code, and no body parsing.
+- **Tests:** custom readable streams expose cancellation for HTTP 429 and wrong-content-type cases. Verify the error code/status, body cancellation, single fetch and no idempotency header.
+- **Architecture:** share only body-release cleanup; keep JSON and SSE parsing, byte limits, and error categories distinct.
 - **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
-- **Scope boundary:** no live provider traffic, credentials, spend, dependencies, migrations, SemVer, release or production activation.
+- **Scope:** no dependencies, migrations, API/schema, SemVer, release, external provider traffic, credentials, spend or production activation.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
