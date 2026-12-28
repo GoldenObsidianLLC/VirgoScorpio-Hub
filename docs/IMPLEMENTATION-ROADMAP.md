@@ -1,12 +1,12 @@
-## Next AI implementation candidate — cancel JSON response readers on early failure (#690)
+## Next AI implementation candidate — JSON transport timeout and caller abort during body reads (#692)
 
-- **Baseline:** main `a5af195dd80677c6f3e7a9dbc7ccbd2c2a6caf6e`, after PR #689 merged shared best-effort response-body cancellation for JSON/SSE early rejection; issue #688 is closed. Exact-head push/PR workflows #52197430664 / #52197614033 passed all substantive jobs and evidence consolidation. Post-merge main #52198376473 completed with signed dependency/SBOM attestation and evidence consolidation.
-- **Completed prior slice (#688):** `cancelProviderResponseBody(response)` is shared across JSON/SSE early rejection while preserving unread provider error bodies and sanitized error messages.
-- **Current scope (#690):** `readBoundedResponseText()` cancels its active reader in `finally` on every exit before EOF. Cover fatal UTF-8 and invalid non-byte chunks, retain actual-byte limit semantics, and avoid cancellation when EOF is normal.
-- **Implementation detail:** use a reached-end flag; when false, await best-effort `reader.cancel()` before `releaseLock()`. The finalizer is the single authority for early body cleanup.
-- **Assertions:** normalized response-invalid code, observed reader cancellation, one fetch, no idempotency/replay, and no payload leakage.
-- **Scope:** limited JSON reader resource cleanup; no request/API/adapter behavior, dependency, migration, SemVer, release, live provider traffic, credentials, spend or production activation.
-- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
+- **Baseline:** main cc356add3083716087f02e0620fa21e1868adf36, after PR #691 merged the JSON reader early-cancel finalizer; issue #690 is closed. Exact-head PR/push workflows #52199626404 / #52199464402 passed, including all integration steps and evidence consolidation. Post-merge main #52200384984 was still running.
+- **Completed prior slice (#690):** readBoundedResponseText now cancels active readers on pre-EOF UTF-8/chunk-validation/size failures, while preserving normal EOF and current error classifications.
+- **Current scope (#692):** supplement the existing pre-header transport test with two pending-body tests. Have injected Fetch return valid application/json headers immediately and a custom ReadableStream whose pending read errors when the transport signal aborts.
+- **Caller case:** wait until pull begins, abort the external signal, and assert ERR_VIRGOSCORPIO_HUB_AI_CANCELLED / status 499.
+- **Deadline case:** wait until pull begins, let the request timer fire, and assert ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT. Both cases assert one fetch, internal signal aborted, and no idempotency/replay.
+- **Architecture:** reuse the existing shared postJson AbortController/timer; no adapter-specific or runtime changes expected.
+- **Validation:** focused node --test test/providers.test.js, npm run check, npm run security:sast, exact-head push/PR and post-merge CI. No dependency, migration, SemVer, release, live provider traffic or production activation.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

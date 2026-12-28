@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — cancel JSON readers on every early exit (#690)
+## Next AI provider-neutral increment — verify JSON body-phase abort and timeout (#692)
 
-- **Mainline baseline:** PR [#689](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/689) merged as `a5af195dd80677c6f3e7a9dbc7ccbd2c2a6caf6e`; issue #688 completed. Exact-head PR/push workflows #52197614033 / #52197430664 passed all required checks and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy. Post-merge main #52198376473 completed successfully, including signed dependency/SBOM attestation.
-- **Completed early SSE cleanup (#688):** shared best-effort response cancellation now releases bodies before SSE HTTP/content-type rejection and is reused by JSON early-response exits.
-- **Implementation (#690):** `readBoundedResponseText()` cancels its active reader in `finally` whenever the response ends early, including fatal UTF-8 decoding, invalid chunk shape, and actual-byte overflow. Normal EOF sets the completion flag and does not trigger unnecessary cancellation.
-- **Tests:** observable streams assert cancellation after invalid UTF-8 and invalid chunk data, preserve `ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID`, and perform one fetch without idempotency/replay.
-- **Architecture:** cancellation occurs before releasing the reader lock. Preserve independent JSON/SSE response readers and their error classifications.
-- **Boundaries:** no public API, provider request, dependency, migration, SemVer, release, live traffic, credentials, spend, or production activation.
+- **Mainline baseline:** PR [#691](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/691) merged as cc356add3083716087f02e0620fa21e1868adf36; issue #690 completed. Exact-head PR/push workflows #52199626404 / #52199464402 passed all required checks, 26 integration steps and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy. Post-merge main #52200384984 was still running at this checkpoint.
+- **Completed JSON cleanup (#690):** readBoundedResponseText cancels the active reader on early decode, chunk-validation, or size-limit failure and releases normally at EOF.
+- **Implementation (#692):** add separate postJson tests where valid JSON headers return immediately but the response body read remains pending. Abort the external signal in one case and allow the internal timer to expire in the other.
+- **Required distinctions:** caller abort must yield ERR_VIRGOSCORPIO_HUB_AI_CANCELLED / status 499; internal deadline must yield ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT. Both require the internal signal to be aborted, exactly one fetch, and no idempotency/replay.
+- **Architecture:** preserve shared postJson timer/signal lifecycle, and keep pre-header and body-phase tests separate. No runtime change expected.
+- **Boundaries:** test/documentation only; no provider requests, credentials, spend, dependencies, migrations, SemVer, release, or production activation.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
