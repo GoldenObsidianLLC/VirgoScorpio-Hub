@@ -919,6 +919,62 @@ test('provider SSE transport preserves caller cancellation during stream setup',
   await assert.rejects(pending, { code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED' });
 });
 
+test('provider SSE transport preserves caller cancellation while an open response body is pending', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  const controller = new AbortController();
+  let calls = 0;
+  let requestOptions;
+  let resolveBodyReadStarted;
+  const bodyReadStarted = new Promise(resolve => { resolveBodyReadStarted = resolve; });
+  let pullStarted = false;
+  let abortObserved = false;
+
+  const fetchImpl = async (_url, options) => {
+    calls += 1;
+    requestOptions = options;
+    const body = new ReadableStream({
+      start(streamController) {
+        options.signal.addEventListener('abort', () => {
+          abortObserved = true;
+          streamController.error(new Error('private SSE caller abort'));
+        }, { once: true });
+      },
+      pull() {
+        if (pullStarted) return;
+        pullStarted = true;
+        resolveBodyReadStarted();
+      }
+    });
+    return new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' }
+    });
+  };
+
+  const iterator = postEventStream(
+    'http://127.0.0.1:8000/v1/chat/completions',
+    {},
+    {},
+    1_000,
+    { signal: controller.signal, fetchImpl }
+  );
+  const pending = iterator.next();
+  await bodyReadStarted;
+  controller.abort(new Error('private caller disconnect'));
+
+  await assert.rejects(pending, {
+    code: 'ERR_VIRGOSCORPIO_HUB_AI_CANCELLED',
+    statusCode: 499
+  });
+  assert.equal(abortObserved, true);
+  assert.equal(calls, 1, 'caller cancellation during body reading must not retry or replay');
+  assert.equal(requestOptions.signal.aborted, true);
+  assert.equal(requestOptions.method, 'POST');
+  assert.equal(requestOptions.redirect, 'error');
+  assert.equal(requestOptions.headers.accept, 'text/event-stream');
+  assert.equal(requestOptions.headers['idempotency-key'], undefined);
+});
+
 test('provider SSE transport preserves fragmented UTF-8 and CR-only event boundaries', async () => {
   const { postEventStream } = require('../packages/ai/src/providers/utils');
   const bytes = new TextEncoder().encode('data: {"text":"café 🌍"}\r\rdata: [DONE]\r\r');

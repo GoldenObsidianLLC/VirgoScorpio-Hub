@@ -1,11 +1,12 @@
-## Next AI provider-neutral increment — enforce SSE timeout while consuming the response body (#684)
+## Next AI provider-neutral increment — verify caller abort during an open SSE body read (#686)
 
-- **Mainline baseline:** PR [#683](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/683) merged as `f35c353bb5678b5d5255adb42fb2bfddeead1f14`; issue #682 completed. Exact-head PR and push workflows #52193407825 / #52193371226 passed all required checks and evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
-- **Completed SSE byte-cap case (#682):** a custom stream declares `Content-Length: 1` but emits more than its actual-byte cap; the stream reader rejects and cancels it.
-- **Implementation (#684):** extend SSE timeout coverage beyond the existing wait-for-headers case. Return valid event-stream headers immediately, keep the body reader pending, and make the fixture reject the body read when the transport AbortSignal fires. Assert `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT`, one fetch, and no idempotency/replay.
-- **Architecture:** preserve one shared timeout lifecycle across request headers and streamed-body consumption. Keep SSE and JSON readers independent.
-- **Boundaries:** test/documentation only; no runtime/provider code, live endpoint, credential, provider spend, dependency, migration, SemVer, release, or production activation.
-- **After this slice:** continue #557 endpoint/model/capability qualification based on exact protocol evidence; #554's operational retry/failover and billing gates remain separate.
+- **Mainline baseline:** PR [#685](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/685) merged as `5cb5ddfafd5bb2487b4504984ee1b384e107e008`; issue #684 completed. Exact-head PR and push workflows #52194749611 / #52194643807 passed required jobs and evidence consolidation. PR-event dependency/SBOM attestation was skipped by policy.
+- **Completed timeout phases (#684):** the SSE transport now has distinct tests for timeout while waiting for headers and timeout while the body reader is open.
+- **Implementation (#686):** add a test that returns SSE headers immediately, starts a pending `iterator.next()` body read, then aborts the external caller signal. Assert `ERR_VIRGOSCORPIO_HUB_AI_CANCELLED` / status 499, the transport signal is aborted, and one fetch occurs without idempotency/replay.
+- **Distinctions:** retain separate coverage for pre-header cancellation, body-phase caller abort, internal timeout, and consumer-driven `iterator.return()`.
+- **Architecture:** use shared `postEventStream()` signal forwarding; no adapter-specific cancellation path or runtime change expected.
+- **Boundaries:** test/documentation only; no provider credentials, live traffic, spend, dependency, migration, SemVer, release, or production activation.
+- **After this slice:** continue #557 endpoint/model/capability qualification using exact protocol evidence; #554's retry/failover and operational controls remain separate.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 

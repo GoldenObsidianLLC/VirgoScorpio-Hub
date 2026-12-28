@@ -1,12 +1,12 @@
-## Next AI implementation candidate — SSE timeout during an open response body (#684)
+## Next AI implementation candidate — caller cancellation during an open SSE body read (#686)
 
-- **Baseline:** main `f35c353bb5678b5d5255adb42fb2bfddeead1f14`, after PR #683 merged the SSE understated-`Content-Length` regression; issue #682 is closed. Exact-head push/PR workflows #52193371226 / #52193407825 passed, and final evidence consolidation succeeded.
-- **Completed prior slice (#682):** `postEventStream()` now has a custom-stream regression proving actual bytes enforce the limit even when the response declares `Content-Length: 1`.
-- **Current scope (#684):** add a separate body-phase timeout test. Injected Fetch returns `text/event-stream` headers immediately; the underlying body stream stays pending until the supplied transport signal aborts. Assert timeout classification, aborted signal, one fetch, and absence of idempotency/replay.
-- **Architecture:** reuse `postEventStream()`'s existing timeout/AbortController lifecycle; no adapter-specific timer or runtime behavior change unless the test exposes a defect.
-- **Scope:** test/documentation only. No provider traffic, credentials, spend, dependencies, migrations, SemVer, release, or production activation.
-- **Continuity:** #557 remains open for endpoint/model/capability qualification; #554's retry/failover, authorized-staging reconciliation, budgets, and operator-runbook gates remain distinct.
-- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR, and post-merge mainline CI.
+- **Baseline:** main `5cb5ddfafd5bb2487b4504984ee1b384e107e008`, after PR #685 merged the SSE body-phase timeout regression; issue #684 is closed. Exact-head push/PR workflows #52194643807 / #52194749611 passed, including final evidence consolidation. Post-merge main workflow #52195463489 was still running.
+- **Completed timeout slice (#684):** shared `postEventStream()` now has separate tests for timeout before headers and timeout while the response body read is pending.
+- **Current scope (#686):** add caller-driven abort during an open SSE body read. The fixture returns headers, holds `ReadableStream.pull()` pending, waits until `iterator.next()` is active, and aborts the caller's external signal. Assert the stream errors through the transport signal and the result is `ERR_VIRGOSCORPIO_HUB_AI_CANCELLED` / 499.
+- **Required distinctions:** preserve pre-header abort, body-phase abort, timeout, and consumer `iterator.return()` as four separate terminal paths. Assert exactly one fetch and no idempotency/replay.
+- **Architecture:** reuse the existing transport AbortController/signal bridge. No runtime change expected.
+- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
+- **Scope boundary:** no live provider traffic, credentials, spend, dependencies, migrations, SemVer, release or production activation.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
