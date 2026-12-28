@@ -1020,6 +1020,55 @@ test('provider SSE transport enforces its request timeout while waiting for head
 });
 
 
+test('provider SSE transport enforces its request timeout while reading an open response body', async () => {
+  const { postEventStream } = require('../packages/ai/src/providers/utils');
+  let calls = 0;
+  let requestOptions;
+  let resolveBodyReadStarted;
+  const bodyReadStarted = new Promise(resolve => { resolveBodyReadStarted = resolve; });
+  let pullStarted = false;
+
+  const fetchImpl = async (_url, options) => {
+    calls += 1;
+    requestOptions = options;
+    const body = new ReadableStream({
+      start(controller) {
+        options.signal.addEventListener('abort', () => {
+          controller.error(new Error('private SSE body aborted'));
+        }, { once: true });
+      },
+      pull() {
+        if (pullStarted) return;
+        pullStarted = true;
+        resolveBodyReadStarted();
+      }
+    });
+    return new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' }
+    });
+  };
+
+  const pending = (async () => {
+    for await (const _event of postEventStream(
+      'http://127.0.0.1:8000/v1/chat/completions',
+      {},
+      {},
+      25,
+      { fetchImpl }
+    )) { /* consume */ }
+  })();
+
+  await bodyReadStarted;
+  await assert.rejects(pending, { code: 'ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT' });
+  assert.equal(calls, 1, 'a stream-body timeout must not retry or replay the request');
+  assert.equal(requestOptions.signal.aborted, true);
+  assert.equal(requestOptions.method, 'POST');
+  assert.equal(requestOptions.redirect, 'error');
+  assert.equal(requestOptions.headers.accept, 'text/event-stream');
+  assert.equal(requestOptions.headers['idempotency-key'], undefined);
+});
+
 function nativeSseResponse(events) {
   const body = events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('');
   return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });

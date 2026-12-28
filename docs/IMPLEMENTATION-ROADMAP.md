@@ -1,12 +1,12 @@
-## Next AI implementation candidate — SSE response byte cap with understated Content-Length (#682)
+## Next AI implementation candidate — SSE timeout during an open response body (#684)
 
-- **Baseline:** main `c7b04ec8520efb7b25b4469657e778fa47da9292`, after PR #681 merged the shared JSON actual-byte-understated-length regression; issue #680 is closed. Exact-head PR and push workflows #52184115594 / #52183958862 passed; post-merge main #52184746299 passed including signed dependency/SBOM attestation.
-- **Completed prior slice (#680):** `postJson()` rejects a body exceeding its configured byte cap even when the response declares `Content-Length: 1`; body cancellation and one-fetch semantics are asserted.
-- **Current scope (#682):** add a separate `postEventStream()` test with an SSE `ReadableStream`, `Content-Length: 1`, `maxResponseBytes: 8`, and an observable `cancel()` callback. Assert `ERR_VIRGOSCORPIO_HUB_AI_OUTPUT_LIMIT`, cancellation, one fetch, and no idempotency header.
-- **Architecture:** do not merge JSON and SSE parsing/reading paths. Each remains bounded by its own actual-byte counter, with response headers used only as hints.
-- **Scope:** tests/documentation only; no runtime code, dependencies, provider traffic, credentials, spend, migrations, SemVer, release or production activation.
-- **Continuity:** #557 remains open for exact endpoint/model/capability qualification; #554's post-dispatch retry/failover, staging reconciliation, budgets and operator-runbook gates remain distinct.
-- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
+- **Baseline:** main `f35c353bb5678b5d5255adb42fb2bfddeead1f14`, after PR #683 merged the SSE understated-`Content-Length` regression; issue #682 is closed. Exact-head push/PR workflows #52193371226 / #52193407825 passed, and final evidence consolidation succeeded.
+- **Completed prior slice (#682):** `postEventStream()` now has a custom-stream regression proving actual bytes enforce the limit even when the response declares `Content-Length: 1`.
+- **Current scope (#684):** add a separate body-phase timeout test. Injected Fetch returns `text/event-stream` headers immediately; the underlying body stream stays pending until the supplied transport signal aborts. Assert timeout classification, aborted signal, one fetch, and absence of idempotency/replay.
+- **Architecture:** reuse `postEventStream()`'s existing timeout/AbortController lifecycle; no adapter-specific timer or runtime behavior change unless the test exposes a defect.
+- **Scope:** test/documentation only. No provider traffic, credentials, spend, dependencies, migrations, SemVer, release, or production activation.
+- **Continuity:** #557 remains open for endpoint/model/capability qualification; #554's retry/failover, authorized-staging reconciliation, budgets, and operator-runbook gates remain distinct.
+- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR, and post-merge mainline CI.
 
 ## Latest merged AI architecture/hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
