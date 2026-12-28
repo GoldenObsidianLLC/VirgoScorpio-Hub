@@ -1,12 +1,11 @@
-## Next AI provider-neutral increment — cancel JSON readers on early decode/shape failure (#690)
+## Next AI provider-neutral increment — cancel JSON readers on every early exit (#690)
 
-- **Mainline baseline:** PR [#689](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/689) merged as `a5af195dd80677c6f3e7a9dbc7ccbd2c2a6caf6e`; issue #688 completed. Exact-head PR/push workflows #52197614033 / #52197430664 passed all required checks and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy.
-- **Completed early SSE cleanup (#688):** shared best-effort response cancellation now releases bodies before SSE HTTP/content-type rejection and is reused by existing JSON early-response exits.
-- **Implementation (#690):** make `readBoundedResponseText()` cancel its locked reader on every early exit before EOF, including fatal UTF-8 decode and invalid chunk shape. Keep byte-limit error behavior and normal EOF unchanged; remove duplicate overflow-only reader cancellation if cleanup is centralized in `finally`.
-- **Tests:** use observable streams to assert cancellation after invalid UTF-8 and invalid chunk data, preserve `ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID`, and assert a single fetch with no idempotency/replay.
-- **Architecture:** cancellation must happen before releasing the reader lock; clean EOF does not require cancellation. Preserve JSON/SSE transport separation.
-- **Boundaries:** no public API, provider request, dependency, migration, SemVer, release, live traffic, credentials, spend or production activation.
-- **Validation:** focused `node --test test/providers.test.js`, `npm run check`, `npm run security:sast`, exact-head push/PR and post-merge CI.
+- **Mainline baseline:** PR [#689](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/689) merged as `a5af195dd80677c6f3e7a9dbc7ccbd2c2a6caf6e`; issue #688 completed. Exact-head PR/push workflows #52197614033 / #52197430664 passed all required checks and evidence consolidation; PR-event dependency/SBOM attestation was skipped by policy. Post-merge main #52198376473 completed successfully, including signed dependency/SBOM attestation.
+- **Completed early SSE cleanup (#688):** shared best-effort response cancellation now releases bodies before SSE HTTP/content-type rejection and is reused by JSON early-response exits.
+- **Implementation (#690):** `readBoundedResponseText()` cancels its active reader in `finally` whenever the response ends early, including fatal UTF-8 decoding, invalid chunk shape, and actual-byte overflow. Normal EOF sets the completion flag and does not trigger unnecessary cancellation.
+- **Tests:** observable streams assert cancellation after invalid UTF-8 and invalid chunk data, preserve `ERR_VIRGOSCORPIO_HUB_AI_RESPONSE_INVALID`, and perform one fetch without idempotency/replay.
+- **Architecture:** cancellation occurs before releasing the reader lock. Preserve independent JSON/SSE response readers and their error classifications.
+- **Boundaries:** no public API, provider request, dependency, migration, SemVer, release, live traffic, credentials, spend, or production activation.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
