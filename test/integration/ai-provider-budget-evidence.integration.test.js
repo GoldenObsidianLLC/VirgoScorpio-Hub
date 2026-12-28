@@ -44,12 +44,12 @@ test('operator provider usage evidence is exact, append-only, auditable and tran
     const siteId = site.rows[0].id;
     const taskRows = await client.query(
       "INSERT INTO ai_tasks(site_id,request_id,task_type) SELECT $1,'ai-evidence-' || value,'content_assist' FROM unnest($2::text[]) AS requests(value) RETURNING id",
-      [siteId, Array.from({ length: 6 }, () => randomUUID())]
+      [siteId, Array.from({ length: 7 }, () => randomUUID())]
     );
     const taskIds = taskRows.rows.map(row => row.id);
     for (const taskId of taskIds) await reserve(client, siteId, taskId);
     const usageDate = (await client.query('SELECT usage_date::text AS usage_date FROM ai_provider_budget_reservations WHERE task_id=$1 AND attempt=1', [taskIds[0]])).rows[0].usage_date;
-    const firstArgs = evidenceArgs({ siteId, taskId: taskIds[0], usageDate });
+    const firstArgs = evidenceArgs({ siteId, taskId: taskIds[0], usageDate, invoiceLineId: 'invoice-line-1' });
     const reconciled = await client.query(CALL_EVIDENCE, firstArgs);
     assert.equal(reconciled.rows[0].outcome, 'reconciled');
     assert.equal(reconciled.rows[0].reservation_status, 'reconciled');
@@ -93,14 +93,18 @@ test('operator provider usage evidence is exact, append-only, auditable and tran
     assert.equal(sharedEventConflict.rows[0].outcome, 'conflict');
     assert.equal(sharedEventConflict.rows[0].reservation_status, 'quarantined');
 
-    const uncorrelated = await client.query(CALL_EVIDENCE, evidenceArgs({ siteId, taskId: taskIds[3], usageDate, providerEventId: null, invoiceLineId: null, digest: 'd'.repeat(64) }));
+    const sharedInvoiceLineConflict = await client.query(CALL_EVIDENCE, evidenceArgs({ siteId, taskId: taskIds[6], usageDate, providerEventId: null, invoiceLineId: 'invoice-line-1', digest: 'd'.repeat(64) }));
+    assert.equal(sharedInvoiceLineConflict.rows[0].outcome, 'conflict');
+    assert.equal(sharedInvoiceLineConflict.rows[0].reservation_status, 'quarantined');
+
+    const uncorrelated = await client.query(CALL_EVIDENCE, evidenceArgs({ siteId, taskId: taskIds[3], usageDate, providerEventId: null, invoiceLineId: null, digest: 'e'.repeat(64) }));
     assert.equal(uncorrelated.rows[0].outcome, 'inconclusive');
     assert.equal(uncorrelated.rows[0].reservation_status, 'quarantined');
 
     const priorDate = new Date(usageDate + 'T00:00:00.000Z');
     priorDate.setUTCDate(priorDate.getUTCDate() - 1);
     const outsidePeriod = priorDate.toISOString().slice(0, 10);
-    const wrongPeriod = await client.query(CALL_EVIDENCE, evidenceArgs({ siteId, taskId: taskIds[4], usageDate: outsidePeriod, digest: 'e'.repeat(64) }));
+    const wrongPeriod = await client.query(CALL_EVIDENCE, evidenceArgs({ siteId, taskId: taskIds[4], usageDate: outsidePeriod, providerEventId: 'provider-event-wrong-period', digest: 'f'.repeat(64) }));
     assert.equal(wrongPeriod.rows[0].outcome, 'inconclusive');
 
     await client.query(
@@ -118,7 +122,7 @@ test('operator provider usage evidence is exact, append-only, auditable and tran
       'SELECT r.status,d.reserved_cost_micros::text FROM public.ai_provider_budget_reservations r JOIN public.ai_provider_budget_daily d USING(site_id,usage_date,currency) WHERE r.task_id=$1', [taskIds[5]]
     );
     assert.equal(afterRollback.rows[0].status, 'reserved');
-    assert.equal(afterRollback.rows[0].reserved_cost_micros, '500');
+    assert.equal(afterRollback.rows[0].reserved_cost_micros, '600');
   } finally {
     await client.query('ROLLBACK').catch(() => {});
     client.release();

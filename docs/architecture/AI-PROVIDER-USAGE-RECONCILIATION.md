@@ -79,7 +79,7 @@ The [AI provider staging usage and billing reconciliation runbook](../runbooks/A
 
 The Hub audit schema does not store a universal provider request ID, so exact request-level correlation depends on an identifier actually exposed by the provider and available in both evidence systems. If that crosswalk is unavailable, record the result as aggregate-only and do not use it to clear a specific task's ambiguous reservation.
 
-A late authoritative usage record may be sufficient to reconcile a quarantined budget row at the data-store layer, but there is not yet a supported operator CLI/audited evidence workflow for that action. Keep the hold, do not write the tables directly, and track the tooling gap in #704. The one-dispatch and no-post-dispatch-replay policy remains unchanged.
+Migration `0034_ai_provider_usage_evidence_audit.sql` adds a database-only SECURITY DEFINER function and append-only evidence decision table for eligible late usage. The function does not accept a monetary amount; it computes an estimate from the reservation-pinned rates and records prior/result status, evidence provenance, SHA-256 digest, and `session_user`. It requires exact task/attempt/site/profile/provider/model/protocol/operation/currency/account identity, a provider event or invoice-line reference, complete usage counters, and a billing period covering the reservation usage date. Inconclusive and conflicting evidence retains the hold. No operator CLI or production role grant exists yet; do not invoke the function directly from psql or ad hoc scripts. Actor and verifier are the same principal today, not dual approval. The one-dispatch and no-post-dispatch-replay policy remains unchanged.
 
 ## Remaining architecture work
 
@@ -88,3 +88,5 @@ A late authoritative usage record may be sufficient to reconcile a quarantined b
 - Add provider-operation-specific idempotency only when the provider's exact endpoint and retention semantics are documented and tested. Keep the default one-dispatch/unknown-outcome behavior.
 - Expand conformance tests for usage semantics and response-body variants across supported provider protocols.
 - Complete exact deployment proxy, provider/model, data-processing, observability, and operational qualification before enabling public streaming or durable external-provider execution.
+
+## Operator evidence decision boundary (migration 0034)

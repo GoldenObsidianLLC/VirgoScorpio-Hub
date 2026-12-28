@@ -68,7 +68,7 @@ CREATE TABLE public.ai_provider_budget_usage_evidence_events (
      pricing_source_url IS NULL AND input_rate_micros IS NULL AND output_rate_micros IS NULL AND
      cached_input_rate_micros IS NULL AND pricing_profile_id IS NULL)
     OR
-    (pricing_version IS NOT NULL AND pricing_version BETWEEN 1 AND 32767 AND pricing_currency ~ '^[A-Z]{3}
+    (pricing_version IS NOT NULL AND pricing_version BETWEEN 1 AND 32767 AND pricing_currency ~ '^[A-Z]{3}$' AND
      pricing_verified_at IS NOT NULL AND pricing_source_url IS NOT NULL AND
      input_rate_micros IS NOT NULL AND input_rate_micros >= 0 AND
      output_rate_micros IS NOT NULL AND output_rate_micros >= 0 AND
@@ -431,30 +431,3 @@ $function$;
 REVOKE ALL ON FUNCTION public.reconcile_ai_provider_budget_usage_evidence(
   uuid, integer, uuid, text, text, text, text, text, text, text, text, text, text, date, date, text, timestamptz, text, bigint, bigint, bigint
 ) FROM PUBLIC;
- AND
-     pricing_verified_at IS NOT NULL AND pricing_source_url IS NOT NULL AND
-     input_rate_micros IS NOT NULL AND input_rate_micros >= 0 AND
-     output_rate_micros IS NOT NULL AND output_rate_micros >= 0 AND
-     cached_input_rate_micros IS NOT NULL AND cached_input_rate_micros >= 0 AND
-     pricing_profile_id IS NOT NULL)
-  ),
-  CHECK (input_tokens IS NULL OR input_tokens >= 0),
-  CHECK (output_tokens IS NULL OR output_tokens >= 0),
-  CHECK (cached_input_tokens IS NULL OR cached_input_tokens >= 0),
-  CHECK (actual_estimate_micros IS NULL OR actual_estimate_micros >= 0),
-  CHECK (outcome IN ('inconclusive','reconciled','duplicate','conflict')),
-  CHECK (length(decision_reason) BETWEEN 1 AND 512),
-  CHECK (length(actor_id) BETWEEN 1 AND 128),
-  CHECK (length(verifier_id) BETWEEN 1 AND 128)
-);
-
-CREATE INDEX ai_provider_budget_usage_evidence_task_idx
-  ON public.ai_provider_budget_usage_evidence_events(task_id, attempt, recorded_at DESC);
-CREATE INDEX ai_provider_budget_usage_evidence_digest_idx
-  ON public.ai_provider_budget_usage_evidence_events(task_id, attempt, content_sha256);
-CREATE INDEX ai_provider_budget_usage_evidence_provider_event_idx
-  ON public.ai_provider_budget_usage_evidence_events(provider, evidence_provider_account_ref, provider_event_id)
-  WHERE provider_event_id IS NOT NULL;
-CREATE INDEX ai_provider_budget_usage_evidence_invoice_line_idx
-  ON public.ai_provider_budget_usage_evidence_events(provider, evidence_provider_account_ref, invoice_line_id)
-  WHERE invoice_line_id IS NOT NULL;
