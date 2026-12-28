@@ -1,11 +1,11 @@
-## Next AI provider-neutral increment — prove body-phase cancellation closes real HTTP sockets (#702)
+## Next AI provider-neutral increment — safe late reconciliation for quarantined reservations (#704)
 
-- **Mainline baseline:** PR [#701](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/701) merged as `0252ad8b6b84b5613b50f82fa42e1531b391f10f`; issue #700 completed. Exact-head PR/push workflows #52362125348 / #52361791109 passed all substantive jobs, 26 integration steps and evidence consolidation. Post-merge main #52363503061 passed 7/7 jobs, including signed dependency/SBOM attestation.
-- **Completed pre-header timeout socket teardown (#700):** all seven external adapters have loopback tests that wait for request receipt, let the internal deadline fire before response headers, and assert server-side connection closure.
-- **Implementation (#702):** add a stalled-response fixture that returns valid JSON or event-stream headers and writes one incomplete initial body chunk, then keeps the connection open. Wrap the native Fetch body only to observe that the first chunk was consumed and the transport is waiting for more network bytes.
-- **Required cases:** JSON timeout, JSON caller abort, SSE timeout, and SSE caller abort after headers/body start. Assert the real server sees connection closure and preserve `ERR_VIRGOSCORPIO_HUB_AI_TIMEOUT` versus `ERR_VIRGOSCORPIO_HUB_AI_CANCELLED` / 499; one fetch and no idempotency/replay in every case.
-- **Architecture:** test-only; retain shared `postJson()`/`postEventStream()` timeout and cancellation implementation. Keep these post-header tests distinct from #701 pre-header socket-close and existing custom-stream body-phase tests.
-- **Boundaries:** no provider runtime, dependencies, migration, SemVer, release, live vendor requests, credentials, spend or production activation.
+- **Mainline baseline:** PR [#703](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/703) merged as `d578c5b8e74955136172082963fde63c203f8733`; issue #702 completed. Exact-head PR/push workflows #52366353557 / #52366184854 passed all substantive checks and 26 integration steps. Post-merge main #52367537923 passed 7/7 jobs, including signed dependency/SBOM attestation.
+- **Operational procedure:** add [AI provider staging usage and billing reconciliation](runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md). The runbook compares execution telemetry, deployment-priced estimates/reservations, and authoritative provider billing without conflating them.
+- **Current technical limitation:** successful budgeted executions reconcile automatically only with complete provider usage and exact pricing/profile identity. Unknown, incomplete, or mismatched cases remain quarantined. No supported operator CLI exists for applying late authoritative evidence to a quarantined row.
+- **Implementation (#704):** build an operator-only, append-only, evidence-bound reconciliation workflow with exact task/attempt/profile/provider/model/protocol/operation/currency checks, source provenance and digest, duplicate/conflict handling, and least-privilege DB access. Never expose arbitrary cost edits or direct SQL mutation.
+- **Safety:** reconciliation must not enable replay, retry, or cross-provider failover; unresolved evidence keeps the hold and remains NO-GO.
+- **Gate continuity:** #554 remains open until the workflow and provider account usage/billing comparison are rehearsed in authorized staging with approved numeric budgets and operator sign-off.
 
 ## Latest merged AI hardening checkpoint — OpenRouter exact-origin isolation (PR #652; issue #651 completed)
 
