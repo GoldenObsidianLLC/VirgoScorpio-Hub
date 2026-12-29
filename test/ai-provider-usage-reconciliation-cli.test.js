@@ -9,6 +9,7 @@ const { createHash } = require('node:crypto');
 const {
   DATABASE_URL_ENV,
   EVIDENCE_ROOT_ENV,
+  MAX_MANIFEST_BYTES,
   parseCommand,
   normalizeManifest,
   loadManifest,
@@ -162,6 +163,47 @@ test('operator usage manifest rejects duplicate JSON keys before normalization',
     await fs.rm(data.directory, { recursive: true, force: true });
   }
 });
+
+test('operator manifest reads are descriptor-bound and reject non-regular or oversized files', async () => {
+  const data = await fixture();
+  try {
+    const loaded = await loadManifest(data.manifestPath);
+    assert.equal(loaded.taskId, TASK_ID);
+
+    const oversizedPath = path.join(data.directory, 'oversized-manifest.json');
+    await fs.writeFile(oversizedPath, Buffer.alloc(MAX_MANIFEST_BYTES + 1, 0x20));
+    await assert.rejects(loadManifest(oversizedPath), error =>
+      error.code === 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+
+    const directoryPath = path.join(data.directory, 'manifest-directory');
+    await fs.mkdir(directoryPath);
+    await assert.rejects(loadManifest(directoryPath), error =>
+      error.code === 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+  } finally {
+    await fs.rm(data.directory, { recursive: true, force: true });
+  }
+});
+
+test('operator usage manifest rejects symlink aliases', async t => {
+  const data = await fixture();
+  try {
+    const symlinkPath = path.join(data.directory, 'manifest-link.json');
+    try {
+      await fs.symlink(data.manifestPath, symlinkPath, 'file');
+    } catch (error) {
+      if (process.platform === 'win32') {
+        t.skip('The current Windows account does not permit creating symlink fixtures.');
+        return;
+      }
+      throw error;
+    }
+    await assert.rejects(loadManifest(symlinkPath), error =>
+      error.code === 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+  } finally {
+    await fs.rm(data.directory, { recursive: true, force: true });
+  }
+});
+
 test('evidence artifact hashing is bounded to the configured root and hashes exact file bytes', async () => {
   const data = await fixture();
   try {
@@ -171,6 +213,13 @@ test('evidence artifact hashing is bounded to the configured root and hashes exa
     await assert.rejects(hashEvidenceArtifact(data.root, '../evidence-manifest.json'), error =>
       error.code === 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_PATH');
     await assert.rejects(hashEvidenceArtifact(data.root, 'missing.csv'), error =>
+      error.code === 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+    await assert.rejects(hashEvidenceArtifact(data.root, 'account-1'), error =>
+      error.code === 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+
+    const symlinkPath = path.join(data.root, 'account-1', 'provider-usage-link.csv');
+    await fs.symlink(path.join(data.root, 'account-1', 'provider-usage.csv'), symlinkPath, 'file');
+    await assert.rejects(hashEvidenceArtifact(data.root, 'account-1/provider-usage-link.csv'), error =>
       error.code === 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
   } finally {
     await fs.rm(data.directory, { recursive: true, force: true });

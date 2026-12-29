@@ -250,26 +250,60 @@ function normalizeManifest(value) {
   });
 }
 
-async function readBoundedJson(filePath, maximumBytes, field) {
-  let stat;
-  try { stat = await fs.promises.lstat(filePath); } catch {
-    throw cliError(field + ' could not be read.', 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
-  }
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size < 1 || stat.size > maximumBytes) {
-    throw cliError(field + ' must be a regular file within the configured size limit.',
-      'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
-  }
+async function readBoundedFileHandle(filePath, maximumBytes, field, pathToValidate = filePath) {
+  let handle;
   try {
-    const bytes = await fs.promises.readFile(filePath);
-    if (bytes.length !== stat.size || bytes.length > maximumBytes) {
+    const noFollow = fs.constants.O_NOFOLLOW || 0;
+    handle = await fs.promises.open(filePath, fs.constants.O_RDONLY | noFollow);
+    const before = await handle.stat({ bigint: true });
+    if (!before.isFile() || before.size < 1n || before.size > BigInt(maximumBytes)) {
+      throw cliError(field + ' must be a non-empty regular file within the configured size limit.',
+        'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+    }
+
+    // Bind the pathname to the already-open descriptor. O_NOFOLLOW protects the final
+    // component where supported; the post-open lstat also rejects symlink aliases on
+    // platforms that do not expose O_NOFOLLOW (including Windows).
+    const pathStat = await fs.promises.lstat(pathToValidate, { bigint: true });
+    if (!pathStat.isFile() || pathStat.isSymbolicLink() ||
+        pathStat.dev !== before.dev || pathStat.ino !== before.ino) {
+      throw cliError(field + ' must not be a symbolic link or change while being opened.',
+        'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+    }
+
+    // Read at most limit + 1 bytes from this descriptor so concurrent growth cannot
+    // turn the configured bound into an unbounded allocation.
+    const buffer = Buffer.allocUnsafe(maximumBytes + 1);
+    let bytesRead = 0;
+    while (bytesRead < buffer.length) {
+      const result = await handle.read(buffer, bytesRead, buffer.length - bytesRead, bytesRead);
+      if (result.bytesRead === 0) break;
+      bytesRead += result.bytesRead;
+    }
+    if (bytesRead > maximumBytes) {
+      throw cliError(field + ' exceeds the configured size limit.',
+        'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+    }
+
+    const after = await handle.stat({ bigint: true });
+    if (BigInt(bytesRead) !== before.size || after.size !== before.size ||
+        after.dev !== before.dev || after.ino !== before.ino ||
+        after.mtimeNs !== before.mtimeNs || after.ctimeNs !== before.ctimeNs) {
       throw cliError(field + ' changed while being read.',
         'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
     }
-    return bytes;
+    return Buffer.from(buffer.subarray(0, bytesRead));
   } catch (error) {
     if (error?.code?.startsWith('ERR_VIRGOSCORPIO_HUB_')) throw error;
-    throw cliError(field + ' could not be read.', 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+    throw cliError(field + ' could not be securely read.',
+      'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
+  } finally {
+    await handle?.close().catch(() => {});
   }
+}
+
+async function readBoundedJson(filePath, maximumBytes, field) {
+  return readBoundedFileHandle(filePath, maximumBytes, field);
 }
 
 async function loadManifest(manifestPath, cwd = process.cwd()) {
@@ -308,42 +342,14 @@ async function hashEvidenceArtifact(evidenceRoot, relativeFile) {
     throw cliError('The provider evidence artifact resolves outside the configured evidence root.',
       'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_PATH');
   }
-  let linkStat;
-  try { linkStat = await fs.promises.lstat(candidatePath); } catch {
-    throw cliError('The referenced provider evidence artifact is unavailable.',
-      'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
-  }
-  if (linkStat.isSymbolicLink()) {
-    throw cliError('Symbolic-link evidence artifacts are not accepted.',
-      'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_PATH');
-  }
-  const noFollow = fs.constants.O_NOFOLLOW || 0;
-  let handle;
-  try {
-    handle = await fs.promises.open(artifactRealPath, fs.constants.O_RDONLY | noFollow);
-    const before = await handle.stat();
-    if (!before.isFile() || before.size < 1 || before.size > MAX_EVIDENCE_BYTES) {
-      throw cliError('The provider evidence artifact must be a non-empty regular file no larger than 10 MiB.',
-        'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
-    }
-    const bytes = await handle.readFile();
-    const after = await handle.stat();
-    if (bytes.length !== before.size || after.size !== before.size || after.mtimeMs !== before.mtimeMs ||
-        bytes.length > MAX_EVIDENCE_BYTES) {
-      throw cliError('The provider evidence artifact changed while being hashed.',
-        'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
-    }
-    return Object.freeze({
-      contentSha256: createHash('sha256').update(bytes).digest('hex'),
-      bytes: bytes.length
-    });
-  } catch (error) {
-    if (error?.code?.startsWith('ERR_VIRGOSCORPIO_HUB_')) throw error;
-    throw cliError('The provider evidence artifact could not be securely read.',
-      'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_FILE');
-  } finally {
-    await handle?.close().catch(() => {});
-  }
+
+  const bytes = await readBoundedFileHandle(
+    artifactRealPath, MAX_EVIDENCE_BYTES, 'provider evidence artifact', candidatePath
+  );
+  return Object.freeze({
+    contentSha256: createHash('sha256').update(bytes).digest('hex'),
+    bytes: bytes.length
+  });
 }
 
 function validateDatabaseUrl(value) {
