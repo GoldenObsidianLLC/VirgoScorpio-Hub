@@ -8,7 +8,7 @@
   "generatedBy": "scripts/generate-tenant-isolation-route-inventory.js",
   "sourceTree": {
     "fileCount": 37,
-    "sha256": "9ec63bb320d662f46babe4c638b9466190cb3b8b2a46ebfecd108f5edcdf6645",
+    "sha256": "bc56593f63c95473f7c9c499a8705d829a081f0597fa308a96ecc1807777c295",
     "files": [
       "apps/api/src/ai-task-routes.js",
       "apps/api/src/auth-routes.js",
@@ -734,19 +734,19 @@
             {
               "anchor": "async getById({ siteId, id, queryable = pool, forUpdate = false })",
               "lines": [
-                555
+                557
               ]
             },
             {
               "anchor": "async getByIdForOwner({ siteId, id, actorId, queryable = pool })",
               "lines": [
-                568
+                570
               ]
             },
             {
               "anchor": "async listContent({ siteId, status = null, contentType = null, limit = 50, offset = 0, actorId = null, queryable = pool })",
               "lines": [
-                578
+                580
               ]
             }
           ]
@@ -861,7 +861,7 @@
             {
               "anchor": "async saveDraft({",
               "lines": [
-                157
+                159
               ]
             }
           ]
@@ -1009,19 +1009,19 @@
             {
               "anchor": "async getCollaborationSync({ siteId, contentId, afterSequence, queryable = pool })",
               "lines": [
-                445
+                447
               ]
             },
             {
               "anchor": "async applyCollaborationOperation({ siteId, contentId, actorId = null, operation, correlationId = null, queryable = null })",
               "lines": [
-                209
+                211
               ]
             },
             {
               "anchor": "async getById({ siteId, id, queryable = pool, forUpdate = false })",
               "lines": [
-                555
+                557
               ]
             }
           ]
