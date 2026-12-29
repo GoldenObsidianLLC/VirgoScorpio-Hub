@@ -146,7 +146,7 @@ A reconciled budget row records an estimated actual cost in micro-units using th
 
 - A provider handler `started` event without a terminal event, `provider_outcome='unknown'`, missing usage, persistence failure, or interrupted task after the execution-start fence is ambiguous. The provider may have accepted or billed the request.
 - The runtime automatically reconciles a budget reservation only when the execution outcome, exact operation, profile/currency identity, complete usage, and a valid matching pricing estimate permit it. Otherwise the reservation remains `quarantined`; this is intentional fail-closed behavior.
-- Do not delete, edit, or release a reservation with direct SQL. Do not call internal database-store functions or the migration 0034 SECURITY DEFINER function from psql or an ad hoc script. Migration 0034 supplies the database-only append-only evidence audit boundary, but there is still no supported operator CLI or production role grant. Migration 0033 pins pricing snapshots for new reservations; historical rows and rows without a deployment-pinned provider account reference remain ineligible for account-scoped late reconciliation. See [#704](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/704).
+- Do not delete, edit, or release a reservation with direct SQL or an ad hoc script. Use only the supported `npm run ai:usage-reconcile` operator CLI after the exact provider export has been reviewed and archived under the restricted evidence root. Migration 0034 supplies the append-only database decision boundary; a DBA must separately provision the named operator login with only schema USAGE and function EXECUTE. Do not grant table DML, superuser, BYPASSRLS, or API/worker role membership. See the operator CLI procedure below and [#704](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/704). Migration 0033 pins pricing snapshots for new reservations; historical rows and rows without a deployment-pinned provider account reference remain ineligible for account-scoped late reconciliation.
 - When provider evidence is delayed, incomplete, aggregate-only, mismatched, or conflicting, retain the hold and keep the affected task terminal. Stop further billable tests until the cost owner resolves the evidence gap through an approved process.
 - When an overrun is confirmed, preserve the actual estimate and overrun record, stop additional dispatches if the approved budget is exceeded, and obtain the cost owner's documented disposition. Never lower an amount to force a reconciliation pass.
 - Reconciliation does not authorize replay. Any operator-directed replacement requires separate evidence of definitive non-acceptance for the exact provider operation and compliance with the owner-approved duplicate-cost policy in #554. Generic HTTP statuses, `Retry-After`, timeouts, resets, and absence from a preliminary export are insufficient.
@@ -183,3 +183,65 @@ If provider identity differs from the approved profile, the provider export cann
 - [Operation idempotency/non-acceptance evidence](../architecture/AI-PROVIDER-OPERATION-SEMANTICS.md)
 - [Deployment ownership evidence](../architecture/AI-PROVIDER-OPERATIONS-OWNERSHIP.md)
 - [AI worker pause, readiness, and provider attempt telemetry](AI-WORKER-OPERATIONS.md)
+
+## Applying eligible late evidence with the operator CLI (#704)
+
+This workflow is available only after migration 0034 is applied and a DBA has explicitly provisioned a dedicated operator login. Do not run it with an API, worker, migration-owner or superuser connection.
+
+1. Obtain the authoritative provider usage export from the approved provider account/project and billing period. Record its source reference and UTC retrieval time. Inspect the export and independently verify the exact task/attempt crosswalk, provider account, provider event or invoice-line ID, profile/provider/model/protocol/operation/currency identity, and all three token counters. An aggregate-only match is never sufficient to clear an individual reservation.
+2. Archive the original, unmodified export under a restricted evidence root. Apply the deployment filesystem ACL, encryption-at-rest, backup and retention policy. The CLI accepts a relative file path beneath this root, regular files only, and a maximum artifact size of 10 MiB.
+3. Create a UTF-8 JSON manifest with exactly these fields (no digest or cost field is accepted):
+
+```json
+{
+  "taskId": "22222222-2222-4222-8222-222222222222",
+  "attempt": 1,
+  "siteId": "11111111-1111-4111-8111-111111111111",
+  "profileId": "budget-primary",
+  "provider": "openai-compatible",
+  "model": "budget-model",
+  "protocol": "chat-completions",
+  "operation": "content_assist",
+  "currency": "USD",
+  "providerAccountRef": "provider-account-test",
+  "providerEventId": "provider-event-1",
+  "invoiceLineId": null,
+  "evidenceType": "provider_usage_export",
+  "billingPeriodStart": "2026-12-01",
+  "billingPeriodEnd": "2026-12-31",
+  "evidenceSourceRef": "evidence://provider-usage-export-2026-12",
+  "evidenceRetrievedAt": "2026-12-28T23:00:00.000Z",
+  "evidenceFile": "account-1/provider-usage.csv",
+  "inputTokens": 100,
+  "outputTokens": 50,
+  "cachedInputTokens": 20
+}
+```
+
+Replace every example value with independently verified values from the target reservation and provider artifact. `providerEventId` or `invoiceLineId` (or both) is required. `evidenceSourceRef` is a source URL without credentials/query/fragment or a restricted archive reference; `evidenceFile` is the relative path of the original file under the evidence root. The CLI computes SHA-256 itself from the exact file bytes. It does not parse CSV/PDF, contact the provider, validate a vendor signature, or infer the manifest values from the file. Human evidence review is mandatory and must be documented in the staging evidence package.
+
+4. The DBA creates a dedicated NOLOGIN executor role, grants it only `USAGE` on schema `public` and `EXECUTE` on the exact reconciliation function, and grants that role to the named operator login. Review all memberships first; the operator login must not be a superuser, BYPASSRLS role, application login, or member of API/worker roles. Do not grant table DML. Example grant boundary (execute as the approved DBA/owner; do not place passwords in SQL or source control):
+
+```sql
+CREATE ROLE ai_usage_reconciliation_executor NOLOGIN;
+GRANT USAGE ON SCHEMA public TO ai_usage_reconciliation_executor;
+GRANT EXECUTE ON FUNCTION public.reconcile_ai_provider_budget_usage_evidence(
+  uuid, integer, uuid, text, text, text, text, text, text, text, text, text,
+  text, date, date, text, timestamptz, text, bigint, bigint, bigint
+) TO ai_usage_reconciliation_executor;
+GRANT ai_usage_reconciliation_executor TO ai_usage_reconciliation_login;
+```
+
+The login credential is provisioned through the deployment approved secret-management process. The migration intentionally creates neither role nor grant.
+
+5. Set the two required environment values in a restricted operator shell, using the secret manager for the connection URL:
+
+```powershell
+$env:VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_URL = '<dedicated operator PostgreSQL URL>'
+$env:VIRGOSCORPIO_HUB_AI_USAGE_EVIDENCE_ROOT = 'D:\restricted\provider-evidence'
+npm run ai:usage-reconcile -- apply --manifest .\evidence-manifest.json --confirm-task 22222222-2222-4222-8222-222222222222 --confirm-attempt 1
+```
+
+The CLI does not fall back to `DATABASE_URL`. It checks the migration and the current login explicit function EXECUTE privilege, then invokes only the database function in one transaction. It records the database `session_user` as both actor and verifier; this is not independent two-person approval.
+
+A `reconciled` or exact duplicate decision exits zero. `inconclusive`, `conflict`, and missing-reservation decisions exit non-zero; an inconclusive/conflict decision is still appended to the evidence audit and retains/quarantines the hold. Preserve the command output and the recorded event ID with the restricted evidence package. Never rerun with edited manifest metadata against the same digest to try to force release; conflicts are auditable and remain conflicts. The CLI cannot authorize task replay, retry or failover.

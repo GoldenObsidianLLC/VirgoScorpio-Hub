@@ -2,11 +2,11 @@
 
 - Add an operator runbook that distinguishes provider-reported token telemetry, Hub deployment-priced cost estimates, budget reservations, and authoritative provider account billing.
 - Include read-only SQL for per-execution audit, usage/cost daily totals, and reservation state; define provider export correlation, discrepancy handling, evidence retention, and staging stop/NO-GO criteria.
-- Document the current fail-closed limitation: quarantined holds cannot be released through a supported operator CLI; track an audited evidence-bound workflow in #704.
+- Add a dedicated `ai:usage-reconcile` CLI requiring a separate operator PostgreSQL URL, restricted evidence root, exact task/attempt confirmation, bounded manifest/artifact reads and a locally computed SHA-256 digest. The store checks function EXECUTE privilege and calls only the SECURITY DEFINER function in one transaction.
 - Retain the staging usage/billing runbook and add migration `0033` to pin pricing catalog version, verification date/source and input/output/cached-input rates on each new AI budget reservation.
 - Add optional deployment-owned provider account scope (`AI_PROVIDER_ACCOUNT_REF` or worker-profile `accountRef`) using a bounded non-secret identifier; include the snapshot in reservation idempotency checks. Historical reservations remain unattributed.
 - Add migration `0034` with a database-only SECURITY DEFINER evidence decision function and append-only audit. It requires exact task/provider/account identity, provider event or invoice-line correlation, complete token counters and a billing period covering the usage date; cost is computed from reservation-pinned rates.
-- Keep the #704 boundary explicit: no supported CLI or production role grant is introduced; actor and verifier are the same database principal, and quarantined holds cannot be released by direct SQL or ad hoc scripts.
+- Keep deployment grants separate: no production operator role/login is provisioned by the migration. The CLI does not parse provider-specific exports; an authorized operator must inspect the authoritative artifact and verify every manifest field. Actor and verifier are the same database principal, and quarantined holds cannot be released by direct SQL or ad hoc scripts.
 - No live provider traffic, credentials, spend, task replay, production activation, package-version bump or release.
 
 ### Unreleased — verify JSON/SSE body-phase cancellation closes HTTP sockets (#702)
