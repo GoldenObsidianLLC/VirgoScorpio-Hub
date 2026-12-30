@@ -1,3 +1,6 @@
+- **Mainline:** PR [#710](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/710) merged as `b9e1ce144cd0e3f65d402f752b582f1466854063`; post-merge main workflow #3678 is completing its PostgreSQL/Memgraph integration after all other substantive jobs and signed dependency/SBOM attestation passed.
+- **Next test refinement:** exercise the worker's actual startup-to-model-catalog binding with a non-default request-shape profile, rejecting missing or partial declarations and accepting an exact match.
+
 - **Latest mainline:** PR [#709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/709) merged as `383507263c8f4c139c84a00d7ab4916993567c2c`. Exact-main workflow [#3674](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52676870940) passed all seven jobs, including PostgreSQL/Memgraph integration, CodeQL, SAST, browser/accessibility, signed dependency/SBOM attestation and evidence consolidation.
 
 ## Current provider-neutral endpoint qualification and provenance increment — MiniMax U.S. Hosting (#557)
@@ -11,7 +14,7 @@
 
 - **Implementation candidate:** normalize profile `requestOptions` to non-default overrides and expose them through `providerInfo()` for API and worker startup.
 - **Catalog contract:** model-catalog version 1 gains an optional `requestOptions` object accepting only `includeResponseFormat:false` and/or `includeTemperature:false` for OpenAI-compatible profiles. If the effective provider has overrides, the catalog must declare the exact same object; omissions, extra settings, or mismatches fail startup. Defaults are pruned so existing profiles and legacy catalog entries remain valid.
-- **Purpose:** reviewed model identity and capability evidence now also binds endpoint-specific request behavior that changes the actual wire payload. The catalog still contains no secrets, pricing, credentials, or billing rates, and it does not certify live endpoint/account behavior.
+- **Purpose:** reviewed model identity and capability evidence now also binds endpoint-specific request behavior that changes the actual wire payload. A worker-startup regression covers both failure and success through the actual providerInfo-to-catalog path. The catalog still contains no secrets, pricing, credentials, or billing rates, and it does not certify live endpoint/account behavior.
 
 ## Current AI operations status — audited late budget reconciliation (#704)
 
