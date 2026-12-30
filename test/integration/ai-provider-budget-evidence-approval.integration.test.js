@@ -11,6 +11,10 @@ const enabled = Boolean(process.env.DATABASE_URL &&
   process.env.VIRGOSCORPIO_HUB_RUN_POSTGRES_INTEGRATION === 'true');
 const EXECUTOR_ROLE = 'ai_usage_reconciliation_executor';
 const REVIEWER_ROLE = 'ai_usage_reconciliation_reviewer';
+const CORE_FUNCTION = 'public.reconcile_ai_provider_budget_usage_evidence';
+const CORE_SIGNATURE = 'uuid, integer, uuid, text, text, text, text, text, text, text, text, text, text, date, date, text, timestamptz, text, bigint, bigint, bigint';
+const CORE_SQL = 'SELECT * FROM ' + CORE_FUNCTION + '(' +
+  Array.from({ length: 21 }, (_, index) => '$' + (index + 1)).join(',') + ')';
 
 function quoteIdentifier(value) {
   return '"' + String(value).replace(/"/g, '""') + '"';
@@ -205,6 +209,38 @@ test('late usage evidence requires two distinct database principals and consumes
         contentSha256
       });
       assert.equal(repeatedApproval.approvalId, approval.approvalId);
+
+      // Even if an executor's EXECUTE grant on the inner function is accidentally
+      // broadened, a direct call has no immutable application claim and must fail.
+      const coreArgs = [
+        approvedManifest.taskId, approvedManifest.attempt, approvedManifest.siteId,
+        approvedManifest.profileId, approvedManifest.provider, approvedManifest.model,
+        approvedManifest.protocol, approvedManifest.operation, approvedManifest.currency,
+        approvedManifest.providerAccountRef, approvedManifest.providerEventId,
+        approvedManifest.invoiceLineId, approvedManifest.evidenceType,
+        approvedManifest.billingPeriodStart, approvedManifest.billingPeriodEnd,
+        approvedManifest.evidenceSourceRef, approvedManifest.evidenceRetrievedAt,
+        contentSha256, approvedManifest.inputTokens, approvedManifest.outputTokens,
+        approvedManifest.cachedInputTokens
+      ];
+      await admin.query('GRANT EXECUTE ON FUNCTION ' + CORE_FUNCTION + '(' +
+        CORE_SIGNATURE + ') TO ' + quoteIdentifier(EXECUTOR_ROLE));
+      const directClient = await operatorPool.connect();
+      try {
+        await directClient.query('BEGIN');
+        await directClient.query(
+          "SELECT set_config('virgoscorpio_hub.ai_usage_evidence_reviewer',$1,true)",
+          [reviewerLogin]
+        );
+        await assert.rejects(directClient.query(CORE_SQL, coreArgs),
+          /matching, unexpired, independently authenticated reviewer approval/);
+        await directClient.query('ROLLBACK');
+      } finally {
+        await directClient.query('ROLLBACK').catch(() => {});
+        directClient.release();
+        await admin.query('REVOKE EXECUTE ON FUNCTION ' + CORE_FUNCTION + '(' +
+          CORE_SIGNATURE + ') FROM ' + quoteIdentifier(EXECUTOR_ROLE));
+      }
 
       // A reviewer login cannot consume the proposal; apply is executor-only.
       await assert.rejects(reviewerStore.apply({
