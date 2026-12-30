@@ -1,3 +1,8 @@
+### Unreleased — API model-catalog enforcement for endpoint request options (#557)
+
+- Add an API startup regression proving a configured catalog must exactly bind non-default provider request options; missing or partial declarations fail startup and the exact false-only declaration succeeds.
+- Exercise the API host's existing providerInfo-to-catalog handoff without making a provider request.
+
 ### Unreleased — worker model-catalog enforcement for endpoint request options (#557)
 
 - Add a worker-startup regression using the MiniMax U.S. compatible profile: a required catalog that omits or partially declares non-default request options is rejected; an exact declaration is accepted.
