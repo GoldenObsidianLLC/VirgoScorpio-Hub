@@ -1,10 +1,17 @@
-- **Latest mainline:** PR [#708](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/708) merged as `74e11c4aaf812deab3fdf25a320fa17fa6e58ab1`. Exact-main workflow [#3669](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52674575644) passed all seven jobs, including full PostgreSQL/Memgraph integration, CodeQL, SAST, browser/accessibility, signed dependency/SBOM attestation and evidence consolidation.
+- **Latest mainline:** PR [#709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/709) merged as `383507263c8f4c139c84a00d7ab4916993567c2c`. Exact-main workflow [#3674](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52676870940) passed all seven jobs, including PostgreSQL/Memgraph integration, CodeQL, SAST, browser/accessibility, signed dependency/SBOM attestation and evidence consolidation.
 
-## Current provider-neutral endpoint qualification increment — MiniMax U.S. Hosting (#557)
+## Current provider-neutral endpoint qualification and provenance increment — MiniMax U.S. Hosting (#557)
 
 - **Implementation candidate:** the OpenAI-compatible adapter now accepts closed profile `requestOptions` controls for suppressing endpoint-incompatible `response_format` and temperature fields. Profiles that omit the option retain today's request defaults.
 - **MiniMax U.S. profile:** fake-fetch coverage pins `MiniMax-M4`, requires the exact `https://api-us.minimax.io` origin allowlist and a dedicated credential reference, and asserts that schema-bearing requests omit both fields while retaining the bounded output parameter. Companion AI-service coverage returns a schema-invalid JSON result and confirms the Hub rejects it locally with `ERR_VIRGOSCORPIO_HUB_AI_SCHEMA`, without exposing the invalid response in audit output.
 - **Qualification boundary:** MiniMax documents U.S. Hosting only for M4 / M4-Highspeed with pay-as-you-go keys. Fake-fetch coverage proves Hub request construction only; live account/model access, regional processing and billing remain deployment-owned. No provider traffic or spend is performed.
+
+
+## Current model-catalog request-shape binding increment (#557)
+
+- **Implementation candidate:** normalize profile `requestOptions` to non-default overrides and expose them through `providerInfo()` for API and worker startup.
+- **Catalog contract:** model-catalog version 1 gains an optional `requestOptions` object accepting only `includeResponseFormat:false` and/or `includeTemperature:false` for OpenAI-compatible profiles. If the effective provider has overrides, the catalog must declare the exact same object; omissions, extra settings, or mismatches fail startup. Defaults are pruned so existing profiles and legacy catalog entries remain valid.
+- **Purpose:** reviewed model identity and capability evidence now also binds endpoint-specific request behavior that changes the actual wire payload. The catalog still contains no secrets, pricing, credentials, or billing rates, and it does not certify live endpoint/account behavior.
 
 ## Current AI operations status — audited late budget reconciliation (#704)
 

@@ -48,6 +48,16 @@
             ]
           }
         },
+        "requestOptions": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "maxProperties": 2,
+          "properties": {
+            "includeResponseFormat": { "const": false },
+            "includeTemperature": { "const": false }
+          }
+        },
         "budgetCapabilities": {
           "type": "object",
           "additionalProperties": false,

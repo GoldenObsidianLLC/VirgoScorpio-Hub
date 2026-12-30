@@ -1596,3 +1596,30 @@ test('provider requestOptions are strict and limited to compatible adapter reque
     requestOptions: { includeTemperature: false }
   }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
 });
+
+
+test('provider requestOptions remove no-op defaults before model catalog binding', () => {
+  const baseProfile = {
+    id: 'minimax-us-m4',
+    adapter: 'openai-compatible',
+    model: 'MiniMax-M4',
+    baseUrl: 'https://api-us.minimax.io/v1'
+  };
+  const defaultProfile = config([{
+    ...baseProfile,
+    requestOptions: {
+      includeResponseFormat: true,
+      includeTemperature: true
+    }
+  }], {}).profiles[0];
+  assert.equal(Object.hasOwn(defaultProfile, 'requestOptions'), false);
+
+  const partialOverride = config([{
+    ...baseProfile,
+    requestOptions: {
+      includeResponseFormat: true,
+      includeTemperature: false
+    }
+  }], {}).profiles[0];
+  assert.deepEqual(partialOverride.requestOptions, { includeTemperature: false });
+});

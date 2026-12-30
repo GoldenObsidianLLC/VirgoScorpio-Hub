@@ -46,7 +46,10 @@ function parseAIProviderRequestOptions(value, { adapter, capabilities } = {}) {
   if (value.includeResponseFormat === false && capabilities?.jsonSchema === true) {
     throw configError('Strict JSON Schema cannot be enabled when response-format emission is disabled.');
   }
-  return Object.freeze({ ...value });
+  const effectiveOptions = {};
+  if (value.includeResponseFormat === false) effectiveOptions.includeResponseFormat = false;
+  if (value.includeTemperature === false) effectiveOptions.includeTemperature = false;
+  return Object.keys(effectiveOptions).length > 0 ? Object.freeze(effectiveOptions) : undefined;
 }
 
 function parseJsonConfig(value, name) {
