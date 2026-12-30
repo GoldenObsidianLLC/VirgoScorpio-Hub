@@ -110,10 +110,14 @@ BEGIN
 
   IF EXISTS (
     SELECT 1
-    FROM pg_catalog.pg_roles AS login_role
-    WHERE login_role.rolcanlogin
-      AND pg_catalog.pg_has_role(login_role.oid, v_executor_oid, 'MEMBER')
-      AND pg_catalog.pg_has_role(login_role.oid, v_reviewer_oid, 'MEMBER')
+    FROM pg_catalog.pg_auth_members AS executor_membership
+    JOIN pg_catalog.pg_auth_members AS reviewer_membership
+      ON reviewer_membership.member = executor_membership.member
+    JOIN pg_catalog.pg_roles AS login_role
+      ON login_role.oid = executor_membership.member
+    WHERE executor_membership.roleid = v_executor_oid
+      AND reviewer_membership.roleid = v_reviewer_oid
+      AND login_role.rolcanlogin
   ) THEN
     RAISE EXCEPTION USING
       ERRCODE = '42501',
