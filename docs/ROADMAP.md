@@ -1,5 +1,5 @@
-- **Mainline:** PR [#710](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/710) merged as `b9e1ce144cd0e3f65d402f752b582f1466854063`; post-merge workflow #3678 is still finishing its database suite.
-- **Next test refinement:** verify the worker bootstrap passes normalized request options into the exact model-catalog check before worker startup succeeds.
+- **Mainline:** PR [#711](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/711) merged as `3b59de244e19b58b49699cb5d9d3f58bc955ea8b`; post-merge workflow #3682 passed all substantive jobs and is finalizing evidence consolidation.
+- **Next API test refinement:** verify API startup passes normalized request options into the exact model-catalog check, rejecting missing/partial declarations and accepting the exact catalog entry.
 
 - **Mainline:** PR [#709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/709) merged as `383507263c8f4c139c84a00d7ab4916993567c2c`; post-merge workflow [#3674](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52676870940) passed all seven jobs, including signed dependency/SBOM attestation and evidence consolidation.
 - **Next governance refinement:** bind non-default OpenAI-compatible request-shape overrides into the existing model catalog, so endpoint-specific omissions cannot drift from the reviewed model/profile entry.

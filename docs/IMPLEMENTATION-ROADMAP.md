@@ -1,6 +1,5 @@
-- **Mainline:** PR [#709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/709) merged as `383507263c8f4c139c84a00d7ab4916993567c2c`; exact-main workflow [#3674](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52676870940) passed all seven jobs, including signed dependency/SBOM attestation and evidence consolidation.
-- **Current candidate:** expose effective compatible-profile `requestOptions` in `providerInfo()` and bind those non-default request settings into model-catalog version 1. Normalize away true defaults to preserve existing catalog files; fail API/worker startup on missing/mismatched false overrides. The added worker-runtime test exercises missing, partial, and exact catalog declarations through the real `createAIWorkerRuntime()` bootstrap path.
-- **Next regression refinement:** prove schema-invalid JSON returned by the MiniMax-compatible profile is still rejected by the AI service's local result validator when `response_format` is disabled.
+- **Mainline:** PR [#711](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/711) merged as `3b59de244e19b58b49699cb5d9d3f58bc955ea8b`; post-merge workflow #3682 passed all substantive jobs and is finalizing evidence consolidation.
+- **Next API startup regression:** add direct host bootstrap coverage for required catalog matching with non-default compatible request options.
 
 ## Current provider-neutral implementation candidate — MiniMax U.S. Hosting (#557)
 

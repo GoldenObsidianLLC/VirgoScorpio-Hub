@@ -1,5 +1,5 @@
-- **Mainline:** PR [#710](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/710) merged as `b9e1ce144cd0e3f65d402f752b582f1466854063`; post-merge main workflow #3678 is completing its PostgreSQL/Memgraph integration after all other substantive jobs and signed dependency/SBOM attestation passed.
-- **Next test refinement:** exercise the worker's actual startup-to-model-catalog binding with a non-default request-shape profile, rejecting missing or partial declarations and accepting an exact match.
+- **Mainline:** PR [#711](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/711) merged as `3b59de244e19b58b49699cb5d9d3f58bc955ea8b`; post-merge workflow [#3682](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52681144401) has passed all substantive jobs, including database integration, CodeQL, SAST, browser/accessibility and signed dependency/SBOM attestation; final evidence consolidation is completing.
+- **Next API test refinement:** verify API startup passes normalized request options into the exact model-catalog check, rejecting missing/partial declarations and accepting the exact catalog entry.
 
 - **Latest mainline:** PR [#709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/709) merged as `383507263c8f4c139c84a00d7ab4916993567c2c`. Exact-main workflow [#3674](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52676870940) passed all seven jobs, including PostgreSQL/Memgraph integration, CodeQL, SAST, browser/accessibility, signed dependency/SBOM attestation and evidence consolidation.
 
