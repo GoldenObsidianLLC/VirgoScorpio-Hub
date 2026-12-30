@@ -1,3 +1,8 @@
+### Unreleased — MiniMax U.S. Hosting local result-validation regression (#557)
+
+- Add an AI-service fake-fetch test that supplies schema-invalid MiniMax-compatible output while the profile omits `response_format`; the Hub still rejects the result with `ERR_VIRGOSCORPIO_HUB_AI_SCHEMA`.
+- Assert the failed result is not included in the audit record, and the request contains no disabled response-format/temperature parameters or leaked credential material.
+
 ### Unreleased — MiniMax U.S. Hosting request-shape profile (#557)
 
 - Add closed OpenAI-compatible profile `requestOptions` controls to omit `response_format` and/or the generic adapter's default `temperature: 0.2` without changing existing profile defaults.
