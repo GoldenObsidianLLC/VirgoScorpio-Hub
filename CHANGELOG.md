@@ -1,3 +1,8 @@
+### Unreleased — worker model-catalog enforcement for endpoint request options (#557)
+
+- Add a worker-startup regression using the MiniMax U.S. compatible profile: a required catalog that omits or partially declares non-default request options is rejected; an exact declaration is accepted.
+- Exercise the same `providerInfo()` path used by the worker runtime, without starting a worker loop or making a provider request.
+
 ### Unreleased — model catalog binding for endpoint request options (#557)
 
 - Expose normalized non-default OpenAI-compatible `requestOptions` through provider metadata so API/worker startup can validate the effective outbound request shape.

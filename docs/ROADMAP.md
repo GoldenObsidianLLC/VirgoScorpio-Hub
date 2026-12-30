@@ -1,3 +1,6 @@
+- **Mainline:** PR [#710](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/710) merged as `b9e1ce144cd0e3f65d402f752b582f1466854063`; post-merge workflow #3678 is still finishing its database suite.
+- **Next test refinement:** verify the worker bootstrap passes normalized request options into the exact model-catalog check before worker startup succeeds.
+
 - **Mainline:** PR [#709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/709) merged as `383507263c8f4c139c84a00d7ab4916993567c2c`; post-merge workflow [#3674](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52676870940) passed all seven jobs, including signed dependency/SBOM attestation and evidence consolidation.
 - **Next governance refinement:** bind non-default OpenAI-compatible request-shape overrides into the existing model catalog, so endpoint-specific omissions cannot drift from the reviewed model/profile entry.
 
@@ -13,7 +16,7 @@
 - Normalize effective profile request options by dropping true/default values and retaining only explicit false overrides.
 - Surface the normalized override object via provider metadata. The API and worker already build their model catalog from that metadata.
 - Model catalog version 1 accepts optional false-only `requestOptions` for OpenAI-compatible entries and requires exact equality with the effective provider settings. Existing entries without overrides remain unchanged; catalog omissions or mismatches for a non-default profile fail startup.
-- This binds the request's actual wire shape without adding secret material, prices, inferred model capabilities, or live-provider claims.
+- This binds the request's actual wire shape without adding secret material, prices, inferred model capabilities, or live-provider claims. A follow-up worker-startup regression will ensure the runtime uses the same providerInfo contract and fails closed for missing/partial model-catalog overrides.
 
 ## Mainline AI operations baseline — late reconciliation for quarantined reservations (#704)
 

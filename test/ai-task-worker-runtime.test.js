@@ -673,3 +673,90 @@ test('worker accepts one shared catalog entry when its exact profile identity an
   assert.equal(runtime.aiModelCatalog.configured, true);
   assert.equal(runtime.aiModelCatalog.get('gateway-primary').model, 'pinned-gateway-model');
 });
+
+
+test('worker startup binds effective endpoint request options into the required model catalog', () => {
+  const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const { createAIService } = require('../packages/ai/src/service');
+  const profile = {
+    id: 'minimax-us-m4',
+    adapter: 'openai-compatible',
+    model: 'MiniMax-M4',
+    baseUrl: 'https://api-us.minimax.io/v1',
+    credentialEnv: 'MINIMAX_US_API_KEY',
+    requestOptions: {
+      includeResponseFormat: false,
+      includeTemperature: false
+    }
+  };
+  const profilesJson = JSON.stringify([profile]);
+  const routesJson = JSON.stringify({ content_assist: ['minimax-us-m4'] });
+  const baseEnv = {
+    VIRGOSCORPIO_HUB_AI_QUEUE_WORKER_ENABLED: 'true',
+    AI_ALLOWED_PROVIDERS: 'openai-compatible',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://api-us.minimax.io',
+    MINIMAX_US_API_KEY: 'worker-test-profile-secret',
+    AI_PROVIDER_PROFILES_JSON: profilesJson,
+    AI_TASK_PROVIDER_ROUTES_JSON: routesJson
+  };
+  const parsed = parseAIProviderDeploymentConfig({ profilesJson, routesJson });
+  const provider = createAIProviderFromProfile(parsed.profiles[0], baseEnv);
+  const info = createAIService({ provider, env: baseEnv }).providerInfo();
+  const requestOptions = {
+    includeResponseFormat: false,
+    includeTemperature: false
+  };
+  assert.deepEqual(info.requestOptions, requestOptions);
+
+  const entry = {
+    scope: 'worker',
+    profileId: 'minimax-us-m4',
+    provider: info.provider,
+    model: info.model,
+    protocol: info.protocol,
+    verifiedAt: new Date().toISOString().slice(0, 10),
+    sourceUrl: 'https://platform.minimax.io/docs/api-reference/text-openai-api',
+    capabilities: info.capabilities,
+    metadataCapabilities: info.metadataCapabilities,
+    requestOptions
+  };
+  const pool = {
+    async query() { return { rows: [] }; },
+    async connect() { return { async query() { return { rows: [] }; }, release() {} }; }
+  };
+  const queueStore = {
+    async claimBatch() { return []; },
+    async startClaim() { return true; },
+    async markClaimExecuting() { return true; },
+    async renewLease() { return true; },
+    async completeClaim() { return true; },
+    async failClaim() { return { retried: false }; },
+    async blockClaim() { return { blocked: true }; },
+    async reapAmbiguousLeases() { return 0; }
+  };
+  const controlStore = { async get() { return { paused: false }; } };
+  const createRuntime = catalogEntry => createAIWorkerRuntime({
+    pool,
+    queueStore,
+    controlStore,
+    env: {
+      ...baseEnv,
+      AI_MODEL_CATALOG_REQUIRED: 'true',
+      AI_MODEL_CATALOG_JSON: JSON.stringify({ version: 1, entries: [catalogEntry] })
+    }
+  });
+
+  assert.throws(
+    () => createRuntime({ ...entry, requestOptions: undefined }),
+    /requestOptions must exactly match the effective provider request options/
+  );
+  assert.throws(
+    () => createRuntime({ ...entry, requestOptions: { includeTemperature: false } }),
+    /requestOptions must exactly match the effective provider request options/
+  );
+
+  const runtime = createRuntime(entry);
+  assert.equal(runtime.aiModelCatalog.configured, true);
+  assert.deepEqual(runtime.aiModelCatalog.get('minimax-us-m4').requestOptions, requestOptions);
+});
