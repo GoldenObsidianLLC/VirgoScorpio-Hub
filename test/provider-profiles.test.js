@@ -1479,3 +1479,120 @@ test('deployment profiles preserve a bounded non-secret provider account scope r
     }], { page_draft: ['gateway'] }), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
   }
 });
+
+
+test('MiniMax U.S. Hosting profile omits unsupported response formatting and sampling temperature', async () => {
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const captured = [];
+  global.fetch = async (url, options) => {
+    captured.push({ url: String(url), options, body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: 'assistant', content: '{"text":"minimax-us"}' }, finish_reason: 'stop' }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const deploymentProfile = {
+      id: 'minimax-us-m4',
+      adapter: 'openai-compatible',
+      model: 'MiniMax-M4',
+      baseUrl: 'https://api-us.minimax.io/v1',
+      credentialEnv: 'MINIMAX_US_API_KEY',
+      requestOptions: {
+        includeResponseFormat: false,
+        includeTemperature: false
+      }
+    };
+    const parsed = config([deploymentProfile], { page_draft: ['minimax-us-m4'] });
+    const profile = parsed.getCandidates('page_draft')[0];
+    assert.deepEqual(profile.requestOptions, {
+      includeResponseFormat: false,
+      includeTemperature: false
+    });
+    assert.equal(Object.isFrozen(profile.requestOptions), true);
+
+    const provider = createAIProviderFromProfile(profile, {
+      MINIMAX_US_API_KEY: 'minimax-us-profile-secret',
+      AI_API_KEY: 'unrelated-generic-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://api-us.minimax.io'
+    });
+    const schema = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['text'],
+      properties: { text: { type: 'string' } }
+    };
+    const output = await provider.generate({
+      system: 'Return a JSON object matching the requested schema.',
+      input: 'Return the text minimax-us.',
+      schemaName: 'result',
+      schema,
+      maxOutputTokens: 192
+    });
+
+    assert.equal(output, '{"text":"minimax-us"}');
+    assert.equal(captured.length, 1);
+    assert.equal(captured[0].url, 'https://api-us.minimax.io/v1/chat/completions');
+    assert.equal(captured[0].options.method, 'POST');
+    assert.equal(captured[0].options.redirect, 'error');
+    assert.equal(captured[0].options.headers.authorization, 'Bearer minimax-us-profile-secret');
+    assert.equal(captured[0].options.headers['api-key'], undefined);
+    assert.equal(captured[0].body.model, 'MiniMax-M4');
+    assert.equal(captured[0].body.max_tokens, 192);
+    assert.equal(Object.hasOwn(captured[0].body, 'response_format'), false);
+    assert.equal(Object.hasOwn(captured[0].body, 'temperature'), false);
+    assert.equal(JSON.stringify(captured[0].body).includes('minimax-us-profile-secret'), false);
+    assert.equal(JSON.stringify(captured[0].body).includes('unrelated-generic-secret'), false);
+
+    const defaultProfile = config([compatibleProfile], {}).profiles[0];
+    const defaultProvider = createAIProviderFromProfile(defaultProfile, { AI_API_KEY: 'legacy-secret' });
+    const defaultOutput = await defaultProvider.generate({
+      system: 'Return JSON.',
+      input: 'Return the text default.',
+      schemaName: 'result',
+      schema
+    });
+    assert.equal(defaultOutput, '{"text":"minimax-us"}');
+    assert.equal(captured.length, 2);
+    assert.equal(captured[1].url, 'http://127.0.0.1:11434/v1/chat/completions');
+    assert.equal(captured[1].body.temperature, 0.2);
+    assert.deepEqual(captured[1].body.response_format, { type: 'json_object' });
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('provider requestOptions are strict and limited to compatible adapter request shaping', () => {
+  const baseProfile = {
+    id: 'minimax-us-m4',
+    adapter: 'openai-compatible',
+    model: 'MiniMax-M4',
+    baseUrl: 'https://api-us.minimax.io/v1'
+  };
+  for (const requestOptions of [
+    {},
+    { includeResponseFormat: 'false' },
+    { temperature: false },
+    { includeTemperature: 0 }
+  ]) {
+    assert.throws(() => config([{ ...baseProfile, requestOptions }], {}), {
+      code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG'
+    });
+  }
+  assert.throws(() => config([{
+    ...baseProfile,
+    capabilities: { jsonSchema: true },
+    requestOptions: { includeResponseFormat: false }
+  }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+  assert.throws(() => config([{
+    id: 'anthropic-primary',
+    adapter: 'anthropic',
+    model: 'pinned-model',
+    credentialEnv: 'ANTHROPIC_API_KEY',
+    requestOptions: { includeTemperature: false }
+  }], {}), { code: 'ERR_VIRGOSCORPIO_HUB_AI_PROFILE_CONFIG' });
+});

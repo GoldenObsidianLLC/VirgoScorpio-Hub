@@ -9,7 +9,7 @@ const { createCohereProvider } = require('./providers/cohere');
 const { createBedrockConverseProvider } = require('./providers/bedrock-converse');
 const { createMockProvider } = require('./providers/mock');
 const { boundedInt } = require('./config');
-const { isValidAIProviderAccountRef, parseAIProviderHealthProbe } = require('./provider-profiles');
+const { isValidAIProviderAccountRef, parseAIProviderHealthProbe, parseAIProviderRequestOptions } = require('./provider-profiles');
 const { isLoopbackHost, assertSafeProviderUrl } = require('./providers/utils');
 const {
   PROVIDER_OPERATION_SEMANTICS_VERSION,
@@ -52,13 +52,15 @@ const ADAPTERS = Object.freeze({
     usageMetadata: true,
     budgetCapabilities: Object.freeze({ boundedTextGeneration: true }),
     capabilities: Object.freeze({ jsonSchema: 'endpoint-dependent', streaming: 'endpoint-dependent', jsonSchemaStreaming: false, tools: false, images: false, cancellation: true, usage: false }),
-    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false, jsonSchemaStreaming = false }) => createOpenAICompatibleProvider({
+    create: ({ env, timeoutMs, streaming = false, includeStreamUsage = false, jsonSchemaStreaming = false, includeResponseFormat = true, includeTemperature = true }) => createOpenAICompatibleProvider({
       apiKey: env.AI_API_KEY,
       baseUrl: env.AI_BASE_URL,
       model: env.AI_MODEL,
       timeoutMs,
       useStrictJsonSchema: env.OPENAI_COMPATIBLE_STRICT_JSON_SCHEMA === 'true',
       jsonSchemaStreaming,
+      includeResponseFormat,
+      includeTemperature,
       authMode: env.OPENAI_COMPATIBLE_AUTH_MODE || 'bearer',
       streaming,
       includeStreamUsage
@@ -323,6 +325,8 @@ function createAIProviderFromEnv(env = process.env, adapterOptions = {}) {
     streaming: adapterOptions?.streaming === true,
     includeStreamUsage: adapterOptions?.includeStreamUsage === true,
     jsonSchemaStreaming: adapterOptions?.jsonSchemaStreaming === true,
+    includeResponseFormat: adapterOptions?.includeResponseFormat !== false,
+    includeTemperature: adapterOptions?.includeTemperature !== false,
     jsonSchema: provider === 'cohere' && adapterOptions?.jsonSchema === true,
     responsesJsonSchema,
     responsesStrict
@@ -361,7 +365,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
     throw fail('AI provider profile must be an object.');
   }
   const maxModelLength = profile?.adapter === 'bedrock-converse' ? 2048 : 200;
-  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'accountRef', 'capabilities', 'healthProbe']);
+  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'accountRef', 'capabilities', 'requestOptions', 'healthProbe']);
   if (Object.keys(profile).some(key => !allowed.has(key)) ||
       typeof profile.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
       typeof profile.adapter !== 'string' || !Object.hasOwn(ADAPTERS, profile.adapter) ||
@@ -414,6 +418,10 @@ function createAIProviderFromProfile(profile, env = process.env) {
       (profile.capabilities?.jsonSchema !== true || profile.capabilities?.streaming !== true)) {
     throw fail('jsonSchemaStreaming requires both jsonSchema and streaming to be explicitly enabled.');
   }
+  const requestOptions = parseAIProviderRequestOptions(profile.requestOptions, {
+    adapter: profile.adapter,
+    capabilities: profile.capabilities
+  });
   if (profile.capabilities?.usage === true && ADAPTERS[profile.adapter].usageMetadata !== true) {
     throw fail('The selected adapter does not expose a supported usage metadata normalizer.');
   }
@@ -518,6 +526,8 @@ function createAIProviderFromProfile(profile, env = process.env) {
     streaming: profile.capabilities?.streaming === true,
     includeStreamUsage: profile.capabilities?.streaming === true && profile.capabilities?.usage === true,
     jsonSchemaStreaming: profile.adapter === 'openai-compatible' && profile.capabilities?.jsonSchemaStreaming === true,
+    includeResponseFormat: profile.adapter !== 'openai-compatible' || requestOptions?.includeResponseFormat !== false,
+    includeTemperature: profile.adapter !== 'openai-compatible' || requestOptions?.includeTemperature !== false,
     jsonSchema: profile.adapter === 'cohere' && profile.capabilities?.jsonSchema === true
   });
   const usageEnabled = profile.capabilities?.usage === true;
