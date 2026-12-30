@@ -1,8 +1,11 @@
+- **Mainline:** PR [#708](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/708) merged as `74e11c4aaf812deab3fdf25a320fa17fa6e58ab1`; exact-main workflow #3669 passed all seven jobs, including signed dependency/SBOM attestation.
+- **Next regression refinement:** prove schema-invalid JSON returned by the MiniMax-compatible profile is still rejected by the AI service's local result validator when `response_format` is disabled.
+
 ## Current provider-neutral implementation candidate — MiniMax U.S. Hosting (#557)
 
 - **Gap:** the generic OpenAI-compatible adapter normally sends `temperature: 0.2` and sends `response_format` whenever a local schema is supplied. MiniMax's U.S. Hosting endpoint documents that it ignores JSON-object mode and fixes temperature at 1.
 - **Change:** introduce strict, profile-scoped `requestOptions.includeResponseFormat` and `requestOptions.includeTemperature` booleans. They are valid only for OpenAI-compatible profiles, reject unknown/non-boolean values, and default to the existing request shape. Disabling response-format emission cannot be combined with strict JSON Schema mode.
-- **Regression:** fake-fetch coverage pins `MiniMax-M4`, requires exact-origin allowlisting and the declared pay-as-you-go credential reference, then asserts both fields are absent while `max_tokens` remains bounded. No live MiniMax calls, account credentials, or spend.
+- **Regression:** fake-fetch coverage pins `MiniMax-M4`, requires exact-origin allowlisting and the declared pay-as-you-go credential reference, then asserts both fields are absent while `max_tokens` remains bounded. A companion AI-service test passes schema-invalid JSON through the profile and verifies local task-result validation rejects it before returning a suggestion. No live MiniMax calls, account credentials, or spend.
 
 ## Mainline AI operations implementation baseline — audited late budget reconciliation (#704)
 

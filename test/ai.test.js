@@ -425,3 +425,81 @@ test('AI service reports normalized provider usage even when returned content fa
   assert.equal(JSON.stringify(usageEvents).includes('source text'), false);
   assert.equal(JSON.stringify(auditEvents).includes('must-not-leak'), false);
 });
+
+
+test('MiniMax U.S. profile still enforces Hub output validation when response_format is omitted', async () => {
+  const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const originalFetch = global.fetch;
+  const requests = [];
+  const auditEvents = [];
+  global.fetch = async (url, options) => {
+    requests.push({
+      url: String(url),
+      options,
+      body: JSON.parse(options.body)
+    });
+    return new Response(JSON.stringify({
+      choices: [{
+        message: { role: 'assistant', content: '{"text":42}' },
+        finish_reason: 'stop'
+      }]
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    });
+  };
+
+  try {
+    const deployment = parseAIProviderDeploymentConfig({
+      profilesJson: JSON.stringify([{
+        id: 'minimax-us-m4',
+        adapter: 'openai-compatible',
+        model: 'MiniMax-M4',
+        baseUrl: 'https://api-us.minimax.io/v1',
+        credentialEnv: 'MINIMAX_US_API_KEY',
+        requestOptions: {
+          includeResponseFormat: false,
+          includeTemperature: false
+        }
+      }]),
+      routesJson: JSON.stringify({})
+    });
+    const provider = createAIProviderFromProfile(deployment.profiles[0], {
+      MINIMAX_US_API_KEY: 'minimax-us-validation-secret',
+      AI_API_KEY: 'unrelated-generic-secret',
+      AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://api-us.minimax.io'
+    });
+    const ai = createAIService({
+      provider,
+      env: {
+        AI_ALLOWED_PROVIDERS: 'openai-compatible',
+        AI_ALLOW_EXTERNAL_CONTENT: 'true'
+      },
+      audit: event => auditEvents.push(event)
+    });
+
+    await assert.rejects(
+      () => ai.assistContent({ text: 'Validate provider output locally.' }),
+      { code: 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA' }
+    );
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, 'https://api-us.minimax.io/v1/chat/completions');
+    assert.equal(requests[0].options.method, 'POST');
+    assert.equal(requests[0].options.redirect, 'error');
+    assert.equal(requests[0].options.headers.authorization, 'Bearer minimax-us-validation-secret');
+    assert.equal(Object.hasOwn(requests[0].body, 'response_format'), false);
+    assert.equal(Object.hasOwn(requests[0].body, 'temperature'), false);
+    assert.equal(requests[0].body.max_tokens, 6000);
+    assert.equal(JSON.stringify(requests[0].body).includes('minimax-us-validation-secret'), false);
+    assert.equal(JSON.stringify(requests[0].body).includes('unrelated-generic-secret'), false);
+    assert.equal(auditEvents.length, 1);
+    assert.equal(auditEvents[0].succeeded, false);
+    assert.equal(auditEvents[0].errorCode, 'ERR_VIRGOSCORPIO_HUB_AI_SCHEMA');
+    assert.equal(JSON.stringify(auditEvents).includes('{"text":42}'), false);
+    assert.equal(JSON.stringify(auditEvents).includes('minimax-us-validation-secret'), false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
