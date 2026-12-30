@@ -28,6 +28,27 @@ function configError(message) {
   });
 }
 
+/**
+ * Parse endpoint-specific common-request omissions without changing adapter defaults.
+ * These are request-shape controls, not provider capability or model-catalog claims.
+ */
+function parseAIProviderRequestOptions(value, { adapter, capabilities } = {}) {
+  if (value === undefined) return undefined;
+  assertPlainObject(value, 'Provider profile requestOptions');
+  assertKeys(value, new Set(['includeResponseFormat', 'includeTemperature']), 'Provider profile requestOptions');
+  if (adapter !== 'openai-compatible') {
+    throw configError('Provider requestOptions are supported only by the OpenAI-compatible adapter.');
+  }
+  if (Object.keys(value).length === 0 ||
+      Object.values(value).some(option => typeof option !== 'boolean')) {
+    throw configError('Provider requestOptions must contain at least one supported boolean.');
+  }
+  if (value.includeResponseFormat === false && capabilities?.jsonSchema === true) {
+    throw configError('Strict JSON Schema cannot be enabled when response-format emission is disabled.');
+  }
+  return Object.freeze({ ...value });
+}
+
 function parseJsonConfig(value, name) {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_CONFIG_CHARS) {
     throw configError(name + ' must be a non-empty JSON string within the configuration size limit.');
@@ -110,7 +131,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
   const profiles = new Map();
   for (const raw of rawProfiles) {
     assertPlainObject(raw, 'Provider profile');
-    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'accountRef', 'capabilities', 'healthProbe']), 'Provider profile');
+    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'accountRef', 'capabilities', 'requestOptions', 'healthProbe']), 'Provider profile');
     if (typeof raw.id !== 'string' || !PROFILE_ID.test(raw.id) || profiles.has(raw.id)) {
       throw configError('Provider profile IDs must be unique lowercase identifiers.');
     }
@@ -202,6 +223,10 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
         throw configError('jsonSchemaStreaming requires both jsonSchema and streaming to be explicitly enabled.');
       }
     }
+    const requestOptions = parseAIProviderRequestOptions(raw.requestOptions, {
+      adapter: raw.adapter,
+      capabilities: raw.capabilities
+    });
     if (raw.credentialEnv !== undefined &&
         (typeof raw.credentialEnv !== 'string' || raw.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' || !ENV_REFERENCE.test(raw.credentialEnv))) {
       throw configError('Provider profile credentialEnv must be an environment-variable reference name.');
@@ -227,6 +252,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       ...(raw.baseUrl !== undefined ? { baseUrl: raw.baseUrl } : {}),
       ...(raw.credentialEnv !== undefined ? { credentialEnv: raw.credentialEnv } : {}),
       ...(raw.adapter === 'openai-compatible' ? { authMode: raw.authMode || 'bearer' } : {}),
+      ...(requestOptions ? { requestOptions } : {}),
       ...(healthProbe ? { healthProbe } : {}),
       capabilities: Object.freeze({
         usage: raw.capabilities?.usage === true,
@@ -274,6 +300,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
 module.exports = {
   AI_PROVIDER_TASK_TYPES: TASK_TYPES,
   isValidAIProviderAccountRef,
+  parseAIProviderRequestOptions,
   parseAIProviderDeploymentConfig,
   parseAIProviderHealthProbe: parseHealthProbe
 };

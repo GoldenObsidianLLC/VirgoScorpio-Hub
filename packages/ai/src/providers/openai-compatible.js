@@ -14,7 +14,7 @@ function assertSafeBaseUrl(baseUrl, headers) {
   assertSafeProviderUrl(baseUrl, headers);
 }
 
-function buildChatCompletionBody({ model, system, input, schemaName, schema, maxOutputTokens = 6000, useStrictJsonSchema = false, stream = false, includeStreamUsage = false, disableProviderFallbacks = false } = {}) {
+function buildChatCompletionBody({ model, system, input, schemaName, schema, maxOutputTokens = 6000, useStrictJsonSchema = false, stream = false, includeStreamUsage = false, disableProviderFallbacks = false, includeResponseFormat = true, includeTemperature = true } = {}) {
   const body = {
     model,
     messages: [
@@ -22,26 +22,28 @@ function buildChatCompletionBody({ model, system, input, schemaName, schema, max
       { role: 'user', content: input }
     ],
     max_tokens: maxOutputTokens,
-    temperature: 0.2,
+    ...(includeTemperature ? { temperature: 0.2 } : {}),
     ...(disableProviderFallbacks ? { provider: { allow_fallbacks: false } } : {}),
     ...(stream ? { stream: true } : {}),
     ...(stream && includeStreamUsage ? { stream_options: { include_usage: true } } : {})
   };
-  if (schema) {
+  if (schema && includeResponseFormat) {
     body.response_format = useStrictJsonSchema
       ? { type: 'json_schema', json_schema: { name: schemaName, strict: true, schema } }
       : { type: 'json_object' };
   }
   return body;
 }
-function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs = 30_000, useStrictJsonSchema = false, authMode = 'bearer', streaming = false, includeStreamUsage = false, jsonSchemaStreaming = false, fetchImpl } = {}) {
+function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs = 30_000, useStrictJsonSchema = false, authMode = 'bearer', streaming = false, includeStreamUsage = false, jsonSchemaStreaming = false, includeResponseFormat = true, includeTemperature = true, fetchImpl } = {}) {
   if (!baseUrl) throw Object.assign(new Error('AI_BASE_URL is required for openai-compatible.'), { code: 'ERR_VIRGOSCORPIO_HUB_AI_NOT_CONFIGURED' });
   model = assertProviderModel(model, 'AI_MODEL');
   if (typeof streaming !== 'boolean' || typeof includeStreamUsage !== 'boolean' ||
       typeof useStrictJsonSchema !== 'boolean' || typeof jsonSchemaStreaming !== 'boolean' ||
+      typeof includeResponseFormat !== 'boolean' || typeof includeTemperature !== 'boolean' ||
       (includeStreamUsage && !streaming) ||
-      (jsonSchemaStreaming && (!streaming || !useStrictJsonSchema))) {
-    throw Object.assign(new Error('OpenAI-compatible streaming options must be explicit booleans; usage requires streaming and jsonSchemaStreaming requires strict JSON Schema streaming.'), {
+      (jsonSchemaStreaming && (!streaming || !useStrictJsonSchema)) ||
+      (useStrictJsonSchema && !includeResponseFormat)) {
+    throw Object.assign(new Error('OpenAI-compatible request options must be booleans; usage requires streaming, jsonSchemaStreaming requires strict JSON Schema streaming, and strict JSON Schema requires response-format emission.'), {
       code: 'ERR_VIRGOSCORPIO_HUB_AI_CONFIG', statusCode: 500
     });
   }
@@ -54,7 +56,7 @@ function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs
   async function generateWithMetadata({ system, input, schemaName, schema, maxOutputTokens = 6000, signal } = {}) {
     const body = buildChatCompletionBody({
       model, system, input, schemaName, schema, maxOutputTokens, useStrictJsonSchema,
-      disableProviderFallbacks
+      disableProviderFallbacks, includeResponseFormat, includeTemperature
     });
     const result = await postJson(`${trimBaseUrl(baseUrl)}/chat/completions`, headers, body, timeoutMs, { signal, fetchImpl });
     const content = result.choices?.[0]?.message?.content;
@@ -78,7 +80,7 @@ function createOpenAICompatibleProvider({ apiKey = '', baseUrl, model, timeoutMs
       }
       const body = buildChatCompletionBody({
         model, system, input, schemaName, schema, maxOutputTokens, useStrictJsonSchema,
-        stream: true, includeStreamUsage, disableProviderFallbacks
+        stream: true, includeStreamUsage, disableProviderFallbacks, includeResponseFormat, includeTemperature
       });
       let outputChars = 0;
       for await (const event of postEventStream(`${trimBaseUrl(baseUrl)}/chat/completions`, headers, body, timeoutMs, { signal, fetchImpl })) {

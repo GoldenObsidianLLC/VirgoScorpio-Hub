@@ -144,7 +144,7 @@ The generic adapter gives broad provider/model coverage without duplicating near
 | OpenRouter | `https://openrouter.ai/api/v1` | Chat Completions requests on the exact official origin disable public upstream-provider fallback with `provider.allow_fallbacks=false` for buffered and streaming requests. This is not an exactly-once or billing guarantee; review private endpoint and account-level routing separately. |
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | Chat Completions and Responses endpoints documented. |
 | Hugging Face Inference Providers | `https://router.huggingface.co/v1` | Provider router; review upstream routing and retention. |
-| MiniMax | `https://api.minimax.io/v1` | Chat Completions and Responses; US hosting is a separate origin. |
+| MiniMax | `https://api.minimax.io/v1` | Chat Completions and Responses. U.S. Hosting uses the separate `https://api-us.minimax.io/v1` origin for M4 / M4-Highspeed and pay-as-you-go API keys only; use a profile with `requestOptions.includeResponseFormat=false` and `requestOptions.includeTemperature=false`. |
 | Azure OpenAI | `https://{resource}.openai.azure.com/openai/v1` | Resource-specific origin; `model` is the deployment name; use profile `authMode: "api-key"` for API-key header authentication. |
 | Amazon Bedrock Runtime | `https://bedrock-runtime.{region}.amazonaws.com/openai/v1` | Regional Chat Completions; API-key authentication supported. |
 | Amazon Bedrock Mantle | `https://bedrock-mantle.{region}.api.aws/v1` | Compatibility endpoint; model-specific path prefix may vary. |

@@ -1,3 +1,9 @@
+### Unreleased — MiniMax U.S. Hosting request-shape profile (#557)
+
+- Add closed OpenAI-compatible profile `requestOptions` controls to omit `response_format` and/or the generic adapter's default `temperature: 0.2` without changing existing profile defaults.
+- Add a fake-fetch MiniMax U.S. Hosting profile regression that pins `MiniMax-M4`, binds only its declared API-key environment reference, requires exact-origin allowlisting, and proves schema-bearing requests omit unsupported JSON mode and temperature while retaining the bounded output field and local validation contract.
+- Document MiniMax's U.S.-endpoint model/key restrictions and the unqualified live endpoint/account boundary. No live provider calls, credentials, or spend.
+
 ### Unreleased — late provider reconciliation foundation (#704)
 
 - Add an operator runbook that distinguishes provider-reported token telemetry, Hub deployment-priced cost estimates, budget reservations, and authoritative provider account billing.
