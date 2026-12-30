@@ -1,12 +1,19 @@
-- **Mainline:** PR [#708](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/708) merged as `74e11c4aaf812deab3fdf25a320fa17fa6e58ab1`; post-merge workflow [#3669](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52674575644) passed all seven jobs, including signed dependency/SBOM attestation and evidence consolidation.
-- **Next validation refinement:** explicitly test Hub-side structured-result validation for a provider profile that suppresses `response_format`, so endpoint-side formatting hints are not confused with Hub-authoritative output checks.
+- **Mainline:** PR [#709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/709) merged as `383507263c8f4c139c84a00d7ab4916993567c2c`; post-merge workflow [#3674](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52676870940) passed all seven jobs, including signed dependency/SBOM attestation and evidence consolidation.
+- **Next governance refinement:** bind non-default OpenAI-compatible request-shape overrides into the existing model catalog, so endpoint-specific omissions cannot drift from the reviewed model/profile entry.
 
-## Current AI provider-neutral qualification increment — MiniMax U.S. Hosting (#557)
+## Current AI provider-neutral qualification and catalog-binding increment — MiniMax U.S. Hosting (#557)
 
 - **Implementation candidate:** add profile-scoped `requestOptions` to the shared OpenAI-compatible adapter so a deployment can omit `response_format` and/or the common `temperature` field without changing default request behavior for other endpoints.
 - **Endpoint-specific case:** MiniMax's `https://api-us.minimax.io/v1` supports only `MiniMax-M4` / `MiniMax-M4-Highspeed` with pay-as-you-go API keys; it ignores JSON-object mode and fixes temperature at 1. The profile fake-fetch test pins M4 and verifies the Hub omits both fields while retaining the local output/schema checks.
 - **Service-boundary regression:** `test/ai.test.js` drives a schema-invalid JSON response through the real AI service using the MiniMax U.S. profile and asserts local rejection with `ERR_VIRGOSCORPIO_HUB_AI_SCHEMA`; disabled `response_format` is not trusted as output validation.
 - **Scope:** local mocked request conformance only. It does not activate MiniMax, test account credentials, establish regional processing, verify invoice handling, or enable retries/failover. Broader #557 exact endpoint/model qualification and #554 production gates remain open.
+
+## Current model-catalog request-shape binding increment (#557)
+
+- Normalize effective profile request options by dropping true/default values and retaining only explicit false overrides.
+- Surface the normalized override object via provider metadata. The API and worker already build their model catalog from that metadata.
+- Model catalog version 1 accepts optional false-only `requestOptions` for OpenAI-compatible entries and requires exact equality with the effective provider settings. Existing entries without overrides remain unchanged; catalog omissions or mismatches for a non-default profile fail startup.
+- This binds the request's actual wire shape without adding secret material, prices, inferred model capabilities, or live-provider claims.
 
 ## Mainline AI operations baseline — late reconciliation for quarantined reservations (#704)
 

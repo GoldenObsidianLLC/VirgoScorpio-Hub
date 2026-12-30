@@ -384,3 +384,58 @@ test('catalog preserves exact bounded model identifiers accepted by provider pro
   });
   assert.equal(catalog.get('api-default').model, model);
 });
+
+
+test('catalog binds explicit non-default endpoint request options exactly', () => {
+  const requestOptions = {
+    includeResponseFormat: false,
+    includeTemperature: false
+  };
+  const catalogEntry = {
+    ...entry('api', 'api-default'),
+    requestOptions
+  };
+  const providerBinding = {
+    profileId: 'api-default',
+    providerInfo: providerInfo({ requestOptions })
+  };
+  const catalog = createAIModelCatalog({
+    rawJson: json([catalogEntry]),
+    scope: 'api',
+    providers: [providerBinding]
+  });
+  assert.deepEqual(catalog.get('api-default').requestOptions, requestOptions);
+
+  assert.throws(() => createAIModelCatalog({
+    rawJson: json([entry('api', 'api-default')]),
+    scope: 'api',
+    providers: [providerBinding]
+  }), /requestOptions must exactly match/);
+
+  assert.throws(() => createAIModelCatalog({
+    rawJson: json([{
+      ...catalogEntry,
+      requestOptions: { includeTemperature: false }
+    }]),
+    scope: 'api',
+    providers: [providerBinding]
+  }), /requestOptions must exactly match/);
+
+  assert.throws(() => createAIModelCatalog({
+    rawJson: json([{
+      ...catalogEntry,
+      requestOptions: { includeResponseFormat: true }
+    }]),
+    scope: 'api',
+    providers: [providerBinding]
+  }), /requestOptions must contain only explicit false request overrides/);
+
+  assert.throws(() => createAIModelCatalog({
+    rawJson: json([catalogEntry]),
+    scope: 'api',
+    providers: [{
+      profileId: 'api-default',
+      providerInfo: providerInfo()
+    }]
+  }), /requestOptions must exactly match/);
+});

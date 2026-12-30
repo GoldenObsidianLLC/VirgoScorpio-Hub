@@ -1,3 +1,9 @@
+### Unreleased — model catalog binding for endpoint request options (#557)
+
+- Expose normalized non-default OpenAI-compatible `requestOptions` through provider metadata so API/worker startup can validate the effective outbound request shape.
+- Extend model catalog version 1 with an optional exact-match `requestOptions` entry. Only explicit false overrides are accepted; default/true values are normalized away and legacy entries remain compatible.
+- Fail startup when a configured catalog omits or mismatches the provider's non-default request settings; keep pricing, credentials, endpoint discovery and billing outside the catalog.
+
 ### Unreleased — MiniMax U.S. Hosting local result-validation regression (#557)
 
 - Add an AI-service fake-fetch test that supplies schema-invalid MiniMax-compatible output while the profile omits `response_format`; the Hub still rejects the result with `ERR_VIRGOSCORPIO_HUB_AI_SCHEMA`.

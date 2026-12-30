@@ -539,6 +539,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
   return Object.freeze({
     ...provider,
     profileId: profile.id,
+    ...(requestOptions ? { requestOptions } : {}),
     capabilities: Object.freeze(capabilities)
   });
 }

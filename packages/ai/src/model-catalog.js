@@ -50,6 +50,34 @@ function normalizeCapabilityMap(value, field, { allowStates = false, maxEntries 
   return Object.freeze(normalized);
 }
 
+function normalizeRequestOptions(value, field, provider) {
+  if (!isPlainObject(value)) throw configError(field + ' must be an object.');
+  const keys = Object.keys(value);
+  const allowed = new Set(['includeResponseFormat', 'includeTemperature']);
+  if (provider !== 'openai-compatible' || keys.length === 0 || keys.length > 2 ||
+      keys.some(key => !allowed.has(key) || value[key] !== false)) {
+    throw configError(field + ' must contain only explicit false request overrides for the OpenAI-compatible adapter.');
+  }
+  const normalized = {};
+  for (const key of keys.sort()) normalized[key] = false;
+  return Object.freeze(normalized);
+}
+
+function assertRequestOptionsMatch(declared, actual, provider) {
+  if (declared === undefined && actual === undefined) return;
+  if (declared === undefined || actual === undefined) {
+    throw configError('requestOptions must exactly match the effective provider request options.');
+  }
+  const expected = normalizeRequestOptions(actual, 'providerInfo.requestOptions', provider);
+  const received = normalizeRequestOptions(declared, 'requestOptions', provider);
+  const expectedKeys = Object.keys(expected);
+  const receivedKeys = Object.keys(received);
+  if (expectedKeys.length !== receivedKeys.length ||
+      expectedKeys.some((key, index) => key !== receivedKeys[index])) {
+    throw configError('requestOptions must exactly match the effective provider request options.');
+  }
+}
+
 function assertCapabilityMapMatches(declared, actual, field, options) {
   const expected = normalizeCapabilityMap(actual, 'providerInfo.' + field, options);
   const received = normalizeCapabilityMap(declared, field, options);
@@ -113,7 +141,7 @@ function parseSourceUrl(value) {
 function parseCatalogEntry(value) {
   const allowed = [
     'scope', 'profileId', 'provider', 'model', 'protocol', 'verifiedAt',
-    'sourceUrl', 'capabilities', 'metadataCapabilities', 'budgetCapabilities',
+    'sourceUrl', 'capabilities', 'metadataCapabilities', 'requestOptions', 'budgetCapabilities',
     'contextWindowTokens', 'maxOutputTokens'
   ];
   const required = [
@@ -145,6 +173,10 @@ function parseCatalogEntry(value) {
       maxEntries: MAX_METADATA_CAPABILITIES
     })
   };
+
+  if (Object.hasOwn(value, 'requestOptions')) {
+    entry.requestOptions = normalizeRequestOptions(value.requestOptions, 'requestOptions', value.provider);
+  }
 
   if (Object.hasOwn(value, 'budgetCapabilities')) {
     const budgetCapabilities = normalizeCapabilityMap(value.budgetCapabilities, 'budgetCapabilities', { maxEntries: 1 });
@@ -276,6 +308,7 @@ function createAIModelCatalog({
     }
     assertCapabilityMapMatches(entry.capabilities, info.capabilities || {}, 'capabilities', { allowStates: true });
     assertCapabilityMapMatches(entry.metadataCapabilities, info.metadataCapabilities || {}, 'metadataCapabilities');
+    assertRequestOptionsMatch(entry.requestOptions, info.requestOptions, info.provider);
     if (Object.hasOwn(entry, 'budgetCapabilities')) {
       assertCapabilityMapMatches(entry.budgetCapabilities, info.budgetCapabilities || {}, 'budgetCapabilities');
     }

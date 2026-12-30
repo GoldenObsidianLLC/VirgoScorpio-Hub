@@ -503,3 +503,37 @@ test('MiniMax U.S. profile still enforces Hub output validation when response_fo
     global.fetch = originalFetch;
   }
 });
+
+
+test('AI service provider metadata exposes only effective compatible request overrides', () => {
+  const { parseAIProviderDeploymentConfig } = require('../packages/ai/src/provider-profiles');
+  const { createAIProviderFromProfile } = require('../packages/ai/src/provider-factory');
+  const deployment = parseAIProviderDeploymentConfig({
+    profilesJson: JSON.stringify([{
+      id: 'minimax-us-m4',
+      adapter: 'openai-compatible',
+      model: 'MiniMax-M4',
+      baseUrl: 'https://api-us.minimax.io/v1',
+      credentialEnv: 'MINIMAX_US_API_KEY',
+      requestOptions: {
+        includeResponseFormat: true,
+        includeTemperature: false
+      }
+    }]),
+    routesJson: JSON.stringify({})
+  });
+  const provider = createAIProviderFromProfile(deployment.profiles[0], {
+    MINIMAX_US_API_KEY: 'minimax-us-catalog-secret',
+    AI_PROVIDER_ENDPOINT_ALLOWLIST: 'https://api-us.minimax.io'
+  });
+  const ai = createAIService({
+    provider,
+    env: {
+      AI_ALLOWED_PROVIDERS: 'openai-compatible',
+      AI_ALLOW_EXTERNAL_CONTENT: 'true'
+    }
+  });
+
+  assert.deepEqual(provider.requestOptions, { includeTemperature: false });
+  assert.deepEqual(ai.providerInfo().requestOptions, { includeTemperature: false });
+});
