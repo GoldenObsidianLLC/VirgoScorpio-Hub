@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const {
   validateLoadConfig,
+  validateAcceptanceObjectives,
+  evaluateAcceptanceObjectives,
   percentileFromHistogram,
   runLoadQualification,
   parseArguments,
@@ -56,12 +58,81 @@ test('histogram percentile returns bounded bucket upper limits without raw sampl
   assert.equal(percentileFromHistogram(histogram, 0, 0.95), null);
 });
 
+test('load objectives require a complete bounded policy and never supply default thresholds', () => {
+  assert.equal(validateLoadConfig(config()).acceptance, null);
+  const acceptance = {
+    reference: 'staging-api-slo-v1',
+    maxP95LatencyMs: 750,
+    maxErrorRate: 0.02,
+    minSuccessfulRps: 2,
+  };
+  assert.deepEqual(validateAcceptanceObjectives(acceptance), acceptance);
+  assert.deepEqual(validateLoadConfig(config({ acceptance })).acceptance, acceptance);
+  assert.throws(() => validateAcceptanceObjectives({ reference: acceptance.reference }), /require every field/);
+  assert.throws(() => validateAcceptanceObjectives({ ...acceptance, guessed: true }), /unsupported fields/);
+  assert.throws(() => validateAcceptanceObjectives({ ...acceptance, maxP95LatencyMs: 30001 }), /maxP95LatencyMs/);
+  assert.throws(() => validateAcceptanceObjectives({ ...acceptance, maxErrorRate: 1.01 }), /maxErrorRate/);
+  assert.throws(() => validateAcceptanceObjectives({ ...acceptance, minSuccessfulRps: 0 }), /minSuccessfulRps/);
+  assert.throws(() => validateAcceptanceObjectives({ ...acceptance, reference: 'contains secret value' }), /non-sensitive identifier/);
+});
+
+test('objective evaluation distinguishes not-configured, pass, fail and indeterminate outcomes', () => {
+  assert.deepEqual(evaluateAcceptanceObjectives(null, {}), {
+    status: 'NOT_CONFIGURED',
+    reference: null,
+    checks: [],
+  });
+  const acceptance = validateAcceptanceObjectives({
+    reference: 'approved-stage-slo-2026-12',
+    maxP95LatencyMs: 500,
+    maxErrorRate: 0.01,
+    minSuccessfulRps: 2,
+  });
+  const passed = evaluateAcceptanceObjectives(acceptance, {
+    p95UpperBoundMs: 200,
+    errorRate: 0.005,
+    successfulRps: 2.5,
+  });
+  assert.equal(passed.status, 'PASS');
+  assert.ok(passed.checks.every(check => check.status === 'PASS'));
+  assert.equal(evaluateAcceptanceObjectives(acceptance, {
+    p95UpperBoundMs: '+Inf',
+    errorRate: 0.02,
+    successfulRps: 1,
+  }).status, 'FAIL');
+  assert.equal(evaluateAcceptanceObjectives(acceptance, {
+    p95UpperBoundMs: null,
+    errorRate: null,
+    successfulRps: 0,
+  }).status, 'FAIL');
+  assert.ok(evaluateAcceptanceObjectives(acceptance, {
+    p95UpperBoundMs: null,
+    errorRate: null,
+    successfulRps: 3,
+  }).checks.some(check => check.status === 'INDETERMINATE'));
+});
+
+
 test('CLI parser requires every run bound and rejects unknown or duplicate arguments', () => {
   const args = ['--url', 'https://staging.example.test', '--path', '/health/ready', '--label', 'stage-a',
     '--rps', '2', '--duration-seconds', '10', '--concurrency', '2', '--max-requests', '20', '--timeout-ms', '1000'];
   const parsed = parseArguments(args);
   assert.equal(parsed.targetRps, 2);
   assert.equal(parsed.environment, undefined);
+  const objectiveArgs = [
+    ...args,
+    '--objectives-ref', 'staging-api-slo-v1',
+    '--max-p95-latency-ms', '750',
+    '--max-error-rate', '0.02',
+    '--min-successful-rps', '2',
+  ];
+  assert.deepEqual(parseArguments(objectiveArgs).acceptance, {
+    reference: 'staging-api-slo-v1',
+    maxP95LatencyMs: 750,
+    maxErrorRate: 0.02,
+    minSuccessfulRps: 2,
+  });
+  assert.throws(() => parseArguments([...args, '--max-p95-latency-ms', '750']), /supplied together/);
   assert.throws(() => parseArguments(args.slice(0, -2)), /Missing required arguments/);
   assert.throws(() => parseArguments([...args, '--extra', 'x']), /Unknown argument/);
   assert.throws(() => parseArguments([...args, '--rps', '4']), /duplicate/);
@@ -83,10 +154,22 @@ test('runner applies one global request schedule and emits observation-only boun
     durationSeconds: 1,
     concurrency: 2,
     maxRequests: 5,
+    acceptance: {
+      reference: 'test-load-objectives-v1',
+      maxP95LatencyMs: 30000,
+      maxErrorRate: 0,
+      minSuccessfulRps: 0.1,
+    },
   }), { allowTestTarget: true });
 
   assert.equal(requests, 5);
   assert.equal(report.status, 'OBSERVATION_ONLY');
+  assert.equal(report.objectives.status, 'PASS');
+  assert.equal(report.objectives.reference, 'test-load-objectives-v1');
+  assert.equal(report.requests.successfulResponses, 5);
+  assert.equal(report.requests.httpErrorResponses, 0);
+  assert.equal(report.requests.errorRate, 0);
+  assert.ok(report.requests.successfulRps >= 0.1);
   assert.equal(report.requests.scheduled, 5);
   assert.equal(report.requests.claimed, 5);
   assert.equal(report.requests.dispatched, 5);

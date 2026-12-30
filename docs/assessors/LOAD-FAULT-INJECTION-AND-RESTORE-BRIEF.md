@@ -1,8 +1,8 @@
 # Load, fault-injection and backup/restore test brief
 
 **Tracking:** issue #24 · Gate `load-backup-restore`  
-**Status:** functional integration/recovery evidence exists; production-equivalent qualification has not been performed.  
-**Preparation date:** 15 December 2026.
+**Status:** the load harness now supports optional, explicit HTTP objective evaluation; production-equivalent qualification has not been performed.  
+**Preparation date:** 30 December 2026.
 
 ## Purpose
 
@@ -13,7 +13,7 @@ This document is a test plan only. It does not authorize load generation, resour
 ## Candidate and existing evidence
 
 - Latest exact-main candidate: `d71e9daeae7995689ed7001346e1c607170e5ac5` (PR #509). Exact-main workflow [#49781331212](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/49781331212) passed 7/7 jobs. Live PostgreSQL/Memgraph functional integration passed 275/275 with zero failures/skips; all 24 migrations applied fresh and skipped on idempotent re-entry. Hub unit/security tests passed 1,394/1,394 and EnginEx tests 94/94. This is functional CI evidence only, not load/soak or full recovery qualification.
-- The runner `scripts/load-qualification.js` requires an explicitly approved staging environment and exact approved origin, HTTPS origin-only target, fixed path, redirect:error, no request credentials and bounded duration/RPS/concurrency/request/timeout values. Its focused safety/measurement test suite passed 15/15 on Node 26.15.0; this validates harness behavior, not a live target. It is not a production load tool.
+- The runner `scripts/load-qualification.js` requires an explicitly approved staging environment and exact approved origin, HTTPS origin-only target, fixed path, redirect:error, no request credentials and bounded duration/RPS/concurrency/request/timeout values. Its focused safety/measurement test suite passed 15/15 on Node 26.15.0 before the objective-evaluation increment; hosted CI on this candidate is authoritative for the updated suite. It is not a production load tool.
 - The current candidate's load gate remains **NOT RUN / MISSING EVIDENCE**. No live load, resource exhaustion, destructive fault injection, or backup/restore drill was executed. The exact staging origin/topology, isolated environment, named operational owners, numeric workload/SLO/resource limits, monitoring, stop/rollback authority, test window and funding/authorization prerequisites are not recorded.
 
 ## Preconditions — do not execute until all are satisfied
@@ -29,6 +29,20 @@ This document is a test plan only. It does not authorize load generation, resour
 If any prerequisite is missing, record BLOCKED/NOT_RUN and stop. Do not infer approval from CI or repository access.
 
 ## Workload and measurement design
+
+### Explicit HTTP objective evaluation
+
+The runner remains an observation tool. It can optionally compare its HTTP measurements with deployment-approved objectives, but it does not choose or infer SLO values. Supply all four objective options together:
+
+- `--objectives-ref`: non-sensitive identifier for the approved objective record.
+- `--max-p95-latency-ms`: approved maximum; comparison uses the histogram's conservative p95 bucket upper bound.
+- `--max-error-rate`: approved error-rate ratio from 0 to 1 (for example, 0.01 means 1%).
+- `--min-successful-rps`: approved minimum count of successful 2xx responses per measured second.
+
+If any objective option is supplied, all are required and validated; there are no default thresholds. The report records `objectives.status` as `PASS`, `FAIL`, `INDETERMINATE`, or `NOT_CONFIGURED`, with each observed value and its bound. `getExitCode()` fails on objective failure or indeterminate measurements. The top-level report status remains `OBSERVATION_ONLY` even when every supplied objective passes; that result does not certify capacity or satisfy this issue.
+
+The runner does not measure CPU, memory, database saturation, queue age, graph/object-store health, RPO/RTO, multi-tenant workload mix, or full restore integrity. Those values must be defined in the approved plan and correlated from deployment observability. Resource budgets and external operational evidence remain mandatory.
+
 
 Before execution, define representative user journeys and workload mix, tenant cardinality, data/object sizes, connection counts, read/write ratios, queue/outbox rates, realtime connection counts, burst profile and expected background work. Define numeric SLOs for latency percentiles, error rate, throughput, queue age, CPU, memory, disk, connection pools and recovery time. Document the basis for every target.
 

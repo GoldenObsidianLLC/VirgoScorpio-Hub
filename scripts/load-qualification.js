@@ -23,7 +23,83 @@ function isLoopback(hostname) {
   return false;
 }
 
-function validateLoadConfig(config, { allowTestTarget = false } = {}) {
+function validateLoadConfig(config, { allowTestTarget = false } = {})
+function validateAcceptanceObjectives(acceptance) {
+  if (acceptance === undefined) return null;
+  if (!acceptance || typeof acceptance !== 'object' || Array.isArray(acceptance)) {
+    throw new Error('acceptance objectives must be an object.');
+  }
+  const allowed = ['reference', 'maxP95LatencyMs', 'maxErrorRate', 'minSuccessfulRps'];
+  const unknown = Object.keys(acceptance).filter(key => !allowed.includes(key));
+  const missing = allowed.filter(key => !Object.hasOwn(acceptance, key));
+  if (unknown.length) throw new Error('acceptance objectives contain unsupported fields: ' + unknown.join(', ') + '.');
+  if (missing.length) throw new Error('acceptance objectives require every field: ' + missing.join(', ') + '.');
+  if (typeof acceptance.reference !== 'string' ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(acceptance.reference)) {
+    throw new Error('acceptance objective reference must be a non-sensitive identifier of 1..128 safe characters.');
+  }
+  if (!Number.isInteger(acceptance.maxP95LatencyMs) ||
+      acceptance.maxP95LatencyMs < 1 || acceptance.maxP95LatencyMs > 30000) {
+    throw new Error('maxP95LatencyMs must be an integer between 1 and 30000.');
+  }
+  if (!Number.isFinite(acceptance.maxErrorRate) ||
+      acceptance.maxErrorRate < 0 || acceptance.maxErrorRate > 1) {
+    throw new Error('maxErrorRate must be a ratio between 0 and 1.');
+  }
+  if (!Number.isFinite(acceptance.minSuccessfulRps) ||
+      acceptance.minSuccessfulRps < 0.1 || acceptance.minSuccessfulRps > LIMITS.targetRps.max) {
+    throw new Error('minSuccessfulRps must be between 0.1 and ' + LIMITS.targetRps.max + '.');
+  }
+  return {
+    reference: acceptance.reference,
+    maxP95LatencyMs: acceptance.maxP95LatencyMs,
+    maxErrorRate: acceptance.maxErrorRate,
+    minSuccessfulRps: acceptance.minSuccessfulRps,
+  };
+}
+
+function evaluateAcceptanceObjectives(acceptance, observed) {
+  if (acceptance == null) {
+    return { status: 'NOT_CONFIGURED', reference: null, checks: [] };
+  }
+  const checks = [
+    {
+      criterion: 'p95LatencyUpperBoundMs',
+      operator: '<=',
+      threshold: acceptance.maxP95LatencyMs,
+      observed: observed.p95UpperBoundMs,
+      status: observed.p95UpperBoundMs == null
+        ? 'INDETERMINATE'
+        : observed.p95UpperBoundMs === '+Inf' || observed.p95UpperBoundMs > acceptance.maxP95LatencyMs
+          ? 'FAIL' : 'PASS',
+    },
+    {
+      criterion: 'httpErrorRate',
+      operator: '<=',
+      threshold: acceptance.maxErrorRate,
+      observed: observed.errorRate,
+      status: observed.errorRate == null
+        ? 'INDETERMINATE'
+        : observed.errorRate > acceptance.maxErrorRate ? 'FAIL' : 'PASS',
+    },
+    {
+      criterion: 'successfulResponsesPerSecond',
+      operator: '>=',
+      threshold: acceptance.minSuccessfulRps,
+      observed: observed.successfulRps,
+      status: Number.isFinite(observed.successfulRps) && observed.successfulRps >= acceptance.minSuccessfulRps
+        ? 'PASS' : 'FAIL',
+    },
+  ];
+  const status = checks.some(check => check.status === 'FAIL')
+    ? 'FAIL'
+    : checks.some(check => check.status === 'INDETERMINATE')
+      ? 'INDETERMINATE'
+      : 'PASS';
+  return { status, reference: acceptance.reference, checks };
+}
+
+ {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     throw new TypeError('Load qualification configuration must be an object.');
   }
@@ -70,7 +146,7 @@ function validateLoadConfig(config, { allowTestTarget = false } = {}) {
       !Number.isInteger(config.durationSeconds) || !Number.isInteger(config.timeoutMs)) {
     throw new Error('concurrency, maxRequests, durationSeconds and timeoutMs must be integers.');
   }
-  return { ...config, url: target.origin };
+  return { ...config, url: target.origin, acceptance: validateAcceptanceObjectives(config.acceptance) };
 }
 
 function percentileFromHistogram(histogram, count, percentile) {
@@ -294,6 +370,23 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
     buckets: LATENCY_BUCKETS_MS.map((le, index) => ({ le, count: histogram[index] })),
     overflow: histogram[histogram.length - 1],
   };
+  const p50UpperBoundMs = percentileFromHistogram(histogram, metrics.started, 0.50);
+  const p95UpperBoundMs = percentileFromHistogram(histogram, metrics.started, 0.95);
+  const p99UpperBoundMs = percentileFromHistogram(histogram, metrics.started, 0.99);
+  const successfulResponses = Object.entries(metrics.statusCodes).reduce((total, [status, count]) => {
+    const code = Number(status);
+    return Number.isInteger(code) && code >= 200 && code < 300 ? total + count : total;
+  }, 0);
+  const httpErrorResponses = metrics.completed - successfulResponses;
+  const errorRate = metrics.started > 0
+    ? (metrics.transportErrors + httpErrorResponses) / metrics.started
+    : null;
+  const successfulRps = successfulResponses / (elapsedMs / 1000);
+  const objectives = evaluateAcceptanceObjectives(config.acceptance, {
+    p95UpperBoundMs,
+    errorRate,
+    successfulRps,
+  });
 
   return {
     schemaVersion: 1,
@@ -326,6 +419,8 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
       started: metrics.started,
       dispatched: metrics.dispatched,
       completed: metrics.completed,
+      successfulResponses,
+      httpErrorResponses,
       cancelled: metrics.cancelled,
       outcomeUnknown: metrics.outcomeUnknown,
       transportErrors: metrics.transportErrors,
@@ -335,6 +430,8 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
       httpServerErrors: metrics.httpServerErrors,
       achievedRps: Number((metrics.dispatched / plannedWindowSeconds).toFixed(3)),
       completionRps: Number((metrics.completed / (elapsedMs / 1000)).toFixed(3)),
+      successfulRps: Number(successfulRps.toFixed(3)),
+      errorRate: errorRate == null ? null : Number(errorRate.toFixed(6)),
       statusCodes: metrics.statusCodes,
       errorCodes: metrics.errorCodes,
     },
@@ -342,16 +439,17 @@ async function runLoadQualification(rawConfig, dependencies = {}) {
       count: metrics.started,
       averageMs: metrics.started ? Number((metrics.latencySumMs / metrics.started).toFixed(2)) : null,
       maxMs: Number(metrics.latencyMaxMs.toFixed(2)),
-      p50UpperBoundMs: percentileFromHistogram(histogram, metrics.started, 0.50),
-      p95UpperBoundMs: percentileFromHistogram(histogram, metrics.started, 0.95),
-      p99UpperBoundMs: percentileFromHistogram(histogram, metrics.started, 0.99),
+      p50UpperBoundMs,
+      p95UpperBoundMs,
+      p99UpperBoundMs,
       histogram: histogramObject,
     },
+    objectives,
     limitations: [
-      'Observation only: this run does not evaluate approved service objectives or certify capacity.',
+      'The run remains OBSERVATION_ONLY; objective results evaluate only explicitly supplied HTTP latency, error-rate, and successful-throughput criteria.',
       'Single fixed GET path; no authenticated, mutating, multi-route or tenant-specific workload is generated.',
       'Latency uses a bounded histogram and reports bucket upper bounds, not exact raw-sample quantiles.',
-      'Target-side CPU, memory, database, outbox, graph and object-store metrics must be correlated from the approved observability system.',
+      'Target-side CPU, memory, database, outbox, graph and object-store metrics must be correlated from the approved observability system; this runner does not evaluate resource budgets.',
       'The target origin is intentionally omitted from the report; retain it in the access-controlled run record.',
     ],
   };
@@ -362,7 +460,9 @@ function getExitCode(report) {
     report.requests.httpServerErrors > 0 ||
     report.requests.schedulerErrors > 0 ||
     report.requests.responseBodyErrors > 0 ||
-    report.requests.outcomeUnknown > 0 ? 1 : 0;
+    report.requests.outcomeUnknown > 0 ||
+    report.objectives?.status === 'FAIL' ||
+    report.objectives?.status === 'INDETERMINATE' ? 1 : 0;
 }
 
 function parseArguments(argv) {
@@ -371,7 +471,8 @@ function parseArguments(argv) {
     const argument = argv[index];
     if (!argument.startsWith('--')) throw new Error('Unexpected argument: ' + argument);
     const key = argument.slice(2);
-    if (!['url', 'path', 'label', 'rps', 'duration-seconds', 'concurrency', 'max-requests', 'timeout-ms'].includes(key)) {
+    if (!['url', 'path', 'label', 'rps', 'duration-seconds', 'concurrency', 'max-requests', 'timeout-ms',
+      'objectives-ref', 'max-p95-latency-ms', 'max-error-rate', 'min-successful-rps'].includes(key)) {
       throw new Error('Unknown argument: --' + key);
     }
     if (values[key] !== undefined || argv[index + 1] === undefined || argv[index + 1].startsWith('--')) {
@@ -382,10 +483,26 @@ function parseArguments(argv) {
   const required = ['url', 'path', 'label', 'rps', 'duration-seconds', 'concurrency', 'max-requests', 'timeout-ms'];
   const missing = required.filter(key => values[key] === undefined);
   if (missing.length) throw new Error('Missing required arguments: ' + missing.map(key => '--' + key).join(', '));
+  const objectiveOptionKeys = [
+    'objectives-ref',
+    'max-p95-latency-ms',
+    'max-error-rate',
+    'min-successful-rps',
+  ];
+  const suppliedObjectiveOptions = objectiveOptionKeys.filter(key => values[key] !== undefined);
+  if (suppliedObjectiveOptions.length !== 0 && suppliedObjectiveOptions.length !== objectiveOptionKeys.length) {
+    throw new Error('All objective options must be supplied together: ' + objectiveOptionKeys.map(key => '--' + key).join(', ') + '.');
+  }
   const numeric = key => {
     const value = Number(values[key]);
     if (!Number.isFinite(value)) throw new Error('--' + key + ' must be numeric.');
     return value;
+  };
+  const acceptance = suppliedObjectiveOptions.length === 0 ? undefined : {
+    reference: values['objectives-ref'],
+    maxP95LatencyMs: numeric('max-p95-latency-ms'),
+    maxErrorRate: numeric('max-error-rate'),
+    minSuccessfulRps: numeric('min-successful-rps'),
   };
   return {
     environment: process.env.VIRGOSCORPIO_HUB_LOAD_ENVIRONMENT,
@@ -399,6 +516,7 @@ function parseArguments(argv) {
     concurrency: numeric('concurrency'),
     maxRequests: numeric('max-requests'),
     timeoutMs: numeric('timeout-ms'),
+    acceptance,
   };
 }
 
@@ -457,6 +575,8 @@ module.exports = {
   LATENCY_BUCKETS_MS,
   isLoopback,
   validateLoadConfig,
+  validateAcceptanceObjectives,
+  evaluateAcceptanceObjectives,
   percentileFromHistogram,
   getExitCode,
   runLoadQualification,
