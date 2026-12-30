@@ -223,9 +223,9 @@ BEGIN
       MESSAGE = 'A non-privileged, reviewer-only reconciliation login is required.';
   END IF;
 
-  SELECT * INTO v_proposal
-    FROM public.ai_provider_budget_usage_evidence_proposals
-    WHERE proposal_id = p_proposal_id
+  SELECT p.* INTO v_proposal
+    FROM public.ai_provider_budget_usage_evidence_proposals AS p
+    WHERE p.proposal_id = p_proposal_id
     FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'The provider evidence proposal does not exist.';
@@ -240,15 +240,15 @@ BEGIN
       MESSAGE = 'Reviewer evidence does not exactly match the submitted manifest and artifact digest.';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM public.ai_provider_budget_usage_evidence_consumptions
-    WHERE proposal_id = p_proposal_id
+    SELECT 1 FROM public.ai_provider_budget_usage_evidence_consumptions AS c
+    WHERE c.proposal_id = p_proposal_id
   ) THEN
     RAISE EXCEPTION USING ERRCODE = '55000', MESSAGE = 'The provider evidence proposal was already consumed.';
   END IF;
 
-  SELECT * INTO v_existing
-    FROM public.ai_provider_budget_usage_evidence_approvals
-    WHERE proposal_id = p_proposal_id;
+  SELECT a.* INTO v_existing
+    FROM public.ai_provider_budget_usage_evidence_approvals AS a
+    WHERE a.proposal_id = p_proposal_id;
   IF FOUND THEN
     IF v_existing.reviewer_id <> v_reviewer OR
        v_existing.manifest IS DISTINCT FROM p_manifest OR
@@ -320,9 +320,9 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'An exact proposal/task/attempt confirmation is required.';
   END IF;
 
-  SELECT * INTO v_proposal
-    FROM public.ai_provider_budget_usage_evidence_proposals
-    WHERE proposal_id = p_proposal_id
+  SELECT p.* INTO v_proposal
+    FROM public.ai_provider_budget_usage_evidence_proposals AS p
+    WHERE p.proposal_id = p_proposal_id
     FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'The provider evidence proposal does not exist.';
@@ -336,9 +336,9 @@ BEGIN
       MESSAGE = 'Only the original evidence submitter may consume the approved proposal.';
   END IF;
 
-  SELECT * INTO v_consumed
-    FROM public.ai_provider_budget_usage_evidence_consumptions
-    WHERE proposal_id = p_proposal_id;
+  SELECT c.* INTO v_consumed
+    FROM public.ai_provider_budget_usage_evidence_consumptions AS c
+    WHERE c.proposal_id = p_proposal_id;
   IF FOUND THEN
     RETURN QUERY SELECT p_proposal_id, v_consumed.submitter_id, v_consumed.reviewer_id,
       (v_consumed.decision->>'event_id')::uuid,
@@ -353,9 +353,9 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT * INTO v_approval
-    FROM public.ai_provider_budget_usage_evidence_approvals
-    WHERE proposal_id = p_proposal_id;
+  SELECT a.* INTO v_approval
+    FROM public.ai_provider_budget_usage_evidence_approvals AS a
+    WHERE a.proposal_id = p_proposal_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = '42501',
       MESSAGE = 'A matching, unexpired, independently authenticated reviewer approval is required.';
