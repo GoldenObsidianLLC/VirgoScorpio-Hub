@@ -159,7 +159,9 @@ BEGIN
      p_manifest->>'evidenceSourceRef' <> btrim(p_manifest->>'evidenceSourceRef') OR
      NOT (p_manifest->>'evidenceSourceRef' ~ '^https://[^/@[:space:]?#]+(/[^[:space:]?#]*)?$' OR
           p_manifest->>'evidenceSourceRef' ~ '^evidence://[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$') OR
-     p_manifest->>'evidenceFile' !~ '^[A-Za-z0-9][A-Za-z0-9._/-]{0,511}$' OR
+     p_manifest->>'evidenceFile' IS NULL OR
+     length(p_manifest->>'evidenceFile') > 512 OR
+     p_manifest->>'evidenceFile' !~ '^[A-Za-z0-9][A-Za-z0-9._/-]*$' OR
      strpos(p_manifest->>'evidenceFile', '//') > 0 OR
      EXISTS (
        SELECT 1 FROM unnest(string_to_array(p_manifest->>'evidenceFile', '/')) AS path_segment(segment)
