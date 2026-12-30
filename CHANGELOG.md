@@ -1,3 +1,8 @@
+### Unreleased — WebSocket dependency security refresh
+
+- Refresh the direct exact-pinned production dependency `ws` from `8.23.1` to `8.23.4`, updating only its manifest pin and lockfile version, tarball URL, and registry integrity. The prior pin triggered two high-severity npm audit advisories; version-specific OSV comparison reports both resolved and no persisting or newly introduced advisory records at `8.23.4`.
+- Avoid broad or forced dependency updates. No package release version, API contract, schema, or migration change is included.
+
 ### Unreleased — explicit load-qualification objective evaluation (#24)
 
 - Allow the staging load-observation runner to compare p95 latency upper bound, HTTP error ratio, and successful 2xx throughput against an explicit approved objective reference and caller-supplied thresholds.
