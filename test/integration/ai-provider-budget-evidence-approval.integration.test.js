@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID, createHash } = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
 const { createPostgresPool } = require('../../packages/db/src/postgres-store');
 const { reserveAIProviderBudget } = require('../../packages/db/src/ai-provider-budget-store');
 const { createAIProviderBudgetEvidenceStore } = require('../../packages/db/src/ai-provider-budget-evidence-store');
@@ -22,6 +24,18 @@ function quoteIdentifier(value) {
 
 function quoteLiteral(value) {
   return "'" + String(value).replace(/'/g, "''") + "'";
+}
+
+async function runReadOnlyPreflight(pool, sql) {
+  const client = await pool.connect();
+  try {
+    return await client.query(sql);
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 function connectionUrl(username, password) {
@@ -118,6 +132,30 @@ test('late usage evidence requires two distinct database principals and consumes
       );
       await admin.query('GRANT ' + quoteIdentifier(EXECUTOR_ROLE) + ' TO ' + quoteIdentifier(operatorLogin));
       await admin.query('GRANT ' + quoteIdentifier(REVIEWER_ROLE) + ' TO ' + quoteIdentifier(reviewerLogin));
+
+      const preflightSql = await fs.readFile(path.join(__dirname, '../../scripts/check-ai-provider-usage-reconciliation-roles.sql'), 'utf8');
+      await runReadOnlyPreflight(adminPool, preflightSql);
+
+      await admin.query('GRANT ' + quoteIdentifier(REVIEWER_ROLE) + ' TO ' + quoteIdentifier(operatorLogin));
+      try {
+        await assert.rejects(
+          runReadOnlyPreflight(adminPool, preflightSql),
+          /No LOGIN principal may be a member of both executor and reviewer groups/
+        );
+      } finally {
+        await admin.query('REVOKE ' + quoteIdentifier(REVIEWER_ROLE) + ' FROM ' + quoteIdentifier(operatorLogin));
+      }
+
+      await admin.query('GRANT INSERT ON TABLE public.ai_provider_budget_usage_evidence_proposals TO ' + quoteIdentifier(EXECUTOR_ROLE));
+      try {
+        await assert.rejects(
+          runReadOnlyPreflight(adminPool, preflightSql),
+          /must not have INSERT on table public.ai_provider_budget_usage_evidence_proposals/
+        );
+      } finally {
+        await admin.query('REVOKE INSERT ON TABLE public.ai_provider_budget_usage_evidence_proposals FROM ' + quoteIdentifier(EXECUTOR_ROLE));
+      }
+      await runReadOnlyPreflight(adminPool, preflightSql);
 
       operatorPool = createPostgresPool({
         DATABASE_URL: connectionUrl(operatorLogin, operatorPassword),
@@ -227,6 +265,10 @@ test('late usage evidence requires two distinct database principals and consumes
         CORE_SIGNATURE + ') TO ' + quoteIdentifier(EXECUTOR_ROLE));
       const directClient = await operatorPool.connect();
       try {
+        await assert.rejects(
+          runReadOnlyPreflight(adminPool, preflightSql),
+          /Function EXECUTE grants do not match/
+        );
         await directClient.query('BEGIN');
         await directClient.query(
           "SELECT set_config('virgoscorpio_hub.ai_usage_evidence_reviewer',$1,true)",

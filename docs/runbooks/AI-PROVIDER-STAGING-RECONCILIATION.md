@@ -239,6 +239,14 @@ GRANT ai_usage_reconciliation_executor TO ai_usage_reconciliation_operator_login
 GRANT ai_usage_reconciliation_reviewer TO ai_usage_reconciliation_reviewer_login;
 ```
 
+After provisioning the groups, LOGIN credentials, grants and memberships, run the read-only preflight from a DBA-approved connection after migrations 0034/0035 have been applied:
+
+```powershell
+psql "<DBA-approved PostgreSQL URL>" -X -v ON_ERROR_STOP=1 -f .\scripts\check-ai-provider-usage-reconciliation-roles.sql
+```
+
+The preflight fails closed for missing or elevated group roles, nested group membership, overlapping executor/reviewer LOGINs, unsafe LOGIN attributes, incorrect schema/function grants, PUBLIC EXECUTE, or direct privileges on budget/evidence tables. It prints the configured reconciliation LOGINs and their direct role memberships. Compare those memberships with the actual deployment API/worker principals and record that DBA check; arbitrary deployment-specific role names cannot be inferred by the script. The script is transactionally read-only and never provisions or changes a role, grant, password, membership or table.
+
 Provision each LOGIN credential separately through the approved secret manager. The migrations intentionally create no role, login, password, membership, or EXECUTE grant. Review the full membership graph; do not grant a principal both group roles.
 
 5. The original operator uses the dedicated executor login and restricted archive to submit the proposal. Set these values in the operator shell; the database URL must identify the named executor login:
