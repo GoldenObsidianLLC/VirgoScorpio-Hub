@@ -209,6 +209,7 @@ DECLARE
   v_existing public.ai_provider_budget_usage_evidence_approvals%ROWTYPE;
   v_approval public.ai_provider_budget_usage_evidence_approvals%ROWTYPE;
   v_reviewer text := session_user::text;
+  v_approved_at timestamptz;
 BEGIN
   IF to_regrole('ai_usage_reconciliation_executor') IS NULL OR
      to_regrole('ai_usage_reconciliation_reviewer') IS NULL THEN
@@ -261,11 +262,12 @@ BEGIN
     RETURN;
   END IF;
 
+  v_approved_at := clock_timestamp();
   INSERT INTO public.ai_provider_budget_usage_evidence_approvals(
-    proposal_id, content_sha256, manifest, reviewer_id, expires_at
+    proposal_id, content_sha256, manifest, reviewer_id, approved_at, expires_at
   ) VALUES (
     p_proposal_id, p_content_sha256, p_manifest, v_reviewer,
-    clock_timestamp() + interval '30 minutes'
+    v_approved_at, v_approved_at + interval '30 minutes'
   ) RETURNING * INTO v_approval;
 
   RETURN QUERY SELECT v_approval.approval_id, v_approval.proposal_id,

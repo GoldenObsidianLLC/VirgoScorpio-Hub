@@ -62,8 +62,9 @@ async function reconcileWithIndependentTestApproval(client, args, actorId) {
   const proposalId = proposal.rows[0].proposal_id;
   const approval = await client.query(
     'INSERT INTO public.ai_provider_budget_usage_evidence_approvals ' +
-    '(proposal_id,content_sha256,manifest,reviewer_id,expires_at) ' +
-    "VALUES($1,$2,$3::jsonb,$4,clock_timestamp()+interval '30 minutes') RETURNING approval_id",
+    '(proposal_id,content_sha256,manifest,reviewer_id,approved_at,expires_at) ' +
+    "SELECT $1,$2,$3::jsonb,$4,approval_clock.approved_at,approval_clock.approved_at + interval '30 minutes' " +
+    'FROM (SELECT clock_timestamp() AS approved_at) AS approval_clock RETURNING approval_id',
     [proposalId, args[17], JSON.stringify(manifest), TEST_REVIEWER]
   );
   await client.query(
