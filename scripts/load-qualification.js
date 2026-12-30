@@ -23,7 +23,6 @@ function isLoopback(hostname) {
   return false;
 }
 
-function validateLoadConfig(config, { allowTestTarget = false } = {})
 function validateAcceptanceObjectives(acceptance) {
   if (acceptance === undefined) return null;
   if (!acceptance || typeof acceptance !== 'object' || Array.isArray(acceptance)) {
@@ -99,7 +98,7 @@ function evaluateAcceptanceObjectives(acceptance, observed) {
   return { status, reference: acceptance.reference, checks };
 }
 
- {
+function validateLoadConfig(config, { allowTestTarget = false } = {}) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     throw new TypeError('Load qualification configuration must be an object.');
   }
