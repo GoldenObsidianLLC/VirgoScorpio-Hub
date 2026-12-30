@@ -2,7 +2,7 @@
 
 ## Status and enablement
 
-Provider monetary reservations are opt-in and disabled by default. Configure `AI_PROVIDER_BUDGET_JSON` to enable the gate for a process scope; set `AI_PROVIDER_BUDGET_REQUIRED=true` to make the document mandatory for every external provider in that scope. Apply migration `0032_ai_provider_budget_reservations.sql` before enabling the feature.
+Provider monetary reservations are opt-in and disabled by default. Configure `AI_PROVIDER_BUDGET_JSON` to enable the gate for a process scope; set `AI_PROVIDER_BUDGET_REQUIRED=true` to make the document mandatory for every external provider in that scope. Apply migrations `0032_ai_provider_budget_reservations.sql` and `0033_ai_provider_budget_pricing_snapshot.sql` before enabling the feature.
 
 A budgeted external profile must have all of the following:
 - An exact deployment-owned pricing entry, with `maxAgeDays` no greater than 30.
@@ -58,7 +58,7 @@ The existing character/request quotas and post-hoc `ai_usage_cost_daily` estimat
 
 Successful executions reconcile automatically only when provider outcome, operation, profile/currency identity, complete provider-reported usage, and a valid matching pricing estimate are present. Missing usage, unknown outcomes, mismatched identity, or persistence problems leave the reservation quarantined; this is intentional fail-closed behavior.
 
-Use the [AI provider staging usage and billing reconciliation runbook](../runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md) to collect authoritative provider evidence and compare it with Hub audit and reservation records. A quarantined row must not be released by direct SQL, an ad hoc script, or an assumed zero-cost result. The current product has no supported operator CLI for applying late provider evidence to a specific quarantined reservation; the audited operator workflow is tracked in #704.
+Use the [AI provider staging usage and billing reconciliation runbook](../runbooks/AI-PROVIDER-STAGING-RECONCILIATION.md) to collect authoritative provider evidence and compare it with Hub audit and reservation records. A quarantined row must not be released by direct SQL, an ad hoc script, or an assumed zero-cost result. Candidate PR [#707](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/707) implements a three-stage, append-only late-evidence workflow: a dedicated executor LOGIN submits an exact manifest/artifact digest; a different reviewer-only LOGIN approves the same JSONB manifest and SHA-256; the original executor consumes that approval once. Migrations `0034`/`0035` verify exact reservation identity, distinct non-privileged role memberships, 30-minute approval expiry and one-time consumption before using reservation-pinned rates. DBA role provisioning, archive retention/access rehearsal and authorized staging proof remain deployment gates. Vendor export parsing/signature validation are not automated; the flow never authorizes replay.
 
 Even a successfully reconciled reservation contains a deployment-priced estimate, not the provider invoice. Keep provider billing evidence, Hub estimated cost, reservation state, and any credits/fees/taxes as separate records. Reconciliation never authorizes task replay or cross-provider failover.
 
@@ -86,3 +86,8 @@ The values below are illustrative only; they are not provider pricing recommenda
 ```
 
 A matching fresh pricing entry and model-catalog entry with documented context/output limits are required; this document alone cannot enable reservations.
+
+
+## Reservation-time pricing evidence
+
+Migration `0033` pins the pricing catalog version, verification date, HTTPS source, and input/output/cached-input rates on every new reservation. These values are part of reservation idempotency: a repeated task/attempt must present the exact same snapshot or it is rejected as a conflict. The optional `provider_account_ref` is a deployment-owned, non-secret scope identifier (`AI_PROVIDER_ACCOUNT_REF` for a direct provider or `accountRef` on a worker profile). Do not place credentials or access tokens in this field. Reservations created before migration `0033` retain NULL snapshots and are not retroactively attributed. A reservation without a pinned provider account reference is not eligible for a future account-scoped late-evidence workflow; keep its hold until exact provenance can be established.

@@ -9,7 +9,7 @@ const { createCohereProvider } = require('./providers/cohere');
 const { createBedrockConverseProvider } = require('./providers/bedrock-converse');
 const { createMockProvider } = require('./providers/mock');
 const { boundedInt } = require('./config');
-const { parseAIProviderHealthProbe } = require('./provider-profiles');
+const { isValidAIProviderAccountRef, parseAIProviderHealthProbe } = require('./provider-profiles');
 const { isLoopbackHost, assertSafeProviderUrl } = require('./providers/utils');
 const {
   PROVIDER_OPERATION_SEMANTICS_VERSION,
@@ -361,7 +361,7 @@ function createAIProviderFromProfile(profile, env = process.env) {
     throw fail('AI provider profile must be an object.');
   }
   const maxModelLength = profile?.adapter === 'bedrock-converse' ? 2048 : 200;
-  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities', 'healthProbe']);
+  const allowed = new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'accountRef', 'capabilities', 'healthProbe']);
   if (Object.keys(profile).some(key => !allowed.has(key)) ||
       typeof profile.id !== 'string' || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
       typeof profile.adapter !== 'string' || !Object.hasOwn(ADAPTERS, profile.adapter) ||
@@ -371,6 +371,10 @@ function createAIProviderFromProfile(profile, env = process.env) {
         (typeof profile.credentialEnv !== 'string' || profile.credentialEnv === 'AI_PROVIDER_ENDPOINT_ALLOWLIST' ||
           !/^[A-Z][A-Z0-9_]{0,127}$/.test(profile.credentialEnv)))) {
     throw fail('AI provider profile does not match the supported deployment profile contract.');
+  }
+  if (profile.accountRef !== undefined &&
+      (profile.adapter === 'mock' || !isValidAIProviderAccountRef(profile.accountRef))) {
+    throw fail('AI provider profile accountRef must be a bounded non-secret account-scope identifier.');
   }
   if (profile.authMode !== undefined && !['bearer', 'api-key'].includes(profile.authMode)) {
     throw fail('AI provider profile authMode must be bearer or api-key.');

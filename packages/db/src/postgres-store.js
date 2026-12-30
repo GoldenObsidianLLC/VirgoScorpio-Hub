@@ -9,12 +9,14 @@ const {
   applyCollaborationOperation: applyDocumentOperation
 } = require('../../collaboration/src');
 
-function createPostgresPool(env = process.env) {
+function createPostgresPool(env = process.env, { applicationName = 'virgoscorpio-hub-api' } = {}) {
   if (!env.DATABASE_URL) return null;
+  if (typeof applicationName !== 'string' || !/^[A-Za-z0-9._:-]{1,63}$/.test(applicationName)) {
+    throw new TypeError('PostgreSQL application_name must be a bounded identifier.');
+  }
   const { Pool } = require('pg');
-  return instrumentPostgresPool(new Pool({ connectionString: env.DATABASE_URL, max: Number(env.DATABASE_POOL_MAX || 10), idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000, application_name: 'virgoscorpio-hub-api' }));
+  return instrumentPostgresPool(new Pool({ connectionString: env.DATABASE_URL, max: Number(env.DATABASE_POOL_MAX || 10), idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000, application_name: applicationName }));
 }
-
 function extractPageText(document, maxChars = 200_000) {
   const parts = []; let size = 0;
   function add(value) {

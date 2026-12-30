@@ -14,6 +14,7 @@ const provider = {
     provider: 'openai-compatible',
     model: 'model-pinned',
     protocol: 'chat-completions',
+    providerAccountRef: 'provider-account-test',
     capabilities: { usage: true, tools: false, images: false },
     budgetCapabilities: { boundedTextGeneration: true },
     metadataCapabilities: { usage: true }
@@ -50,7 +51,7 @@ function catalog(overrides = {}, options = {}) {
     rawJson: JSON.stringify({ version: 1, entries: [{ ...entry, ...overrides }] }),
     scope: 'worker',
     providers: [provider],
-    pricingCatalog: { get: () => pricing, maxAgeDays: 30 },
+    pricingCatalog: { version: 1, get: () => pricing, maxAgeDays: 30 },
     modelCatalog: { get: () => model },
     maxOutputTokens: 6_000,
     ...options
@@ -74,6 +75,11 @@ test('budget catalog binds exact identity, currency and per-task/per-day limits'
   assert.equal(result.get('gateway-primary').reservedCostMicros, '35600');
   assert.equal(result.get('gateway-primary').maxCostPerTaskMicros, '1000000');
   assert.equal(result.get('gateway-primary').currency, 'USD');
+  assert.equal(result.get('gateway-primary').providerAccountRef, 'provider-account-test');
+  assert.equal(result.get('gateway-primary').pricingVersion, 1);
+  assert.equal(result.get('gateway-primary').inputRateMicros, '150000');
+  assert.equal(result.get('gateway-primary').outputRateMicros, '600000');
+  assert.equal(result.get('gateway-primary').cachedInputRateMicros, '250000');
   assert.equal(result.get('gateway-primary', 'content_assist').profileId, 'gateway-primary');
   assert.equal(result.get('gateway-primary', 'seo'), null);
 });
@@ -94,7 +100,7 @@ test('missing pricing/model limits or usage capability cannot enable a budget', 
     rawJson: JSON.stringify({ version: 1, entries: [entry] }),
     scope: 'worker',
     providers: [{ ...provider, providerInfo: { ...provider.providerInfo, capabilities: { usage: false } } }],
-    pricingCatalog: { get: () => pricing, maxAgeDays: 30 }, modelCatalog: { get: () => model }
+    pricingCatalog: { version: 1, get: () => pricing, maxAgeDays: 30 }, modelCatalog: { get: () => model }
   }), /usage support/);
 });
 
@@ -120,7 +126,7 @@ test('stale evidence and adapters without an explicit bounded-text contract cann
       profileId: 'gateway-primary',
       providerInfo: { ...provider.providerInfo, budgetCapabilities: { boundedTextGeneration: false } }
     }],
-    pricingCatalog: { get: () => pricing, maxAgeDays: 30 },
+    pricingCatalog: { version: 1, get: () => pricing, maxAgeDays: 30 },
     modelCatalog: { get: () => model },
     maxOutputTokens: 6_000
   }), /tested bounded text generation/);
@@ -136,7 +142,7 @@ test('same-currency profiles must agree on the site/day cap', () => {
       provider,
       { profileId: 'gateway-secondary', providerInfo: { ...provider.providerInfo, model: 'model-secondary' } }
     ],
-    pricingCatalog: { get: () => pricing, maxAgeDays: 30 },
+    pricingCatalog: { version: 1, get: () => pricing, maxAgeDays: 30 },
     modelCatalog: { get: () => model },
     maxOutputTokens: 6_000
   }), /same per-site\/day budget/);
@@ -153,7 +159,7 @@ test('API and worker profiles cannot bypass a shared currency site/day ceiling',
     rawJson: JSON.stringify({ version: 1, entries: [entry, apiEntry] }),
     scope: 'worker',
     providers: [provider],
-    pricingCatalog: { get: () => pricing, maxAgeDays: 30 },
+    pricingCatalog: { version: 1, get: () => pricing, maxAgeDays: 30 },
     modelCatalog: { get: () => model },
     maxOutputTokens: 6_000
   }), /same per-site\/day budget/);
@@ -167,7 +173,7 @@ test('budget policy rejects stale identity, duplicate entries, invalid currencie
   assert.throws(() => createAIProviderBudgetCatalog({
     rawJson: JSON.stringify({ version: 1, entries: [entry, entry] }),
     scope: 'worker', providers: [provider],
-    pricingCatalog: { get: () => pricing, maxAgeDays: 30 }, modelCatalog: { get: () => model }
+    pricingCatalog: { version: 1, get: () => pricing, maxAgeDays: 30 }, modelCatalog: { get: () => model }
   }), /unique/);
 });
 
@@ -176,7 +182,7 @@ test('API budget entries require the fixed api-default profile identifier', () =
     rawJson: JSON.stringify({ version: 1, entries: [{ ...entry, scope: 'api' }] }),
     scope: 'api',
     providers: [{ profileId: 'api-other', providerInfo: provider.providerInfo }],
-    pricingCatalog: { get: () => pricing, maxAgeDays: 30 }, modelCatalog: { get: () => model }
+    pricingCatalog: { version: 1, get: () => pricing, maxAgeDays: 30 }, modelCatalog: { get: () => model }
   }), /identity is invalid/);
 });
 
@@ -195,4 +201,11 @@ test('required flag rejects ambiguous values', () => {
   assert.equal(parseAIProviderBudgetRequired(undefined), false);
   assert.equal(parseAIProviderBudgetRequired('true'), true);
   assert.throws(() => parseAIProviderBudgetRequired('yes'), /must be true or false/);
+});
+
+test('budget catalog rejects unsafe provider account scope references', () => {
+  const unsafeProvider = { ...provider, providerInfo: {
+    ...provider.providerInfo, providerAccountRef: 'account scope with spaces'
+  } };
+  assert.throws(() => catalog({}, { providers: [unsafeProvider] }), /bounded non-secret identifier/);
 });

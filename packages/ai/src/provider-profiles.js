@@ -11,10 +11,15 @@ const ADAPTER_IDS = new Set([
 ]);
 const USAGE_METADATA_ADAPTERS = new Set(['openai-responses', 'openai-compatible', 'anthropic', 'gemini', 'cohere', 'bedrock-converse', 'gemini-generate-content']);
 const PROFILE_ID = /^[a-z][a-z0-9-]{0,62}$/;
+const ACCOUNT_REF = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const ENV_REFERENCE = /^[A-Z][A-Z0-9_]{0,127}$/;
 const MAX_CONFIG_CHARS = 64_000;
 const MAX_PROFILES = 64;
 const MAX_CANDIDATES = 10;
+
+function isValidAIProviderAccountRef(value) {
+  return typeof value === 'string' && ACCOUNT_REF.test(value);
+}
 
 function configError(message) {
   return Object.assign(new Error(message), {
@@ -105,7 +110,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
   const profiles = new Map();
   for (const raw of rawProfiles) {
     assertPlainObject(raw, 'Provider profile');
-    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'capabilities', 'healthProbe']), 'Provider profile');
+    assertKeys(raw, new Set(['id', 'adapter', 'model', 'baseUrl', 'credentialEnv', 'authMode', 'accountRef', 'capabilities', 'healthProbe']), 'Provider profile');
     if (typeof raw.id !== 'string' || !PROFILE_ID.test(raw.id) || profiles.has(raw.id)) {
       throw configError('Provider profile IDs must be unique lowercase identifiers.');
     }
@@ -151,6 +156,10 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
             endpoint.port || !['', '/'].includes(endpoint.pathname))) {
         throw configError('Bedrock Converse baseUrl must be an HTTPS regional bedrock-runtime endpoint origin.');
       }
+    }
+    if (raw.accountRef !== undefined &&
+        (raw.adapter === 'mock' || !isValidAIProviderAccountRef(raw.accountRef))) {
+      throw configError('Provider profile accountRef must be a bounded non-secret account-scope identifier on an external provider.');
     }
     if (raw.capabilities !== undefined) {
       assertPlainObject(raw.capabilities, 'Provider profile capabilities');
@@ -214,6 +223,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
       id: raw.id,
       adapter: raw.adapter,
       model: raw.model,
+      ...(raw.accountRef !== undefined ? { accountRef: raw.accountRef } : {}),
       ...(raw.baseUrl !== undefined ? { baseUrl: raw.baseUrl } : {}),
       ...(raw.credentialEnv !== undefined ? { credentialEnv: raw.credentialEnv } : {}),
       ...(raw.adapter === 'openai-compatible' ? { authMode: raw.authMode || 'bearer' } : {}),
@@ -263,6 +273,7 @@ function parseAIProviderDeploymentConfig({ profilesJson, routesJson } = {}) {
 
 module.exports = {
   AI_PROVIDER_TASK_TYPES: TASK_TYPES,
+  isValidAIProviderAccountRef,
   parseAIProviderDeploymentConfig,
   parseAIProviderHealthProbe: parseHealthProbe
 };

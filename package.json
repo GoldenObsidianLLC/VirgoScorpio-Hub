@@ -56,7 +56,8 @@
     "load:qualification": "node scripts/load-qualification.js",
     "ai-worker:health": "node scripts/inspect-ai-task-worker-health.js",
     "ai-worker:ready": "node scripts/check-ai-task-worker-readiness.js",
-    "ai-worker:control": "node scripts/control-ai-task-worker.js"
+    "ai-worker:control": "node scripts/control-ai-task-worker.js",
+    "ai:usage-reconcile": "node scripts/reconcile-ai-provider-usage.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",

@@ -1,5 +1,7 @@
 'use strict';
 
+const { isValidAIProviderAccountRef } = require('./provider-profiles');
+
 const MAX_BUDGET_BYTES = 65_536;
 const MAX_BUDGET_ENTRIES = 128;
 const PROFILE_ID = /^[a-z][a-z0-9-]{0,62}$/;
@@ -238,9 +240,23 @@ function createAIProviderBudgetCatalog({
     if (bounds.reservedCostMicros > entry.maxCostPerTaskMicros) {
       throw budgetError('The per-task budget is below the worst-case reservation for profile ' + profileId + '.');
     }
+    const providerAccountRef = info.providerAccountRef === undefined || info.providerAccountRef === null
+      ? null : info.providerAccountRef;
+    if (providerAccountRef !== null &&
+        !isValidAIProviderAccountRef(providerAccountRef)) {
+      throw budgetError('Provider account reference must be a bounded non-secret identifier.');
+    }
+    if (!Number.isSafeInteger(pricingCatalog.version) || pricingCatalog.version < 1) {
+      throw budgetError('Provider pricing catalog version is unavailable for reservation evidence.');
+    }
     resolved.push(Object.freeze({
       ...entry,
       ...bounds,
+      providerAccountRef,
+      pricingVersion: pricingCatalog.version,
+      inputRateMicros: pricing.inputRateMicros.toString(),
+      outputRateMicros: pricing.outputRateMicros.toString(),
+      cachedInputRateMicros: pricing.cachedInputRateMicros.toString(),
       reservedCostMicros: bounds.reservedCostMicros.toString(),
       maxCostPerTaskMicros: entry.maxCostPerTaskMicros.toString(),
       maxCostPerSiteDayMicros: entry.maxCostPerSiteDayMicros.toString()

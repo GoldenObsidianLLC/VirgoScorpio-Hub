@@ -333,7 +333,8 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
   const defaultHealthProbeConfigured = env.AI_PROVIDER_HEALTH_PROBE_JSON !== undefined && env.AI_PROVIDER_HEALTH_PROBE_JSON !== '';
   const defaultAIProviderInfo = modelCatalogRequired || modelCatalogConfigured || defaultHealthProbeConfigured ||
     providerPricingRequired || providerPricingConfigured || providerBudgetRequired || providerBudgetConfigured
-    ? ai.providerInfo()
+    ? { ...ai.providerInfo(), ...(env.AI_PROVIDER_ACCOUNT_REF !== undefined
+      ? { providerAccountRef: env.AI_PROVIDER_ACCOUNT_REF } : {}) }
     : null;
   const aiModelCatalog = modelCatalogRequired || modelCatalogConfigured
     ? createAIModelCatalog({
@@ -1235,7 +1236,11 @@ function createApiServer({ env = process.env, aiService, aiProviderHealthFetch =
           protocol: budget.protocol, operation: context.action, currency: budget.currency,
           reservedCostMicros: budget.reservedCostMicros,
           maxCostPerTaskMicros: budget.maxCostPerTaskMicros,
-          maxCostPerSiteDayMicros: budget.maxCostPerSiteDayMicros
+          maxCostPerSiteDayMicros: budget.maxCostPerSiteDayMicros,
+          providerAccountRef: budget.providerAccountRef, pricingVersion: budget.pricingVersion,
+          pricingVerifiedAt: budget.pricingVerifiedAt, pricingSourceUrl: budget.pricingSourceUrl,
+          inputRateMicros: budget.inputRateMicros, outputRateMicros: budget.outputRateMicros,
+          cachedInputRateMicros: budget.cachedInputRateMicros
         }));
         if (budgetReservation.dispatchAllowed !== true) {
           throw fail(409, 'ERR_VIRGOSCORPIO_HUB_AI_BUDGET_POST_DISPATCH_RETRY_FORBIDDEN',
