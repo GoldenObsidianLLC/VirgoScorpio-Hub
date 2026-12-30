@@ -184,13 +184,13 @@ If provider identity differs from the approved profile, the provider export cann
 - [Deployment ownership evidence](../architecture/AI-PROVIDER-OPERATIONS-OWNERSHIP.md)
 - [AI worker pause, readiness, and provider attempt telemetry](AI-WORKER-OPERATIONS.md)
 
-## Applying eligible late evidence with the operator CLI (#704)
+## Applying eligible late evidence with independent approval (#704)
 
-This workflow is available only after migration 0034 is applied and a DBA has explicitly provisioned a dedicated operator login. Do not run it with an API, worker, migration-owner or superuser connection.
+This workflow is available only after migrations 0034 and 0035 are applied and a DBA has provisioned two separate, non-privileged login principals. Migration 0035 adds an append-only proposal/approval/application-claim/consumption ledger and independent role-specific SECURITY DEFINER entry points; it creates no roles, logins, memberships, credentials or grants. It has three distinct stages: operator submission, independent reviewer approval, and original-operator application. Do not use an API, worker, migration-owner, superuser, or BYPASSRLS connection.
 
-1. Obtain the authoritative provider usage export from the approved provider account/project and billing period. Record its source reference and UTC retrieval time. Inspect the export and independently verify the exact task/attempt crosswalk, provider account, provider event or invoice-line ID, profile/provider/model/protocol/operation/currency identity, and all three token counters. An aggregate-only match is never sufficient to clear an individual reservation.
-2. Archive the original, unmodified export under a restricted evidence root. Apply the deployment filesystem ACL, encryption-at-rest, backup and retention policy. The CLI accepts a relative file path beneath this root, regular files only, and a maximum artifact size of 10 MiB; the exact-key manifest is limited to 64 KiB. Both inputs are read through a single opened descriptor in bounded chunks, and the CLI rechecks file identity, size, modification time and change time. Final-component symlinks are rejected. Keep the evidence-root hierarchy operator-owned and non-writable by untrusted principals while the command runs; portable path checks do not eliminate every ancestor-directory replacement race on every platform.
-3. Create a UTF-8 JSON manifest with exactly these fields (no digest or cost field is accepted):
+1. Obtain the authoritative provider usage export from the approved provider account/project and billing period. Record its source reference and UTC retrieval time. Inspect the export and verify the exact task/attempt crosswalk, provider account, provider event or invoice-line ID, profile/provider/model/protocol/operation/currency identity, and all three token counters. An aggregate-only match is never sufficient to clear an individual reservation.
+2. Archive the original, unmodified export under a restricted evidence root. Apply deployment filesystem ACL, encryption-at-rest, backup, and retention policy. The CLI accepts a relative file path beneath this root, regular files only, and a maximum artifact size of 10 MiB; the exact-key manifest is limited to 64 KiB. Both inputs are read through a single opened descriptor in bounded chunks, and the CLI rechecks file identity, size, modification time, and change time. Final-component symlinks are rejected. Keep the evidence-root hierarchy operator-owned and non-writable by untrusted principals while the command runs; portable path checks do not eliminate every ancestor-directory replacement race on every platform.
+3. Create a UTF-8 JSON manifest with exactly the documented fields below (no digest, cost, actor, or reviewer field is accepted):
 
 ```json
 {
@@ -218,30 +218,58 @@ This workflow is available only after migration 0034 is applied and a DBA has ex
 }
 ```
 
-Replace every example value with independently verified values from the target reservation and provider artifact. `providerEventId` or `invoiceLineId` (or both) is required. `evidenceSourceRef` is a source URL without credentials/query/fragment or a restricted archive reference; `evidenceFile` is the relative path of the original file under the evidence root. The CLI computes SHA-256 itself from the exact file bytes. It does not parse CSV/PDF, contact the provider, validate a vendor signature, or infer the manifest values from the file. Human evidence review is mandatory and must be documented in the staging evidence package.
+Replace every example value with independently verified values from the target reservation and provider artifact. `providerEventId` or `invoiceLineId` (or both) is required. `evidenceSourceRef` is a source URL without credentials/query/fragment or a restricted archive reference; `evidenceFile` is the relative path of the original file under the evidence root. The CLI computes SHA-256 itself from the exact file bytes. It does not parse CSV/PDF, contact the provider, validate a vendor signature, or infer manifest values from the file. Human evidence review is mandatory and must be documented in the staging evidence package.
 
-4. The DBA creates a dedicated NOLOGIN executor role, grants it only `USAGE` on schema `public` and `EXECUTE` on the exact reconciliation function, and grants that role to the named operator login. Review all memberships first; the operator login must not be a superuser, BYPASSRLS role, application login, or member of API/worker roles. Do not grant table DML. Example grant boundary (execute as the approved DBA/owner; do not place passwords in SQL or source control):
+4. A DBA provisions these two NOLOGIN group roles only after reviewing the memberships and deployment policy. The operator login belongs only to the executor group; the reviewer login belongs only to the reviewer group. Both logins must be distinct, non-superuser, non-BYPASSRLS, non-CREATEROLE, non-CREATEDB accounts, and neither may belong to the API/worker roles. Do not grant table DML or direct EXECUTE on the inner reconciliation function.
 
 ```sql
-CREATE ROLE ai_usage_reconciliation_executor NOLOGIN;
-GRANT USAGE ON SCHEMA public TO ai_usage_reconciliation_executor;
-GRANT EXECUTE ON FUNCTION public.reconcile_ai_provider_budget_usage_evidence(
-  uuid, integer, uuid, text, text, text, text, text, text, text, text, text,
-  text, date, date, text, timestamptz, text, bigint, bigint, bigint
-) TO ai_usage_reconciliation_executor;
-GRANT ai_usage_reconciliation_executor TO ai_usage_reconciliation_login;
+CREATE ROLE ai_usage_reconciliation_executor NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+CREATE ROLE ai_usage_reconciliation_reviewer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+
+GRANT USAGE ON SCHEMA public TO ai_usage_reconciliation_executor, ai_usage_reconciliation_reviewer;
+
+GRANT EXECUTE ON FUNCTION public.submit_ai_provider_budget_usage_evidence(jsonb, text),
+  public.apply_ai_provider_budget_usage_evidence_approval(uuid, uuid, integer)
+  TO ai_usage_reconciliation_executor;
+
+GRANT EXECUTE ON FUNCTION public.approve_ai_provider_budget_usage_evidence(uuid, jsonb, text)
+  TO ai_usage_reconciliation_reviewer;
+
+GRANT ai_usage_reconciliation_executor TO ai_usage_reconciliation_operator_login;
+GRANT ai_usage_reconciliation_reviewer TO ai_usage_reconciliation_reviewer_login;
 ```
 
-The login credential is provisioned through the deployment approved secret-management process. The migration intentionally creates neither role nor grant.
+Provision each LOGIN credential separately through the approved secret manager. The migrations intentionally create no role, login, password, membership, or EXECUTE grant. Review the full membership graph; do not grant a principal both group roles.
 
-5. Set the two required environment values in a restricted operator shell, using the secret manager for the connection URL:
+5. The original operator uses the dedicated executor login and restricted archive to submit the proposal. Set these values in the operator shell; the database URL must identify the named executor login:
 
 ```powershell
-$env:VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_URL = '<dedicated operator PostgreSQL URL>'
+$env:VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_URL = '<dedicated executor PostgreSQL URL>'
 $env:VIRGOSCORPIO_HUB_AI_USAGE_EVIDENCE_ROOT = 'D:\restricted\provider-evidence'
-npm run ai:usage-reconcile -- apply --manifest .\evidence-manifest.json --confirm-task 22222222-2222-4222-8222-222222222222 --confirm-attempt 1
+npm run ai:usage-reconcile -- submit --manifest .\evidence-manifest.json --confirm-task 22222222-2222-4222-8222-222222222222 --confirm-attempt 1
 ```
 
-The CLI does not fall back to `DATABASE_URL`. It checks the migration and the current login explicit function EXECUTE privilege, then invokes only the database function in one transaction. It records the database `session_user` as both actor and verifier; this is not independent two-person approval.
+Record the returned `proposalId` in the restricted evidence package. The proposal stores the exact normalized manifest, source artifact SHA-256, task/attempt, and database `session_user`. Repeating submission creates a separate proposal; it does not apply or release a reservation.
 
-A `reconciled` or exact duplicate decision exits zero. `inconclusive`, `conflict`, and missing-reservation decisions exit non-zero; an inconclusive/conflict decision is still appended to the evidence audit and retains/quarantines the hold. Preserve the command output and the recorded event ID with the restricted evidence package. Never rerun with edited manifest metadata against the same digest to try to force release; conflicts are auditable and remain conflicts. The CLI cannot authorize task replay, retry or failover.
+6. A different person uses the separate reviewer LOGIN and independently inspects the same authoritative export and manifest. The reviewer CLI reopens the archived artifact, recomputes its SHA-256, and passes the complete manifest back to PostgreSQL. The reviewer database URL must identify the named reviewer login:
+
+```powershell
+$env:VIRGOSCORPIO_HUB_AI_USAGE_REVIEW_DATABASE_URL = '<separate reviewer PostgreSQL URL>'
+$env:VIRGOSCORPIO_HUB_AI_USAGE_EVIDENCE_ROOT = 'D:\restricted\provider-evidence'
+npm run ai:usage-reconcile -- approve --proposal <proposal-uuid> --manifest .\evidence-manifest.json --confirm-task 22222222-2222-4222-8222-222222222222 --confirm-attempt 1
+```
+
+PostgreSQL compares the reviewer's manifest JSONB and artifact digest with the immutable submitted proposal, rejects the submitter's own approval, requires reviewer-only group membership, and records `session_user` as the reviewer. Approval expires after 30 minutes, can be recorded only once per proposal, and cannot be changed or deleted. If it expires, submit a new proposal and obtain a new independent approval.
+
+7. The original submitter returns with the executor LOGIN and consumes the approved proposal:
+
+```powershell
+$env:VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_URL = '<same dedicated executor PostgreSQL URL>'
+npm run ai:usage-reconcile -- apply --proposal <proposal-uuid> --confirm-task 22222222-2222-4222-8222-222222222222 --confirm-attempt 1
+```
+
+The database requires the original submitter identity, exact task/attempt confirmation, a still-valid independent reviewer approval, and an unconsumed proposal. It sets the verified reviewer identity transaction-locally, calls the inner reconciliation function, and records the final decision and one-time consumption receipt in the same transaction. The append-only decision event records the submitter as `actor_id` and the reviewer as `verifier_id`. Concurrent or repeated apply calls return the stored decision and do not execute the reconciliation a second time.
+
+The CLI never falls back to `DATABASE_URL`; it uses one connection and action-specific function EXECUTE checks. `submit` and `apply` require executor membership; `approve` requires reviewer membership. PostgreSQL also rejects elevated logins and principals belonging to both groups. No operator or reviewer can directly mutate reservation/evidence tables or execute the inner reconciliation function through the documented grants.
+
+A `reconciled` or exact duplicate decision exits zero. `inconclusive`, `conflict`, and missing-reservation decisions exit non-zero; inconclusive/conflict decisions are still appended to the audit and retain/quarantine the hold. Preserve proposal, approval, decision output, and event ID with the restricted evidence package. The CLI cannot authorize task replay, retry, or failover. Independent approval is an evidence control, not production activation or a release approval.

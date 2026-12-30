@@ -8,6 +8,7 @@ const { createPostgresPool } = require('../packages/db/src/postgres-store');
 const { createAIProviderBudgetEvidenceStore } = require('../packages/db/src/ai-provider-budget-evidence-store');
 
 const DATABASE_URL_ENV = 'VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_URL';
+const REVIEW_DATABASE_URL_ENV = 'VIRGOSCORPIO_HUB_AI_USAGE_REVIEW_DATABASE_URL';
 const EVIDENCE_ROOT_ENV = 'VIRGOSCORPIO_HUB_AI_USAGE_EVIDENCE_ROOT';
 const MAX_MANIFEST_BYTES = 64 * 1024;
 const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
@@ -30,35 +31,49 @@ function cliError(message, code = 'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_
 }
 
 function parseCommand(argv = []) {
-  if (!Array.isArray(argv) || argv[0] !== 'apply') {
+  const action = Array.isArray(argv) ? argv[0] : null;
+  const allowed = {
+    submit: ['--manifest', '--confirm-task', '--confirm-attempt'],
+    approve: ['--proposal', '--manifest', '--confirm-task', '--confirm-attempt'],
+    apply: ['--proposal', '--confirm-task', '--confirm-attempt']
+  };
+  if (!Object.hasOwn(allowed, action)) {
     throw cliError(
-      'Usage: npm run ai:usage-reconcile -- apply --manifest <file> --confirm-task <uuid> --confirm-attempt <number>',
+      'Usage: npm run ai:usage-reconcile -- <submit|approve|apply> with the action-specific manifest, proposal and task/attempt arguments.',
       'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_USAGE'
     );
   }
+
   const options = new Map();
   for (let index = 1; index < argv.length; index += 2) {
     const key = argv[index];
     const value = argv[index + 1];
-    if (!['--manifest', '--confirm-task', '--confirm-attempt'].includes(key) ||
-        typeof value !== 'string' || !value || options.has(key)) {
-      throw cliError('Only --manifest, --confirm-task and --confirm-attempt are accepted, once each.',
+    if (!allowed[action].includes(key) || typeof value !== 'string' || !value || options.has(key)) {
+      throw cliError('Only the documented action arguments are accepted, once each.',
         'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_USAGE');
     }
     options.set(key, value);
   }
-  if (options.size !== 3) {
-    throw cliError('A manifest plus exact task and attempt confirmation are required.',
+  const required = action === 'submit'
+    ? ['--manifest', '--confirm-task', '--confirm-attempt']
+    : action === 'approve'
+      ? ['--proposal', '--manifest', '--confirm-task', '--confirm-attempt']
+      : ['--proposal', '--confirm-task', '--confirm-attempt'];
+  if (options.size !== required.length || required.some(key => !options.has(key))) {
+    throw cliError('The action requires all of its exact arguments.',
       'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_USAGE');
   }
   if (!UUID.test(options.get('--confirm-task')) ||
       !/^[1-9][0-9]{0,3}$/.test(options.get('--confirm-attempt')) ||
-      Number(options.get('--confirm-attempt')) > 1000) {
-    throw cliError('The task/attempt confirmation is invalid.',
+      Number(options.get('--confirm-attempt')) > 1000 ||
+      (options.has('--proposal') && !UUID.test(options.get('--proposal')))) {
+    throw cliError('The proposal/task/attempt confirmation is invalid.',
       'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_USAGE');
   }
   return Object.freeze({
-    manifestPath: options.get('--manifest'),
+    action,
+    proposalId: options.has('--proposal') ? options.get('--proposal').toLowerCase() : null,
+    manifestPath: options.get('--manifest') ?? null,
     confirmTaskId: options.get('--confirm-task').toLowerCase(),
     confirmAttempt: Number(options.get('--confirm-attempt'))
   });
@@ -352,18 +367,18 @@ async function hashEvidenceArtifact(evidenceRoot, relativeFile) {
   });
 }
 
-function validateDatabaseUrl(value) {
+function validateDatabaseUrl(value, environmentName = DATABASE_URL_ENV) {
   if (typeof value !== 'string' || !value.trim()) {
-    throw cliError(DATABASE_URL_ENV + ' is required; API/worker DATABASE_URL is never used as a fallback.',
+    throw cliError(environmentName + ' is required; API/worker DATABASE_URL is never used as a fallback.',
       'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_REQUIRED');
   }
   let parsed;
   try { parsed = new URL(value); } catch {
-    throw cliError(DATABASE_URL_ENV + ' must be a PostgreSQL connection URL.',
+    throw cliError(environmentName + ' must be a PostgreSQL connection URL.',
       'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_REQUIRED');
   }
   if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || !parsed.hostname || !parsed.username) {
-    throw cliError(DATABASE_URL_ENV + ' must identify a PostgreSQL host and dedicated login role.',
+    throw cliError(environmentName + ' must identify a PostgreSQL host and dedicated login role.',
       'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_REQUIRED');
   }
   return value;
@@ -372,34 +387,73 @@ function validateDatabaseUrl(value) {
 async function main(argv = process.argv.slice(2), env = process.env,
   poolFactory = createPostgresPool, logger = console, cwd = process.cwd()) {
   const command = parseCommand(argv);
-  const operatorDatabaseUrl = validateDatabaseUrl(env[DATABASE_URL_ENV]);
-  const manifest = await loadManifest(command.manifestPath, cwd);
-  if (manifest.taskId !== command.confirmTaskId || manifest.attempt !== command.confirmAttempt) {
-    throw cliError('The explicit task/attempt confirmation does not match the manifest.',
-      'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_CONFIRMATION');
+  const isReviewer = command.action === 'approve';
+  const databaseEnvironmentName = isReviewer ? REVIEW_DATABASE_URL_ENV : DATABASE_URL_ENV;
+  const databaseUrl = validateDatabaseUrl(env[databaseEnvironmentName], databaseEnvironmentName);
+  let manifest = null;
+  let artifact = null;
+
+  if (command.action !== 'apply') {
+    manifest = await loadManifest(command.manifestPath, cwd);
+    if (manifest.taskId !== command.confirmTaskId || manifest.attempt !== command.confirmAttempt) {
+      throw cliError('The explicit task/attempt confirmation does not match the manifest.',
+        'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_CONFIRMATION');
+    }
+    artifact = await hashEvidenceArtifact(env[EVIDENCE_ROOT_ENV], manifest.evidenceFile);
   }
-  const artifact = await hashEvidenceArtifact(env[EVIDENCE_ROOT_ENV], manifest.evidenceFile);
+
   const pool = poolFactory({
     ...env,
-    DATABASE_URL: operatorDatabaseUrl,
+    DATABASE_URL: databaseUrl,
     DATABASE_POOL_MAX: '1'
-  }, { applicationName: 'virgoscorpio-hub-ai-usage-reconciliation' });
+  }, {
+    applicationName: isReviewer
+      ? 'virgoscorpio-hub-ai-usage-review'
+      : 'virgoscorpio-hub-ai-usage-reconciliation'
+  });
   if (!pool) {
-    throw cliError('The dedicated operator database pool could not be created.',
+    throw cliError('The dedicated operator/reviewer database pool could not be created.',
       'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_DATABASE_REQUIRED');
   }
   try {
     const store = createAIProviderBudgetEvidenceStore({ pool });
-    if (!(await store.isAvailable())) {
-      throw cliError('Migration 0034 or the dedicated operator EXECUTE grant is unavailable. Do not use an application credential.',
+    if (!(await store.isAvailable(command.action))) {
+      throw cliError('Migration 0035 or this login\'s action-specific EXECUTE grant is unavailable. Use the separate operator or reviewer login; never use API/worker credentials.',
         'ERR_VIRGOSCORPIO_HUB_AI_USAGE_RECONCILIATION_SCHEMA_NOT_READY');
     }
-    const result = await store.reconcile({ ...manifest, contentSha256: artifact.contentSha256 });
-    const output = Object.freeze({
-      decision: result,
-      evidenceSha256: artifact.contentSha256,
-      evidenceBytes: artifact.bytes
-    });
+
+    let output;
+    if (command.action === 'submit') {
+      const proposal = await store.submit({
+        manifest,
+        contentSha256: artifact.contentSha256
+      });
+      output = Object.freeze({
+        action: 'submit',
+        proposal,
+        evidenceSha256: artifact.contentSha256,
+        evidenceBytes: artifact.bytes
+      });
+    } else if (command.action === 'approve') {
+      const approval = await store.approve({
+        proposalId: command.proposalId,
+        manifest,
+        contentSha256: artifact.contentSha256
+      });
+      output = Object.freeze({
+        action: 'approve',
+        approval,
+        evidenceSha256: artifact.contentSha256,
+        evidenceBytes: artifact.bytes
+      });
+    } else {
+      const decision = await store.apply({
+        proposalId: command.proposalId,
+        confirmTaskId: command.confirmTaskId,
+        confirmAttempt: command.confirmAttempt
+      });
+      output = Object.freeze({ action: 'apply', decision });
+    }
     logger.log(JSON.stringify(output, null, 2));
     return output;
   } finally {
@@ -410,7 +464,9 @@ async function main(argv = process.argv.slice(2), env = process.env,
 if (require.main === module) {
   loadEnvFile(path.resolve(process.cwd(), '.env'));
   main().then(output => {
-    if (!['reconciled', 'duplicate'].includes(output.decision.outcome)) process.exitCode = 2;
+    if (output.action === 'apply' && !['reconciled', 'duplicate'].includes(output.decision.outcome)) {
+      process.exitCode = 2;
+    }
   }).catch(error => {
     const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,120}$/.test(error.code)
       ? error.code
@@ -422,6 +478,7 @@ if (require.main === module) {
 
 module.exports = {
   DATABASE_URL_ENV,
+  REVIEW_DATABASE_URL_ENV,
   EVIDENCE_ROOT_ENV,
   MAX_MANIFEST_BYTES,
   MAX_EVIDENCE_BYTES,

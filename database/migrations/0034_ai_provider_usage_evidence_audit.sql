@@ -174,6 +174,7 @@ DECLARE
   v_per_task_overrun boolean;
   v_daily_overrun boolean;
   v_actor text := session_user::text;
+  v_verifier text := nullif(current_setting('virgoscorpio_hub.ai_usage_evidence_reviewer', true), '');
 BEGIN
   IF p_task_id IS NULL OR p_site_id IS NULL OR p_attempt IS NULL OR p_attempt NOT BETWEEN 1 AND 1000 OR
      p_profile_id IS NULL OR p_profile_id !~ '^[a-z][a-z0-9-]{0,62}$' OR
@@ -199,6 +200,69 @@ BEGIN
      (p_cached_input_tokens IS NOT NULL AND p_cached_input_tokens < 0) OR
      v_actor IS NULL OR length(v_actor) NOT BETWEEN 1 AND 128 THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Invalid AI provider usage evidence submission.';
+  END IF;
+
+  -- The inner decision function requires an unconsumed immutable approval for the
+  -- exact normalized proposal, artifact digest, submitter and independently
+  -- authenticated reviewer. The operator never supplies reviewer identity.
+  IF to_regrole('ai_usage_reconciliation_reviewer') IS NULL OR
+     to_regrole('ai_usage_reconciliation_executor') IS NULL THEN
+    RAISE EXCEPTION USING ERRCODE = '42501',
+      MESSAGE = 'The separate reconciliation executor and reviewer groups must be provisioned.';
+  END IF;
+  IF v_verifier IS NULL OR v_verifier = v_actor OR
+     NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_verifier) OR
+     NOT pg_has_role(v_verifier::name, 'ai_usage_reconciliation_reviewer', 'MEMBER') OR
+     pg_has_role(v_verifier::name, 'ai_usage_reconciliation_executor', 'MEMBER') OR
+     NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_verifier AND rolcanlogin AND
+       NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb) OR
+     NOT EXISTS (
+       SELECT 1
+         FROM public.ai_provider_budget_usage_evidence_proposals AS p
+         JOIN public.ai_provider_budget_usage_evidence_approvals AS a
+           ON a.proposal_id = p.proposal_id
+         JOIN public.ai_provider_budget_usage_evidence_application_claims AS claim
+           ON claim.proposal_id = p.proposal_id
+          AND claim.approval_id = a.approval_id
+          AND claim.submitter_id = p.submitter_id
+          AND claim.reviewer_id = a.reviewer_id
+        WHERE p.task_id = p_task_id
+          AND p.attempt = p_attempt
+          AND p.submitter_id = v_actor
+          AND p.content_sha256 = p_content_sha256
+          AND claim.submitter_id = v_actor
+          AND claim.reviewer_id = v_verifier
+          AND a.reviewer_id = v_verifier
+          AND a.content_sha256 = p.content_sha256
+          AND a.manifest = p.manifest
+          AND a.expires_at > clock_timestamp()
+          AND p.manifest->>'taskId' = p_task_id::text
+          AND p.manifest->>'attempt' = p_attempt::text
+          AND p.manifest->>'siteId' = p_site_id::text
+          AND p.manifest->>'profileId' = p_profile_id
+          AND p.manifest->>'provider' = p_provider
+          AND p.manifest->>'model' = p_model
+          AND p.manifest->>'protocol' = p_protocol
+          AND p.manifest->>'operation' = p_operation
+          AND p.manifest->>'currency' = p_currency
+          AND p.manifest->>'providerAccountRef' = p_provider_account_ref
+          AND p.manifest->>'providerEventId' IS NOT DISTINCT FROM p_provider_event_id
+          AND p.manifest->>'invoiceLineId' IS NOT DISTINCT FROM p_invoice_line_id
+          AND p.manifest->>'evidenceType' = p_evidence_type
+          AND p.manifest->>'billingPeriodStart' = p_billing_period_start::text
+          AND p.manifest->>'billingPeriodEnd' = p_billing_period_end::text
+          AND p.manifest->>'evidenceSourceRef' = p_evidence_source_ref
+          AND (p.manifest->>'evidenceRetrievedAt')::timestamptz = p_evidence_retrieved_at
+          AND p.manifest->>'inputTokens' = p_input_tokens::text
+          AND p.manifest->>'outputTokens' = p_output_tokens::text
+          AND p.manifest->>'cachedInputTokens' = p_cached_input_tokens::text
+          AND NOT EXISTS (
+            SELECT 1 FROM public.ai_provider_budget_usage_evidence_consumptions AS c
+             WHERE c.proposal_id = p.proposal_id
+          )
+     ) THEN
+    RAISE EXCEPTION USING ERRCODE = '42501',
+      MESSAGE = 'A matching, unexpired, independently authenticated reviewer approval is required.';
   END IF;
 
   v_identity := jsonb_build_object(
@@ -419,7 +483,7 @@ BEGIN
     v_res.pricing_version, CASE WHEN v_res.pricing_version IS NULL THEN NULL ELSE v_res.currency END,
     v_res.pricing_verified_at, v_res.pricing_source_url, v_res.input_rate_micros, v_res.output_rate_micros,
     v_res.cached_input_rate_micros, p_input_tokens, p_output_tokens, p_cached_input_tokens, v_actual,
-    v_per_task_overrun, v_daily_overrun, v_mismatch_fields, v_outcome, v_reason, v_actor, v_actor
+    v_per_task_overrun, v_daily_overrun, v_mismatch_fields, v_outcome, v_reason, v_actor, v_verifier
   ) RETURNING * INTO v_event;
 
   RETURN QUERY SELECT v_event.event_id, true, v_outcome, v_result_status, false,
