@@ -2,7 +2,21 @@
 
 > **Status:** Non-blocking diagnostics only. This job does not gate merges, releases or production promotion and does not replace CodeQL or independent assurance.
 
-## Latest exact-main hosted scan — 19 December 2026 (PR #539 merge SHA)
+## Latest exact-main hosted scan — 31 December 2026 (PR #714 merge SHA)
+
+Source SHA `8a895c57620cd860497dbb46a455911f0042eaaa`; exact-main workflow [#3705](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52871697050) passed all 7/7 jobs. Internal SAST diagnostic artifact [#18290976885](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52871697050/artifacts/18290976885) was generated on attempt 1. Scanner 0.6.9 / rules 2026-12-18.2; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image `ubuntu24/20261129.29.1`.
+
+- One warm-up plus three measured scans; all three measured samples were CLEAN, coverage-complete and stable on the exact merge SHA, with zero findings, parse errors, unsupported files, skipped source files or expression-limit hits.
+- 947 repository paths enumerated; 191 JavaScript/MJS files parsed (190 `.js`, one `.mjs`); 2,298,761 source bytes and 574,872 AST nodes.
+- Measured min / median / max: 442.59 / 477.66 / 544.91 ms; observed peak RSS: 242,436 KiB.
+- No first-party TypeScript, TSX or JSX modules were parsed in this run; Babel parser support remains fixture-validated, not first-party language coverage.
+- Artifact retention expires 14 January 2027. Preserve the workflow artifact with the source revision when retaining release evidence.
+
+This is a bounded, read-only, non-blocking diagnostic. CLEAN describes only completion without findings in the declared JS/MJS inventory; it does not establish field precision/recall, arbitrary interprocedural coverage, absence of vulnerabilities, p95/capacity, an approved performance budget or production readiness. CodeQL and the other required security/supply-chain checks remain separate controls.
+
+---
+
+## Previous exact-main hosted scan — 19 December 2026 (superseded by 31 December scan)
 
 Source SHA `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`; exact-main workflow [#50415689730](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730), attempt 2, passed 7/7 jobs. Artifact [#17279527631](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17279527631). Scanner 0.6.9 / rules 2026-12-18.2; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image `ubuntu24/20261129.29.1`.
 
@@ -13,6 +27,7 @@ Source SHA `ffd532e9c0b786c15b80e539bd1ee7ce9d9dc776`; exact-main workflow [#504
 - Canonical readiness archive [#17278393801](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/50415689730/artifacts/17278393801) remains 8 PASS / 2 PARTIAL / 0 BLOCKED / 14 MISSING_EVIDENCE; `readyForProduction=false`, NOT_PRODUCTION_CERTIFIED / NO-GO.
 
 This is a bounded report-only diagnostic, not proof of absence, field precision/recall, p95, capacity or an approved performance budget. Keep CodeQL active.
+
 
 ---
 
