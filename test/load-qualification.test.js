@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const {
   validateLoadConfig,
+  isLoopback,
   validateAcceptanceObjectives,
   evaluateAcceptanceObjectives,
   percentileFromHistogram,
@@ -37,6 +38,44 @@ test('load qualification requires an explicitly approved HTTPS staging origin', 
   assert.throws(() => validateLoadConfig(config({ url: 'https://staging.example.test', approvedTargetOrigin: 'https://other.example.test' })), /exactly match/);
   assert.throws(() => validateLoadConfig(config({ url: 'https://staging.example.test', approvedTargetOrigin: 'https://staging.example.test', path: '//other.test' })), /fixed absolute path/);
   assert.throws(() => validateLoadConfig(config({ url: 'https://staging.example.test', approvedTargetOrigin: 'https://staging.example.test', path: '/safe/../unsafe' })), /fixed absolute path/);
+});
+
+test('load qualification blocks equivalent IPv4-mapped IPv6 and the full IPv6 link-local range', () => {
+  const blockedHosts = [
+    '::ffff:127.0.0.1',
+    '::ffff:7f00:1',
+    '::ffff:0.0.0.0',
+    '::ffff:0:0',
+    '::ffff:169.254.169.254',
+    '::ffff:a9fe:a9fe',
+    'fe81::1',
+    'febf::1',
+  ];
+  for (const host of blockedHosts) {
+    assert.equal(isLoopback(host), true, host);
+    const target = `https://[${host}]`;
+    assert.throws(() => validateLoadConfig(config({
+      url: target,
+      approvedTargetOrigin: target,
+    })), /loopback, unspecified and link-local/);
+  }
+
+  const approvedPrivateOrPublicHosts = [
+    '::ffff:10.0.0.1',
+    '::ffff:a00:1',
+    '::ffff:8.8.8.8',
+    '::ffff:808:808',
+    '2001:4860:4860::8888',
+  ];
+  for (const host of approvedPrivateOrPublicHosts) {
+    assert.equal(isLoopback(host), false, host);
+    const target = `https://[${host}]`;
+    const approvedOrigin = new URL(target).origin;
+    assert.equal(validateLoadConfig(config({
+      url: target,
+      approvedTargetOrigin: approvedOrigin,
+    })).url, approvedOrigin);
+  }
 });
 
 test('load qualification enforces bounded duration, rate, concurrency, requests and timeout', () => {

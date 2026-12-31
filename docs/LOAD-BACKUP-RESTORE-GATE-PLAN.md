@@ -165,7 +165,7 @@ A first reusable measurement utility is implemented in `scripts/load-qualificati
 ### Runner contract and safety boundaries
 
 - Requires `VIRGOSCORPIO_HUB_LOAD_APPROVED=true`, `VIRGOSCORPIO_HUB_LOAD_ENVIRONMENT=staging`, an exact `VIRGOSCORPIO_HUB_LOAD_APPROVED_TARGET_ORIGIN` match, and an explicit full source SHA in `VIRGOSCORPIO_HUB_LOAD_SOURCE_COMMIT` (or GitHub's `GITHUB_SHA`).
-- HTTPS only; rejects loopback, unspecified and link-local targets in the operator CLI. Private staging addresses are permitted only when the exact origin is separately approved.
+- HTTPS only; rejects loopback, unspecified and link-local targets in the operator CLI, including IPv4-mapped IPv6 encodings and the complete IPv6 link-local /10 range. Private staging addresses are permitted only when the exact origin is separately approved.
 - Uses one fixed, explicit GET path per invocation, rejects redirects, sends no credentials/cookies and does not support mutations.
 - Uses one global request scheduler, not a per-virtual-user RPS multiplier. Concurrency is a ceiling, not a multiplier on the target rate. Reports planned versus dispatched requests, request-start RPS over the capped planned load window, and response-completion RPS over the full drain interval.
 - Requires explicit duration, RPS, concurrency, request-count and timeout values. Hard safety ceilings are 300 seconds, 1,000 requests/second, 100 concurrent requests, 100,000 requests and 30 seconds per request. These are tool ceilings, not capacity recommendations or SLOs.

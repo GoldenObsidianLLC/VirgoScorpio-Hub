@@ -1,3 +1,8 @@
+### Unreleased — load-runner target address normalization (#24)
+
+- Reject IPv4-mapped IPv6 encodings of blocked IPv4 loopback, unspecified and link-local targets, and enforce the full IPv6 link-local `/10` range.
+- Preserve exact-origin approval for other staging addresses; this is a local guard regression only and performs no live load or network probe.
+
 ### Unreleased — WebSocket dependency security refresh
 
 - Refresh the direct exact-pinned production dependency `ws` from `8.23.1` to `8.23.4`, updating only its manifest pin and lockfile version, tarball URL, and registry integrity. The prior pin triggered two high-severity npm audit advisories; version-specific OSV comparison reports both resolved and no persisting or newly introduced advisory records at `8.23.4`.
