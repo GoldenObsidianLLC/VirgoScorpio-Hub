@@ -2,13 +2,13 @@
 
 > **Status:** Non-blocking diagnostics only. This job does not gate merges, releases or production promotion and does not replace CodeQL or independent assurance.
 
-## Latest exact-main hosted scan — 31 December 2026 (PR #714 merge SHA)
+## Latest exact-main hosted scan — 31 December 2026 (PR #715 merge SHA)
 
-Source SHA `8a895c57620cd860497dbb46a455911f0042eaaa`; exact-main workflow [#3705](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52871697050) passed all 7/7 jobs. Internal SAST diagnostic artifact [#18290976885](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52871697050/artifacts/18290976885) was generated on attempt 1. Scanner 0.6.9 / rules 2026-12-18.2; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image `ubuntu24/20261129.29.1`.
+Source SHA `5cb86e01a17c62143468d770dc6d7e0f244d738c`; exact-main workflow [#3709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52950372186) passed all 7/7 jobs. Internal SAST diagnostic artifact [#18323717886](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52950372186/artifacts/18323717886) was generated on attempt 1. Scanner 0.6.9 / rules 2026-12-18.2; Node 26.15.0; npm 11.19.1; Acorn 8.19.0; Babel parser 7.29.17; runner image `ubuntu24/20261129.29.1`.
 
 - One warm-up plus three measured scans; all three measured samples were CLEAN, coverage-complete and stable on the exact merge SHA, with zero findings, parse errors, unsupported files, skipped source files or expression-limit hits.
 - 947 repository paths enumerated; 191 JavaScript/MJS files parsed (190 `.js`, one `.mjs`); 2,298,761 source bytes and 574,872 AST nodes.
-- Measured min / median / max: 442.59 / 477.66 / 544.91 ms; observed peak RSS: 242,436 KiB.
+- Measured min / median / max: 617.20 / 619.60 / 678.57 ms; observed peak RSS: 233,704 KiB.
 - No first-party TypeScript, TSX or JSX modules were parsed in this run; Babel parser support remains fixture-validated, not first-party language coverage.
 - Artifact retention expires 14 January 2027. Preserve the workflow artifact with the source revision when retaining release evidence.
 
