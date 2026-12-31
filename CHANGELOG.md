@@ -1,3 +1,14 @@
+### Unreleased — WebSocket dependency security refresh
+
+- Refresh the direct exact-pinned production dependency `ws` from `8.23.1` to `8.23.4`, updating only its manifest pin and lockfile version, tarball URL, and registry integrity. The prior pin triggered two high-severity npm audit advisories; version-specific OSV comparison reports both resolved and no persisting or newly introduced advisory records at `8.23.4`.
+- Avoid broad or forced dependency updates. No package release version, API contract, schema, or migration change is included.
+
+### Unreleased — explicit load-qualification objective evaluation (#24)
+
+- Allow the staging load-observation runner to compare p95 latency upper bound, HTTP error ratio, and successful 2xx throughput against an explicit approved objective reference and caller-supplied thresholds.
+- Require the objective reference and all three thresholds together; reject unknown, partial, malformed, or out-of-range policies and never infer SLO values.
+- Keep the report top-level status `OBSERVATION_ONLY`; a passing HTTP objective evaluation does not certify capacity, resource budgets, backup/restore, RPO/RTO, or production readiness. No live load, fault injection, or deployment change was performed.
+
 ### Unreleased — API model-catalog enforcement for endpoint request options (#557)
 
 - Add an API startup regression proving a configured catalog must exactly bind non-default provider request options; missing or partial declarations fail startup and the exact false-only declaration succeeds.
