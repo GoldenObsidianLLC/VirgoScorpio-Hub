@@ -13,14 +13,60 @@ const LIMITS = Object.freeze({
 });
 const LATENCY_BUCKETS_MS = Object.freeze([1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000]);
 
+function isUnsafeIPv4Address(address) {
+  const [first, second] = address.split('.').map(Number);
+  return first === 0 || first === 127 || (first === 169 && second === 254);
+}
+
+function ipv6Words(address) {
+  let normalized = address.toLowerCase();
+  if (normalized.includes('.')) {
+    const separator = normalized.lastIndexOf(':');
+    if (separator < 0) return null;
+    const ipv4Address = normalized.slice(separator + 1);
+    if (net.isIP(ipv4Address) !== 4) return null;
+    const octets = ipv4Address.split('.').map(Number);
+    const high = ((octets[0] << 8) | octets[1]).toString(16);
+    const low = ((octets[2] << 8) | octets[3]).toString(16);
+    normalized = normalized.slice(0, separator + 1) + high + ':' + low;
+  }
+
+  const sections = normalized.split('::');
+  if (sections.length > 2) return null;
+  const left = sections[0] ? sections[0].split(':') : [];
+  const right = sections.length === 2 && sections[1] ? sections[1].split(':') : [];
+  const zeroCount = 8 - left.length - right.length;
+  if ((sections.length === 1 && zeroCount !== 0) ||
+      (sections.length === 2 && zeroCount < 1)) return null;
+
+  const words = [...left, ...Array(zeroCount).fill('0'), ...right];
+  if (words.length !== 8 || words.some(word => !/^[\da-f]{1,4}$/i.test(word))) return null;
+  return words.map(word => Number.parseInt(word, 16));
+}
+
 function isLoopback(hostname) {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host === '::' ||
-      host.startsWith('fe80:') || host.startsWith('::ffff:127.')) return true;
-  if (net.isIP(host) === 4) {
-    return host.startsWith('127.') || host.startsWith('0.') || host.startsWith('169.254.');
-  }
-  return false;
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+
+  const family = net.isIP(host);
+  if (family === 4) return isUnsafeIPv4Address(host);
+  if (family !== 6) return false;
+
+  const words = ipv6Words(host);
+  if (!words) return false;
+  if (words.every(word => word === 0) ||
+      (words.slice(0, 7).every(word => word === 0) && words[7] === 1) ||
+      (words[0] & 0xffc0) === 0xfe80) return true;
+
+  // IPv4-mapped IPv6 addresses must inherit the blocked IPv4 address policy.
+  if (!words.slice(0, 5).every(word => word === 0) || words[5] !== 0xffff) return false;
+  const mappedIPv4 = [
+    words[6] >> 8,
+    words[6] & 0xff,
+    words[7] >> 8,
+    words[7] & 0xff,
+  ].join('.');
+  return isUnsafeIPv4Address(mappedIPv4);
 }
 
 function validateAcceptanceObjectives(acceptance) {
@@ -120,7 +166,7 @@ function validateLoadConfig(config, { allowTestTarget = false } = {}) {
     throw new Error('Safety stop: load targets must use HTTPS.');
   }
   if (isLoopback(target.hostname) && !allowTestTarget) {
-    throw new Error('Safety stop: loopback targets are permitted only in automated tests.');
+    throw new Error('Safety stop: loopback, unspecified and link-local targets are permitted only in automated tests.');
   }
   if (!allowTestTarget && config.approvedTargetOrigin == null) {
     throw new Error('Safety stop: approvedTargetOrigin is required and must be explicitly approved.');

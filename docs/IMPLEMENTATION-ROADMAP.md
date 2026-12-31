@@ -6,6 +6,13 @@
 - **API model-catalog startup regression ([PR #712](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/pull/712)):** API-host bootstrap coverage now verifies that a required catalog matches the effective non-default OpenAI-compatible request options. Missing or partial declarations fail; the exact false-only declaration succeeds. The test uses an injected AI service and `/health` only, without issuing a provider request.
 - **Next qualification ([#557](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/557)):** complete the remaining native/compatible/local endpoint, model, protocol and capability matrix in owner-approved staging, including schema differences, live rate-limit/ambiguous-outcome semantics and malformed provider responses. Deployment-specific pricing/data-processing evidence, usage/billing reconciliation, numeric task/aggregate budgets and operator runbook/ownership remain gated by [#554](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/issues/554). These local/hosted regressions do not activate a provider or authorize production spend.
 
+## Current load-runner target-address guard hardening (#24)
+
+- **Gap:** the staging runner's local-host guard did not apply the existing blocked IPv4 classes to IPv4-mapped IPv6 addresses, and recognized only the `fe80` first-hextet subset of IPv6 link-local space.
+- **Change:** parse IPv6 addresses into eight 16-bit words; block unspecified/loopback, the complete `fe80::/10` link-local range, and IPv4-mapped addresses whose embedded IPv4 is loopback, unspecified or link-local. Keep other explicitly approved private staging addresses available.
+- **Regression:** cover dotted and hexadecimal IPv4-mapped encodings, both ends of the IPv6 link-local range, and positive private/public controls. This is offline unit coverage; no live target, load or DNS probe is involved.
+- **Gate boundary:** issue #24 remains open for approved topology/workload objectives, target telemetry, fault injection and backup/restore evidence. The report remains `OBSERVATION_ONLY`.
+
 ## Current provider-neutral implementation candidate — MiniMax U.S. Hosting (#557)
 
 - **Gap:** the generic OpenAI-compatible adapter normally sends `temperature: 0.2` and sends `response_format` whenever a local schema is supplied. MiniMax's U.S. Hosting endpoint documents that it ignores JSON-object mode and fixes temperature at 1.
