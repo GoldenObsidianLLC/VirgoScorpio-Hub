@@ -1,14 +1,13 @@
 # Internal SAST Source Map and Parser Decision
 
-## Current exact-main SAST checkpoint — 31 December 2026 (PR #714)
+## Current exact-main SAST checkpoint — 31 December 2026 (PR #715)
 
-- **Source revision:** `8a895c57620cd860497dbb46a455911f0042eaaa`; exact-main workflow [#3705](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52871697050) passed 7/7 jobs. The archived internal SAST diagnostic is [artifact #18290976885](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52871697050/artifacts/18290976885).
+- **Source revision:** `5cb86e01a17c62143468d770dc6d7e0f244d738c`; exact-main workflow [#3709](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52950372186) passed 7/7 jobs. The archived internal SAST diagnostic is [artifact #18323717886](https://github.com/GoldenObsidianLLC/VirgoScorpio-Hub/actions/runs/52950372186/artifacts/18323717886).
 - **Scanner:** `virgoscorpio-internal-js-sast` 0.6.9, rules 2026-12-18.2; Acorn 8.19.0 and Babel parser 7.29.17 on Node 26.15.0.
 - **Coverage:** CLEAN / complete for 947 enumerated repository paths and 191 JS/MJS files (190 `.js`, one `.mjs`), 2,298,761 bytes and 574,872 AST nodes. Zero findings, parse errors, unsupported files, skipped source files or expression-analysis limit hits. No TS/TSX/JSX source modules were parsed.
-- **Measured diagnostics:** one warm-up plus three stable measured samples; 442.59 / 477.66 / 544.91 ms (min / median / max), 242,436 KiB peak RSS.
+- **Measured diagnostics:** one warm-up plus three stable measured samples; 617.20 / 619.60 / 678.57 ms (min / median / max), 233,704 KiB peak RSS.
 - **Enabled rule catalog:** VSSEC-SAST-001 through VSSEC-SAST-006. VSSEC-SAST-006 is the narrow `apps/api/src/library-routes.js` callback-wiring regression tripwire for six direct `libraryStore` mutation methods; it is not general tenant-authorization analysis.
 - **Boundary:** scanner remains read-only, report-only and non-blocking. These measurements and synthetic fixtures do not establish field precision/recall, arbitrary interprocedural analysis, absence of vulnerabilities, an approved performance SLO or independent assurance. CodeQL remains enabled separately.
-
 
 ## Rule 001 bounded global-object-root alias follow-up — 18 December 2026
 
